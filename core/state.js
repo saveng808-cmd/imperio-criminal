@@ -417,27 +417,6 @@
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
-  function generateBoardJobs(Catalog) {
-    const categories = ['ruta', 'trato', 'sucio'];
-    return categories.map((cat, idx) => {
-      const tpl = pickRandom(Catalog.JOB_TEMPLATES[cat]);
-      const jitter = 0.9 + Math.random() * 0.25;
-      return {
-        uid: `job_${Date.now()}_${idx}_${Math.floor(Math.random() * 9999)}`,
-        title: tpl.title,
-        category: tpl.category,
-        categoryLabel: tpl.categoryLabel,
-        durationSecs: tpl.durationSecs,
-        energyCost: tpl.energyCost,
-        baseReward: Math.round(tpl.baseReward * jitter),
-        baseHeat: tpl.baseHeat,
-        tonsBonus: tpl.tonsBonus || 0.2,
-        eventId: pickRandom(tpl.eventPool),
-        desc: tpl.desc,
-      };
-    });
-  }
-
   function generateCandidates(Catalog, existingNames) {
     const roles = Object.keys(Catalog.HENCHMAN_ROLES);
     const traits = Object.keys(Catalog.HENCHMAN_TRAITS);
@@ -616,7 +595,6 @@
         activeEmployer: 'tuerto',
         location: 'piso',
         travelingTo: null,
-        activeErrand: null,
         slots: createEmptySlots(), // 9 slots stackeables infinito (g -> kg)
         inventory: [], // Resumen agregado sincronizado automáticamente
         mattressCash: 0,
@@ -669,8 +647,6 @@
         tapaderaVault: 0,
         upgrading: null,
       },
-      boardJobs: generateBoardJobs(Catalog),
-      activeJob: null,
       pendingEvent: null,
       police: {
         patrulleroUntil: 0,
@@ -927,8 +903,30 @@
     });
   }
 
+  // Partidas de antes de los encargos por momentos: lo que estaba a medias se cobra y listo
+  function settleOldJobs(state, player, street) {
+    const job = player.activeJob;
+    if (job) state.cash += (job.job && (job.job.effectiveReward || job.job.baseReward)) || 0;
+    delete player.activeJob;
+    const ev = player.pendingEvent;
+    const errand = street.activeErrand || (ev && ev.errand) || null;
+    if (errand) {
+      addContrabandLot(state, errand.itemId, errand.amount);
+      const msg = ((player.phone && player.phone.messages) || []).find((m) => m.id === errand.msgId);
+      if (msg) msg.status = 'done';
+    }
+    delete street.activeErrand;
+    if (ev && !IC.Catalog.NARRATIVE_EVENTS[ev.eventId]) {
+      state.cash += ev.baseReward || 0;
+      player.pendingEvent = null;
+    }
+  }
+
   function normalizeState(parsed) {
     ensureSlots(parsed);
+    delete parsed.boardJobs;
+    if (parsed.street) settleOldJobs(parsed, parsed, parsed.street);
+    Object.values((parsed.coop && parsed.coop.profiles) || {}).forEach((p) => settleOldJobs(parsed, p, p));
     if (!parsed.world || typeof parsed.world !== 'object') {
       parsed.world = { seed: '', tutorialContacts: ['javi_bmx', 'carla_bar'] };
       // Antes la calle no existía tras fundar el cártel: esas partidas arrancan en La Sede
@@ -936,6 +934,7 @@
     }
     IC.Skills.ensure(parsed);
     IC.Police.ensure(parsed);
+    IC.Jobs.ensure(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
     if (!parsed.meta) parsed.meta = newMeta('', 'solo');
@@ -1007,9 +1006,6 @@
     }
     if (parsed.phone && !Array.isArray(parsed.phone.underworldContacts)) {
       parsed.phone.underworldContacts = [];
-    }
-    if (parsed.street && typeof parsed.street.activeErrand === 'undefined') {
-      parsed.street.activeErrand = null;
     }
     if (!parsed.grow) {
       parsed.grow = {
@@ -1143,7 +1139,6 @@
     formatVirtualHM,
     getVirtualDay,
     getDayPhase,
-    generateBoardJobs,
     generateCandidates,
     createInitialState,
     normalizeSeed,

@@ -20,6 +20,11 @@
     miki_cerrajero: { rim: '#a78bfa', pitch: 132, wave: 'triangle' },
     vero_quimica: { rim: '#c084fc', pitch: 208, wave: 'triangle', female: true },
     nico_growshop: { rim: '#4ade80', pitch: 146, wave: 'triangle' },
+    op_vecina: { rim: '#c084fc', pitch: 192, wave: 'sawtooth', female: true },
+    op_rubia: { rim: '#f472b6', pitch: 206, wave: 'triangle', female: true },
+    op_estibadora: { rim: '#38bdf8', pitch: 178, wave: 'sawtooth', female: true },
+    op_portero: { rim: '#ef4444', pitch: 86, wave: 'sawtooth' },
+    op_chispa: { rim: '#facc15', pitch: 166, wave: 'triangle' },
     agente_robles: { rim: '#4b8fe2', pitch: 98, wave: 'sawtooth' },
     agente_vidal: { rim: '#4b8fe2', pitch: 126, wave: 'square' },
     agente_cano: { rim: '#4b8fe2', pitch: 88, wave: 'sawtooth' },
@@ -122,7 +127,7 @@
     if (!piece) return '';
     const x = ((piece.index % piece.cols) / (piece.cols - 1)) * 100;
     const y = (Math.floor(piece.index / piece.cols) / (piece.rows - 1)) * 100;
-    return `<i class="fp fp-${slot}" style="background:url('assets/caras/${piece.sheet}.png') ${x.toFixed(2)}% ${y.toFixed(2)}%/${piece.cols * 100}% ${piece.rows * 100}%;${style || ''}"></i>`;
+    return `<i class="fp fp-${slot}" style="background:url('assets/caras/${piece.sheet}.png') ${x.toFixed(2)}% ${y.toFixed(2)}%/${piece.cols * 100}% ${piece.rows * 100}%;${style || ''}${IC.Faces.TWEAKS[piece.name] || ''}"></i>`;
   }
 
   function renderPortrait(seedStr, opts) {

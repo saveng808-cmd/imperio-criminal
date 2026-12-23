@@ -321,6 +321,11 @@
       return;
     }
     if (state.policeStop) return;
+    // En mitad de un encargo las patrullas las lleva core/jobs.js
+    if (state.op) {
+      st.watch = null;
+      return;
+    }
     const r = current(state, st.location, v);
     if (!r) {
       st.watch = null;
@@ -381,9 +386,8 @@
   }
 
   // --- EL CONTROL ---
-  const fine = (state, mult) => {
-    const s = state.policeStop;
-    const base = Math.min(900, 60 + s.grams * 1.2) * (state.era >= 2 ? 3 : 1);
+  const fine = (state, mult, grams) => {
+    const base = Math.min(900, 60 + grams * 1.2) * (state.era >= 2 ? 3 : 1);
     const full = base * mult * (1 + Math.min(4, state.patrol.record) * 0.25);
     // Nunca más de la mitad de lo que llevas en efectivo: que duela, pero que se pueda seguir jugando
     return Math.round(Math.min(full, Math.max(40, state.cash * 0.5)) / 5) * 5;
@@ -392,7 +396,7 @@
   // Lo que te cae si sale mal: la multa y si acabas en el calabozo
   function fallout(state, id) {
     const bad = (state.policeStop.grams >= JAIL_GRAMS ? 1 : 0) + (state.patrol.record >= 2 ? 1 : 0) + (id === 'run' || id === 'car' ? 1 : 0) - (id === 'search' ? 1 : 0);
-    return { fine: fine(state, id === 'search' ? 0.5 : id === 'run' || id === 'car' ? 1.5 : 1), jail: id !== 'toss' && bad >= 1 };
+    return { fine: fine(state, id === 'search' ? 0.5 : id === 'run' || id === 'car' ? 1.5 : 1, state.policeStop.grams), jail: id !== 'toss' && bad >= 1 };
   }
 
   // Lo que da la habilidad por sí sola: [de salida, por nivel]
@@ -478,6 +482,36 @@
     },
   };
 
+  // Te han pillado: la bolsa, la multa y, si toca, el calabozo
+  function bust(state, f, takeBag) {
+    const p = ensure(state);
+    const st = state.street;
+    const v = vNow(state);
+    const lots = takeBag ? carried(state) : [];
+    lots.forEach((l) => IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.grams));
+    const out = { lost: lots.reduce((n, l) => n + l.grams, 0), fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
+    out.unpaid = f.fine - out.fine;
+    state.cash -= out.fine;
+    p.record += 1;
+    p.recordV = v;
+    st.hidden = null;
+    if (f.jail) {
+      out.until = hm(lockUp(state, v));
+      state.heat = clamp(state.heat - 15, 0, 100); // Ya te han tenido: se les pasa el interés
+    } else {
+      state.heat = clamp(state.heat + 5 + (out.unpaid > 0 ? 6 : 0), 0, 100);
+    }
+    return out;
+  }
+
+  // Te pillan en mitad de un encargo (core/jobs.js). gave = te has entregado sin correr
+  function arrest(state, { zone, gave }) {
+    const inStreet = !!BEATS[zone];
+    const grams = inStreet ? carriedGrams(state) : 0;
+    const jail = !gave || grams >= JAIL_GRAMS || ensure(state).record >= 2;
+    return bust(state, { fine: fine(state, gave ? 0.7 : 1.3, grams), jail }, inStreet);
+  }
+
   function answer(state, choice, now) {
     const s = state.policeStop;
     if (!s) return fail('La patrulla ya se ha ido.');
@@ -511,15 +545,6 @@
       state.heat = clamp(state.heat + { talk: 1, run: 9, car: 10, toss: 3, search: -3 }[choice], 0, 100);
       if (msg) msg.expiresAtV = Math.max(msg.expiresAtV || 0, v + 45); // El cliente se ha apartado y espera un poco
     } else {
-      const lots = carried(state);
-      lots.forEach((l) => IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.grams));
-      out.lost = lots.reduce((n, l) => n + l.grams, 0);
-      out.fine = Math.min(f.fine, Math.floor(state.cash));
-      out.unpaid = f.fine - out.fine;
-      state.cash -= out.fine;
-      p.record += 1;
-      p.recordV = v;
-      st.hidden = null;
       if (choice === 'car') {
         out.hurt = true;
         state.injuredUntil = Math.max(state.injuredUntil, ts + IC.Actions.calcInjuryDuration(state, 240, ts));
@@ -529,14 +554,7 @@
         msg.chatLog = msg.chatLog || [{ from: 'client', text: msg.text, vMin: msg.vMin || v }];
         msg.chatLog.push({ from: 'client', text: pick(['He visto a la poli contigo y me he ido. Ya hablamos otro día.', 'Tío, casi me da algo. Hoy paso, ¿eh?']), vMin: v });
       }
-      out.jail = f.jail;
-      if (f.jail) {
-        const until = lockUp(state, v);
-        out.until = hm(until);
-        state.heat = clamp(state.heat - 15, 0, 100); // Ya te han tenido: se les pasa el interés
-      } else {
-        state.heat = clamp(state.heat + 5 + (out.unpaid > 0 ? 6 : 0), 0, 100);
-      }
+      Object.assign(out, bust(state, f, true));
     }
     out.heat = Math.round(state.heat - heatBefore);
     const name = zoneName(s.zone);
@@ -564,13 +582,14 @@
 
   // Motivo por el que ahora no puedes ir a ningún lado ni hacer un pase
   function blocked(state) {
+    if (state.op) return 'Estás en mitad de un encargo.';
     if (state.policeStop) return 'Tienes a la policía delante.';
     if (state.street.jailUntilV) return `Estás en el calabozo. Te sueltan a las ${hm(state.street.jailUntilV)}.`;
     return '';
   }
 
   IC.Police = {
-    BEATS, OFFICERS, HIDE_ENERGY, JAIL_GRAMS, ensure, tick, rounds, current, between, notebook, nextKnown, clash, onTraining, learnRandom,
-    carried, carriedGrams, carriedOf, onLeave, setLight, hideBag, openBag, closeBag, stopChance, baseChance, sight, waitLimit, view, answer, blocked, releaseAt,
+    BEATS, OFFICERS, HIDE_ENERGY, JAIL_GRAMS, ensure, tick, rounds, current, between, learn, notebook, nextKnown, clash, onTraining, learnRandom,
+    carried, carriedGrams, carriedOf, onLeave, setLight, hideBag, openBag, closeBag, stopChance, baseChance, sight, waitLimit, view, answer, arrest, blocked, releaseAt,
   };
 })(window);

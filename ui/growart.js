@@ -56,26 +56,11 @@
       <circle cx="331" cy="253" r="8" fill="${light}" opacity="0.25"/>`;
   }
 
-  // Bordes de tela del armario, con su cremallera: se mira desde la puerta abierta
-  function tentFlaps() {
-    const flap = (d, zip, folds) => `
-      <path d="${d}" fill="#15131a" stroke="${INK}" stroke-width="3.4"/>
-      <path d="${folds}" fill="none" stroke="#35313f" stroke-width="1.8" opacity="0.8"/>
-      <path d="${zip}" fill="none" stroke="${INK}" stroke-width="5"/>
-      <path d="${zip}" fill="none" stroke="#8d8674" stroke-width="2.6" stroke-dasharray="2.2 2"/>`;
-    return `<g filter="url(#ga-ink)" pointer-events="none">
-      ${flap('M -4 -4 L 62 -4 Q 30 60 34 150 Q 36 240 14 314 L -4 314 Z', 'M 62 -4 Q 30 60 34 150 Q 36 240 14 314', 'M 34 -4 Q 12 70 18 160 Q 18 230 4 300 M 48 -4 Q 22 60 26 130 M 10 -4 Q 4 60 6 130')}
-      ${flap('M 384 -4 L 318 -4 Q 350 60 346 150 Q 344 240 366 314 L 384 314 Z', 'M 318 -4 Q 350 60 346 150 Q 344 240 366 314', 'M 346 -4 Q 368 70 362 160 Q 362 230 376 300 M 332 -4 Q 358 60 354 130 M 370 -4 Q 376 60 374 130')}
-    </g>`;
-  }
-
+  // El armario por dentro: pintura entera, con el foco del color de tus lámparas
   function indoorBack(o) {
     return `
-      ${crop('scene_piso_empty.jpg', 440, 118, 465, 262, 0, 0, 380, 214)}
-      ${o.lampsLvl >= 2 ? `<rect width="380" height="214" fill="${LAMPS[Math.min(3, o.lampsLvl)]}" style="mix-blend-mode:color" opacity="0.32"/>` : ''}
-      ${crop('scene_growshop.jpg', 722, 520, 320, 100, 0, 210, 380, 100)}
-      <rect y="210" width="380" height="100" fill="url(#ga-fall)"/>
-      <path d="M 0 210 Q 190 207 380 210" fill="none" stroke="${INK}" stroke-width="3"/>
+      <image href="assets/cultivo/armario.jpg" x="-4" y="0" width="388" height="310" preserveAspectRatio="none"/>
+      ${o.lampsLvl >= 2 ? `<rect width="380" height="310" fill="${LAMPS[Math.min(3, o.lampsLvl)]}" style="mix-blend-mode:color" opacity="0.32"/>` : ''}
       ${o.dryLvl >= 1 ? `<g transform="translate(-40 -6)">${dehumidifier(o.dryLvl)}</g>` : ''}`;
   }
 
@@ -170,8 +155,7 @@
       const c = LAMPS[Math.min(3, Math.max(1, lampsLvl))];
       return `
         <linearGradient id="ga-beam" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity="0.75"/><stop offset="1" stop-color="${c}" stop-opacity="0.08"/></linearGradient>
-        <path d="M 142 76 L 238 76 L 316 300 L 64 300 Z" fill="url(#ga-beam)" style="mix-blend-mode:soft-light" pointer-events="none"/>
-        ${tentFlaps()}
+        <path d="M 140 98 L 240 98 L 312 300 L 68 300 Z" fill="url(#ga-beam)" style="mix-blend-mode:soft-light" pointer-events="none"/>
         <rect width="380" height="310" fill="url(#ga-vig)" pointer-events="none"/>`;
     }
     const night = phase === 'noche' || phase === 'madrugada';

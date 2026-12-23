@@ -11,8 +11,8 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   const HOST = 'host';
-  const STREET_KEYS = ['location', 'travelingTo', 'activeErrand', 'lastRestAt', 'light', 'atHome', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
-  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'activeJob', 'pendingEvent', 'stats', 'skills', 'policeStop'];
+  const STREET_KEYS = ['location', 'travelingTo', 'lastRestAt', 'light', 'atHome', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'policeStop', 'op'];
   const REST_COOLDOWN_SECS = 45;
 
   const online = new Set(); // ids de invitados conectados
@@ -45,16 +45,15 @@
       name,
       location: 'piso',
       travelingTo: null,
-      activeErrand: null,
       lastRestAt: 0,
       energy: 100,
       lastEnergyTs: now,
       injuredUntil: 0,
-      activeJob: null,
       pendingEvent: null,
       stats: { fuerza: 3, labia: 3, conduccion: 3, astucia: 3 },
       skills: IC.Skills.freshSkills(v),
       policeStop: null,
+      op: null,
       phone: {
         activeApp: 'home',
         nextMsgAtV: v + 8,
@@ -300,9 +299,9 @@
     'buyBulkWholesaleDrug', 'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
-    'startLabProcessing', 'startContrabandLab', 'doSideErrand', 'deliverContrabandToCartel', 'launchCityDelivery',
-    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startStreetHustle', 'startTraining', 'stopTraining', 'skipTraining', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
-    'collectTapaderaVault', 'startJob', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
+    'startLabProcessing', 'startContrabandLab', 'deliverContrabandToCartel', 'launchCityDelivery',
+    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'skipTraining', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
+    'collectTapaderaVault', 'startOp', 'chooseOp', 'leaveOp', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
     'useFantasmasHeatClear', 'expandDistrict', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'reclaimHenchmanStash', 'refreshRecruitPool', 'assignHenchmanToBuilding',
     'sendHenchmanOnRoute', 'payHenchmanBonus', 'dismissHenchman', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',

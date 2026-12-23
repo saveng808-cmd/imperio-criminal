@@ -64,6 +64,7 @@
     const vCurr = Math.floor(state.worldMinutes || 570);
     IC.Skills.tick(state, vBefore, isOffline, summary);
     IC.Police.tick(state, isOffline, summary, now);
+    IC.Jobs.ensure(state);
 
     // 0a-bis. Reposición gradual y realista de proveedores (sin borrar su inventario previo) + vencimiento de deudas
     if (state.street && state.street.employers) {
@@ -265,56 +266,6 @@
           }
         }
       });
-    }
-
-    // 0a-quater. Resolución de Golpe Peligroso del Submundo en curso (temporizador real!)
-    if (state.street && state.street.activeErrand && now >= state.street.activeErrand.endsAt) {
-      const err = state.street.activeErrand;
-      state.street.activeErrand = null;
-      state.worldMinutes += 45;
-      const vDone = Math.floor(state.worldMinutes || 570);
-      const itemDef = IC.Catalog.CONTRABAND_CATALOG[err.itemId];
-      const amtTxt = itemDef && itemDef.unit === 'u' ? `${err.amount} uds` : IC.State.formatWeight(err.amount);
-      const origMsg = (state.phone.messages || []).find((m) => m.id === err.msgId);
-      const uw = (state.phone.underworldContacts || []).find((x) => x.id === err.fixerId);
-
-      if (Math.random() < (err.danger || 0.34) && !state.pendingEvent) {
-        // ¡Se complicó el golpe! Abre evento narrativo de peligro real
-        state.pendingEvent = {
-          eventId: 'recado_complicacion',
-          baseReward: 0,
-          baseHeat: 0,
-          errand: err,
-          jobTitle: err.title,
-        };
-        IC.State.addLog(state, `🚨 ¡COMPLICACIÓN en "${err.title}"! Alarma y patrullas cerca. Decide ya.`, 'danger', now);
-        summary.jobReady = err.title;
-      } else {
-        // Golpe limpio
-        if (itemDef) IC.State.addContrabandLot(state, err.itemId, err.amount);
-        state.heat = IC.State.clamp(state.heat + (err.heatGain || 12), 0, 100);
-        state.respect += (itemDef ? itemDef.tier : 1) + 2;
-        if (uw) {
-          uw.trust = IC.State.clamp((uw.trust || 40) + 7, 0, 100);
-          uw.jobsDone = (uw.jobsDone || 0) + 1;
-        }
-        if (origMsg) {
-          origMsg.status = 'done';
-          origMsg.chatLog = origMsg.chatLog || [];
-          origMsg.chatLog.push({
-            from: 'client',
-            text: `Trabajo limpio. Ya tienes ${amtTxt} de ${itemDef ? itemDef.name : 'mercancía'}. Tú no tienes salida para eso todavía: entrégaselo a un cártel en Proveedores.`,
-            vMin: vDone,
-          });
-        }
-        IC.State.addLog(
-          state,
-          `🕶 ¡Golpe limpio (${err.title})! Consigues ${amtTxt} de ${itemDef ? `${itemDef.icon} ${itemDef.name}` : 'mercancía'} (+${err.heatGain || 12}% Calor).`,
-          'success',
-          now
-        );
-        if (IC.Actions.checkAndTriggerRaid(state, now)) summary.raidTriggered = true;
-      }
     }
 
     // 0b. Mensajes en tiempo real del Móvil Desechable (regidos por el Reloj Virtual!)
@@ -742,8 +693,8 @@
             const roll = specialTurn ? Math.random() : 1;
             let newMsg = null;
 
-            const hasActiveErrand =
-              !!state.street.activeErrand ||
+            const hasErrand =
+              (state.op && state.op.kind === 'errand') ||
               state.phone.messages.some((m) => m.kind === 'side_errand' && (m.status === 'unread' || m.status === 'accepted'));
             const errandReadyV = state.phone.nextErrandAtV || 0;
             const unlockedUw = state.phone.underworldContacts || [];
@@ -752,16 +703,11 @@
               return uw && vCurr >= (uw.cooldownUntilV || 0) && state.respect >= e.minRespect;
             });
 
-            if (specialTurn && !hasActiveErrand && vCurr >= errandReadyV && eligibleErrands.length > 0 && Math.random() < 0.08) {
+            if (specialTurn && !hasErrand && vCurr >= errandReadyV && eligibleErrands.length > 0 && Math.random() < 0.08) {
               const tpl = eligibleErrands[Math.floor(Math.random() * eligibleErrands.length)];
               const uw = unlockedUw.find((x) => x.id === tpl.fixerId);
               const amt = tpl.minAmt + Math.floor(Math.random() * (tpl.maxAmt - tpl.minAmt + 1));
-              const riskPct = Math.round(IC.Actions.computeErrandDanger(state, tpl.baseDanger) * 100);
-              const txt = tpl.text
-                .replace('{amt}', amt)
-                .replace('{e}', tpl.energyCost)
-                .replace('{dur}', tpl.durationSecs)
-                .replace('{risk}', riskPct);
+              const txt = tpl.text.replace('{amt}', amt);
               // Enfriamiento duro global (3 a 4 días virtuales) + por contacto del submundo (4 a 5 días)
               state.phone.nextErrandAtV = vCurr + 3 * 1440 + Math.floor(Math.random() * 1440);
               uw.cooldownUntilV = vCurr + 4 * 1440 + Math.floor(Math.random() * 1440);
@@ -777,7 +723,6 @@
                 amount: amt,
                 energyCost: tpl.energyCost,
                 heatGain: tpl.heatGain,
-                durationSecs: tpl.durationSecs,
                 baseDanger: tpl.baseDanger,
                 text: txt,
                 status: 'unread',
@@ -1036,45 +981,6 @@
       summary.buildingCompleted = `${bName} Nv.${task.targetLevel}`;
       IC.State.addLog(state, `¡Obra terminada! ${bName} sube a Nivel ${task.targetLevel}.`, 'success', now);
       if (IC.Actions.checkEraAdvancement(state, now)) summary.eraUp = true;
-    }
-
-    // 4. Encargo activo finalizado (Era 0 Menudeo vs Era 1+ Encargo con Evento Narrativo)
-    if (state.activeJob && now >= state.activeJob.endsAt) {
-      const finished = state.activeJob;
-      state.activeJob = null;
-
-      if (finished.isStreetHustle) {
-        const empId = finished.employerId || state.street.activeEmployer || 'tuerto';
-        const empRel = state.street.employers[empId] || state.street.employers.tuerto;
-
-        state.street.dealsDone += 1;
-        empRel.deals += 1;
-        state.cash += finished.job.effectiveReward;
-        state.respect += finished.job.respectGain || 1;
-        state.heat = IC.State.clamp(state.heat + finished.job.baseHeat, 0, 100);
-        summary.streetPayout = finished.job.effectiveReward;
-        IC.State.addLog(
-          state,
-          `[La Calle] "${finished.job.title}": +${finished.job.effectiveReward}€ (+${finished.job.respectGain || 1} Resp).`,
-          'success',
-          now
-        );
-      } else {
-        state.pendingEvent = {
-          eventId: finished.job.eventId,
-          baseReward: finished.job.effectiveReward || finished.job.baseReward,
-          baseHeat: finished.job.baseHeat,
-          tonsBonus: finished.job.tonsBonus || 0.25,
-          jobTitle: finished.job.title,
-        };
-        summary.jobReady = finished.job.title;
-        IC.State.addLog(
-          state,
-          `Encargo "${finished.job.title}" listo: abre la tarjeta para decidir el desenlace.`,
-          'warning',
-          now
-        );
-      }
     }
 
     // 5. Llegada de Envíos Internacionales (Avionetas, Lanchas, Contenedores, Narcosubmarinos)

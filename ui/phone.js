@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
-  const { esc, formatRichChatText, formatDuration, formatClock } = IC.View.util;
+  const { esc, formatRichChatText, formatClock } = IC.View.util;
 
   let openThread = null; // Conversación abierta
   let openPerson = null; // Ficha abierta (se puede llegar desde la agenda o desde un chat)
@@ -342,21 +342,16 @@
         <button class="go" data-action="phone-accept" data-id="${m.id}">Aceptar el encargo</button>
         <button data-action="phone-decline" data-id="${m.id}">Paso</button>
       </div>`,
-    side_errand(state, m, now) {
-      const running = state.street && state.street.activeErrand;
-      if (m.status === 'accepted') {
-        const mine = running && running.msgId === m.id ? running : null;
-        return `<div class="ph-card"><p>${mine ? `En marcha, ${Math.round((mine.danger || 0.34) * 100)}% de riesgo. Queda <strong data-countdown="${mine.endsAt}">${formatDuration(mine.endsAt - now)}</strong>` : 'En ello...'}</p></div>`;
-      }
+    side_errand(state, m) {
+      if (m.status === 'accepted') return '<div class="ph-card"><p>En ello...</p></div>';
       const item = IC.Catalog.CONTRABAND_CATALOG[m.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
       const amount = item.unit === 'u' ? `${m.amount} uds` : IC.State.formatWeight(m.amount);
-      const danger = Math.round(IC.Actions.computeErrandDanger(state, m.baseDanger || 0.34) * 100);
-      const able = !running && state.energy >= (m.energyCost || 18) && state.injuredUntil <= now;
+      const job = IC.Jobs.info(state, m.id);
       return `
         <div class="ph-card">
           <strong>${esc(m.title || 'Golpe peligroso')}</strong>
-          <p>Botín: ${amount} de ${esc(item.name)}<br>Riesgo ${danger}%, dura ${m.durationSecs || 55}s, gasta ${m.energyCost} de energía y sube el calor un ${m.heatGain}%</p>
-          <button class="danger" data-action="do-side-errand" data-id="${m.id}" ${able ? '' : 'disabled'}>${running ? 'Ya tienes un golpe en curso' : 'Aceptar el golpe'}</button>
+          <p>Botín: ${amount} de ${esc(item.name)}<br>Se te tiene que dar bien: ${job.stats.map((s) => `${IC.Catalog.STATS_META[s.id].name.split(' /')[0]} (tienes ${s.lvl})`).join(' y ')}. Gasta ${job.energy} de energía</p>
+          <button class="danger" data-action="start-op" data-id="${m.id}" ${job.why ? 'disabled' : ''}>${job.why ? esc(job.why) : 'Ir ahora'}</button>
           <button data-action="phone-decline" data-id="${m.id}">Paso</button>
         </div>`;
     },

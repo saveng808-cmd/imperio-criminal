@@ -31,7 +31,6 @@
   let activeDealerId = null;
   let selectedDealerSlotId = null;
   let dealerOrderGrams = 5;
-  const selectedHustleLots = {}; // { [hustleId]: 'strainId|qualityId' | 'auto' }
 
   function renderPersonSprite(seed, opts) {
     return IC.Portraits.renderPortrait(seed, opts);
@@ -325,12 +324,6 @@
     zona_industrial: { left: '81%', top: '68%' },
   };
 
-  const JOB_ART_BY_CATEGORY = {
-    ruta: 'assets/art_control.jpg',
-    trato: 'assets/art_muelles.jpg',
-    sucio: 'assets/art_callejon.jpg',
-  };
-
   const ROLE_PORTRAIT_MAP = {
     maton: 'assets/role_maton.jpg',
     conductor: 'assets/role_conductor.jpg',
@@ -520,17 +513,6 @@
       `);
     }
 
-    if (state.street && state.street.activeErrand) {
-      const err = state.street.activeErrand;
-      const riskPct = Math.round((err.danger || 0.34) * 100);
-      html.push(`
-        <div class="banner banner-amber" style="border-color:rgba(220,38,38,0.55)">
-          <span><strong>🕶 GOLPE DEL SUBMUNDO EN CURSO:</strong> "${esc(err.title)}" (${esc(err.sender)}) · Peligro real <strong>${riskPct}%</strong></span>
-          <span class="tag tag-red" data-countdown="${err.endsAt}">${formatDuration(err.endsAt - ts)}</span>
-        </div>
-      `);
-    }
-
     const crew = IC.Coop ? IC.Coop.getPresence(state) : null;
     if (crew) {
       html.push(`
@@ -578,7 +560,8 @@
       setBadge('badge-sede', vaultFull ? 'LLENA' : vaultAmt >= 50 ? '€' : '', !vaultFull);
     }
 
-    setBadge('badge-encargos', state.pendingEvent ? '!' : state.activeJob ? '⏱' : '', !state.pendingEvent);
+    const jobsReady = IC.JobsUI.ready(state);
+    setBadge('badge-encargos', state.pendingEvent ? '!' : jobsReady ? String(jobsReady) : '', !state.pendingEvent);
     const workerCashReady = state.henchmen.reduce((s, h) => s + Math.floor(h.pendingCash || 0), 0);
     const lowLoyaltyWorkers = state.henchmen.filter((h) => h.loyalty < 25).length;
     setBadge(
@@ -622,7 +605,7 @@
     const phase = IC.State.getDayPhase(vCurr);
     const baseY = isIndoor ? 234 : 250;
     // Dentro, la planta va algo más pequeña para que quepa bajo la lámpara
-    const scale = isIndoor ? 0.88 : 1;
+    const scale = isIndoor ? 0.82 : 1;
     const backdropSvg = IC.GrowArt.backdrop(isIndoor, { lampsLvl: lightsLvl, soilLvl, dryLvl: dryInfo.lvl, phase: phase.id });
     const potSvg = IC.GrowArt.ground(isIndoor, potsLvl, baseY, isDry);
     const lightSvg = IC.GrowArt.lighting(isIndoor, lightsLvl, phase.id);
@@ -1232,7 +1215,7 @@
       pinsHtml = hotspotsHtml;
       hotspotsHtml = '';
     }
-    if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId); // Con dos clientes delante no queda sitio
+    if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId) + IC.JobsUI.spots(state, locId); // Con dos clientes delante no queda sitio
     if (st.travelingTo) pinsHtml = '';
 
     const travelHtml = st.travelingTo
@@ -1553,196 +1536,9 @@
   // PESTAÑA 2: LA CALLE (ERA 0) / TABLÓN DE ENCARGOS (ERA 1+)
   // =========================================================================
   function renderTabEncargos(state, ts) {
-    if (state.era === 0) {
-      const { def: empDef, rel: empRel } = IC.Actions.getActiveEmployer(state);
-      const totalG = IC.State.getTotalGrams(state);
+    if (state.era === 0) return IC.JobsUI.board(state);
 
-      let activeOverlay = `
-        <div>
-          <span class="stamp-amber">VENTA RÁPIDA ANÓNIMA · MENOS MARGEN Y MÁS CALOR</span>
-          <h2 class="modal-title">Encargos — Liquidación rápida</h2>
-          <p class="muted-sm" style="margin:4px 0 0;color:#dfd4c2">
-            Llevas <strong>${IC.State.formatWeight(totalG)}</strong> en la mochila. Aquí sacas liquidez rápida (~72–78% del valor) a costa de más Calor; tus clientes del móvil pagan mucho mejor.
-          </p>
-        </div>
-      `;
-
-      if (state.activeJob) {
-        const aj = state.activeJob;
-        const total = Math.max(1, aj.endsAt - aj.startedAt);
-        const pct = Math.min(100, Math.round(((ts - aj.startedAt) / total) * 100));
-        activeOverlay = `
-          <div>
-            <span class="stamp-red">MOVIENDO MERCANCÍA</span>
-            <h2 class="modal-title">${esc(aj.job.title)}</h2>
-          </div>
-          <div class="progress-wrap" style="max-width:520px">
-            <div class="progress-labels" style="color:#fde68a">
-              <span>Cobro neto: +${aj.job.effectiveReward}€</span>
-              <span data-countdown="${aj.endsAt}">${formatDuration(aj.endsAt - ts)}</span>
-            </div>
-            <div class="progress-bar" style="height:10px">
-              <div class="progress-fill" data-progress-start="${aj.startedAt}" data-progress-end="${aj.endsAt}" style="width:${pct}%"></div>
-            </div>
-          </div>
-        `;
-      }
-
-      const inv = state.street.inventory || [];
-      const hustlesHtml = IC.Catalog.STREET_HUSTLES.map((h) => {
-        const eligibleLots = inv.filter((l) => l.grams >= h.gramsNeeded);
-        let curKey = selectedHustleLots[h.id];
-        const validChoice =
-          curKey === 'auto'
-            ? totalG >= h.gramsNeeded
-            : curKey && eligibleLots.some((l) => `${l.strainId}|${l.qualityId}` === curKey);
-        if (!validChoice) {
-          curKey = eligibleLots.length > 0 ? `${eligibleLots[0].strainId}|${eligibleLots[0].qualityId}` : 'auto';
-          selectedHustleLots[h.id] = curKey;
-        }
-
-        const calc = IC.Actions.computeStreetHustlePayout(state, h, curKey);
-        const canDo =
-          !state.activeJob && !state.pendingEvent && state.injuredUntil <= ts && state.energy >= h.energyCost && calc.valid;
-
-        const lotOptionsHtml =
-          totalG < h.gramsNeeded
-            ? `<option value="auto">Te faltan gramos (necesitas ${h.gramsNeeded}g)</option>`
-            : [
-                ...eligibleLots.map((l) => {
-                  const sN = IC.Catalog.WEED_STRAINS[l.strainId]?.name || 'Hierba';
-                  const qD = IC.Catalog.WEED_QUALITIES[l.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-                  const ppg = IC.Catalog.getStreetPricePerGram(l.strainId, l.qualityId);
-                  const val = `${l.strainId}|${l.qualityId}`;
-                  const pay = Math.round(h.gramsNeeded * ppg * (h.payoutMult || 1));
-                  return `<option value="${val}" ${curKey === val ? 'selected' : ''}>${esc(sN)} [${esc(qD.short)} ${qD.stars}] · ${pay}€ (tienes ${IC.State.formatWeight(l.grams)})</option>`;
-                }),
-                ...(inv.length > 1 || eligibleLots.length === 0
-                  ? [`<option value="auto" ${curKey === 'auto' ? 'selected' : ''}>🔀 Mezcla automática de mochila</option>`]
-                  : []),
-              ].join('');
-
-        return `
-          <div class="card media-card">
-            <div class="media-card-art">
-              <img src="${h.art}" alt="${esc(h.title)}" />
-              <div class="media-art-overlay">
-                <div style="display:flex;justify-content:space-between">
-                  <span class="pin-tack"></span>
-                  <span class="tag">🌿 ${h.gramsNeeded}g</span>
-                </div>
-                <h4 class="card-title">${esc(h.title)}</h4>
-              </div>
-            </div>
-            <div class="media-card-body">
-              <p class="card-desc">${esc(h.desc)}</p>
-              <div style="display:flex;flex-direction:column;gap:4px">
-                <span class="mono-tag" style="font-size:0.66rem">Hierba a mover:</span>
-                <select class="select-dark" style="width:100%;font-size:0.74rem;border-color:${calc.color}" data-action="hustle-lot" data-id="${h.id}" ${totalG < h.gramsNeeded ? 'disabled' : ''}>
-                  ${lotOptionsHtml}
-                </select>
-              </div>
-              <div class="pill-stats-row">
-                <span class="stat-pill amber">⏱ ${h.durationSecs}s</span>
-                <span class="stat-pill">⚡ ${h.energyCost}</span>
-                <span class="stat-pill green">💶 ${calc.valid ? `${calc.gross}€` : '--'}</span>
-                <span class="stat-pill">★ +${calc.respect}</span>
-                <span class="stat-pill red">🚨 +${h.baseHeat}%</span>
-              </div>
-              <div class="card-footer">
-                <button class="btn btn-green btn-sm" style="width:100%" data-action="start-street" data-id="${h.id}" ${canDo ? '' : 'disabled'}>
-                  ${calc.valid ? `Mover ${h.gramsNeeded}g de ${esc(calc.label)} (+${calc.gross}€)` : `Necesitas ${h.gramsNeeded}g en la mochila`}
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="scene-banner">
-          <img src="assets/scene_board.jpg" alt="La Calle" />
-          <div class="scene-banner-grad">${activeOverlay}</div>
-        </div>
-        <div class="cards-grid-3">${hustlesHtml}</div>
-      `;
-    }
-
-    // Era 1+: Tablón de Encargos de Cártel
-    let activeOverlay = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
-        <div>
-          <span class="stamp-amber">TABLÓN DEL CÁRTEL</span>
-          <h2 class="modal-title">Encargos Clandestinos</h2>
-          <p class="muted-sm" style="margin:4px 0 0;color:#dfd4c2">Gana dinero, respeto y toneladas para tu almacén. Cada encargo cierra con una decisión narrativa.</p>
-        </div>
-        <button class="btn btn-secondary btn-sm" data-action="refresh-board" ${state.cash < 75 ? 'disabled' : ''}>
-          ↻ Renovar (75€)
-        </button>
-      </div>
-    `;
-
-    if (state.activeJob) {
-      const aj = state.activeJob;
-      const total = Math.max(1, aj.endsAt - aj.startedAt);
-      const pct = Math.min(100, Math.round(((ts - aj.startedAt) / total) * 100));
-      activeOverlay = `
-        <div>
-          <span class="stamp-red">OPERACIÓN EN MARCHA</span>
-          <h2 class="modal-title">${esc(aj.job.title)}</h2>
-        </div>
-        <div class="progress-wrap" style="max-width:540px">
-          <div class="progress-labels" style="color:#fde68a">
-            <span>Botín base: ${(aj.job.effectiveReward || aj.job.baseReward).toLocaleString('es-ES')}€</span>
-            <span data-countdown="${aj.endsAt}">${formatDuration(aj.endsAt - ts)}</span>
-          </div>
-          <div class="progress-bar" style="height:10px">
-            <div class="progress-fill" data-progress-start="${aj.startedAt}" data-progress-end="${aj.endsAt}" style="width:${pct}%"></div>
-          </div>
-        </div>
-      `;
-    }
-
-    const jobsHtml = state.boardJobs
-      .map((job) => {
-        const effDur = IC.Actions.computeEffectiveJobDuration(state, job);
-        const effRew = IC.Actions.computeEffectiveJobReward(state, job, ts);
-        const canStart =
-          !state.activeJob && !state.pendingEvent && state.injuredUntil <= ts && state.energy >= job.energyCost;
-        const art = JOB_ART_BY_CATEGORY[job.category] || 'assets/art_muelles.jpg';
-
-        return `
-          <div class="card media-card">
-            <div class="media-card-art">
-              <img src="${art}" alt="${esc(job.title)}" />
-              <div class="media-art-overlay">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <span class="pin-tack"></span>
-                  <span class="tag">${esc(job.categoryLabel)}</span>
-                </div>
-                <h4 class="card-title">${esc(job.title)}</h4>
-              </div>
-            </div>
-            <div class="media-card-body">
-              <p class="card-desc">${esc(job.desc)}</p>
-              <div class="pill-stats-row">
-                <span class="stat-pill amber">⏱ ${formatDuration(effDur)}</span>
-                <span class="stat-pill">⚡ ${job.energyCost}</span>
-                <span class="stat-pill green">💵 ${effRew.toLocaleString('es-ES')}€+</span>
-                <span class="stat-pill">+${job.tonsBonus || 0.2}t</span>
-                <span class="stat-pill red">🚨 +${job.baseHeat}%</span>
-              </div>
-              <div class="card-footer">
-                <button class="btn btn-amber" style="width:100%" data-action="start-job" data-id="${job.uid}" ${canStart ? '' : 'disabled'}>
-                  Aceptar Contrato
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-
+    // Con cártel propio, debajo de los encargos van las entregas camufladas
     const occupiedBp = IC.State.getSlots(state)
       .map((sl, idx) => ({ sl, idx }))
       .filter((x) => x.sl && x.sl.grams > 0);
@@ -1844,12 +1640,9 @@
     `;
 
     return `
-      <div class="scene-banner">
-        <img src="assets/scene_board.jpg" alt="Tablón clandestino" />
-        <div class="scene-banner-grad">${activeOverlay}</div>
-      </div>
+      ${IC.JobsUI.board(state)}
+      <div style="height:16px"></div>
       ${disguisedCityPanel}
-      <div class="cards-grid-3">${jobsHtml}</div>
     `;
   }
 
@@ -3502,8 +3295,6 @@
     setBulkStrain: (s) => { selectedBulkStrainId = s; },
     setBulkQuality: (q) => { selectedBulkQualityId = q; },
     getBulkSelection: () => ({ strainId: selectedBulkStrainId, qualityId: selectedBulkQualityId }),
-    setHustleLotSelection: (hustleId, val) => { selectedHustleLots[hustleId] = val; },
-    getHustleLotSelection: (hustleId) => selectedHustleLots[hustleId] || 'auto',
     renderEventModal,
     showOfflineModal,
     showToast,

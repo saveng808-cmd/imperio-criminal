@@ -21,7 +21,6 @@
       loc: s.street.location,
       emp: s.street.activeEmployer,
       trav: s.street.travelingTo ? s.street.travelingTo.endsAt : 0,
-      errandEnd: s.street.activeErrand ? s.street.activeErrand.endsAt : 0,
       mattress: s.street.mattressCash,
       grams: IC.State.getTotalGrams(s),
       slotsSig: JSON.stringify(s.street.slots || []),
@@ -60,7 +59,7 @@
       cityDel: (s.cityDeliveries || []).map((x) => x.id),
       vault: Math.floor(s.buildings.tapaderaVault),
       upg: s.buildings.upgrading ? s.buildings.upgrading.endsAt : 0,
-      job: s.activeJob ? s.activeJob.endsAt : 0,
+      jobs: IC.JobsUI.signature(s),
       pending: s.pendingEvent ? s.pendingEvent.eventId : '',
       injured: s.injuredUntil > IC.State.nowSec(),
       hench: s.henchmen.map((h) => [
@@ -143,10 +142,12 @@
     refreshPolice();
   }
 
-  // La patrulla de la escena al día y, si te paran, la ventana del control
+  // La patrulla de la escena al día y, si te paran o estás en un encargo, su ventana delante
   function refreshPolice() {
     IC.PoliceUI.refresh(state, (res) => handleActionResult(res, 'click'));
+    IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
   }
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen();
 
   function simulateTimeSkip(seconds) {
     if (IC.Coop.onlineCount() > 0) {
@@ -164,14 +165,6 @@
     if (state.buildings.upgrading) {
       state.buildings.upgrading.startedAt -= shift;
       state.buildings.upgrading.endsAt -= shift;
-    }
-    if (state.activeJob) {
-      state.activeJob.startedAt -= shift;
-      state.activeJob.endsAt -= shift;
-    }
-    if (state.street && state.street.activeErrand) {
-      state.street.activeErrand.startedAt -= shift;
-      state.street.activeErrand.endsAt -= shift;
     }
     state.exports.activeShipments.forEach((s) => {
       s.startedAt -= shift;
@@ -474,9 +467,6 @@
             'green'
           );
           break;
-        case 'do-side-errand':
-          handleActionResult(IC.Actions.doSideErrand(state, id, now), 'stamp', btn, '🕶 EN MARCHA', 'amber');
-          break;
         case 'dealer-deliver-contra': {
           whenDone(IC.Actions.deliverContrabandToCartel(state, IC.View.getActiveDealerId(), Number(id), now), (res) =>
             handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
@@ -694,17 +684,6 @@
         case 'pay-debt':
           handleActionResult(IC.Actions.payBossDebt(state, now), 'cash', btn, 'DEUDA PAGADA', 'green');
           break;
-        case 'start-street': {
-          const lotKey = IC.View.getHustleLotSelection(id);
-          handleActionResult(
-            IC.Actions.startStreetHustle(state, id, lotKey, now),
-            'stamp',
-            btn,
-            'EN LA CALLE',
-            'amber'
-          );
-          break;
-        }
         case 'found-cartel': {
           const inp = document.getElementById('input-cartel-name');
           const name = inp ? inp.value : 'Cártel del Sur';
@@ -766,9 +745,18 @@
         case 'train-skip':
           handleActionResult(IC.Actions.skipTraining(state), 'click', btn);
           break;
-        case 'start-job':
-          handleActionResult(IC.Actions.startJob(state, id, now), 'stamp', btn, 'CONTRATO', 'amber');
+        case 'start-op':
+          handleActionResult(IC.Actions.startOp(state, id, IC.JobsUI.lotOf(id)), 'click', btn);
           break;
+        case 'goto-job': {
+          IC.View.setTab('encargos', state);
+          const card = document.getElementById(`job-${id}`);
+          if (card) {
+            card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            card.classList.add('flash');
+          }
+          break;
+        }
         case 'refresh-board':
           handleActionResult(IC.Actions.refreshBoard(state), 'click', btn);
           break;
@@ -946,8 +934,8 @@
 
     document.addEventListener('change', (e) => {
       const sel = e.target;
-      if (sel.dataset && sel.dataset.action === 'hustle-lot') {
-        IC.View.setHustleLotSelection(sel.dataset.id, sel.value);
+      if (sel.dataset && sel.dataset.action === 'op-lot') {
+        IC.JobsUI.setLot(sel.dataset.id, sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
       } else if (sel.id === 'select-lab-strain') {
         IC.View.setLabStrain(sel.value);
@@ -1244,6 +1232,7 @@
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
     IC.Deal.close();
     IC.PoliceUI.close();
+    IC.JobsUI.close();
     IC.Phone.toggle(false);
   }
 
@@ -1326,8 +1315,8 @@
         refreshPolice();
         return;
       }
-      // Con la policía delante el reloj espera a que decidas (con invitados no: es de todos)
-      if (IC.PoliceUI.isOpen() && IC.Coop.onlineCount() === 0) {
+      // Con la policía delante o en un encargo el reloj espera a que decidas (con invitados no: es de todos)
+      if (inWindow() && IC.Coop.onlineCount() === 0) {
         state.lastTickTs = now;
         return;
       }

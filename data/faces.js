@@ -44,7 +44,7 @@
   };
 
   // Láminas ya pintadas y preparadas: solo se usan estas
-  const READY = ['cabezas', 'cabezas_2', 'ojos', 'ojos_2', 'narices', 'bocas', 'pelos'];
+  const READY = ['cabezas', 'cabezas_2', 'ojos', 'ojos_2', 'narices', 'narices_2', 'bocas', 'bocas_2', 'pelos', 'pelos_2', 'pelos_3', 'pelos_4', 'barbas', 'gorros', 'gafas', 'ropa', 'ropa_2', 'marcas'];
 
   const PIECES = {};
   Object.keys(SHEETS).forEach((slot) => {
@@ -63,6 +63,14 @@
       })
     );
   });
+
+  // Ajustes de colocación de algunas piezas sobre la plantilla
+  const TWEAKS = {
+    gorra: 'transform:translateY(-7.5%);',
+    bigote: 'transform:scale(0.7);transform-origin:50% 59%;',
+    arrugas: 'opacity:0.42;',
+    cicatriz: 'opacity:0.8;transform:scale(0.8);transform-origin:62% 50%;',
+  };
 
   // Colores: filtros sobre la pintura
   const SKINS = {
@@ -97,6 +105,23 @@
     agente_robles: 'cuadrada rapado oscuro desconfiados seria bigote tostado',
     agente_vidal: 'huesuda engominado castaño afilados tensa claro',
     agente_cano: 'gordo rapado canoso cansados gorda amplia claro',
+    // Gente de los encargos
+    op_paraguas: 'huesuda engominado oscuro fedora afilados tensa gabardina palido',
+    op_vecina: 'rellena moño canoso redondas arrugas hundida cansados cuello claro',
+    op_vigilante: 'gordo entradas castaño bigote gorra aburridos gorda cuero claro',
+    op_chispa: 'huesuda revuelto pelirrojo asustados tensa sudadera pecas palido',
+    op_perro: 'cuadrada rapado oscuro fieros rota cuero cicatriz seria tostado',
+    op_fermin: 'ovalada entradas castaño barbita asustados vaquera pequeña claro',
+    op_chaval: 'huesuda revuelto castaño normales larga chandal pecas claro',
+    op_borracho: 'gordo revuelto castaño ojerosos gorda amplia traje tostado',
+    op_rubia: 'fina ondulado rubio maquillados carnosa traje palido',
+    op_casero: 'viejo entradas canoso bigote fieros seria vaquera claro',
+    op_camionero: 'gordo rapado oscuro barbudo gorra desconfiados plumas tostado',
+    op_emisario: 'huesuda engominado oscuro pasta afilados finos traje palido',
+    op_chivato: 'ovalada undercut castaño asustados corta plumas claro',
+    op_estibadora: 'fuerte coleta oscuro gorro serenos firme gabardina tostado',
+    op_portero: 'cuadrada calvo perilla oscuro fieros traje seria moreno',
+    op_patrulla: 'cuadrada rapado oscuro desconfiados ancha seria claro',
     // Primeros contactos
     javi_bmx: 'ovalada revuelto castaño gorro sudadera normales picara claro',
     dani_flaco: 'huesuda undercut rubio aviador chandal claro',
@@ -170,5 +195,5 @@
     los_mellizos: 'cuadrada rapado oscuro chandal desconfiados claro',
   };
 
-  IC.Faces = { PIECES, SKINS, HAIRS, RECIPES: FACE_RECIPES };
+  IC.Faces = { PIECES, TWEAKS, SKINS, HAIRS, RECIPES: FACE_RECIPES };
 })(window);

@@ -2536,69 +2536,6 @@
     return ok(`Juntados ${mergedCount + 1} slots en ${IC.State.formatSlotAmount(target)}.`);
   }
 
-  // --- RECADOS PELIGROSOS DEL SUBMUNDO (CON TEMPORIZADOR REAL, ENFRIAMIENTO Y RIESGO DE COMPLICACIÓN) ---
-  function computeErrandDanger(state, baseDanger) {
-    const eff = IC.State.getEffectiveStats(state);
-    const heatPen = (state.heat || 0) * 0.004;
-    const statRelief = Math.max(0, eff.astucia + eff.conduccion - 6) * 0.025;
-    return IC.State.clamp((baseDanger || 0.34) + heatPen - statRelief, 0.14, 0.78);
-  }
-
-  function doSideErrand(state, msgId, now) {
-    const ts = now || IC.State.nowSec();
-    const vCurr = Math.floor(state.worldMinutes || 570);
-    if (state.injuredUntil > ts) return fail('Estás herido. Recupera fuerzas primero.');
-    if (state.street.activeErrand) return fail('Ya estás ejecutando un golpe del submundo ahora mismo.');
-    const msg = state.phone.messages.find((m) => m.id === msgId);
-    if (!msg || msg.kind !== 'side_errand' || msg.status !== 'unread') return fail('Este recado ya no está activo.');
-
-    const itemDef = IC.Catalog.CONTRABAND_CATALOG[msg.itemId];
-    if (!itemDef) return fail('Mercancía desconocida.');
-    if (state.energy < msg.energyCost) return fail(`Necesitas ${msg.energyCost} de Energía para este golpe.`);
-    if (!IC.State.canFitContraband(state, msg.itemId)) {
-      return fail('Tus 9 slots de la mochila están llenos. Libera o junta un slot primero.');
-    }
-
-    const dur = Math.max(30, msg.durationSecs || 55);
-    const danger = computeErrandDanger(state, msg.baseDanger || 0.34);
-
-    state.energy = IC.State.clamp(state.energy - msg.energyCost, 0, 100);
-    state.street.activeErrand = {
-      msgId: msg.id,
-      fixerId: msg.contactId,
-      sender: msg.sender,
-      title: msg.title,
-      itemId: msg.itemId,
-      amount: msg.amount,
-      heatGain: msg.heatGain || 12,
-      danger,
-      startedAt: ts,
-      endsAt: ts + dur,
-    };
-
-    // Enfriamiento duro global (3-4 días virtuales) + por contacto del submundo (4-5 días virtuales)
-    state.phone.nextErrandAtV = vCurr + 3 * 1440 + Math.floor(Math.random() * 1440);
-    const uw = (state.phone.underworldContacts || []).find((x) => x.id === msg.contactId);
-    if (uw) uw.cooldownUntilV = vCurr + 4 * 1440 + Math.floor(Math.random() * 1440);
-
-    msg.chatLog = msg.chatLog || [{ from: 'client', text: msg.text, vMin: msg.vMin || vCurr }];
-    msg.chatLog.push({
-      from: 'me',
-      text: `Voy para allá ahora mismo (${dur}s · peligro ${Math.round(danger * 100)}%). Si se tuerce, no nos conocemos.`,
-      vMin: vCurr,
-    });
-    msg.status = 'accepted';
-
-    IC.State.addLog(
-      state,
-      `🕶 Golpe en curso: "${msg.title}" para ${msg.sender} (${dur}s · riesgo ${Math.round(danger * 100)}%).`,
-      'warning',
-      ts
-    );
-    IC.State.saveState(state);
-    return ok(`🕶 Golpe iniciado (${dur}s · ${Math.round(danger * 100)}% riesgo). ¡Suerte!`);
-  }
-
   // --- ENTREGAR OTRAS DROGAS / JOYAS A UN CÁRTEL PARA QUE ELLOS LAS DISTRIBUYAN ---
   function getCartelContrabandOffer(empId, itemId, amount, trust) {
     const itemDef = IC.Catalog.CONTRABAND_CATALOG[itemId];
@@ -2793,133 +2730,6 @@
     return ok(`+${IC.State.formatWeight(g)} ${st.name} (${q.name}) en tu mochila.`);
   }
 
-  function computeStreetHustlePayout(state, hustle, lotKey) {
-    const mult = hustle.payoutMult || 1;
-    const inv = state.street.inventory || [];
-    if (lotKey && lotKey !== 'auto' && lotKey.includes('|')) {
-      const [strainId, qualityId] = lotKey.split('|');
-      const lot = inv.find((l) => l.strainId === strainId && l.qualityId === qualityId);
-      if (lot && lot.grams >= hustle.gramsNeeded) {
-        const ppg = IC.Catalog.getStreetPricePerGram(strainId, qualityId);
-        const q = IC.Catalog.WEED_QUALITIES[qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-        const st = IC.Catalog.WEED_STRAINS[strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-        const gross = Math.max(hustle.gramsNeeded, Math.round(hustle.gramsNeeded * ppg * mult));
-        return {
-          valid: true,
-          mode: 'single',
-          strainId,
-          qualityId,
-          label: `${st.name} [${q.short}]`,
-          color: q.color,
-          gross,
-          respect: hustle.respectGain || 1,
-        };
-      }
-    }
-
-    // Modo mezcla automática (si no hay un solo lote con suficientes gramos)
-    const totalG = IC.State.getTotalGrams(state);
-    if (totalG < hustle.gramsNeeded) {
-      return {
-        valid: false,
-        mode: 'none',
-        label: 'Sin stock suficiente',
-        color: '#94a3b8',
-        gross: 0,
-        respect: hustle.respectGain || 1,
-      };
-    }
-
-    let left = hustle.gramsNeeded;
-    let totalValue = 0;
-    const sortedCheap = inv
-      .slice()
-      .sort(
-        (a, b) =>
-          IC.Catalog.getStreetPricePerGram(a.strainId, a.qualityId) -
-          IC.Catalog.getStreetPricePerGram(b.strainId, b.qualityId)
-      );
-    for (const lot of sortedCheap) {
-      if (left <= 0) break;
-      const take = Math.min(left, lot.grams);
-      totalValue += take * IC.Catalog.getStreetPricePerGram(lot.strainId, lot.qualityId);
-      left -= take;
-    }
-    const gross = Math.max(hustle.gramsNeeded * 2, Math.round(totalValue * mult));
-    return {
-      valid: true,
-      mode: 'mix',
-      label: 'Mezcla de mochila',
-      color: '#f59e0b',
-      gross,
-      respect: hustle.respectGain || 1,
-    };
-  }
-
-  function startStreetHustle(state, hustleId, lotKey, now) {
-    const ts = typeof lotKey === 'number' ? lotKey : now || IC.State.nowSec();
-    const chosenKey = typeof lotKey === 'string' ? lotKey : 'auto';
-    if (state.era !== 0) return fail('Ya estás por encima del menudeo.');
-    if (state.injuredUntil > ts) return fail('Estás herido.');
-    if (state.pendingEvent) return fail('Resuelve primero el encuentro pendiente.');
-    if (state.activeJob) return fail('Ya estás moviendo mercancía.');
-
-    const h = IC.Catalog.STREET_HUSTLES.find((x) => x.id === hustleId);
-    if (!h) return fail('Encargo inválido.');
-    if (IC.State.getTotalGrams(state) < h.gramsNeeded) {
-      return fail(`Necesitas ${h.gramsNeeded}g en la mochila (tienes ${IC.State.formatWeight(IC.State.getTotalGrams(state))}).`);
-    }
-    if (state.energy < h.energyCost) return fail(`Necesitas ${h.energyCost} de Energía.`);
-
-    const calc = computeStreetHustlePayout(state, h, chosenKey);
-    if (!calc.valid) return fail(`No tienes ${h.gramsNeeded}g disponibles de esa hierba.`);
-
-    if (calc.mode === 'single') {
-      IC.State.removeInventoryLot(state, calc.strainId, calc.qualityId, h.gramsNeeded);
-    } else {
-      let left = h.gramsNeeded;
-      const sortedCheap = state.street.inventory
-        .slice()
-        .sort(
-          (a, b) =>
-            IC.Catalog.getStreetPricePerGram(a.strainId, a.qualityId) -
-            IC.Catalog.getStreetPricePerGram(b.strainId, b.qualityId)
-        );
-      for (const lot of sortedCheap) {
-        if (left <= 0) break;
-        const take = Math.min(left, lot.grams);
-        IC.State.removeInventoryLot(state, lot.strainId, lot.qualityId, take);
-        left -= take;
-      }
-    }
-
-    state.energy = IC.State.clamp(state.energy - h.energyCost, 0, 100);
-
-    const { def } = getActiveEmployer(state);
-    const gross = calc.gross;
-
-    state.activeJob = {
-      isStreetHustle: true,
-      employerId: def.id,
-      job: {
-        uid: `street_${ts}`,
-        title: `${h.title} (${h.gramsNeeded}g · ${calc.label})`,
-        category: 'esquina',
-        categoryLabel: h.categoryLabel,
-        effectiveReward: gross,
-        baseReward: gross,
-        baseHeat: h.baseHeat,
-        respectGain: calc.respect,
-      },
-      startedAt: ts,
-      endsAt: ts + h.durationSecs,
-    };
-
-    IC.State.addLog(state, `Sales a mover ${h.gramsNeeded}g de ${calc.label} (${gross}€): "${h.title}" (${h.durationSecs}s).`, 'info', ts);
-    IC.State.saveState(state);
-    return ok(`En marcha: ${h.gramsNeeded}g de ${calc.label} (+${gross}€)`);
-  }
-
   function unlockCartelEra(state, customName, viaBetrayal, now) {
     const ts = now || IC.State.nowSec();
     state.era = 1;
@@ -2928,7 +2738,6 @@
     state.street.betrayed = !!viaBetrayal;
     state.cartelName = customName && customName.trim() ? customName.trim().slice(0, 28) : 'Cártel del Sur';
     state.buildings.garito = 1;
-    state.boardJobs = IC.State.generateBoardJobs(IC.Catalog);
     IC.State.addLog(
       state,
       `🔥 ¡NACE "${state.cartelName.toUpperCase()}"! Has salido de la esquina. Controlas El Garito Nv.1 y ya puedes reclutar a tu propia gente.`,
@@ -3037,59 +2846,6 @@
     return ok(`Recogidos ${amount.toLocaleString('es-ES')}€ de la Tapadera.`);
   }
 
-  function computeEffectiveJobDuration(state, job) {
-    const eff = IC.State.getEffectiveStats(state);
-    let mult = 1;
-    if (job.category === 'ruta') {
-      const garajeRed = state.buildings.garaje * 0.05;
-      const driveRed = Math.max(0, eff.conduccion - 5) * 0.02;
-      mult = Math.max(0.35, 1 - garajeRed - driveRed - eff.routeSpeedBonus);
-    }
-    return Math.max(12, Math.round(job.durationSecs * mult));
-  }
-
-  function computeEffectiveJobReward(state, job, now) {
-    const eff = IC.State.getEffectiveStats(state);
-    let mult = 1 + Math.max(0, eff.astucia - 4) * 0.04;
-    if (job.category === 'ruta') mult += state.buildings.garaje * 0.08;
-    if (state.police.inspectorUntil > (now || IC.State.nowSec())) mult += 0.15;
-    return Math.round(job.baseReward * mult);
-  }
-
-  function startJob(state, jobUid, now) {
-    const ts = now || IC.State.nowSec();
-    if (state.injuredUntil > ts) return fail('Estás herido. Recupera fuerzas primero.');
-    if (state.pendingEvent) return fail('Tienes un Evento Narrativo pendiente.');
-    if (state.activeJob) return fail('Ya estás ejecutando un encargo.');
-
-    const job = state.boardJobs.find((j) => j.uid === jobUid);
-    if (!job) return fail('Encargo no disponible.');
-    if (state.energy < job.energyCost) return fail(`Necesitas ${job.energyCost} de Energía.`);
-
-    const duration = computeEffectiveJobDuration(state, job);
-    const reward = computeEffectiveJobReward(state, job, ts);
-
-    state.energy = IC.State.clamp(state.energy - job.energyCost, 0, 100);
-    state.activeJob = {
-      isStreetHustle: false,
-      job: Object.assign({}, job, { effectiveReward: reward, effectiveDuration: duration }),
-      startedAt: ts,
-      endsAt: ts + duration,
-    };
-    IC.State.addLog(state, `Contrato aceptado: "${job.title}" (${duration}s).`, 'info', ts);
-    IC.State.saveState(state);
-    return ok(`Encargo en marcha: ${job.title}`);
-  }
-
-  function refreshBoard(state) {
-    const cost = 75;
-    if (state.cash < cost) return fail(`Necesitas ${cost}€.`);
-    state.cash -= cost;
-    state.boardJobs = IC.State.generateBoardJobs(IC.Catalog);
-    IC.State.saveState(state);
-    return ok('Contratos renovados.');
-  }
-
   function resolveNarrativeEvent(state, optionKey, now) {
     const ts = now || IC.State.nowSec();
     if (!state.pendingEvent) return fail('No hay evento pendiente.');
@@ -3149,45 +2905,6 @@
         }
       }
 
-      // Resultado especial: Complicación en un Golpe del Submundo
-      if (fx.errandOutcome && pending.errand) {
-        const err = pending.errand;
-        const itemDef = IC.Catalog.CONTRABAND_CATALOG[err.itemId];
-        const amtTxt = itemDef && itemDef.unit === 'u' ? `${err.amount} uds` : IC.State.formatWeight(err.amount);
-        const origMsg = (state.phone.messages || []).find((m) => m.id === err.msgId);
-        const uw = (state.phone.underworldContacts || []).find((x) => x.id === err.fixerId);
-        const vCurr = Math.floor(state.worldMinutes || 570);
-        if (fx.errandOutcome === 'keep') {
-          if (itemDef) IC.State.addContrabandLot(state, err.itemId, err.amount);
-          if (uw) {
-            uw.trust = IC.State.clamp((uw.trust || 40) + 8, 0, 100);
-            uw.jobsDone = (uw.jobsDone || 0) + 1;
-          }
-          if (origMsg) {
-            origMsg.status = 'done';
-            origMsg.chatLog = origMsg.chatLog || [];
-            origMsg.chatLog.push({
-              from: 'client',
-              text: `Vaya sangre fría. Te llevaste ${amtTxt} de ${itemDef ? itemDef.name : 'mercancía'} con la poli encima. Pásaselo a un cártel en Proveedores.`,
-              vMin: vCurr,
-            });
-          }
-          IC.State.addLog(state, `🕶 ¡Botín salvado por los pelos! +${amtTxt} de ${itemDef ? `${itemDef.icon} ${itemDef.name}` : 'mercancía'}.`, 'success', ts);
-        } else {
-          if (uw) uw.trust = IC.State.clamp((uw.trust || 40) - 8, 0, 100);
-          if (origMsg) {
-            origMsg.status = 'done';
-            origMsg.chatLog = origMsg.chatLog || [];
-            origMsg.chatLog.push({
-              from: 'client',
-              text: 'Tiraste el paquete... al menos no te trincaron ni cantaste mi nombre. Tendremos que esperar mucho antes de repetir.',
-              vMin: vCurr,
-            });
-          }
-          IC.State.addLog(state, `🚨 Tuviste que soltar el botín de "${err.title}" para escapar de la policía.`, 'warning', ts);
-        }
-      }
-
       // Resultado especial: Traición de El Tuerto -> Nace tu cártel!
       if (fx.unlockCartel && state.era === 0) {
         unlockCartelEra(state, 'Cártel del Sur', true, ts);
@@ -3224,7 +2941,6 @@
     }
 
     state.pendingEvent = null;
-    if (state.era >= 1) state.boardJobs = IC.State.generateBoardJobs(IC.Catalog);
 
     const summaryParts = [];
     summaryParts.push(cashDelta >= 0 ? `+${cashDelta.toLocaleString('es-ES')}€` : `-${Math.abs(cashDelta).toLocaleString('es-ES')}€`);
@@ -3746,8 +3462,6 @@
     upgradeGrowDrying,
     startLabProcessing,
     startContrabandLab,
-    computeErrandDanger,
-    doSideErrand,
     getCartelContrabandOffer,
     deliverContrabandToCartel,
     computeCityDeliveryPreview,
@@ -3755,8 +3469,6 @@
     askEmployerStock,
     takeBagsFromBoss,
     payBossDebt,
-    computeStreetHustlePayout,
-    startStreetHustle,
     foundOwnCartel,
     debugAdvanceEra,
     startTraining: (state, actId, now) => IC.Skills.start(state, actId, now),
@@ -3764,10 +3476,10 @@
     skipTraining: (state) => IC.Skills.skip(state),
     startBuildingUpgrade,
     collectTapaderaVault,
-    computeEffectiveJobDuration,
-    computeEffectiveJobReward,
-    startJob,
-    refreshBoard,
+    startOp: (state, id, lot) => IC.Jobs.begin(state, id, lot),
+    chooseOp: (state, index, key) => IC.Jobs.choose(state, index, key),
+    leaveOp: (state) => IC.Jobs.leave(state),
+    refreshBoard: (state) => IC.Jobs.refreshBoard(state),
     resolveNarrativeEvent,
     payPoliceBribe,
     executePoliceOp,
