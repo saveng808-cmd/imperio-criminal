@@ -54,34 +54,22 @@
     fuerza: {
       id: 'fuerza',
       name: 'Fuerza',
-      icon: '⚔',
       desc: 'Supervivencia en emboscadas, tiroteos y golpes territoriales.',
-      baseCost: 140,
-      respectStep: 2,
     },
     labia: {
       id: 'labia',
       name: 'Labia / Calle',
-      icon: '🗣',
       desc: 'Mejores precios vendiendo en la calle, tratos limpios y sobornos.',
-      baseCost: 140,
-      respectStep: 2,
     },
     conduccion: {
       id: 'conduccion',
       name: 'Conducción',
-      icon: '🚗',
       desc: 'Acelera rutas en coche, lanchas y avionetas; evade controles.',
-      baseCost: 140,
-      respectStep: 2,
     },
     astucia: {
       id: 'astucia',
       name: 'Astucia',
-      icon: '🧠',
       desc: 'Aumenta botines, detecta traiciones y reduce riesgo en aduanas.',
-      baseCost: 140,
-      respectStep: 2,
     },
   };
 
@@ -1266,6 +1254,13 @@
       icon: '📦',
       art: 'assets/art_muelles.jpg',
       desc: 'Cambia de cártel proveedor, compra lotes (5g/20€, 10g/35€, 25g/75€, 50g/135€) o liquida tus deudas.',
+    },
+    gimnasio: {
+      id: 'gimnasio',
+      name: 'El Gimnasio',
+      icon: '🏋️',
+      art: 'assets/scene_piso_empty.jpg',
+      desc: 'Un sótano con hierros viejos y un saco. Abre de 7:00 a 23:00.',
     },
   };
 

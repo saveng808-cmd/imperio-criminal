@@ -422,7 +422,7 @@
     }
     const vet =
       m.isReferral && !m.vetResult
-        ? `<button class="ph-vet" data-action="phone-vet" data-id="${id}">No lo conoces. Preguntar a ${esc(firstName(m.referredByName || 'tu contacto'))} si es de fiar</button>`
+        ? `${m.hunch ? '<p class="ph-warn">Algo no te cuadra. Mejor pregunta antes de quedar.</p>' : ''}<button class="ph-vet" data-action="phone-vet" data-id="${id}">No lo conoces. Preguntar a ${esc(firstName(m.referredByName || 'tu contacto'))} si es de fiar</button>`
         : m.vetResult === 'safe'
         ? `<p class="ph-safe">${esc(firstName(m.referredByName || 'Tu contacto'))} responde por esta persona</p>`
         : '';
@@ -687,6 +687,7 @@
     esquina: [79, 48],
     parque: [49, 64],
     trastero: [25, 85],
+    gimnasio: [76, 80],
   };
 
   function screenMap(state) {
@@ -716,7 +717,7 @@
       state.tutorialStep === 0 && cur !== 'trastero'
         ? `<button class="ph-vet" data-action="travel-loc" data-id="trastero">El Tuerto te espera en ${esc(placeName('trastero'))}. Ir para allá</button>`
         : '';
-    const energy = cur === 'piso' ? 4 : 2;
+    const energy = IC.Actions.getTravelEnergyCost(state, cur === 'esquina' ? 'callejon' : 'esquina');
     return {
       cls: 'is-map',
       head: header('Mapa', { right: `<span class="ph-count">+${cost} min, -${energy} energía</span>` }),

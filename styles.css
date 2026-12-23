@@ -1025,60 +1025,6 @@ button.hud-stat:hover { background: #221f1b; color: var(--amber-bright); }
   100% { background-position: 200% 0%; }
 }
 
-/* --- SPLIT LOWER PANEL (Sede Inspector + Boss RPG Sheet) --- */
-.sede-lower-grid {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 14px;
-}
-@media (max-width: 920px) { .sede-lower-grid { grid-template-columns: 1fr; } }
-
-.boss-sheet-card {
-  display: grid;
-  grid-template-columns: 118px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-}
-@media (max-width: 560px) { .boss-sheet-card { grid-template-columns: 1fr; } }
-
-.boss-sheet-portrait {
-  width: 118px;
-  height: 148px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 2px solid var(--amber);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
-  position: relative;
-}
-.boss-sheet-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.boss-sheet-rank {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: rgba(14, 13, 12, 0.88);
-  text-align: center;
-  font-size: 0.68rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: #fde68a;
-  padding: 3px;
-  border-top: 1px solid var(--amber);
-}
-
-.stat-rows { display: flex; flex-direction: column; gap: 7px; }
-.stat-row {
-  display: grid;
-  grid-template-columns: 104px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 5px 8px;
-}
-.stat-row-name { font-size: 0.78rem; font-weight: 700; display: flex; align-items: center; gap: 5px; }
-.stat-row-val { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; color: var(--amber-bright); }
 
 /* --- ILLUSTRATED MISSION POLAROID CARDS --- */
 .cards-grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }

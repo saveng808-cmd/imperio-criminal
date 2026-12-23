@@ -16,7 +16,7 @@
   function calcInjuryDuration(state, baseSecs, now) {
     const enfReduction = Math.min(0.6, state.buildings.enfermeria * 0.1);
     const sargentoBonus = state.police.sargentoUntil > now ? 0.2 : 0;
-    const totalMult = Math.max(0.25, 1 - enfReduction - sargentoBonus);
+    const totalMult = Math.max(0.25, 1 - enfReduction - sargentoBonus - IC.Skills.injuryCut(state.stats.fuerza));
     return Math.max(60, Math.round(baseSecs * totalMult));
   }
 
@@ -90,14 +90,14 @@
 
   function getTravelCostMins(state) {
     // Salir desde Tu Piso cuesta 15m (prepararte y bajar); si ya estás en la calle, moverte a otro punto son solo 5m
-    return state.street && state.street.location === 'piso' ? 15 : 5;
+    return IC.Skills.travelMins(state.stats.conduccion, !!state.street && state.street.location === 'piso');
   }
 
   function getTravelEnergyCost(state, locationId) {
     // Volver a Tu Piso siempre es gratis (0⚡) para no quedarte nunca atrapado sin descansar
     if (locationId === 'piso') return 0;
     if (state.street && state.street.location === locationId) return 0;
-    return state.street && state.street.location === 'piso' ? 4 : 2;
+    return IC.Skills.travelEnergy(state.stats.fuerza, !!state.street && state.street.location === 'piso');
   }
 
   function travelToLocation(state, locationId, now) {
@@ -115,6 +115,8 @@
     if (energyCost > 0) {
       state.energy = IC.State.clamp(state.energy - energyCost, 0, 100);
     }
+    IC.Skills.leave(state);
+    IC.Skills.practice(state, 'conduccion', 0.04);
     state.street.travelingTo = {
       locationId,
       startedAt: ts,
@@ -150,6 +152,7 @@
     if (minInDay >= 8 * 60) targetDay += 1;
     const targetV = targetDay * 1440 + 9 * 60;
     const sleptHours = Math.max(1, Math.round((targetV - curMin) / 60));
+    IC.Skills.leave(state);
 
     state.worldMinutes = targetV;
     state.energy = 100;
@@ -196,12 +199,14 @@
     const ts = now || IC.State.nowSec();
     if (state.street.location !== 'piso') return fail('Solo puedes descansar en Tu Piso.');
     if (state.energy >= 100) return fail('Tu energía ya está al máximo.');
-    state.energy = IC.State.clamp(state.energy + 25, 0, 100);
+    IC.Skills.leave(state);
+    const gain = IC.Skills.restGain(state.stats.fuerza);
+    state.energy = IC.State.clamp(state.energy + gain, 0, 100);
     state.worldMinutes += 45; // Descansar gasta 45 min virtuales
     state.street.lastRestAt = ts;
-    IC.State.addLog(state, `Descansas 45 min en Tu Piso (+25 Energía · ahora son las ${IC.State.formatVirtualHM(state.worldMinutes)}).`, 'success', ts);
+    IC.State.addLog(state, `Descansas 45 min en Tu Piso (+${gain} Energía · ahora son las ${IC.State.formatVirtualHM(state.worldMinutes)}).`, 'success', ts);
     IC.State.saveState(state);
-    return ok('Descansas 45 min (+25 Energía).');
+    return ok(`Descansas 45 min (+${gain} Energía).`);
   }
 
   function acceptPhoneMessage(state, msgId, now) {
@@ -839,6 +844,7 @@
         ]);
       }
       msg.chatLog.push({ from: 'client', text: acceptLine, vMin: vCurr });
+      IC.Skills.practice(state, 'labia', msg.haggling || msg.held || prevCo ? 0.14 : 0.07); // Regatear enseña más
       IC.Chat.planFollowUp(state, msg, vCurr);
       IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${g}g ${stDef.name} (${qDef.name}) por ${p}€ a las ${horaStr}.`, 'success', ts);
       IC.State.saveState(state);
@@ -1977,6 +1983,7 @@
     const finalGrams = Math.max(3, Math.round(b.grams * dryYieldMult * careYieldMult));
 
     IC.State.addInventoryLot(state, st.id, qualityId, finalGrams);
+    if (qDef.tier >= 2) IC.Skills.practice(state, 'astucia', 0.2);
     state.grow[envId] = null;
     state.respect += qDef.tier >= 3 ? 4 : qDef.tier >= 2 ? 2 : 1;
 
@@ -2058,6 +2065,7 @@
 
     if (msg.isTrap) {
       msg.vetResult = 'trap';
+      IC.Skills.practice(state, 'astucia', 0.2);
       pushPhoneMessage(state, {
         id: `msg_vet_${ts}`,
         contactId: msg.referredById, // Sin esto el móvil lo trataba como otra persona con el mismo nombre
@@ -2150,6 +2158,7 @@
       const persuadeChance = msg.brokeForReal ? 0 : Math.min(0.8, Math.max(0.3, 0.3 + (eff.labia - 2) * 0.12));
       if (Math.random() < persuadeChance && ownedLot && ownedLot.grams >= grams) {
         msg.shortOffer = 0;
+        IC.Skills.practice(state, 'labia', 0.15);
         IC.State.addLog(state, `🗣 Convences a ${msg.sender} de que saque el resto: paga los ${fullPrice}€ completos.`, 'success', ts);
       } else {
         msg.status = 'declined';
@@ -2962,34 +2971,6 @@
   // ERA 1+: SEDE, STATS, ENCARGOS, BANDA, COMISARÍA, MAPA
   // =========================================================================
 
-  function getStatUpgradeCost(state, statId) {
-    const meta = IC.Catalog.STATS_META[statId];
-    const current = state.stats[statId];
-    const stepsAboveBase = Math.max(0, current - 3);
-    return {
-      cash: Math.round(meta.baseCost * Math.pow(1.36, stepsAboveBase)),
-      minRespect: Math.max(0, (stepsAboveBase - 1) * meta.respectStep * 3),
-    };
-  }
-
-  function upgradeStat(state, statId) {
-    const meta = IC.Catalog.STATS_META[statId];
-    if (!meta) return fail('Atributo inválido.');
-    if (state.stats[statId] >= 25) return fail(`${meta.name} ya está al máximo.`);
-    const req = getStatUpgradeCost(state, statId);
-    if (state.respect < req.minRespect) {
-      return fail(`Necesitas al menos ${req.minRespect} de Respeto para entrenar ${meta.name}.`);
-    }
-    if (state.cash < req.cash) {
-      return fail(`Necesitas ${req.cash.toLocaleString('es-ES')}€ para mejorar ${meta.name}.`);
-    }
-    state.cash -= req.cash;
-    state.stats[statId] += 1;
-    IC.State.addLog(state, `Entrenamiento: ${meta.name} sube a ${state.stats[statId]}.`, 'success');
-    IC.State.saveState(state);
-    return ok(`${meta.name} subió a ${state.stats[statId]}.`);
-  }
-
   function startBuildingUpgrade(state, buildingId, now) {
     const ts = now || IC.State.nowSec();
     const def = IC.Catalog.BUILDINGS[buildingId];
@@ -3355,6 +3336,7 @@
     state.heat = IC.State.clamp(state.heat + heatAdd, 0, 100);
     state.moral = IC.State.clamp(state.moral + moralDelta, -100, 100);
     state.respect += 7;
+    IC.Skills.practice(state, 'fuerza', 0.2);
     adjustFaction(state, dist.faction, factionDelta);
 
     IC.State.addLog(state, `Territorio [${dist.name}]: +${baseGain}% control (${state.districtControl[districtId]}%) frente a ${faction.name}.`, 'success', ts);
@@ -3756,8 +3738,9 @@
     startStreetHustle,
     foundOwnCartel,
     debugAdvanceEra,
-    getStatUpgradeCost,
-    upgradeStat,
+    startTraining: (state, actId, now) => IC.Skills.start(state, actId, now),
+    stopTraining: (state) => IC.Skills.stop(state),
+    skipTraining: (state) => IC.Skills.skip(state),
     startBuildingUpgrade,
     collectTapaderaVault,
     computeEffectiveJobDuration,

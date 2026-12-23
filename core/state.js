@@ -934,7 +934,9 @@
       // Antes la calle no existía tras fundar el cártel: esas partidas arrancan en La Sede
       if (parsed.era > 0 && parsed.street) parsed.street.location = 'piso';
     }
+    IC.Skills.ensure(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
+    IC.Skills.ensureProfiles(parsed);
     if (!parsed.meta) parsed.meta = newMeta('', 'solo');
     repairPhone(parsed.phone, parsed.phone.contacts);
     Object.values((parsed.coop && parsed.coop.profiles) || {}).forEach((p) =>

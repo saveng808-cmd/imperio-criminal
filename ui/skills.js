@@ -1,0 +1,155 @@
+// Imperio Criminal — ui/skills.js
+// La ficha con tus cuatro habilidades, los sitios donde entrenar dentro de cada escena y el panel de "estás entrenando".
+// Las reglas están en core/skills.js y los estilos en skills.css.
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+
+  const esc = (s) => IC.View.util.esc(s);
+
+  const PATHS = {
+    fuerza: '<path d="M3 9.500v5M6 7v10M18 7v10M21 9.500v5M6 12h12"/>',
+    labia: '<path d="M4 5h16v10.500H11L6.500 19.500v-4H4z"/><path d="M8 9h8M8 12h5"/>',
+    conduccion: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.300"/><path d="M3.700 10.500 9.800 11.500M20.300 10.500l-6.100 1M12 14.300v6"/>',
+    astucia: '<path d="M8 20h9.500v-2.500l-1.300-2c2-5.500-.7-10-5.700-11.500l-.5 2L5 10.500l1.500 2.700 4-1.200c-.3 1.700-2.500 3-2.500 5.500z"/><path d="M10.500 8.300h.01"/>',
+  };
+  const icon = (stat) => `<svg class="sk-ico" viewBox="0 0 24 24" aria-hidden="true">${PATHS[stat]}</svg>`;
+
+  const statName = (id) => IC.Catalog.STATS_META[id].name.split(' /')[0];
+  const placeName = (id) => IC.Catalog.STREET_LOCATIONS[id].name.split(' /')[0];
+  const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+  const goTo = (state, id) => (id === 'piso' ? (state.era > 0 ? 'Ir a La Sede' : 'Ir a tu piso') : `Ir a ${placeName(id)}`).replace('Ir a El ', 'Ir al ');
+  const left = (state, act) => IC.View.util.formatVirtualDuration(act.endV - Math.floor(state.worldMinutes));
+  const opensAt = (def) => `desde las ${def.open[0]}:00`;
+
+  // --- LA FICHA ---
+  function actButton(state, a) {
+    const act = state.skills.act;
+    const cls = `sk-act ${a.main ? 'main' : ''}`;
+    if (act && act.id === a.id) {
+      return `<button class="${cls} doing" data-action="train-stop"><strong>Dejarlo</strong><small>Quedan <span data-vcountdown="${act.endV}">${left(state, act)}</span></small></button>`;
+    }
+    const cost = `${a.mins} min, ${a.energy} de energía`;
+    if (!a.isOpen) return `<button class="${cls}" disabled><strong>${esc(a.name)}</strong><small>${esc(placeName(a.place))}, ${opensAt(a)}</small></button>`;
+    if (state.street.location !== a.place || state.street.travelingTo) {
+      return `<button class="${cls}" data-action="travel-loc" data-id="${a.place}" ${state.street.travelingTo ? 'disabled' : ''}><strong>${esc(goTo(state, a.place))}</strong><small>${esc(a.name)}: ${cost}</small></button>`;
+    }
+    return `<button class="${cls} here" data-action="train-start" data-id="${a.id}" ${act || state.energy < a.energy ? 'disabled' : ''}><strong>${esc(a.name)}</strong><small>${state.energy < a.energy ? `Te falta energía (${a.energy})` : cost}</small></button>`;
+  }
+
+  function progressText(d) {
+    if (d.max) return 'Al máximo. Pásate de vez en cuando para no perder la costumbre.';
+    if (d.rusting) return `Se te está oxidando. ${plural(d.days, 'día', 'días')} para el nivel ${d.lvl + 1}`;
+    return `${d.days === 1 ? 'Un día más' : `Unos ${d.days} días`} de constancia para el nivel ${d.lvl + 1}`;
+  }
+
+  function streakText(d) {
+    if (d.lastChance) return `<b class="warn">Hoy toca o pierdes la racha de ${plural(d.streak, 'día', 'días')}</b>`;
+    if (d.streak > 1) return `<b>${d.streak} días de racha</b>, aprendes un ${d.bonus}% más`;
+    if (d.streak === 1) return 'Vuelve mañana y empieza la racha';
+    return 'Sin racha';
+  }
+
+  function statCard(state, stat) {
+    const d = IC.Skills.view(state, stat);
+    const extra = IC.State.getEffectiveStats(state)[stat] - d.lvl;
+    return `
+      <article class="sk-item">
+        <header title="${esc(IC.Catalog.STATS_META[stat].desc)}">${icon(stat)}<div><h5>${esc(statName(stat))}</h5><span>${esc(d.title)}</span></div><strong class="sk-lvl" aria-label="Nivel ${d.lvl}">${d.lvl}${extra > 0 ? `<small title="Lo que suma tu banda">+${extra}</small>` : ''}</strong></header>
+        <div class="sk-bar" role="progressbar" aria-valuenow="${d.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${d.pct}%"></i></div>
+        <p class="sk-next">${progressText(d)}</p>
+        <div class="sk-week"><span aria-hidden="true">${d.week.map((on, i) => `<i class="${on ? 'on' : ''} ${i === 6 ? 'today' : ''}"></i>`).join('')}</span><p>${streakText(d)}</p></div>
+        <div class="sk-acts">${d.acts.map((a) => actButton(state, a)).join('')}</div>
+        <p class="sk-done">${d.doneToday && !d.max ? 'Hoy ya has cumplido. Seguir hoy suma poco.' : ''}</p>
+        <dl>${d.perks.map((p) => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.now)}${p.next && p.next !== p.now ? `<em>${esc(p.next)}</em>` : ''}</dd></div>`).join('')}</dl>
+      </article>`;
+  }
+
+  function card(state) {
+    IC.Skills.ensure(state);
+    return `
+      <section class="card sk">
+        <div class="sk-me">
+          <img src="assets/portrait_boss.jpg" alt="" />
+          <div><h4>Tus habilidades</h4><p>Nadie te las vende: se ganan yendo un poco cada día. Puedes saltarte un día sin perder la racha.</p></div>
+          <strong>${esc(IC.State.getPlayerRank(state.respect))}</strong>
+        </div>
+        <div class="sk-grid">${IC.Skills.STATS.map((id) => statCard(state, id)).join('')}</div>
+      </section>`;
+  }
+
+  // --- EN LA ESCENA ---
+  const SPOTS = {
+    pesas: [36, 88], flexiones: [47, 90], libreta: [61, 65], canas: [22, 38], vecinos: [32, 68], ajedrez: [15, 84], volante: [28, 60], motor: [38, 82],
+  };
+
+  function spots(state, locId) {
+    if ((state.tutorialStep || 0) < 3 || IC.Skills.ensure(state).act) return '';
+    return IC.Skills.STATS.flatMap((stat) => IC.Skills.view(state, stat).acts)
+      .filter((a) => a.place === locId)
+      .map((a) => {
+        const [x, y] = SPOTS[a.id];
+        const sub = !a.isOpen ? opensAt(a) : state.energy < a.energy ? `necesitas ${a.energy} de energía` : `${a.mins} min`;
+        return `
+          <button class="bldg-hotspot sk-spot" style="left:${x}%;top:${y}%" data-action="train-start" data-id="${a.id}" ${a.isOpen && state.energy >= a.energy ? '' : 'disabled'} title="${esc(statName(a.stat))}: ${a.mins} min y ${a.energy} de energía">
+            <div class="bldg-pin-card"><span class="bldg-lvl-shield">${icon(a.stat)}</span><span class="bldg-pin-name">${esc(a.name)} <small>${sub}</small></span></div>
+          </button>`;
+      })
+      .join('');
+  }
+
+  function panel(state) {
+    const act = IC.Skills.ensure(state).act;
+    if (!act) return '';
+    const def = IC.Skills.ACTS[act.id];
+    const v = Math.floor(state.worldMinutes);
+    const done = IC.State.clamp((v - act.startV) / Math.max(1, act.endV - act.startV), 0, 1);
+    const lines = act.mate ? [def.mateLine.replace('{n}', act.mateName.split(' ')[0])].concat(def.lines) : def.lines;
+    const line = lines[Math.min(lines.length - 1, Math.floor(done * lines.length))];
+    return `
+      <div class="tr-panel">
+        ${act.mate ? IC.Portraits.renderPortrait(act.mate, { size: 58, mood: 'happy', name: act.mateName }) : `<span class="tr-ico">${icon(def.stat)}</span>`}
+        <div class="tr-main">
+          <strong>${esc(def.doing)}</strong>
+          <p>${esc(line)}</p>
+          <div class="sk-bar"><i data-vprogress-start="${act.startV}" data-vprogress-end="${act.endV}" style="width:${Math.round(done * 100)}%"></i></div>
+        </div>
+        <div class="tr-side">
+          <time data-vcountdown="${act.endV}">${left(state, act)}</time>
+          ${IC.Coop.getPresence(state) ? '' : '<button class="btn btn-amber btn-sm" data-action="train-skip">Adelantar</button>'}
+          <button class="btn btn-secondary btn-sm" data-action="train-stop">Dejarlo</button>
+        </div>
+      </div>`;
+  }
+
+  // --- VENTANA (al tocar tu retrato) ---
+  const modal = () => document.getElementById('modal-skills');
+  const isOpen = () => !modal().classList.contains('hidden');
+  function renderModal(state) {
+    const box = document.getElementById('skills-body');
+    const top = box.scrollTop;
+    box.innerHTML = card(state);
+    box.scrollTop = top;
+  }
+  function open(state) {
+    renderModal(state);
+    modal().classList.remove('hidden');
+  }
+  const close = () => modal().classList.add('hidden');
+  const refresh = (state) => isOpen() && renderModal(state);
+
+  // --- AVISOS ---
+  function announce(summary) {
+    if (summary.trainingDone) {
+      if (IC.FX) IC.FX.playSfx('upgrade');
+      IC.View.showToast(summary.trainingDone.message, 'success');
+    }
+    (summary.skillUps || []).forEach((u) => {
+      if (IC.FX) IC.FX.playSfx('stamp');
+      IC.View.showToast(`¡${statName(u.stat)} nivel ${u.level}! ${IC.Skills.title(u.stat, u.level)}.`, 'success');
+    });
+  }
+
+  IC.SkillsUI = { card, spots, panel, open, close, refresh, announce };
+})(window);

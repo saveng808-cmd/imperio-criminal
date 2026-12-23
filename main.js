@@ -16,6 +16,7 @@
       tut: s.tutorialStep,
       vMin5: Math.floor((s.worldMinutes || 570) / 5), // Refresca citas/fase cada 5 min virtuales
       vPhase: IC.State.getDayPhase(s.worldMinutes || 570).id,
+      skills: s.skills ? [s.stats, s.skills.act && s.skills.act.id, IC.Skills.STATS.map((id) => Math.floor(s.skills.t[id].xp * 20))] : 0,
       cash: Math.floor(s.cash),
       loc: s.street.location,
       emp: s.street.activeEmployer,
@@ -120,7 +121,7 @@
       IC.View.showToast(`¡REDADA! Pierdes ${res.raid.lostCash.toLocaleString('es-ES')}€ y quedas herido.`, 'error');
     }
     // Para llegar a algún sitio tiene que pasar el tiempo
-    if (state.timeScale === 0 && state.street && state.street.travelingTo) togglePause();
+    if (state.timeScale === 0 && ((state.street && state.street.travelingTo) || res.needsTime)) togglePause();
     const now = IC.State.nowSec();
     IC.View.renderAll(state, now);
     IC.View.renderEventModal(state, now);
@@ -136,6 +137,7 @@
     if (growShopModal && !growShopModal.classList.contains('hidden')) {
       IC.View.renderGrowShopModal(state);
     }
+    IC.SkillsUI.refresh(state);
     lastStructuralRenderSig = computeStructuralSignature(state);
   }
 
@@ -282,6 +284,7 @@
         IC.View.closeBackpackModal();
         IC.View.closeDealerModal();
         IC.View.closeGrowShopModal();
+        IC.SkillsUI.close();
         IC.View.hideWeedTooltip();
       }
     });
@@ -371,6 +374,8 @@
         case 'travel-loc': {
           IC.View.closeGrowRoom(state);
           const res = IC.Actions.travelToLocation(state, id, now);
+          IC.SkillsUI.close();
+          if (btn.closest('.sk')) window.scrollTo({ top: 0, behavior: 'smooth' });
           IC.View.setTab('sede', state);
           IC.Phone.toggle(false); // Guarda el móvil al desplazarte para ver la escena entera
           handleActionResult(res, 'click', btn);
@@ -383,7 +388,7 @@
           handleActionResult(IC.Actions.withdrawMattressCash(state), 'cash', btn, '💵 RETIRADO', 'amber');
           break;
         case 'rest-piso':
-          handleActionResult(IC.Actions.restInApartment(state, now), 'upgrade', btn, '+25⚡ · +45m', 'amber');
+          handleActionResult(IC.Actions.restInApartment(state, now), 'upgrade', btn, `+${IC.Skills.restGain(state.stats.fuerza)}⚡ · +45m`, 'amber');
           break;
         case 'sleep-morning':
           handleActionResult(IC.Actions.sleepUntilMorning(state), 'upgrade', btn, '🌅 09:00', 'amber');
@@ -722,8 +727,23 @@
           handleActionResult(IC.Actions.collectTapaderaVault(state), 'cash', btn, `+${amt.toLocaleString('es-ES')}€`, 'green');
           break;
         }
-        case 'upgrade-stat':
-          handleActionResult(IC.Actions.upgradeStat(state, id), 'upgrade', btn, '+1 STAT', 'amber');
+        case 'open-skills':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.SkillsUI.open(state);
+          break;
+        case 'train-start': {
+          IC.SkillsUI.close();
+          IC.View.closeGrowRoom(state);
+          IC.View.setTab('sede', state);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          handleActionResult(IC.Actions.startTraining(state, id, now), 'stamp', btn);
+          break;
+        }
+        case 'train-stop':
+          handleActionResult(IC.Actions.stopTraining(state), 'click', btn);
+          break;
+        case 'train-skip':
+          handleActionResult(IC.Actions.skipTraining(state), 'click', btn);
           break;
         case 'start-job':
           handleActionResult(IC.Actions.startJob(state, id, now), 'stamp', btn, 'CONTRATO', 'amber');
@@ -1063,6 +1083,9 @@
       if (draggingCan) stopCanDrag();
     });
 
+    document.getElementById('modal-skills').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-skills' || e.target.id === 'btn-close-skills') IC.SkillsUI.close();
+    });
     document.getElementById('btn-open-tools').addEventListener('click', () => {
       if (IC.FX) IC.FX.playSfx('click');
       // De invitado solo puedes salir: el resto es cosa del anfitrión
@@ -1149,6 +1172,7 @@
       if (IC.FX) IC.FX.playSfx('cash');
       IC.View.showToast(`Venta callejera cobrada: +${summary.streetPayout}€`, 'success');
     }
+    IC.SkillsUI.announce(summary);
   }
 
   function renderIfChanged(tickNow) {
@@ -1159,6 +1183,7 @@
 
     if (sig !== lastStructuralRenderSig && !userBusyInput && !draggingCan) {
       IC.View.renderActiveTab(state, tickNow);
+      IC.SkillsUI.refresh(state);
       const card = document.getElementById('weed-hover-card');
       if (!card || card.classList.contains('hidden')) IC.Phone.render(state, tickNow);
       lastStructuralRenderSig = sig;

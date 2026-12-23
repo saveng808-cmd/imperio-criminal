@@ -604,45 +604,6 @@
     IC.Phone.render(state);
   }
 
-  function renderBossSheetCard(state) {
-    const eff = IC.State.getEffectiveStats(state);
-    const statRowsHtml = Object.values(IC.Catalog.STATS_META)
-      .map((st) => {
-        const base = state.stats[st.id];
-        const effective = eff[st.id];
-        const bonus = effective - base;
-        const req = IC.Actions.getStatUpgradeCost(state, st.id);
-        const canBuy = base < 25 && state.cash >= req.cash && state.respect >= req.minRespect;
-        const barPct = Math.min(100, Math.round((effective / 20) * 100));
-        return `
-          <div class="stat-row" title="${esc(st.desc)}">
-            <div class="stat-row-name">${st.icon} ${esc(st.name.split(' /')[0])}</div>
-            <div>
-              <div class="progress-labels">
-                <span class="stat-row-val">${base}${bonus > 0 ? `<small style="color:#4ade80">+${bonus}</small>` : ''}</span>
-                <span>${req.cash.toLocaleString('es-ES')}€${req.minRespect > 0 ? ` · R≥${req.minRespect}` : ''}</span>
-              </div>
-              <div class="progress-bar" style="height:5px"><div class="progress-fill" style="width:${barPct}%"></div></div>
-            </div>
-            <button class="btn btn-amber btn-sm" data-action="upgrade-stat" data-id="${st.id}" ${canBuy ? '' : 'disabled'}>+1</button>
-          </div>
-        `;
-      })
-      .join('');
-
-    return `
-      <div class="card">
-        <div class="boss-sheet-card">
-          <div class="boss-sheet-portrait">
-            <img src="assets/portrait_boss.jpg" alt="El Jefe" />
-            <div class="boss-sheet-rank">${esc(IC.State.getPlayerRank(state.respect))}</div>
-          </div>
-          <div class="stat-rows">${statRowsHtml}</div>
-        </div>
-      </div>
-    `;
-  }
-
   // =========================================================================
   // PESTAÑA 1 (ERA 0): PIZARRA-MAPA EN TU PISO + PROVEEDORES CON SPRITES + ENCUENTROS
   // =========================================================================
@@ -1115,7 +1076,11 @@
           ? 'assets/scene_piso.jpg'
           : 'assets/scene_piso_empty.jpg'
         : locMeta.art || 'assets/scene_piso_empty.jpg';
-    const sceneVisual = `<img class="scene-stage-img" src="${sceneArt}" alt="${esc(locMeta.name)}" />`;
+    const indoors = locId === 'piso' || locId === 'growshop' || locId === 'gimnasio';
+    const sceneVisual =
+      locId === 'gimnasio'
+        ? IC.GymArt.scene(!!(state.skills && state.skills.act))
+        : `<img class="scene-stage-img" src="${sceneArt}" alt="${esc(locMeta.name)}" />`;
 
     const vCurr = Math.floor(state.worldMinutes || 570);
     const vPhase = IC.State.getDayPhase(vCurr);
@@ -1138,10 +1103,10 @@
       const inBadge = getPlantPinBadge(inPlot.batch, 'Armario Interior');
       const outBadge = getPlantPinBadge(outPlot.batch, 'Parcela Exterior');
       hotspotsHtml = `
-        <button class="bldg-hotspot" style="left:19%;top:64%" data-action="rest-piso" title="Descansar 45 min virtuales (+25 Energía)">
+        <button class="bldg-hotspot" style="left:19%;top:64%" data-action="rest-piso" title="Descansar 45 min virtuales (+${IC.Skills.restGain(state.stats.fuerza)} Energía)">
           <div class="bldg-pin-card">
             <span class="bldg-lvl-shield">🛏</span>
-            <span class="bldg-pin-name">Descansar (+25⚡ · 45m)</span>
+            <span class="bldg-pin-name">Descansar (+${IC.Skills.restGain(state.stats.fuerza)}⚡ · 45m)</span>
           </div>
         </button>
         <button class="bldg-hotspot" style="left:19%;top:77%" data-action="sleep-morning" title="Dormir hasta las 09:00 del día siguiente (100% Energía, -10% Calor)">
@@ -1256,7 +1221,16 @@
               <div class="scene-client-info">${body}</div>
             </div>`;
         })
-        .join('');    }
+        .join('');
+    }
+    // Los botones van en su propia capa: en el ordenador sobre la escena y en el móvil en una rejilla debajo
+    let pinsHtml = '';
+    if (locId === 'piso') {
+      pinsHtml = hotspotsHtml;
+      hotspotsHtml = '';
+    }
+    if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId); // Con dos clientes delante no queda sitio
+    if (st.travelingTo) pinsHtml = '';
 
     const travelHtml = st.travelingTo
       ? `<div class="travel-overlay">
@@ -1284,10 +1258,11 @@
         : '';
 
     return `
-      <div class="scene-stage phase-${locId === 'piso' || locId === 'growshop' ? 'noche' : vPhase.id}">
+      <div class="stage-wrap">
+      <div class="scene-stage phase-${indoors ? 'noche' : vPhase.id}">
         ${sceneVisual}
         <div class="scene-vignette"></div>
-        ${locId !== 'piso' && locId !== 'growshop' ? '<canvas class="rain-canvas" data-rain="1"></canvas>' : ''}
+        ${indoors ? '' : '<canvas class="rain-canvas" data-rain="1"></canvas>'}
         <div class="stage-hud-overlay">
           <div class="stage-title-pill">
             <h2>${locMeta.icon} ${esc(locMeta.name.toUpperCase())}</h2>
@@ -1299,6 +1274,9 @@
         </div>
         ${hotspotsHtml}
         ${travelHtml}
+      </div>
+      ${pinsHtml ? `<div class="scene-pins">${pinsHtml}</div>` : ''}
+      ${IC.SkillsUI.panel(state)}
       </div>
 
       <div class="card">
@@ -1341,7 +1319,7 @@
         </div>
       </div>
 
-      ${renderBossSheetCard(state)}
+      ${IC.SkillsUI.card(state)}
     `;
   }
 
@@ -1510,6 +1488,7 @@
           : '';
 
       return `
+      <div class="stage-wrap">
       <div class="scene-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
         <img class="scene-stage-img" src="assets/scene_sede.jpg" alt="Diorama de La Sede" />
         <div class="scene-vignette"></div>
@@ -1527,12 +1506,13 @@
         ${lootBubbleHtml}
         ${hotspotsHtml}
       </div>
+      ${IC.SkillsUI.panel(state)}
+      </div>
 
       ${renderGrowCardHtml(state, ts)}
       ${labHtml}
 
-      <div class="sede-lower-grid">
-        <div class="card highlight-amber">
+      <div class="card highlight-amber">
           <div class="card-top">
             <h4 class="card-title">${selB.icon} ${esc(selB.name)}</h4>
             <span class="level-badge">${isLocked ? 'Sin construir' : `Nv. ${selLvl} / ${selB.maxLevel}`}</span>
@@ -1557,10 +1537,9 @@
                    </button>`
             }
           </div>
-        </div>
-
-        ${renderBossSheetCard(state)}
       </div>
+
+      ${IC.SkillsUI.card(state)}
     `;
   }
 
@@ -3460,7 +3439,7 @@
 
   IC.View = {
     renderAll,
-    util: { esc, formatRichChatText, formatDuration, formatClock },
+    util: { esc, formatRichChatText, formatDuration, formatVirtualDuration, formatClock },
     renderHeader,
     renderActiveTab,
     renderLog,

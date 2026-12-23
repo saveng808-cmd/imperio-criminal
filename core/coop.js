@@ -12,7 +12,7 @@
 
   const HOST = 'host';
   const STREET_KEYS = ['location', 'travelingTo', 'activeErrand', 'lastRestAt'];
-  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'activeJob', 'pendingEvent'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'activeJob', 'pendingEvent', 'stats', 'skills'];
   const REST_COOLDOWN_SECS = 45;
 
   const online = new Set(); // ids de invitados conectados
@@ -52,6 +52,8 @@
       injuredUntil: 0,
       activeJob: null,
       pendingEvent: null,
+      stats: { fuerza: 3, labia: 3, conduccion: 3, astucia: 3 },
+      skills: IC.Skills.freshSkills(v),
       phone: {
         activeApp: 'home',
         nextMsgAtV: v + 8,
@@ -202,6 +204,7 @@
     if (!known) coop.profiles[pid] = createProfile(state, pid, name);
     const profile = coop.profiles[pid];
     profile.name = name;
+    IC.Skills.shiftDays(profile.skills, IC.Skills.dayOf(state.worldMinutes) - profile.skills.day);
     online.add(pid);
     // Tratos que dejó a medias: caducan si mientras tanto otro jugador se ocupó de ese cliente
     const busy = new Set(state.phone.messages.filter(isOpenDeal).map((m) => m.contactId));
@@ -297,7 +300,7 @@
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'startLabProcessing', 'startContrabandLab', 'doSideErrand', 'deliverContrabandToCartel', 'launchCityDelivery',
-    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startStreetHustle', 'upgradeStat', 'startBuildingUpgrade',
+    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startStreetHustle', 'startTraining', 'stopTraining', 'skipTraining', 'startBuildingUpgrade',
     'collectTapaderaVault', 'startJob', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
     'useFantasmasHeatClear', 'expandDistrict', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'reclaimHenchmanStash', 'refreshRecruitPool', 'assignHenchmanToBuilding',
@@ -309,6 +312,7 @@
   function sleepTogether(state, original) {
     if (state.street.location !== 'piso') return deny('Solo puedes dormir en Tu Piso.');
     const me = getActorId();
+    IC.Skills.leave(state);
     sleeping.add(me);
     const missing = [];
     if (!sleeping.has(HOST)) missing.push(getHostName(state));
@@ -341,6 +345,7 @@
       const left = msg ? Math.ceil((msg.meetAtV || 0) - state.worldMinutes) : 0;
       if (left > 0) return deny(`En cooperativo el reloj es de todos: ${msg.sender} llega en ${left} segundos.`);
     }
+    if (name === 'skipTraining') return deny('En cooperativo el reloj es de todos: no se puede adelantar.');
     if (name === 'restInApartment') {
       const left = (state.street.lastRestAt || 0) + REST_COOLDOWN_SECS - IC.State.nowSec();
       if (left > 0) return deny(`Acabas de descansar. Puedes repetir en ${left} segundos.`);

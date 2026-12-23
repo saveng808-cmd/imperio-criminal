@@ -1,0 +1,131 @@
+/* Imperio Criminal — Habilidades y entrenamiento (lo pinta ui/skills.js) */
+.sk-ico { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* --- FICHA --- */
+.sk { container-type: inline-size; }
+.sk-me { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.sk-me img { width: 58px; height: 66px; object-fit: cover; object-position: 50% 12%; border: 2px solid var(--amber); border-radius: 8px; }
+.sk-me div { flex: 1; min-width: 0; }
+.sk-me h4 { margin: 0 0 3px; font-family: var(--font-serif); font-size: 1.2rem; }
+.sk-me p { margin: 0; max-width: 62ch; font-size: 0.86rem; line-height: 1.4; color: var(--text-muted); }
+.sk-me > strong { font-family: var(--font-serif); font-size: 0.95rem; color: #fde68a; text-align: right; }
+
+.sk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@container (min-width: 1180px) { .sk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 620px) {
+  .sk-grid { grid-template-columns: minmax(0, 1fr); }
+  .sk-me { flex-wrap: wrap; }
+  .sk-me > strong { flex-basis: 100%; text-align: left; }
+}
+
+/* Las siete filas de cada ficha se alinean con las de sus vecinas */
+.sk-item { display: grid; grid-row: span 7; grid-template-rows: subgrid; row-gap: 9px; padding: 14px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-inset); }
+.sk-item header { display: flex; align-items: center; gap: 11px; }
+.sk-item header > .sk-ico { width: 40px; height: 40px; padding: 8px; border-radius: 10px; background: #2c2620; color: var(--amber-bright); }
+.sk-item header div { flex: 1; min-width: 0; }
+.sk-item h5 { margin: 0; font-size: 1rem; line-height: 1.2; }
+.sk-item header span { font-size: 0.84rem; color: var(--text-muted); }
+.sk-lvl { font-family: var(--font-serif); font-size: 2rem; line-height: 1; color: #fde68a; font-variant-numeric: tabular-nums; }
+.sk-lvl small { margin-left: 3px; font-family: var(--font-sans); font-size: 0.86rem; color: #7ee2a0; vertical-align: super; }
+
+.sk-bar { height: 8px; overflow: hidden; border-radius: 6px; background: #2b2621; }
+.sk-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #b45309, #f59e0b); transition: width 0.6s ease; }
+.sk-next { margin: -2px 0 0; font-size: 0.86rem; }
+
+.sk-week { display: flex; align-items: center; gap: 10px; }
+.sk-week > span { display: flex; gap: 4px; flex: none; }
+.sk-week i { width: 11px; height: 11px; border-radius: 3px; background: #2b2621; }
+.sk-week i.on { background: var(--amber-bright); }
+.sk-week i.today { outline: 1.5px solid #8a7a66; outline-offset: 1.5px; }
+.sk-week p { margin: 0; font-size: 0.82rem; line-height: 1.3; color: var(--text-muted); }
+.sk-week b { color: var(--text-main); }
+.sk-week b.warn { color: #fbbf6a; }
+
+.sk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sk-act { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 58px; padding: 8px 11px; border: 1.5px solid var(--border-strong); border-radius: 10px; background: #211d1a; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.sk-act strong { font-size: 0.88rem; line-height: 1.2; }
+.sk-act small { font-size: 0.77rem; line-height: 1.25; color: var(--text-muted); }
+.sk-act:not(:disabled):hover { border-color: var(--amber-bright); background: #2b251f; }
+.sk-act:focus-visible { outline: 2px solid var(--amber-bright); outline-offset: 2px; }
+.sk-act:disabled { cursor: default; border-style: dashed; background: none; }
+.sk-act:disabled strong { color: var(--text-muted); }
+.sk-act.here:not(:disabled) { border-color: transparent; background: var(--amber-bright); color: #1c1206; }
+.sk-act.here:not(:disabled):hover { background: #ffb338; }
+.sk-act.here:not(:disabled) small { color: #4a2f08; }
+.sk-act.doing { border-color: #3c8a63; background: #1d3a2c; }
+.sk-act.doing small { color: #b8dcc6; }
+.sk-done { margin: 0; font-size: 0.82rem; color: #8fd3a8; }
+.sk-done:empty { margin-top: -9px; }
+
+.sk-item dl { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-top: 9px; border-top: 1px solid var(--border-subtle); font-size: 0.82rem; }
+.sk-item dl div { display: flex; justify-content: space-between; gap: 10px; }
+.sk-item dt { color: var(--text-muted); }
+.sk-item dd { margin: 0; text-align: right; }
+.sk-item dd em { font-style: normal; color: #8fd3a8; }
+.sk-item dd em::before { content: ' → '; color: var(--text-muted); }
+
+/* --- EN LA ESCENA --- */
+.stage-wrap { position: relative; }
+.scene-pins { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.scene-pins > * { pointer-events: auto; }
+.sk-spot .bldg-lvl-shield { display: grid; padding: 4px; }
+.sk-spot .sk-ico { width: 17px; height: 17px; stroke-width: 2.2; }
+.sk-spot small { margin-left: 4px; font-family: var(--font-sans); font-size: 0.76rem; font-weight: 500; color: #cdbfa9; }
+.sk-spot:disabled { cursor: default; }
+.sk-spot:disabled:hover { transform: translate(-50%, -50%); }
+.sk-spot:disabled .bldg-pin-card { border-color: #3a342d; box-shadow: none; }
+.sk-spot:disabled .bldg-lvl-shield { background: #4a4238; }
+.sk-spot:disabled .bldg-pin-name { color: #a99e8f; }
+
+.tr-panel { position: absolute; z-index: 9; left: 14px; bottom: 14px; width: min(600px, calc(100% - 28px)); display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 2px solid #000; border-radius: 14px; background: rgba(20, 17, 15, 0.94); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7); }
+.tr-ico { display: grid; place-items: center; width: 54px; height: 54px; flex: none; border-radius: 12px; background: var(--amber-bright); color: #1c1206; }
+.tr-ico .sk-ico { width: 32px; height: 32px; animation: trWork 1.4s ease-in-out infinite alternate; }
+.tr-main { flex: 1; min-width: 0; }
+.tr-main strong { font-family: var(--font-serif); font-size: 1.05rem; }
+.tr-main p { margin: 2px 0 8px; font-size: 0.88rem; line-height: 1.35; color: #d3c8b8; }
+.tr-side { display: grid; grid-template-columns: auto auto; gap: 6px; flex: none; }
+.tr-side time { grid-column: 1 / -1; font-family: var(--font-serif); font-size: 1.3rem; font-weight: 700; line-height: 1; text-align: right; color: #fde68a; font-variant-numeric: tabular-nums; }
+.tr-side .btn { min-height: 36px; }
+@keyframes trWork { from { transform: translateY(3px) rotate(-5deg); } to { transform: translateY(-3px) rotate(5deg); } }
+
+.gy-live { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gy-bar.on { animation: gyLift 2.8s ease-in-out var(--gy) infinite; }
+.gy-bag { transform-box: view-box; transform-origin: 1046px 126px; animation: gySway 7s ease-in-out var(--gy) infinite alternate; }
+.gy-bag.on { animation-duration: 3.4s; }
+@keyframes gyLift { 0%, 12% { transform: translateY(0); } 45%, 60% { transform: translateY(-46px); } 100% { transform: translateY(0); } }
+@keyframes gySway { from { transform: rotate(-1deg); } to { transform: rotate(1.2deg); } }
+
+/* --- VENTANA Y RETRATO DE LA CABECERA --- */
+.skills-modal { width: min(980px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
+.skills-modal #skills-body { overflow-y: auto; }
+.sk-close { position: absolute; top: 12px; right: 12px; z-index: 2; }
+.skills-modal .sk-me { padding-right: 46px; }
+.skills-modal .card { border: 0; padding: 0; background: none; box-shadow: none; }
+button.boss-hud-chip { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.boss-hud-chip:hover .brand-sub { color: var(--text-main); }
+button.boss-hud-chip:focus-visible { outline: 2px solid var(--amber-bright); outline-offset: -2px; }
+
+/* En ventanas pequeñas el panel taparía los botones de la escena: va debajo */
+@media (max-width: 1100px) {
+  .tr-panel { position: static; width: auto; margin: 8px 0 0; border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: none; }
+}
+@media (max-width: 700px) {
+  /* El retrato baja a la fila del dinero: arriba no cabe con el reloj */
+  button.boss-hud-chip { display: flex; order: 1; min-height: 0; }
+  button.boss-hud-chip > div { display: none; }
+  button.boss-hud-chip .boss-avatar { width: 46px; height: 46px; }
+  .topbar .hud-time { flex: 1 1 calc(100% - 100px); }
+  .topbar .hud-stats { flex: 1 1 0; min-width: 0; margin-left: 0; }
+  .stage-title-pill span { display: none; }
+  .scene-pins { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .scene-pins .bldg-hotspot { position: static; transform: none; align-items: stretch; }
+  .scene-pins .bldg-pin-card { height: 100%; min-height: 48px; box-shadow: none; text-align: left; }
+  .scene-pins .bldg-pin-name { white-space: normal; line-height: 1.2; }
+  .scene-pins small { display: block; margin: 2px 0 0; }
+  .tr-panel { flex-wrap: wrap; }
+  .tr-side { flex: 1 0 100%; grid-template-columns: auto 1fr 1fr; align-items: center; }
+  .tr-side time { grid-column: auto; padding-right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gy-bar.on, .gy-bag, .tr-ico .sk-ico { animation: none; }
+}

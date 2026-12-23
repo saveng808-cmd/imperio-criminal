@@ -122,7 +122,7 @@
   }
 
   // --- UBICACIÓN ---
-  const SPOTS = { esquina: [52, 72], callejon: [27, 47], parque: [63, 50], trastero: [17, 78], piso: [66, 84], growshop: [38, 30] };
+  const SPOTS = { esquina: [52, 72], callejon: [27, 47], parque: [63, 50], trastero: [17, 78], piso: [66, 84], growshop: [38, 30], gimnasio: [70, 82] };
   function place(locationId) {
     const loc = IC.Catalog.STREET_LOCATIONS[locationId];
     if (!loc) return '';

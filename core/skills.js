@@ -1,0 +1,336 @@
+// Imperio Criminal — core/skills.js
+// Las cuatro habilidades. No se compran: se entrenan yendo a los sitios, con tiempo y energía.
+// state.stats guarda el nivel (3 al empezar, 10 el máximo) y state.skills lo que llevas hecho:
+//   t[habilidad] = { xp, streak, lastDay, raw, free, hist }   act = lo que estás haciendo ahora mismo
+// Una "sesión" es la unidad de todo: xp y NEED se miden en sesiones completas.
+//   Constancia: cada día seguido suma un 10% más, hasta +50%. Puedes descansar un día sin perder la racha.
+//   Machacarse no sirve: la segunda sesión del día vale la mitad y desde la tercera casi nada.
+//   Si lo dejas más de 3 días se oxida: baja lo que llevabas del siguiente nivel, nunca un nivel ya ganado.
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+
+  const STATS = ['fuerza', 'labia', 'conduccion', 'astucia'];
+  const START = 3;
+  const MAX = 10;
+  const NEED = { 3: 2.5, 4: 4, 5: 5.5, 6: 7.5, 7: 10, 8: 13, 9: 17 };
+  const FREE_PER_DAY = 0.5; // Lo que se aprende al día por el camino, sin entrenar
+  const DAY_START = 5 * 60; // El día acaba a las 5:00: salir de noche cuenta para el día que empezó
+
+  // open: [abre, cierra] en horas; pasar de 24 es seguir de madrugada. mates: quien te ayuda si es contacto tuyo
+  const ACTS = {
+    pesas: {
+      stat: 'fuerza', place: 'gimnasio', main: true, name: 'Hacer pesas', doing: 'Haciendo pesas', open: [7, 23], mins: 75, energy: 22, gain: 1, mates: ['oscar_gym'],
+      mateLine: '{n} te corrige la postura y te cuenta las repeticiones.',
+      lines: ['Calientas con la barra vacía.', 'Press de banca. La última cuesta.', 'Sentadillas. Mañana no podrás ni bajar escaleras.', 'Cinco minutos al saco, soltando los nervios.', 'Estiras un poco y te secas el sudor.'],
+    },
+    flexiones: {
+      stat: 'fuerza', place: 'piso', name: 'Hacer flexiones', doing: 'Haciendo flexiones', mins: 30, energy: 10, gain: 0.4, mates: [],
+      lines: ['Veinte flexiones entre la cama y la mesa.', 'Abdominales. El suelo está helado.', 'Otra serie y paras.'],
+    },
+    canas: {
+      stat: 'labia', place: 'callejon', main: true, name: 'Irte de cañas', doing: 'De cañas en el bar', open: [17, 26], mins: 75, energy: 8, gain: 1, mates: ['carla_bar', 'vane_bingo', 'charly_dj'],
+      mateLine: '{n} te presenta a media barra.',
+      lines: ['Pides una y escuchas a los de al lado.', 'Cuentas una historia. Se ríen más de lo que esperabas.', 'Discutes de fútbol sin tener ni idea y ganas.', 'Convences al camarero de que invite a la siguiente.', 'Te vas sabiendo el nombre de todos.'],
+    },
+    vecinos: {
+      stat: 'labia', place: 'esquina', name: 'Charlar con los vecinos', doing: 'De charla en la esquina', open: [9, 21], mins: 40, energy: 5, gain: 0.5, mates: ['pili_kiosco', 'toni_panadero', 'bea_vecina'],
+      mateLine: '{n} se para contigo y se va soltando el barrio.',
+      lines: ['Preguntas por la familia. Funciona siempre.', 'Te enteras de quién se muda y quién no paga.', 'Te despides de tres personas a la vez.'],
+    },
+    volante: {
+      stat: 'conduccion', place: 'parque', main: true, name: 'Practicar al volante', doing: 'Dando vueltas con el coche', open: [21, 29], mins: 60, energy: 12, gain: 1, mates: ['ruben_taller', 'tito_moto', 'pablo_taxi'],
+      mateLine: '{n} va de copiloto y te dice cuándo frenar.',
+      lines: ['Sacas un coche viejo debajo del puente.', 'Marcha atrás entre los pilares, sin tocar ninguno.', 'Frenas tarde a propósito. El asfalto mojado enseña.', 'Una curva con el freno de mano. Otra vez.', 'Lo dejas donde estaba y limpias el volante.'],
+    },
+    motor: {
+      stat: 'conduccion', place: 'trastero', name: 'Trastear con un motor', doing: 'Con las manos en un motor', open: [9, 21], mins: 45, energy: 9, gain: 0.5, mates: ['ruben_taller', 'tito_moto'],
+      mateLine: '{n} te explica por qué no arranca.',
+      lines: ['Una furgoneta con el capó abierto detrás del almacén.', 'Desmontas algo. Esperas recordar cómo iba.', 'Arranca a la tercera. Ya sabes cómo suena cuando va mal.'],
+    },
+    ajedrez: {
+      stat: 'astucia', place: 'esquina', main: true, name: 'Jugar al ajedrez', doing: 'Jugando al ajedrez', open: [10, 20], mins: 60, energy: 6, gain: 1, mates: ['abuelo_paco'],
+      mateLine: '{n} te gana, pero te enseña por qué.',
+      lines: ['Mesa de piedra, tablero gastado y un jubilado que no habla.', 'Regala un peón. Es una trampa.', 'Piensas tres jugadas por delante. Él, seis.', 'Le comes la dama. Se le escapa media sonrisa.', 'Pierdes, pero esta vez has visto venir el final.'],
+    },
+    libreta: {
+      stat: 'astucia', place: 'piso', name: 'Repasar la libreta', doing: 'Repasando la libreta', mins: 40, energy: 5, gain: 0.5, mates: [],
+      lines: ['Quién debe, quién paga y quién pregunta demasiado.', 'Cuadras las cuentas de la semana.', 'Apuntas a qué hora pasa la patrulla.'],
+    },
+  };
+
+  const TITLES = {
+    fuerza: ['Flojo', 'En forma', 'Fuerte', 'Un toro', 'Una bestia'],
+    labia: ['Callado', 'Suelto', 'Con pico', 'Encantador', 'Pico de oro'],
+    conduccion: ['Novato', 'Con soltura', 'Buen volante', 'Piloto', 'Un as'],
+    astucia: ['Ingenuo', 'Despierto', 'Zorro', 'Calculador', 'Un cerebro'],
+  };
+
+  const vNow = (state) => Math.floor(state.worldMinutes || 570);
+  const dayOf = (v) => Math.floor((v - DAY_START) / 1440);
+  const need = (lvl) => NEED[lvl] || NEED[START];
+  const over = (lvl) => Math.max(0, Math.min(MAX, lvl) - START);
+  const fail = (message) => ({ ok: false, message });
+  const fresh = () => ({ xp: 0, streak: 0, lastDay: null, raw: 0, free: 0, hist: [] });
+
+  // --- LO QUE TE DA CADA NIVEL (lo usa el resto del juego y lo enseña la ficha) ---
+  const restGain = (lvl) => 25 + over(lvl) * 3;
+  const injuryCut = (lvl) => over(lvl) * 0.05;
+  const travelEnergy = (lvl, fromHome) => (fromHome ? (lvl >= 9 ? 2 : lvl >= 5 ? 3 : 4) : lvl >= 7 ? 1 : 2);
+  const travelMins = (lvl, fromHome) => (fromHome ? 15 - over(lvl) : lvl >= 8 ? 3 : lvl >= 5 ? 4 : 5);
+  const hunchChance = (lvl) => over(lvl) * 0.12;
+
+  const PERKS = {
+    fuerza: [
+      ['Energía al descansar', (l) => `+${restGain(l)}`],
+      ['Energía que gastas al salir', (l) => String(travelEnergy(l, true))],
+      ['Curarte de una herida', (l) => (over(l) ? `${Math.round(injuryCut(l) * 100)}% antes` : 'Lo normal')],
+    ],
+    labia: [
+      ['Que acepten tu oferta', (l) => (over(l) ? `+${over(l) * 3}%` : 'Lo normal')],
+      ['Te pagan de más hasta un', (l) => `${22 + over(l) * 6}%`],
+    ],
+    conduccion: [
+      ['Salir de casa', (l) => `${travelMins(l, true)} min`],
+      ['De un sitio a otro', (l) => `${travelMins(l, false)} min`],
+    ],
+    astucia: [
+      ['Calidad de tus cosechas', (l) => (over(l) ? `+${Math.min(8, over(l) * 2)}` : 'Lo normal')],
+      ['Oler una encerrona', (l) => (over(l) ? `${Math.round(hunchChance(l) * 100)}%` : 'Ni idea')],
+    ],
+  };
+  const perks = (stat, lvl) => PERKS[stat].map(([label, f]) => ({ label, now: f(lvl), next: lvl < MAX ? f(lvl + 1) : '' }));
+  const title = (stat, lvl) => TITLES[stat][lvl >= 10 ? 4 : lvl >= 8 ? 3 : lvl >= 6 ? 2 : lvl >= 4 ? 1 : 0];
+
+  // --- DATOS ---
+  const freshSkills = (v) => ({ day: dayOf(v), act: null, ups: [], t: STATS.reduce((o, id) => Object.assign(o, { [id]: fresh() }), {}) });
+
+  function ensure(state) {
+    if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+    STATS.forEach((id) => {
+      if (!Number.isFinite(state.stats[id])) state.stats[id] = START;
+    });
+    if (!state.skills || typeof state.skills !== 'object' || !state.skills.t) state.skills = freshSkills(vNow(state));
+    if (state.skills.act && !ACTS[state.skills.act.id]) state.skills.act = null;
+    return state.skills;
+  }
+
+  // Cada invitado entrena lo suyo. Los de antes heredan los niveles que compartían con el anfitrión
+  function ensureProfiles(state) {
+    Object.values((state.coop && state.coop.profiles) || {}).forEach((p) => {
+      if (!p.stats) p.stats = Object.assign({}, state.stats);
+      if (!p.skills || !p.skills.t) p.skills = freshSkills(vNow(state));
+    });
+  }
+
+  // El tiempo que no estás jugando no te hace perder la racha
+  function shiftDays(skills, days) {
+    if (days <= 0) return;
+    skills.day += days;
+    STATS.forEach((id) => {
+      const t = skills.t[id];
+      if (t.lastDay !== null) t.lastDay += days;
+      t.hist = t.hist.map((d) => d + days);
+    });
+  }
+
+  // --- CONSTANCIA ---
+  const streakOf = (t, today) => (t.lastDay !== null && today - t.lastDay <= 2 ? t.streak : 0);
+  const bonusOf = (streak) => Math.min(5, Math.max(0, streak - 1)) * 0.1;
+  const worth = (raw) => (raw <= 1 ? raw : raw <= 2 ? 1 + (raw - 1) * 0.5 : 1.5 + (raw - 2) * 0.15);
+
+  function gainXp(state, stat, amount) {
+    const t = state.skills.t[stat];
+    if (state.stats[stat] >= MAX) {
+      t.xp = 0;
+      return;
+    }
+    t.xp += amount;
+    while (state.stats[stat] < MAX && t.xp >= need(state.stats[stat])) {
+      t.xp -= need(state.stats[stat]);
+      state.stats[stat] += 1;
+      state.skills.ups.push({ stat, level: state.stats[stat] });
+      IC.State.addLog(state, `${IC.Catalog.STATS_META[stat].name.split(' /')[0]} sube a nivel ${state.stats[stat]}: ${title(stat, state.stats[stat]).toLowerCase()}.`, 'success');
+    }
+    if (state.stats[stat] >= MAX) t.xp = 0;
+  }
+
+  // Aprender por el camino: cerrar tratos, moverte, cosechar... Suma poco y tiene tope diario
+  function practice(state, stat, amount) {
+    const t = ensure(state).t[stat];
+    const add = Math.min(amount, FREE_PER_DAY - t.free);
+    if (add <= 0) return;
+    t.free += add;
+    gainXp(state, stat, add);
+  }
+
+  function newDay(state, today) {
+    const sk = state.skills;
+    const days = Math.min(30, today - sk.day);
+    if (days <= 0) return;
+    STATS.forEach((id) => {
+      const t = sk.t[id];
+      t.raw = 0;
+      t.free = 0;
+      t.hist = t.hist.filter((d) => today - d < 7);
+      if (t.lastDay === null) return;
+      const rusty = Math.min(days, Math.max(0, today - t.lastDay - 3));
+      t.xp = Math.max(0, t.xp - need(state.stats[id]) * 0.12 * rusty);
+    });
+    sk.day = today;
+  }
+
+  // Cuántos días de constancia faltan para subir, yendo una vez al día
+  function daysLeft(state, stat) {
+    const t = ensure(state).t[stat];
+    if (state.stats[stat] >= MAX) return 0;
+    let left = need(state.stats[stat]) - t.xp;
+    let streak = streakOf(t, dayOf(vNow(state)));
+    let days = 0;
+    while (left > 0.001 && days < 60) {
+      days++;
+      streak++;
+      left -= 1 + bonusOf(streak);
+    }
+    return days;
+  }
+
+  // --- ENTRENAR ---
+  function isOpen(def, v) {
+    if (!def.open) return true;
+    const h = (((v % 1440) + 1440) % 1440) / 60;
+    return (h >= def.open[0] && h < def.open[1]) || h < def.open[1] - 24;
+  }
+
+  function mateOf(state, def) {
+    return (state.phone.contacts || []).find((c) => def.mates.includes(c.id) && (c.trust || 0) >= 30 && !c.ghosted && !c.blockedByPlayer) || null;
+  }
+
+  function start(state, actId, now) {
+    const sk = ensure(state);
+    const def = ACTS[actId];
+    if (!def) return fail('Eso no se puede entrenar.');
+    if (sk.act) return fail(`Ya estás a lo tuyo: ${ACTS[sk.act.id].doing.toLowerCase()}.`);
+    if ((state.tutorialStep || 0) < 3) return fail('Primero cumple con El Tuerto. Esto puede esperar.');
+    const place = IC.Catalog.STREET_LOCATIONS[def.place];
+    if (state.street.travelingTo || state.street.location !== def.place) return fail(`Eso se hace en ${place.name.split(' /')[0]}.`);
+    const v = vNow(state);
+    if (!isOpen(def, v)) return fail(`A estas horas no hay nadie. Ven a partir de las ${def.open[0]}:00.`);
+    if (state.injuredUntil > (now || IC.State.nowSec()) && (def.stat === 'fuerza' || def.stat === 'conduccion')) return fail('Estás herido. Espera a recuperarte.');
+    if (state.energy < def.energy) return fail(`Estás reventado: necesitas ${def.energy} de energía.`);
+    state.energy = IC.State.clamp(state.energy - def.energy, 0, 100);
+    const mate = mateOf(state, def);
+    sk.act = { id: actId, startV: v, endV: v + def.mins, mate: mate ? mate.id : '', mateName: mate ? mate.name : '' };
+    IC.State.saveState(state);
+    return { ok: true, message: '', needsTime: true };
+  }
+
+  // Termina lo que estás haciendo. done: qué parte has completado (1 = entera)
+  function finish(state, done) {
+    const sk = state.skills;
+    const act = sk.act;
+    const def = ACTS[act.id];
+    const t = sk.t[def.stat];
+    sk.act = null;
+    if (done < 1) state.energy = IC.State.clamp(state.energy + Math.round(def.energy * (1 - done)), 0, 100);
+    if (done < 0.25) return { stat: def.stat, actId: act.id, pct: 0, early: true };
+    const today = dayOf(act.startV);
+    if (t.lastDay !== today) {
+      t.streak = streakOf(t, today) + 1;
+      t.lastDay = today;
+      t.hist = t.hist.concat(today).slice(-7);
+    }
+    const raw = def.gain * done;
+    const gain = (worth(t.raw + raw) - worth(t.raw)) * (1 + bonusOf(t.streak)) * (act.mate ? 1.15 : 1);
+    t.raw += raw;
+    const pct = state.stats[def.stat] >= MAX ? 0 : Math.max(1, Math.round((gain / need(state.stats[def.stat])) * 100));
+    gainXp(state, def.stat, gain);
+    if (act.mate && done >= 1) {
+      const c = (state.phone.contacts || []).find((x) => x.id === act.mate);
+      if (c && c.trust < 100) c.trust = IC.State.clamp(c.trust + 1, 0, 100);
+    }
+    return { stat: def.stat, actId: act.id, pct, streak: t.streak, mateName: act.mateName, early: done < 1 };
+  }
+
+  const describe = (r) =>
+    !r.pct
+      ? r.early
+        ? 'Lo dejas nada más empezar. No cuenta.'
+        : 'Ya no puedes mejorar más, pero te mantienes.'
+      : `${IC.Catalog.STATS_META[r.stat].name.split(' /')[0]}: +${r.pct}% del nivel.${r.streak > 1 ? ` Llevas ${r.streak} días de racha.` : ''}`;
+
+  function leave(state) {
+    const sk = ensure(state);
+    if (!sk.act) return null;
+    const done = IC.State.clamp((vNow(state) - sk.act.startV) / Math.max(1, sk.act.endV - sk.act.startV), 0, 1);
+    return finish(state, done);
+  }
+
+  function stop(state) {
+    const r = leave(state);
+    if (!r) return fail('No estás entrenando.');
+    IC.State.saveState(state);
+    return { ok: true, message: describe(r) };
+  }
+
+  // Adelantar el reloj hasta acabar, o hasta que toque una cita (en cooperativo no: el reloj es de todos)
+  function skip(state) {
+    const sk = ensure(state);
+    if (!sk.act) return fail('No estás entrenando.');
+    const v = vNow(state);
+    const meet = state.phone.messages
+      .filter((m) => m.kind === 'client_order' && m.status === 'accepted' && m.meetAtV > v && m.meetAtV < sk.act.endV)
+      .sort((a, b) => a.meetAtV - b.meetAtV)[0];
+    state.worldMinutes = Math.max(state.worldMinutes, meet ? meet.meetAtV : sk.act.endV);
+    IC.State.saveState(state);
+    return { ok: true, needsTime: true, message: meet ? `Son las ${IC.State.formatVirtualHM(meet.meetAtV)}: has quedado con ${meet.sender}.` : '' };
+  }
+
+  // Una vez por segundo de juego. vBefore: el reloj antes de este paso
+  function tick(state, vBefore, isOffline, summary) {
+    const sk = ensure(state);
+    const v = vNow(state);
+    if (isOffline) shiftDays(sk, dayOf(v) - dayOf(vBefore));
+    newDay(state, dayOf(v));
+    if (sk.act && v >= sk.act.endV) {
+      const r = finish(state, 1);
+      summary.trainingDone = Object.assign(r, { message: describe(r) });
+    }
+    if (sk.ups.length) {
+      summary.skillUps = sk.ups;
+      sk.ups = [];
+    }
+  }
+
+  // Todo lo que necesita la pantalla de una habilidad
+  function view(state, stat) {
+    const sk = ensure(state);
+    const t = sk.t[stat];
+    const v = vNow(state);
+    const today = dayOf(v);
+    const lvl = state.stats[stat];
+    const streak = streakOf(t, today);
+    const idle = t.lastDay === null ? 0 : today - t.lastDay;
+    return {
+      stat,
+      lvl,
+      max: lvl >= MAX,
+      title: title(stat, lvl),
+      pct: lvl >= MAX ? 100 : Math.min(99, Math.floor((t.xp / need(lvl)) * 100)),
+      days: daysLeft(state, stat),
+      streak,
+      bonus: Math.round(bonusOf(streak) * 100),
+      week: Array.from({ length: 7 }, (_, i) => t.hist.includes(today - 6 + i)),
+      doneToday: t.raw >= 0.99,
+      lastChance: streak > 1 && idle === 2,
+      rusting: idle > 3 && t.xp > 0,
+      perks: perks(stat, lvl),
+      acts: Object.keys(ACTS)
+        .filter((id) => ACTS[id].stat === stat)
+        .map((id) => Object.assign({ id, isOpen: isOpen(ACTS[id], v), mate: mateOf(state, ACTS[id]) }, ACTS[id])),
+    };
+  }
+
+  IC.Skills = { STATS, MAX, ACTS, START, ensure, ensureProfiles, freshSkills, shiftDays, dayOf, practice, start, stop, skip, leave, tick, view, describe, title, restGain, injuryCut, travelEnergy, travelMins, hunchChance };
+})(window);

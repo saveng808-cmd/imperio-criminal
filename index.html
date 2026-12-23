@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IMPERIO CRIMINAL — De la Esquina al Imperio Global</title>
-  <link rel="stylesheet" href="styles.css?v=202612230517" />
-  <link rel="stylesheet" href="phone.css?v=202612230517" />
-  <link rel="stylesheet" href="deal.css?v=202612230517" />
+  <link rel="stylesheet" href="styles.css?v=202612230532" />
+  <link rel="stylesheet" href="phone.css?v=202612230532" />
+  <link rel="stylesheet" href="deal.css?v=202612230532" />
+  <link rel="stylesheet" href="skills.css?v=202612230532" />
 </head>
 <body class="in-menu">
   <!-- Menú principal (partidas, unirse y sala cooperativa) -->
@@ -20,13 +21,13 @@
   <div id="app" class="desk-shell">
     <!-- HUD Superior Compacto en 1 Sola Fila (optimizado para portátiles) -->
     <header class="topbar" id="topbar">
-      <div class="boss-hud-chip">
-        <img class="boss-avatar" src="assets/portrait_boss.jpg" alt="El Jefe" />
+      <button class="boss-hud-chip" data-action="open-skills" title="Tus habilidades">
+        <img class="boss-avatar" src="assets/portrait_boss.jpg" alt="Tus habilidades" />
         <div>
           <div class="brand-title" id="cartel-name-title">IMPERIO CRIMINAL</div>
           <div class="brand-sub"><span id="era-badge">Era I</span> · <span id="player-rank-badge">Camello de Esquina</span></div>
         </div>
-      </div>
+      </button>
 
       <div class="hud-time" id="hud-time">
         <div class="hud-clock" id="hud-clock-pill">
@@ -234,6 +235,14 @@
     </div>
   </div>
 
+  <!-- Modal: Tus habilidades (lo pinta ui/skills.js) -->
+  <div id="modal-skills" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Tus habilidades">
+    <div class="modal-card dossier-modal skills-modal">
+      <button class="btn btn-ghost btn-sm sk-close" id="btn-close-skills" aria-label="Cerrar">✕</button>
+      <div id="skills-body"></div>
+    </div>
+  </div>
+
   <!-- Modal: Archivo y Herramientas -->
   <div id="modal-tools" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card dossier-modal">
@@ -281,27 +290,30 @@
       </div>
     </div>
   </div>
-  <script src="data/catalog.js?v=202612230517"></script>
-  <script src="data/clients.js?v=202612230517"></script>
-  <script src="data/faces.js?v=202612230517"></script>
-  <script src="core/state.js?v=202612230517"></script>
-  <script src="core/people.js?v=202612230517"></script>
-  <script src="core/chat.js?v=202612230517"></script>
-  <script src="core/actions.js?v=202612230517"></script>
-  <script src="core/tick.js?v=202612230517"></script>
-  <script src="core/coop.js?v=202612230517"></script>
-  <script src="net/coopnet.js?v=202612230517"></script>
-  <script src="ui/fx.js?v=202612230517"></script>
-  <script src="ui/portraits.js?v=202612230517"></script>
-  <script src="ui/scenes.js?v=202612230517"></script>
-  <script src="ui/plants.js?v=202612230517"></script>
-  <script src="ui/growart.js?v=202612230517"></script>
-  <script src="ui/view.js?v=202612230517"></script>
-  <script src="ui/media.js?v=202612230517"></script>
-  <script src="ui/phone.js?v=202612230517"></script>
-  <script src="ui/deal.js?v=202612230517"></script>
-  <script src="ui/coopui.js?v=202612230517"></script>
-  <script src="ui/menu.js?v=202612230517"></script>
-  <script src="main.js?v=202612230517"></script>
+  <script src="data/catalog.js?v=202612230532"></script>
+  <script src="data/clients.js?v=202612230532"></script>
+  <script src="data/faces.js?v=202612230532"></script>
+  <script src="core/state.js?v=202612230532"></script>
+  <script src="core/people.js?v=202612230532"></script>
+  <script src="core/skills.js?v=202612230532"></script>
+  <script src="core/chat.js?v=202612230532"></script>
+  <script src="core/actions.js?v=202612230532"></script>
+  <script src="core/tick.js?v=202612230532"></script>
+  <script src="core/coop.js?v=202612230532"></script>
+  <script src="net/coopnet.js?v=202612230532"></script>
+  <script src="ui/fx.js?v=202612230532"></script>
+  <script src="ui/portraits.js?v=202612230532"></script>
+  <script src="ui/scenes.js?v=202612230532"></script>
+  <script src="ui/plants.js?v=202612230532"></script>
+  <script src="ui/growart.js?v=202612230532"></script>
+  <script src="ui/gymart.js?v=202612230532"></script>
+  <script src="ui/skills.js?v=202612230532"></script>
+  <script src="ui/view.js?v=202612230532"></script>
+  <script src="ui/media.js?v=202612230532"></script>
+  <script src="ui/phone.js?v=202612230532"></script>
+  <script src="ui/deal.js?v=202612230532"></script>
+  <script src="ui/coopui.js?v=202612230532"></script>
+  <script src="ui/menu.js?v=202612230532"></script>
+  <script src="main.js?v=202612230532"></script>
 </body>
 </html>

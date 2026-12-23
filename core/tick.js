@@ -35,9 +35,12 @@
       arrivedLocation: null,
       newPhoneMsg: null,
       plantAlert: null,
+      trainingDone: null,
+      skillUps: null,
     };
 
     // 0. Reloj Virtual del juego: cada 1s real avanza +1 minuto virtual en la ciudad
+    const vBefore = state.worldMinutes || 570;
     if (!isOffline && elapsedTotal > 0) {
       state.worldMinutes = (state.worldMinutes || 570) + Math.min(5, elapsedTotal);
     } else if (isOffline && elapsedTotal > 0) {
@@ -58,6 +61,7 @@
     }
 
     const vCurr = Math.floor(state.worldMinutes || 570);
+    IC.Skills.tick(state, vBefore, isOffline, summary);
 
     // 0a-bis. Reposición gradual y realista de proveedores (sin borrar su inventario previo) + vencimiento de deudas
     if (state.street && state.street.employers) {
@@ -808,6 +812,7 @@
                 heat: 8,
                 isReferral: true,
                 isTrap: true,
+                hunch: Math.random() < IC.Skills.hunchChance(state.stats.astucia), // Quien es listo nota que algo no cuadra
                 referredById: trap.claimedRefId,
                 referredByName: trap.claimedRefName,
                 meetAtV: vCurr + 30,
