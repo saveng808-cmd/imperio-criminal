@@ -4,15 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IMPERIO CRIMINAL — De la Esquina al Imperio Global</title>
-  <link rel="stylesheet" href="styles.css?v=202612232217" />
-  <link rel="stylesheet" href="phone.css?v=202612232217" />
-  <link rel="stylesheet" href="deal.css?v=202612232217" />
-  <link rel="stylesheet" href="skills.css?v=202612232217" />
-  <link rel="stylesheet" href="police.css?v=202612232217" />
-  <link rel="stylesheet" href="jobs.css?v=202612232217" />
-  <link rel="stylesheet" href="crew.css?v=202612232217" />
-  <link rel="stylesheet" href="war.css?v=202612232217" />
-  <link rel="stylesheet" href="mobile.css?v=202612232217" />
+  <link rel="stylesheet" href="styles.css?v=202612232246" />
+  <link rel="stylesheet" href="phone.css?v=202612232246" />
+  <link rel="stylesheet" href="deal.css?v=202612232246" />
+  <link rel="stylesheet" href="skills.css?v=202612232246" />
+  <link rel="stylesheet" href="train.css?v=202612232246" />
+  <link rel="stylesheet" href="police.css?v=202612232246" />
+  <link rel="stylesheet" href="jobs.css?v=202612232246" />
+  <link rel="stylesheet" href="crew.css?v=202612232246" />
+  <link rel="stylesheet" href="war.css?v=202612232246" />
+  <link rel="stylesheet" href="mobile.css?v=202612232246" />
 </head>
 <body class="in-menu">
   <!-- Menú principal (partidas, unirse y sala cooperativa) -->
@@ -91,11 +92,6 @@
           <span class="tab-icon" id="tab-icon-sede">🌿</span>
           <span id="tab-label-sede">La Esquina</span>
           <span class="tab-badge hidden" id="badge-sede"></span>
-        </button>
-        <button class="tab-btn" data-tab="encargos">
-          <span class="tab-icon">📋</span>
-          <span id="tab-label-encargos">La Calle</span>
-          <span class="tab-badge hidden" id="badge-encargos"></span>
         </button>
         <button class="tab-btn" data-tab="banda" id="tab-btn-banda">
           <span class="tab-icon">👥</span>
@@ -179,6 +175,9 @@
   <!-- CONTROL DE LA POLICÍA (lo pinta ui/police.js) -->
   <!-- UN ENCARGO, MOMENTO A MOMENTO (lo pinta ui/jobs.js) -->
   <div id="modal-op" class="op hidden" role="dialog" aria-modal="true" aria-labelledby="op-title"></div>
+
+  <!-- Entrenar jugando (lo pinta ui/train.js) -->
+  <div id="modal-train" class="tn hidden" role="dialog" aria-modal="true" aria-labelledby="tn-title"></div>
 
   <div id="modal-stop" class="stop hidden" role="dialog" aria-modal="true" aria-labelledby="stop-title"></div>
 
@@ -300,41 +299,44 @@
       </div>
     </div>
   </div>
-  <script src="data/catalog.js?v=202612232217"></script>
-  <script src="data/clients.js?v=202612232217"></script>
-  <script src="data/faces.js?v=202612232217"></script>
-  <script src="data/jobs.js?v=202612232217"></script>
-  <script src="data/crew.js?v=202612232217"></script>
-  <script src="data/war.js?v=202612232217"></script>
-  <script src="core/state.js?v=202612232217"></script>
-  <script src="core/people.js?v=202612232217"></script>
-  <script src="core/skills.js?v=202612232217"></script>
-  <script src="core/police.js?v=202612232217"></script>
-  <script src="core/jobs.js?v=202612232217"></script>
-  <script src="core/crew.js?v=202612232217"></script>
-  <script src="core/war.js?v=202612232217"></script>
-  <script src="core/chat.js?v=202612232217"></script>
-  <script src="core/actions.js?v=202612232217"></script>
-  <script src="core/tick.js?v=202612232217"></script>
-  <script src="core/coop.js?v=202612232217"></script>
-  <script src="net/coopnet.js?v=202612232217"></script>
-  <script src="ui/fx.js?v=202612232217"></script>
-  <script src="ui/portraits.js?v=202612232217"></script>
-  <script src="ui/scenes.js?v=202612232217"></script>
-  <script src="ui/plants.js?v=202612232217"></script>
-  <script src="ui/growart.js?v=202612232217"></script>
-  <script src="ui/gymart.js?v=202612232217"></script>
-  <script src="ui/skills.js?v=202612232217"></script>
-  <script src="ui/police.js?v=202612232217"></script>
-  <script src="ui/jobs.js?v=202612232217"></script>
-  <script src="ui/crew.js?v=202612232217"></script>
-  <script src="ui/war.js?v=202612232217"></script>
-  <script src="ui/view.js?v=202612232217"></script>
-  <script src="ui/media.js?v=202612232217"></script>
-  <script src="ui/phone.js?v=202612232217"></script>
-  <script src="ui/deal.js?v=202612232217"></script>
-  <script src="ui/coopui.js?v=202612232217"></script>
-  <script src="ui/menu.js?v=202612232217"></script>
-  <script src="main.js?v=202612232217"></script>
+  <script src="data/catalog.js?v=202612232246"></script>
+  <script src="data/clients.js?v=202612232246"></script>
+  <script src="data/faces.js?v=202612232246"></script>
+  <script src="data/jobs.js?v=202612232246"></script>
+  <script src="data/crew.js?v=202612232246"></script>
+  <script src="data/war.js?v=202612232246"></script>
+  <script src="data/training.js?v=202612232246"></script>
+  <script src="core/state.js?v=202612232246"></script>
+  <script src="core/people.js?v=202612232246"></script>
+  <script src="core/skills.js?v=202612232246"></script>
+  <script src="core/police.js?v=202612232246"></script>
+  <script src="core/jobs.js?v=202612232246"></script>
+  <script src="core/crew.js?v=202612232246"></script>
+  <script src="core/war.js?v=202612232246"></script>
+  <script src="core/chat.js?v=202612232246"></script>
+  <script src="core/actions.js?v=202612232246"></script>
+  <script src="core/tick.js?v=202612232246"></script>
+  <script src="core/coop.js?v=202612232246"></script>
+  <script src="net/coopnet.js?v=202612232246"></script>
+  <script src="ui/fx.js?v=202612232246"></script>
+  <script src="ui/portraits.js?v=202612232246"></script>
+  <script src="ui/scenes.js?v=202612232246"></script>
+  <script src="ui/plants.js?v=202612232246"></script>
+  <script src="ui/growart.js?v=202612232246"></script>
+  <script src="ui/gymart.js?v=202612232246"></script>
+  <script src="ui/skills.js?v=202612232246"></script>
+  <script src="ui/traingames.js?v=202612232246"></script>
+  <script src="ui/train.js?v=202612232246"></script>
+  <script src="ui/police.js?v=202612232246"></script>
+  <script src="ui/jobs.js?v=202612232246"></script>
+  <script src="ui/crew.js?v=202612232246"></script>
+  <script src="ui/war.js?v=202612232246"></script>
+  <script src="ui/view.js?v=202612232246"></script>
+  <script src="ui/media.js?v=202612232246"></script>
+  <script src="ui/phone.js?v=202612232246"></script>
+  <script src="ui/deal.js?v=202612232246"></script>
+  <script src="ui/coopui.js?v=202612232246"></script>
+  <script src="ui/menu.js?v=202612232246"></script>
+  <script src="main.js?v=202612232246"></script>
 </body>
 </html>

@@ -363,7 +363,7 @@
   }
 
   function isTabUnlocked(state, tab) {
-    if (tab === 'sede' || tab === 'encargos') return true;
+    if (tab === 'sede') return true;
     if (tab === 'banda' || tab === 'comisaria') return state.era >= 1;
     if (tab === 'mapa') return state.era >= 2;
     if (tab === 'exportar') return state.era >= 3;
@@ -461,7 +461,6 @@
       document.getElementById('tab-icon-sede').textContent = '🏛';
       document.getElementById('tab-label-sede').textContent = 'La Sede';
     }
-    document.getElementById('tab-label-encargos').textContent = 'Encargos';
 
     ['banda', 'comisaria', 'mapa', 'exportar'].forEach((t) => {
       const btn = document.getElementById(`tab-btn-${t}`);
@@ -535,8 +534,6 @@
       setBadge('badge-sede', vaultFull ? 'LLENA' : vaultAmt >= 50 ? '€' : '', !vaultFull);
     }
 
-    const jobsReady = IC.JobsUI.ready(state);
-    setBadge('badge-encargos', state.pendingEvent ? '!' : jobsReady ? String(jobsReady) : '', !state.pendingEvent);
     const workerCashReady = state.henchmen.reduce((s, h) => s + Math.floor(h.pendingCash || 0), 0);
     const asks = state.crew ? state.crew.issues.length : 0;
     setBadge('badge-banda', !isTabUnlocked(state, 'banda') ? '🔒' : asks ? String(asks) : workerCashReady >= 1 ? '€' : '', !asks);
@@ -1506,12 +1503,11 @@
   }
 
   // =========================================================================
-  // PESTAÑA 2: LA CALLE (ERA 0) / TABLÓN DE ENCARGOS (ERA 1+)
+  // ENTREGAS CAMUFLADAS (ERA 1+): van debajo de los encargos, en la app del móvil
   // =========================================================================
-  function renderTabEncargos(state, ts) {
-    if (state.era === 0) return IC.JobsUI.board(state);
-
-    // Con cártel propio, debajo de los encargos van las entregas camufladas
+  function deliveries(state) {
+    if (state.era === 0) return '';
+    const ts = IC.State.nowSec();
     const occupiedBp = IC.State.getSlots(state)
       .map((sl, idx) => ({ sl, idx }))
       .filter((x) => x.sl && x.sl.grams > 0);
@@ -1534,15 +1530,14 @@
 
     const activeDeliveriesHtml = (state.cityDeliveries || [])
       .map((del) => {
-        const total = Math.max(1, del.endsAt - del.startedAt);
-        const pct = Math.min(100, Math.round(((ts - del.startedAt) / total) * 100));
+        // El tiempo y la barra los pone updateCountdownsInPlace: así la lista no se repinta cada segundo
         return `
           <div class="progress-wrap">
             <div class="progress-labels">
               <span>${del.methodIcon} ${esc(del.methodName)} → <strong>${esc(del.districtName)}</strong> (${esc(del.amountText)} ${esc(del.itemName)} · +${del.payout.toLocaleString('es-ES')}€)</span>
-              <span data-countdown="${del.endsAt}">${formatDuration(del.endsAt - ts)}</span>
+              <span data-countdown="${del.endsAt}"></span>
             </div>
-            <div class="progress-bar" style="height:7px"><div class="progress-fill green" data-progress-start="${del.startedAt}" data-progress-end="${del.endsAt}" style="width:${pct}%"></div></div>
+            <div class="progress-bar" style="height:7px"><div class="progress-fill green" data-progress-start="${del.startedAt}" data-progress-end="${del.endsAt}"></div></div>
           </div>
         `;
       })
@@ -1562,15 +1557,9 @@
       `;
     }).join('');
 
-    const disguisedCityPanel = `
-      <div class="card highlight-amber">
-        <div class="card-top">
-          <div>
-            <h4 class="card-title">🎭 Entregas Camufladas en la Ciudad (Grandes Cantidades)</h4>
-            <p class="card-desc">En Era II+ mueves grandes lotes de hierba, cocaína, cristal o joyas por la ciudad usando disfraces y vehículos tapadera para evitar controles.</p>
-          </div>
-          <span class="tag">${(state.cityDeliveries || []).length}/3 en ruta</span>
-        </div>
+    return `
+      <header class="jb-head sub"><div><h2>Entregas camufladas</h2><p>Mueves cantidades grandes por la ciudad con disfraces y vehículos tapadera. Llevas ${(state.cityDeliveries || []).length} de 3 en camino.</p></div></header>
+      <div class="card camo-card">
         ${activeDeliveriesHtml ? `<div style="display:flex;flex-direction:column;gap:6px">${activeDeliveriesHtml}</div>` : ''}
         <div class="inline-pair">
           <select class="select-dark" id="select-camo-slot" style="flex:1;min-width:190px">
@@ -1611,16 +1600,10 @@
         </div>
       </div>
     `;
-
-    return `
-      ${IC.JobsUI.board(state)}
-      <div style="height:16px"></div>
-      ${disguisedCityPanel}
-    `;
   }
 
   // =========================================================================
-  // PESTAÑA 3: TU BANDA
+  // PESTAÑA 2: TU BANDA
   // =========================================================================
   function renderTabBanda(state, ts) {
     if (!isTabUnlocked(state, 'banda')) {
@@ -1656,7 +1639,7 @@
   }
 
   // =========================================================================
-  // PESTAÑA 4: LA COMISARÍA
+  // PESTAÑA 3: LA COMISARÍA
   // =========================================================================
   function renderTabComisaria(state, ts) {
     if (!isTabUnlocked(state, 'comisaria')) {
@@ -1760,7 +1743,7 @@
   }
 
   // =========================================================================
-  // PESTAÑA 5: MAPA Y FACCIONES (ERA 2+)
+  // PESTAÑA 4: MAPA Y FACCIONES (ERA 2+)
   // =========================================================================
   function renderTabMapa(state) {
     if (!isTabUnlocked(state, 'mapa')) {
@@ -1770,7 +1753,7 @@
   }
 
   // =========================================================================
-  // PESTAÑA 6: RUTAS GLOBALES — MODO EL PATRÓN (AVIONETAS Y NARCOSUBMARINOS)
+  // PESTAÑA 5: RUTAS GLOBALES — MODO EL PATRÓN (AVIONETAS Y NARCOSUBMARINOS)
   // =========================================================================
   function quadPoint(p0, p1, p2, t) {
     const u = 1 - t;
@@ -1972,7 +1955,6 @@
     const ts = now || IC.State.nowSec();
     const container = document.getElementById('tab-content');
     if (activeTab === 'sede') container.innerHTML = renderTabSede(state, ts);
-    else if (activeTab === 'encargos') container.innerHTML = renderTabEncargos(state, ts);
     else if (activeTab === 'banda') container.innerHTML = renderTabBanda(state, ts);
     else if (activeTab === 'comisaria') container.innerHTML = renderTabComisaria(state, ts);
     else if (activeTab === 'mapa') container.innerHTML = renderTabMapa(state);
@@ -2872,6 +2854,8 @@
 
   IC.View = {
     renderAll,
+    deliveries,
+    getTab: () => activeTab,
     util: { esc, formatRichChatText, formatDuration, formatVirtualDuration, formatClock },
     renderHeader,
     renderActiveTab,

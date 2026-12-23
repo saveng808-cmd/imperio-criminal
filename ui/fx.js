@@ -21,6 +21,23 @@
     return audioCtx;
   }
 
+  // Una nota suelta: el compás y los aciertos de los minijuegos
+  function note(freq, ms, type, volume) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(volume || 0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + ms / 1000);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + ms / 1000 + 0.02);
+  }
+
   function playSfx(kind) {
     const ctx = ensureAudio();
     if (!ctx) return;
@@ -499,6 +516,7 @@
 
   IC.FX = {
     playSfx,
+    note,
     playVoiceSpeech,
     stopVoiceSpeech,
     triggerSpriteTalk,

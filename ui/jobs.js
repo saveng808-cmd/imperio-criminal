@@ -1,5 +1,5 @@
 // Imperio Criminal — ui/jobs.js
-// Los encargos: las tarjetas de la pestaña, el aviso en la escena y la ventana donde se juegan por momentos.
+// Los encargos: las tarjetas de la app del móvil, el aviso en la escena y la ventana donde se juegan por momentos.
 // Las reglas están en core/jobs.js, los textos en data/jobs.js y los estilos en jobs.css.
 
 (function (global) {
@@ -22,7 +22,7 @@
   const CHECK = svg('<path d="M5 12.500 10 17.500 19.500 7"/>');
 
   // =========================================================================
-  // LA PESTAÑA
+  // LA APP DEL MÓVIL (la abre ui/phone.js)
   // =========================================================================
   const lotChoice = {}; // Qué hierba has elegido para cada venta rápida
 
@@ -72,15 +72,17 @@
   function board(state) {
     const j = IC.Jobs.ensure(state);
     const open = j.list.filter((x) => !x.taken).length;
+    // Primero lo que puedes hacer ya; lo hecho, al final
+    const rank = (i) => (i.item.taken ? 2 : i.why ? 1 : 0);
+    const today = j.list.map((x) => IC.Jobs.info(state, x.uid)).sort((a, b) => rank(a) - rank(b));
     const head = `
       <header class="jb-head">
         <div>
-          <h2>${state.era === 0 ? 'Encargos de hoy' : 'Encargos del cártel'}</h2>
           <p>${(state.tutorialStep || 0) < 3 ? 'Haz tu primer pase con El Tuerto y la gente empezará a contar contigo.' : open ? 'Cada uno tiene sus momentos y tú decides cómo sale. Puedes largarte cuando quieras con lo que ya lleves.' : 'Ya no queda ninguno. A las 6:00 habrá otros.'}</p>
         </div>
         ${state.era > 0 ? `<button class="btn btn-secondary" data-action="refresh-board" ${state.cash < IC.Jobs.REFRESH_COST ? 'disabled' : ''}>Pedir otros (${IC.Jobs.REFRESH_COST} €)</button>` : ''}
       </header>
-      <div class="jb-grid">${j.list.map((x) => card(state, IC.Jobs.info(state, x.uid))).join('')}</div>`;
+      <div class="jb-grid">${today.map((i) => card(state, i)).join('')}</div>`;
     if (state.era > 0) return head;
     const quick = Object.keys(IC.JobsData.JOBS).filter((k) => IC.JobsData.JOBS[k].quick);
     return `${head}
@@ -88,7 +90,7 @@
       <div class="jb-grid">${quick.map((k) => card(state, IC.Jobs.info(state, k, lotChoice[k]))).join('')}</div>`;
   }
 
-  // Cuántos se pueden hacer ahora mismo, para el globo de la pestaña
+  // Cuántos se pueden hacer ahora mismo, para el globo de la app
   const ready = (state) => ((state.tutorialStep || 0) < 3 ? 0 : IC.Jobs.ensure(state).list.filter((x) => !x.taken && !IC.Jobs.info(state, x.uid).why).length);
 
   // En la escena: si estás en el sitio y es la hora, quien te espera

@@ -300,7 +300,7 @@
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'startLabProcessing', 'startContrabandLab', 'deliverContrabandToCartel', 'launchCityDelivery',
-    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'skipTraining', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
+    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'trainRep', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
     'collectTapaderaVault', 'startOp', 'chooseOp', 'leaveOp', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
     'useFantasmasHeatClear', 'startHit', 'guardCrew', 'joinDefense', 'hireDefense', 'answerRival', 'callRival', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'reclaimHenchmanStash', 'refreshRecruitPool', 'assignHenchmanToBuilding',
@@ -347,7 +347,6 @@
       const left = msg ? Math.ceil((msg.meetAtV || 0) - state.worldMinutes) : 0;
       if (left > 0) return deny(`En cooperativo el reloj es de todos: ${msg.sender} llega en ${left} segundos.`);
     }
-    if (name === 'skipTraining') return deny('En cooperativo el reloj es de todos: no se puede adelantar.');
     if (name === 'restInApartment') {
       const left = (state.street.lastRestAt || 0) + REST_COOLDOWN_SECS - IC.State.nowSec();
       if (left > 0) return deny(`Acabas de descansar. Puedes repetir en ${left} segundos.`);

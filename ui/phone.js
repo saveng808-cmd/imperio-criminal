@@ -1,5 +1,5 @@
 // Imperio Criminal — ui/phone.js
-// Tu móvil: inicio, mensajes (con el hilo y la oferta que escribes), contactos con su ficha, mapa, proveedores, precios y expediente.
+// Tu móvil: inicio, mensajes (con el hilo y la oferta que escribes), encargos, contactos con su ficha, mapa, proveedores, precios y expediente.
 // Todo lo que pinta sale del estado; aquí solo se recuerda qué hay abierto y la oferta que estás preparando.
 
 (function (global) {
@@ -22,6 +22,7 @@
     box: '<path d="M3.500 8 12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8 12 12.500 20.500 8M12 12.500V21"/>',
     tag: '<path d="M4 4h8l8.500 8.500-8 8L4 12z"/><circle cx="8.300" cy="8.300" r="1.300"/>',
     book: '<path d="M5 4h12.500a1.500 1.500 0 0 1 1.500 1.500V20H6.500A1.500 1.500 0 0 1 5 18.500zM5 18.500A1.500 1.500 0 0 1 6.500 17H19M9 8h6"/>',
+    clip: '<path d="M8.500 5H5.500v15.500h13V5h-3M8.500 3.500h7v3.500h-7zM8.500 13.500l2.500 2.500 4.500-5"/>',
     home: '<path d="M4 11.500 12 4.500l8 7M6 10v9.500h12V10"/>',
     back: '<path d="M14.500 5 8 12l6.500 7"/>',
     send: '<path d="M4 12 20 4.500 15 20l-3.500-6.500z"/>',
@@ -44,6 +45,7 @@
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
   const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note';
   const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const firstName = (name) => String(name || '').split(' ')[0];
   const strainName = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' }).name;
   const placeName = (id) => ((IC.Catalog.STREET_LOCATIONS[id] || {}).name || '').split(' /')[0];
@@ -238,6 +240,7 @@
         }
         <div class="ph-apps">
           ${app('chats', 'chat', 'Mensajes', counts.open)}
+          ${app('jobs', 'clip', 'Encargos', state.pendingEvent ? '!' : IC.JobsUI.ready(state))}
           ${app('contacts', 'people', 'Contactos')}
           ${app('maps', 'map', 'Mapa', counts.meet)}
           ${app('dealers', 'box', 'Proveedores', debt > 0 ? '!' : '')}
@@ -584,7 +587,7 @@
         </div>
         ${
           here
-            ? '<button class="ph-main" data-action="ph-close">Estás aquí</button>'
+            ? `<button class="ph-main" data-action="travel-loc" data-id="${m.locationId}">Ya estás aquí<small>Guardar el móvil</small></button>`
             : `<button class="ph-main" data-action="travel-loc" data-id="${m.locationId}">Ir para allá<small>+${IC.Actions.getTravelCostMins(state)} min${cost > 0 ? `, -${cost} energía` : ''}</small></button>`
         }
       </div>`;
@@ -814,7 +817,7 @@
     const go = meets
       .map((m) => {
         const here = m.locationId === cur;
-        return `<button class="ph-row" data-action="travel-loc" data-id="${m.locationId}">${avatar(m.contactId || m.sender, m.sender, 40)}<span class="ph-row-main"><span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${IC.State.formatVirtualHM(m.meetAtV || v)}</time></span><span class="ph-row-sub"><span>${esc(placeName(m.locationId))}</span><em class="meet">${here ? 'Estás aquí' : `Ir, +${cost} min`}</em></span></span></button>${IC.PoliceUI.meetWarn(state, m)}`;
+        return `<button class="ph-row" data-action="travel-loc" data-id="${m.locationId}">${avatar(m.contactId || m.sender, m.sender, 40)}<span class="ph-row-main"><span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${IC.State.formatVirtualHM(m.meetAtV || v)}</time></span><span class="ph-row-sub"><span>${esc(placeName(m.locationId))}</span><em class="meet">${here ? 'Ya estás aquí' : `Ir, +${cost} min`}</em></span></span></button>${IC.PoliceUI.meetWarn(state, m)}`;
       })
       .join('');
     const tutorial =
@@ -831,6 +834,14 @@
   }
 
   const backHome = `<button class="ph-back" data-action="phone-tab" data-id="home" aria-label="Volver al inicio">${ico('back')}</button>`;
+
+  function screenJobs(state) {
+    return {
+      cls: 'is-jobs',
+      head: header(state.era === 0 ? 'Encargos de hoy' : 'Encargos', { back: backHome, right: `<span class="ph-count">${Math.floor(state.energy)} de energía</span>` }),
+      body: IC.JobsUI.board(state) + IC.View.deliveries(state),
+    };
+  }
 
   function screenDealers(state) {
     const here = state.street.location === 'trastero';
@@ -920,6 +931,8 @@
       ? screenContacts(state)
       : app === 'maps'
       ? screenMap(state)
+      : app === 'jobs'
+      ? screenJobs(state)
       : app === 'dealers'
       ? screenDealers(state)
       : app === 'market'
@@ -949,6 +962,7 @@
       }
       if (s.count !== undefined && el.dataset.keep === 'main' && (!was || was.end || grew)) el.scrollTop = el.scrollHeight;
     });
+    if (app === 'jobs') IC.View.updateCountdownsInPlace(now, state); // Las entregas en camino se rellenan sin repintar
     if (sameView && grew) root.querySelectorAll('.ph-thread > :last-child').forEach((el) => el.classList.add('fresh'));
   }
 
@@ -966,6 +980,19 @@
       });
     state.phone.activeApp = 'chats';
     render(state);
+  }
+
+  // Abre los encargos por el que te interesa
+  function openJobs(state, id) {
+    openThread = null;
+    openPerson = null;
+    state.phone.activeApp = 'jobs';
+    toggle(true);
+    render(state);
+    const card = id && document.getElementById(`job-${id}`);
+    if (!card) return;
+    card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    card.classList.add('flash');
   }
 
   function closeChat(state) {
@@ -1047,9 +1074,18 @@
     if (alert) pushBanner('go-to-grow', '', `<span class="ph-banner-ico">${ico('leaf')}</span>`, alert.title || 'Tu cultivo', alert.text || '', 6400);
   }
 
+  function notifyJobs(n) {
+    pushBanner('open-jobs', '', `<span class="ph-banner-ico">${ico('clip')}</span>`, 'Encargos', n === 1 ? 'Hay uno nuevo para hoy.' : `Hay ${n} nuevos para hoy.`, 5600);
+  }
+
+  // Ha llegado quien esperabas y estás mirando otra cosa
+  function notifyArrival(msg) {
+    pushBanner('travel-loc', msg.locationId, avatar(msg.contactId || msg.sender, msg.sender, 42), msg.sender, pick(['Ya estoy aquí. ¿Dónde andas?', 'Acabo de llegar, te espero.', 'Estoy aquí mismo, asómate.']), 7000);
+  }
+
   function closePick(msgId) {
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { closePick, render, openChat, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant };
+  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival };
 })(window);

@@ -1,5 +1,6 @@
 // Imperio Criminal — ui/skills.js
 // La ficha con tus cuatro habilidades, los sitios donde entrenar dentro de cada escena y el panel de "estás entrenando".
+// Entrenar se juega en su propia ventana (ui/train.js): este panel queda para la charla, que va sola, y para lo que dejes a medias.
 // Las reglas están en core/skills.js y los estilos en skills.css.
 
 (function (global) {
@@ -28,9 +29,9 @@
     const act = state.skills.act;
     const cls = `sk-act ${a.main ? 'main' : ''}`;
     if (act && act.id === a.id) {
-      return `<button class="${cls} doing" data-action="train-stop"><strong>Dejarlo</strong><small>Quedan <span data-vcountdown="${act.endV}">${left(state, act)}</span></small></button>`;
+      return `<button class="${cls} doing" data-action="train-play"><strong>${a.mins ? 'Meterte en la charla' : 'Seguir'}</strong><small>${a.mins ? `Quedan <span data-vcountdown="${act.endV}">${left(state, act)}</span>` : `Llevas ${act.reps} de ${a.reps}`}</small></button>`;
     }
-    const cost = `${a.mins} min, ${a.energy} de energía`;
+    const cost = `${a.mins ? `${a.mins} min o menos, ` : ''}${a.energy} de energía`;
     if (!a.isOpen) return `<button class="${cls}" disabled><strong>${esc(a.name)}</strong><small>${esc(placeName(a.place))}, ${opensAt(a)}</small></button>`;
     if (state.street.location !== a.place || state.street.travelingTo) {
       return `<button class="${cls}" data-action="travel-loc" data-id="${a.place}" ${state.street.travelingTo ? 'disabled' : ''}><strong>${esc(goTo(state, a.place))}</strong><small>${esc(a.name)}: ${cost}</small></button>`;
@@ -90,9 +91,9 @@
       .filter((a) => a.place === locId)
       .map((a) => {
         const [x, y] = SPOTS[a.id];
-        const sub = !a.isOpen ? opensAt(a) : state.energy < a.energy ? `necesitas ${a.energy} de energía` : `${a.mins} min`;
+        const sub = !a.isOpen ? opensAt(a) : state.energy < a.energy ? `necesitas ${a.energy} de energía` : a.mins ? `${a.mins} min o menos` : `${a.energy} de energía`;
         return `
-          <button class="bldg-hotspot sk-spot" style="left:${x}%;top:${y}%" data-action="train-start" data-id="${a.id}" ${a.isOpen && state.energy >= a.energy ? '' : 'disabled'} title="${esc(statName(a.stat))}: ${a.mins} min y ${a.energy} de energía">
+          <button class="bldg-hotspot sk-spot" style="left:${x}%;top:${y}%" data-action="train-start" data-id="${a.id}" ${a.isOpen && state.energy >= a.energy ? '' : 'disabled'} title="Mejora tu ${esc(statName(a.stat).toLowerCase())}. Gasta ${a.energy} de energía">
             <div class="bldg-pin-card"><span class="bldg-lvl-shield">${icon(a.stat)}</span><span class="bldg-pin-name">${esc(a.name)} <small>${sub}</small></span></div>
           </button>`;
       })
@@ -103,8 +104,7 @@
     const act = IC.Skills.ensure(state).act;
     if (!act) return '';
     const def = IC.Skills.ACTS[act.id];
-    const v = Math.floor(state.worldMinutes);
-    const done = IC.State.clamp((v - act.startV) / Math.max(1, act.endV - act.startV), 0, 1);
+    const done = IC.Skills.doneOf(state);
     const lines = act.mate ? [def.mateLine.replace('{n}', act.mateName.split(' ')[0])].concat(def.lines) : def.lines;
     const line = lines[Math.min(lines.length - 1, Math.floor(done * lines.length))];
     return `
@@ -113,11 +113,11 @@
         <div class="tr-main">
           <strong>${esc(def.doing)}</strong>
           <p>${esc(line)}</p>
-          <div class="sk-bar"><i data-vprogress-start="${act.startV}" data-vprogress-end="${act.endV}" style="width:${Math.round(done * 100)}%"></i></div>
+          <div class="sk-bar"><i ${def.mins ? `data-vprogress-start="${act.startV}" data-vprogress-end="${act.endV}"` : ''} style="width:${Math.round(done * 100)}%"></i></div>
         </div>
         <div class="tr-side">
-          <time data-vcountdown="${act.endV}">${left(state, act)}</time>
-          ${IC.Coop.getPresence(state) ? '' : '<button class="btn btn-amber btn-sm" data-action="train-skip">Adelantar</button>'}
+          ${def.mins ? `<time data-vcountdown="${act.endV}">${left(state, act)}</time>` : `<time>${act.reps} de ${def.reps}</time>`}
+          <button class="btn btn-amber btn-sm" data-action="train-play">${def.mins ? 'Adelantar' : 'Seguir'}</button>
           <button class="btn btn-secondary btn-sm" data-action="train-stop">Dejarlo</button>
         </div>
       </div>`;
@@ -141,6 +141,8 @@
 
   // --- AVISOS ---
   function announce(summary) {
+    // Si estabas metido en la charla, el resumen sale en su ventana
+    if (summary.trainingDone && IC.TrainUI.complete(summary.trainingDone, summary.skillUps)) return;
     if (summary.trainingDone) {
       if (IC.FX) IC.FX.playSfx('upgrade');
       IC.View.showToast(summary.trainingDone.message, 'success');

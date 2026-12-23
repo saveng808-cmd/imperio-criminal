@@ -3423,7 +3423,7 @@
     debugAdvanceEra,
     startTraining: (state, actId, now) => IC.Skills.start(state, actId, now),
     stopTraining: (state) => IC.Skills.stop(state),
-    skipTraining: (state) => IC.Skills.skip(state),
+    trainRep: (state, kind) => IC.Skills.rep(state, kind),
     startBuildingUpgrade,
     collectTapaderaVault,
     startOp: (state, id, lot) => IC.Jobs.begin(state, id, lot),

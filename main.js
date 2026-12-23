@@ -98,6 +98,7 @@
         IC.Phone.endReply();
         // El propio chat ya cuenta lo que ha pasado
         handleActionResult(Object.assign({}, res, { message: '' }), typeof sfx === 'function' ? sfx(res) : sfx);
+        showIfHere(msgId);
       }, 900 + Math.random() * 500);
     });
   }
@@ -143,10 +144,23 @@
     refreshPolice();
   }
 
+  // Entrenar: la ventana manda cada acierto y aquí se cuenta
+  function openTraining(id) {
+    IC.Phone.toggle(false);
+    IC.TrainUI.open(id, {
+      state: () => state,
+      rep: (kind) => IC.Actions.trainRep(state, kind),
+      stop: () => handleActionResult(IC.Actions.stopTraining(state), 'click'),
+      done: (res) => handleActionResult(Object.assign({}, res, { message: '' }), 'click'),
+      whenDone,
+    });
+  }
+
   // La patrulla de la escena al día y, si te paran o estás en un encargo, su ventana delante
   function refreshPolice() {
     IC.PoliceUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
+    IC.TrainUI.refresh(state);
   }
   const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen();
 
@@ -334,10 +348,6 @@
           IC.Phone.closeChat(state);
           IC.State.saveState(state);
           break;
-        case 'ph-close':
-          if (IC.FX) IC.FX.playSfx('click');
-          IC.Phone.toggle(false);
-          break;
         case 'ph-person':
           if (IC.FX) IC.FX.playSfx('click');
           IC.Phone.showPerson(state, id);
@@ -364,7 +374,10 @@
           handleActionResult(IC.Actions.vetReferralMessage(state, id, now), 'buzz', btn, '🔍 CONTRASTADO', 'amber');
           break;
         case 'phone-accept':
-          handleActionResult(IC.Actions.acceptPhoneMessage(state, id, now), 'click', btn, '📱 ACEPTADO', 'green');
+          whenDone(IC.Actions.acceptPhoneMessage(state, id, now), (res) => {
+            handleActionResult(res, 'click', btn, '📱 ACEPTADO', 'green');
+            showIfHere(id);
+          });
           break;
         case 'phone-block':
           handleActionResult(IC.Actions.blockPhoneContact(state, id, now), 'stamp', btn, '🚫 BLOQUEADO', 'red');
@@ -412,13 +425,19 @@
           IC.CrewUI.reveal();
           break;
         case 'travel-loc': {
+          const there = state.street.location === id && !state.street.travelingTo;
           IC.View.closeGrowRoom(state);
-          const res = IC.Actions.travelToLocation(state, id, now);
           IC.SkillsUI.close();
-          if (btn.closest('.sk')) window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (there || btn.closest('.sk')) window.scrollTo({ top: 0, behavior: 'smooth' });
           IC.View.setTab('sede', state);
           IC.Phone.toggle(false); // Guarda el móvil al desplazarte para ver la escena entera
-          handleActionResult(res, 'click', btn);
+          if (btn.classList.contains('ph-banner')) btn.remove();
+          // Si ya estás allí no hay viaje: basta con enseñarte la escena
+          if (there) {
+            if (IC.FX) IC.FX.playSfx('click');
+            break;
+          }
+          handleActionResult(IC.Actions.travelToLocation(state, id, now), 'click', btn);
           break;
         }
         case 'stash-mattress':
@@ -517,7 +536,7 @@
         case 'select-camo-method':
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.setCamoMethod(id);
-          IC.View.renderActiveTab(state, now);
+          IC.Phone.render(state);
           break;
         case 'launch-city-delivery': {
           const cs = IC.View.getCamoSelection();
@@ -774,27 +793,36 @@
           IC.View.closeGrowRoom(state);
           IC.View.setTab('sede', state);
           window.scrollTo({ top: 0, behavior: 'smooth' });
-          handleActionResult(IC.Actions.startTraining(state, id, now), 'stamp', btn);
+          whenDone(IC.Actions.startTraining(state, id, now), (res) => {
+            handleActionResult(res, 'stamp', btn);
+            if (res.ok && IC.Skills.ACTS[id].reps) openTraining(id);
+          });
           break;
         }
         case 'train-stop':
           handleActionResult(IC.Actions.stopTraining(state), 'click', btn);
           break;
-        case 'train-skip':
-          handleActionResult(IC.Actions.skipTraining(state), 'click', btn);
+        case 'train-play':
+          IC.SkillsUI.close();
+          if (IC.FX) IC.FX.playSfx('click');
+          if (state.skills && state.skills.act) openTraining(state.skills.act.id);
           break;
         case 'start-op':
-          handleActionResult(IC.Actions.startOp(state, id, IC.JobsUI.lotOf(id)), 'click', btn);
+          whenDone(IC.Actions.startOp(state, id, IC.JobsUI.lotOf(id)), (res) => {
+            // El encargo pasa en la calle: al acabar, que tengas la escena delante
+            if (res.ok) {
+              IC.Phone.toggle(false);
+              IC.View.setTab('sede', state);
+            }
+            handleActionResult(res, 'click', btn);
+          });
           break;
-        case 'goto-job': {
-          IC.View.setTab('encargos', state);
-          const card = document.getElementById(`job-${id}`);
-          if (card) {
-            card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            card.classList.add('flash');
-          }
+        case 'goto-job':
+        case 'open-jobs':
+          if (IC.FX) IC.FX.playSfx('click');
+          if (btn.classList.contains('ph-banner')) btn.remove();
+          IC.Phone.openJobs(state, id);
           break;
-        }
         case 'refresh-board':
           handleActionResult(IC.Actions.refreshBoard(state), 'click', btn);
           break;
@@ -985,7 +1013,7 @@
       const sel = e.target;
       if (sel.dataset && sel.dataset.action === 'op-lot') {
         IC.JobsUI.setLot(sel.dataset.id, sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
+        IC.Phone.render(state);
       } else if (sel.id === 'select-lab-strain') {
         IC.View.setLabStrain(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
@@ -1011,10 +1039,10 @@
         IC.View.setDealerAskStrain(sel.value);
       } else if (sel.id === 'select-camo-slot') {
         IC.View.setCamoSlot(sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
+        IC.Phone.render(state);
       } else if (sel.id === 'select-camo-dist') {
         IC.View.setCamoDistrict(sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
+        IC.Phone.render(state);
       } else if (sel.id === 'select-bulk-strain') {
         IC.View.setBulkStrain(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
@@ -1201,7 +1229,35 @@
     document.getElementById('btn-exit-menu').addEventListener('click', leaveToMenu);
   }
   // Avisos propios de cada jugador (en cooperativo, al invitado se los envía el anfitrión)
+  // Quedar con alguien donde ya estás: al guardar el móvil, que se vea la escena y no la pestaña en la que andabas
+  function showIfHere(msgId) {
+    const m = state.phone.messages.find((x) => x.id === msgId);
+    if (m && m.status === 'accepted' && m.locationId === state.street.location && !state.street.travelingTo && IC.View.getTab() !== 'sede') IC.View.setTab('sede', state);
+  }
+
+  // Avisos que dependen de lo que tengas delante: quien llega a la cita y los encargos del día
+  let jobsDay = null;
+  let jobsGame = null; // De qué partida es ese día: al cargar otra no hay nada que avisar
+  const greeted = new Set();
+  function announceAround() {
+    const watching = IC.View.getTab() === 'sede' && !IC.View.getOpenGrowRoom() && document.getElementById('burner-phone').classList.contains('hidden');
+    state.phone.messages.forEach((m) => {
+      if (m.kind !== 'client_order' || m.status !== 'accepted' || !m.meetAtV || state.worldMinutes < m.meetAtV || greeted.has(m.id)) return;
+      if (state.street.travelingTo || m.locationId !== state.street.location) return;
+      greeted.add(m.id);
+      if (!watching) IC.Phone.notifyArrival(m);
+    });
+    const day = state.jobs ? state.jobs.day : null;
+    if (jobsGame !== state) {
+      jobsGame = state;
+      jobsDay = null;
+    }
+    if (jobsDay !== null && day !== null && day !== jobsDay && (state.tutorialStep || 0) >= 3) IC.Phone.notifyJobs(state.jobs.list.length);
+    jobsDay = day;
+  }
+
   function announcePersonal(summary) {
+    announceAround();
     if (summary.arrivedLocation) {
       if (IC.FX) IC.FX.playSfx('click');
       // Si al llegar ya hay un cliente esperándote en persona en esta zona, te saluda en Animalese!
@@ -1287,6 +1343,7 @@
     IC.Deal.close();
     IC.PoliceUI.close();
     IC.JobsUI.close();
+    IC.TrainUI.close();
     IC.Phone.toggle(false);
   }
 
