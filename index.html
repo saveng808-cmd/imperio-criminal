@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IMPERIO CRIMINAL — De la Esquina al Imperio Global</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="in-menu">
+  <!-- Menú principal (partidas, unirse y sala cooperativa) -->
+  <div id="main-menu" class="main-menu">
+    <div class="menu-panel">
+      <h1 class="menu-title">Imperio Criminal</h1>
+      <div id="menu-body" class="menu-body"></div>
+    </div>
+  </div>
+
+  <div id="app" class="desk-shell">
+    <!-- HUD Superior Compacto en 1 Sola Fila (optimizado para portátiles) -->
+    <header class="topbar" id="topbar">
+      <div class="boss-hud-chip">
+        <div class="boss-avatar-frame">
+          <img src="assets/portrait_boss.jpg" alt="El Jefe" />
+        </div>
+        <div class="brand-block">
+          <div class="brand-title" id="cartel-name-title">IMPERIO CRIMINAL</div>
+          <div class="brand-sub">
+            <span id="era-badge" class="era-pill">Era I</span>
+            <span id="player-rank-badge" class="rank-pill">Camello de Esquina</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-meters-bar">
+        <div class="hud-pill clock-pill" id="hud-clock-pill" title="Reloj virtual de la ciudad (1s = 1 min virtual · viajar gasta 15 min)">
+          <span class="hud-ico" id="hud-phase-ico">🌅</span>
+          <div class="hud-stack" style="min-width:64px">
+            <span class="hud-val" id="hud-virtual-clock" style="color:#fde68a">09:30</span>
+            <span class="hud-tiny" id="hud-virtual-day">Día 1 · Mañana</span>
+          </div>
+        </div>
+
+        <div class="hud-pill cash-pill" title="Efectivo disponible">
+          <span class="hud-ico">💶</span>
+          <span class="hud-val cash" id="res-cash">10€</span>
+        </div>
+
+        <button class="hud-pill stock-pill backpack-hud-btn" id="btn-open-backpack" title="Abrir Mochila (9 slots stackeables infinito · dividir gramos y kilos)">
+          <span class="hud-ico" id="res-stock-label">🎒</span>
+          <div class="hud-stack" style="min-width:52px">
+            <span class="hud-val stock" id="res-stock">0g</span>
+            <span class="hud-tiny" id="res-backpack-slots">0/9 slots</span>
+          </div>
+        </button>
+
+        <div class="hud-pill" title="Energía (0-100, +1 cada 3 min)">
+          <span class="hud-ico">⚡</span>
+          <div class="hud-stack">
+            <div class="hud-line"><span class="hud-val energy" id="res-energy">100</span><span class="hud-tiny" id="res-energy-timer"></span></div>
+            <div class="hud-bar"><div class="hud-fill energy-fill" id="bar-energy" style="width:100%"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-pill" title="Calor Policial (100% = Redada Automática: -40% dinero)">
+          <span class="hud-ico">🚨</span>
+          <div class="hud-stack">
+            <div class="hud-line"><span class="hud-val heat" id="res-heat">0%</span><span class="hud-tiny" id="res-heat-rate">-4%/h</span></div>
+            <div class="hud-bar"><div class="hud-fill heat-fill" id="bar-heat" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-pill" title="Respeto / Influencia en la calle">
+          <span class="hud-ico">★</span>
+          <span class="hud-val respect" id="res-respect">0</span>
+        </div>
+
+        <div class="hud-pill moral-pill" title="Eje Moral: Crueldad (-100) ↔ Código de Calle (+100)">
+          <span class="hud-ico">⚖</span>
+          <div class="hud-stack">
+            <span class="hud-tiny" id="res-moral-label">Neutral (0)</span>
+            <div class="moral-rail-mini">
+              <div class="moral-center"></div>
+              <div class="moral-marker-mini" id="bar-moral" style="left:50%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-open-coop" title="Cooperativo: invitar o unirse">👥</button>
+        <button class="icon-btn" id="btn-toggle-mute" title="Activar/Silenciar audio">🔊</button>
+        <button class="icon-btn" id="btn-open-tools" title="Guardar, herramientas y salir al menú">⚙</button>
+      </div>
+    </header>
+
+    <!-- Barra de Pestañas Ultra-Compacta + Meta Actual -->
+    <div class="subnav-row">
+      <nav class="tabs-nav" id="tabs-nav" aria-label="Secciones del Imperio">
+        <button class="tab-btn active" data-tab="sede">
+          <span class="tab-icon" id="tab-icon-sede">🌿</span>
+          <span id="tab-label-sede">La Esquina</span>
+          <span class="tab-badge hidden" id="badge-sede"></span>
+        </button>
+        <button class="tab-btn" data-tab="encargos">
+          <span class="tab-icon">📋</span>
+          <span id="tab-label-encargos">La Calle</span>
+          <span class="tab-badge hidden" id="badge-encargos"></span>
+        </button>
+        <button class="tab-btn" data-tab="banda" id="tab-btn-banda">
+          <span class="tab-icon">👥</span>
+          <span>Banda</span>
+          <span class="tab-badge hidden" id="badge-banda"></span>
+        </button>
+        <button class="tab-btn" data-tab="comisaria" id="tab-btn-comisaria">
+          <span class="tab-icon">🚔</span>
+          <span>Comisaría</span>
+          <span class="tab-badge hidden" id="badge-comisaria"></span>
+        </button>
+        <button class="tab-btn" data-tab="mapa" id="tab-btn-mapa">
+          <span class="tab-icon">🗺</span>
+          <span>Mapa</span>
+          <span class="tab-badge hidden" id="badge-mapa"></span>
+        </button>
+        <button class="tab-btn" data-tab="exportar" id="tab-btn-exportar">
+          <span class="tab-icon">✈</span>
+          <span>Globales</span>
+          <span class="tab-badge hidden" id="badge-exportar"></span>
+        </button>
+      </nav>
+      <div id="era-progress-strip" class="era-inline-goal"></div>
+    </div>
+
+    <!-- Banners críticos (Herido / Evento Pendiente) -->
+    <div id="status-banners" class="status-banners"></div>
+
+    <!-- Escenario Principal a Ancho Completo -->
+    <div class="workspace-single">
+      <main id="tab-content" class="main-panel" aria-live="polite"></main>
+    </div>
+
+    <!-- Botón flotante para sacar / guardar el Móvil Desechable -->
+    <button class="phone-fab" id="btn-toggle-phone" title="Sacar / guardar tu móvil desechable">
+      <span class="phone-fab-ico">📱</span>
+      <span>Móvil</span>
+      <span class="phone-fab-badge hidden" id="phone-fab-badge">0</span>
+    </button>
+
+    <!-- iPhone Flotante (oculto por defecto hasta que pulses el botón o una notificación) -->
+    <aside class="phone-shell phone-drawer hidden" id="burner-phone" aria-label="iPhone Clandestino">
+      <div class="iphone-top-status">
+        <span class="iphone-time" id="clock-display">09:30</span>
+        <div class="iphone-dynamic-island" id="iphone-dynamic-island">
+          <span class="island-cam"></span>
+          <span class="island-dot"></span>
+        </div>
+        <div class="iphone-sys-right">
+          <span class="iphone-net">5G</span>
+          <span class="iphone-bat"><span class="iphone-bat-fill"></span></span>
+          <button class="phone-close-btn" id="btn-close-phone" title="Guardar móvil">✕</button>
+        </div>
+      </div>
+      <div id="iphone-inscreen-notif" class="iphone-inscreen-notif"></div>
+      <div class="phone-app-header" id="phone-app-header">
+        <span class="phone-app-title" id="phone-app-title">Inicio</span>
+      </div>
+      <div id="phone-screen-body" class="phone-screen-body"></div>
+      <div class="phone-dock-bar" id="phone-app-tabs">
+        <button class="phone-dock-btn" data-action="phone-tab" data-id="home" title="Pantalla de Inicio">
+          <span>⌂</span><small>Inicio</small>
+        </button>
+        <button class="phone-dock-btn" data-action="phone-tab" data-id="chats" title="Mensajes">
+          <span>💬</span><small>Mensajes</small>
+          <span class="phone-unread hidden" id="phone-unread-badge">0</span>
+        </button>
+        <button class="phone-dock-btn" data-action="phone-tab" data-id="maps" title="Mapas">
+          <span>🗺</span><small>Mapas</small>
+          <span class="phone-unread amber hidden" id="phone-maps-badge">0</span>
+        </button>
+      </div>
+      <div class="iphone-home-indicator-wrap">
+        <button class="iphone-home-indicator" data-action="phone-tab" data-id="home" title="Inicio"></button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Notificaciones flotantes estilo iPhone -->
+  <div id="iphone-banner-host" class="iphone-banner-host"></div>
+
+  <!-- Tooltip flotante rico para variedades y calidades de hierba -->
+  <div id="weed-hover-card" class="weed-hover-card hidden" role="tooltip"></div>
+
+  <!-- Notificaciones Toast -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Modal: Mochila de 9 Slots (Stackeable Infinito · g/kg · Dividir/Juntar) -->
+  <div id="modal-backpack" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card dossier-modal backpack-modal-card">
+      <div class="modal-header-row">
+        <div>
+          <div class="stamp-amber" style="margin-bottom:4px">MOCHILA CLANDESTINA · 9 SLOTS · STACK INFINITO</div>
+          <h2 class="modal-title">🎒 Mochila (<span id="bp-slot-count">0/9</span> · <span id="bp-total-weight">0g</span>)</h2>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-close-backpack">✕</button>
+      </div>
+      <div id="backpack-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Mostrador y Conversación con Proveedor (GTA CW x Papers, Please) -->
+  <div id="modal-dealer" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card dossier-modal dealer-modal-card">
+      <div id="dealer-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Grow Shop (Semillas, Fertilizantes Rojo/Azul/Verde, Equipo y Remedios) -->
+  <div id="modal-growshop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card dossier-modal growshop-modal-card">
+      <div class="modal-header-row">
+        <div>
+          <div class="stamp-amber" style="margin-bottom:4px">BOTÁNICA CLANDESTINA · INTERIOR &amp; EXTERIOR</div>
+          <h2 class="modal-title">🏪 Grow Shop "La Hoja Verde"</h2>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-close-growshop">✕</button>
+      </div>
+      <div id="growshop-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Tarjeta de Evento Narrativo Ilustrada -->
+  <div id="modal-event" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card dossier-modal event-modal-card">
+      <div class="event-hero-banner">
+        <img id="event-art" src="assets/art_callejon.jpg" alt="Escena del encuentro" />
+        <div class="event-hero-overlay">
+          <div class="stamp-red">ENCUENTRO EN CURSO</div>
+          <div class="modal-kicker" id="event-job-kicker">Encargo completado</div>
+          <h2 id="event-title" class="modal-title">Título del Evento</h2>
+        </div>
+      </div>
+      <div class="event-modal-body">
+        <p id="event-summary" class="modal-desc"></p>
+        <div class="event-base-strip" id="event-base-strip"></div>
+        <div id="event-options" class="event-options"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Informe de Ausencia -->
+  <div id="modal-offline" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card dossier-modal">
+      <div class="stamp-amber">INFORME DE AUSENCIA</div>
+      <h2 class="modal-title">Mientras estabas fuera...</h2>
+      <p class="modal-desc" id="offline-duration-text"></p>
+      <ul id="offline-list" class="offline-list"></ul>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="btn-close-offline">Volver a las calles</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cooperativo (código, enlace e invitados) -->
+  <div id="modal-coop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="coop-title">
+    <div class="modal-card dossier-modal">
+      <div class="modal-header-row">
+        <h2 class="modal-title" id="coop-title">👥 Cooperativo</h2>
+        <button class="btn btn-ghost btn-sm" id="btn-close-coop" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="coop-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Archivo y Herramientas -->
+  <div id="modal-tools" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card dossier-modal">
+      <div class="modal-header-row">
+        <h2 class="modal-title">Archivo y Herramientas</h2>
+        <button class="btn btn-ghost btn-sm" id="btn-close-tools">✕</button>
+      </div>
+
+      <div class="tools-section">
+        <h4 id="tools-game-name">Partida</h4>
+        <div class="btn-row">
+          <button class="btn btn-amber" id="btn-exit-menu">◀ Salir al menú principal</button>
+        </div>
+      </div>
+
+      <div id="tools-host-only">
+        <div class="tools-section">
+          <h4>Guardar</h4>
+          <p class="muted-sm">La partida se guarda sola cada segundo. Con una copia puedes volver a este punto más adelante.</p>
+          <div class="btn-row">
+            <button class="btn btn-secondary" id="btn-save-now">Guardar ahora</button>
+            <button class="btn btn-secondary" id="btn-save-copy">Guardar una copia</button>
+            <button class="btn btn-secondary" id="btn-export-save">Descargar JSON</button>
+          </div>
+          <p class="muted-sm" style="margin-top:10px">Seed de esta partida: <strong class="mono-tag" id="current-seed">—</strong></p>
+        </div>
+
+        <div class="tools-section">
+          <h4>Simulador de Tiempo Real</h4>
+          <p class="muted-sm">Adelanta el reloj para probar ingresos offline, enfriamientos y envíos largos.</p>
+          <div class="btn-row">
+            <button class="btn btn-amber" data-timeskip="900">+15 min</button>
+            <button class="btn btn-amber" data-timeskip="3600">+1 hora</button>
+            <button class="btn btn-amber" data-timeskip="86400">+24 horas</button>
+          </div>
+        </div>
+
+        <div class="tools-section">
+          <h4>Probar Eras Avanzadas (Demo Rápida)</h4>
+          <p class="muted-sm">Salta directamente a la siguiente Era para probar La Sede, Facciones o Avionetas y Narcosubmarinos.</p>
+          <div class="btn-row">
+            <button class="btn btn-green" id="btn-debug-era">⚡ Avanzar a siguiente Era</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="data/catalog.js"></script>
+  <script src="data/clients.js"></script>
+  <script src="core/state.js"></script>
+  <script src="core/actions.js"></script>
+  <script src="core/tick.js"></script>
+  <script src="core/coop.js"></script>
+  <script src="net/coopnet.js"></script>
+  <script src="ui/fx.js"></script>
+  <script src="ui/portraits.js"></script>
+  <script src="ui/scenes.js"></script>
+  <script src="ui/view.js"></script>
+  <script src="ui/coopui.js"></script>
+  <script src="ui/menu.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

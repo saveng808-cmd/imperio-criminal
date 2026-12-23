@@ -1,0 +1,1211 @@
+// Imperio Criminal — main.js
+// Punto de entrada: inicialización, cálculo offline, eventos UI de las 4 Eras y bucle de 1s.
+
+(function (global) {
+  'use strict';
+  const IC = global.ImperioCriminal;
+
+  let state = null;
+  let lastStructuralRenderSig = '';
+  let draggingCan = null;
+
+  function computeStructuralSignature(s) {
+    return JSON.stringify({
+      era: s.era,
+      crew: IC.Coop.getPresence(s),
+      tut: s.tutorialStep,
+      vMin5: Math.floor((s.worldMinutes || 570) / 5), // Refresca citas/fase cada 5 min virtuales
+      vPhase: IC.State.getDayPhase(s.worldMinutes || 570).id,
+      cash: Math.floor(s.cash),
+      loc: s.street.location,
+      emp: s.street.activeEmployer,
+      trav: s.street.travelingTo ? s.street.travelingTo.endsAt : 0,
+      errandEnd: s.street.activeErrand ? s.street.activeErrand.endsAt : 0,
+      mattress: s.street.mattressCash,
+      grams: IC.State.getTotalGrams(s),
+      slotsSig: JSON.stringify(s.street.slots || []),
+      empSig: JSON.stringify(s.street.employers),
+      labEnd: s.lab && s.lab.activeBatch ? s.lab.activeBatch.endsAt : 0,
+      growSig: JSON.stringify({
+        inS: s.grow && s.grow.indoor ? [s.grow.indoor.status, s.grow.indoor.diseaseId || '', s.grow.indoor.fertilizerId || '', s.grow.indoor.trimmed ? 1 : 0, (s.grow.indoor.snippedBuds || []).length, Math.floor((s.grow.indoor.hydration || 0) / 10), Math.floor((s.grow.indoor.careScore || 0) / 5)] : 0,
+        outS: s.grow && s.grow.outdoor ? [s.grow.outdoor.status, s.grow.outdoor.diseaseId || '', s.grow.outdoor.fertilizerId || '', s.grow.outdoor.trimmed ? 1 : 0, (s.grow.outdoor.snippedBuds || []).length, Math.floor((s.grow.outdoor.hydration || 0) / 10), Math.floor((s.grow.outdoor.careScore || 0) / 5)] : 0,
+        up: s.grow && s.grow.upgrades ? s.grow.upgrades : 0,
+        sup: s.grow && s.grow.supplies ? s.grow.supplies : 0,
+        seeds: s.grow && s.grow.seeds ? Object.keys(s.grow.seeds).length : 0,
+      }),
+      phoneSig: s.phone.messages.map((m) => `${m.id}:${m.status}:${m.vetResult || ''}:${(m.chatLog || []).length}:${m.counterOffer ? m.counterOffer.price : 0}`).join(','),
+      phoneContacts: (s.phone.contacts || []).map((c) => `${c.id}:${c.trust}:${c.ghosted ? 1 : 0}:${c.cooldownUntilV || 0}`).join(','),
+      uwCount: (s.phone.underworldContacts || []).length,
+      phoneApp: s.phone.activeApp,
+      tons: s.exports.tonsStock,
+      ships: s.exports.activeShipments.map((x) => x.id),
+      cityDel: (s.cityDeliveries || []).map((x) => x.id),
+      vault: Math.floor(s.buildings.tapaderaVault),
+      upg: s.buildings.upgrading ? s.buildings.upgrading.endsAt : 0,
+      job: s.activeJob ? s.activeJob.endsAt : 0,
+      pending: s.pendingEvent ? s.pendingEvent.eventId : '',
+      injured: s.injuredUntil > IC.State.nowSec(),
+      hench: s.henchmen.map((h) => [
+        h.id,
+        h.loyalty,
+        h.completedJobs,
+        h.assignedBuilding,
+        h.activeRoute ? h.activeRoute.endsAt : 0,
+        h.stash ? h.stash.grams : 0,
+        Math.floor(h.pendingCash || 0),
+      ]),
+      tax: Math.floor(s.pendingDistrictTax),
+      logLen: s.log.length > 0 ? s.log[0].ts : 0,
+    });
+  }
+
+  // De invitado la respuesta llega del anfitrión un instante después; en solitario es inmediata
+  function whenDone(res, fn) {
+    if (res && res.pending) res.onDone(fn);
+    else fn(res);
+  }
+
+  function handleActionResult(res, sfxKind, anchorEl, floatLabel, floatColor) {
+    if (!res) return;
+    if (res.pending) {
+      // El botón puede haberse redibujado cuando llegue la respuesta: se guarda dónde estaba
+      const rect = anchorEl && anchorEl.getBoundingClientRect ? anchorEl.getBoundingClientRect() : null;
+      const anchor = rect ? { getBoundingClientRect: () => rect } : null;
+      res.onDone((real) => handleActionResult(real, sfxKind, anchor, floatLabel, floatColor));
+      return;
+    }
+    if (IC.FX) {
+      IC.FX.playSfx(res.raid ? 'alert' : res.eraUp ? 'upgrade' : res.ok ? sfxKind || 'click' : 'click');
+      if (res.ok && floatLabel) {
+        IC.FX.spawnFloatingText(floatLabel, floatColor || 'amber', anchorEl);
+      }
+    }
+    if (res.message) IC.View.showToast(res.message, res.ok ? 'success' : 'error');
+    if (res.raid) {
+      IC.View.showToast(`¡REDADA! Pierdes ${res.raid.lostCash.toLocaleString('es-ES')}€ y quedas herido.`, 'error');
+    }
+    const now = IC.State.nowSec();
+    IC.View.renderAll(state, now);
+    IC.View.renderEventModal(state, now);
+    const bpModal = document.getElementById('modal-backpack');
+    if (bpModal && !bpModal.classList.contains('hidden')) {
+      IC.View.renderBackpackModal(state);
+    }
+    const dealerModal = document.getElementById('modal-dealer');
+    if (dealerModal && !dealerModal.classList.contains('hidden')) {
+      IC.View.renderDealerModal(state, IC.View.getActiveDealerId(), true);
+    }
+    const growShopModal = document.getElementById('modal-growshop');
+    if (growShopModal && !growShopModal.classList.contains('hidden')) {
+      IC.View.renderGrowShopModal(state);
+    }
+    lastStructuralRenderSig = computeStructuralSignature(state);
+  }
+
+  function simulateTimeSkip(seconds) {
+    if (IC.Coop.onlineCount() > 0) {
+      IC.View.showToast('No puedes adelantar el tiempo con invitados dentro.', 'error');
+      return;
+    }
+    const shift = Math.max(1, seconds);
+    state.lastTickTs -= shift;
+    state.lastEnergyTs -= shift;
+    state.lastHourlyTs -= shift;
+    state.lastTaxTs -= shift;
+    state.lastLoyaltyTs -= shift;
+
+    if (state.injuredUntil > 0) state.injuredUntil -= shift;
+    if (state.buildings.upgrading) {
+      state.buildings.upgrading.startedAt -= shift;
+      state.buildings.upgrading.endsAt -= shift;
+    }
+    if (state.activeJob) {
+      state.activeJob.startedAt -= shift;
+      state.activeJob.endsAt -= shift;
+    }
+    if (state.street && state.street.activeErrand) {
+      state.street.activeErrand.startedAt -= shift;
+      state.street.activeErrand.endsAt -= shift;
+    }
+    state.exports.activeShipments.forEach((s) => {
+      s.startedAt -= shift;
+      s.endsAt -= shift;
+    });
+    (state.cityDeliveries || []).forEach((d) => {
+      d.startedAt -= shift;
+      d.endsAt -= shift;
+    });
+    ['patrulleroUntil', 'sargentoUntil', 'inspectorUntil', 'comisarioUntil'].forEach((k) => {
+      if (state.police[k] > 0) state.police[k] -= shift;
+    });
+    Object.keys(state.police.opCooldowns).forEach((k) => {
+      if (state.police.opCooldowns[k] > 0) state.police.opCooldowns[k] -= shift;
+    });
+    if (state.police.activeEffects.precintar) state.police.activeEffects.precintar.endsAt -= shift;
+    if (state.police.activeEffects.orden_captura) state.police.activeEffects.orden_captura.endsAt -= shift;
+    state.henchmen.forEach((h) => {
+      if (h.activeRoute) {
+        h.activeRoute.startedAt -= shift;
+        h.activeRoute.endsAt -= shift;
+      }
+    });
+
+    const now = IC.State.nowSec();
+    const summary = IC.Tick.processTick(state, now, true);
+    IC.State.saveState(state);
+    document.getElementById('modal-tools').classList.add('hidden');
+    if (IC.FX) IC.FX.playSfx(summary.raidTriggered ? 'alert' : 'upgrade');
+    IC.View.renderAll(state, now);
+    if (state.pendingEvent) IC.View.renderEventModal(state, now);
+    else IC.View.showOfflineModal(summary);
+    lastStructuralRenderSig = computeStructuralSignature(state);
+  }
+
+  function bindEvents() {
+    document.getElementById('tabs-nav').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (!btn) return;
+      if (IC.FX) IC.FX.playSfx('click');
+      IC.View.setTab(btn.dataset.tab, state);
+      const phoneDrawer = document.getElementById('burner-phone');
+      if (phoneDrawer && !phoneDrawer.classList.contains('hidden')) {
+        IC.View.renderPhone(state, IC.State.nowSec());
+      }
+    });
+
+    document.getElementById('btn-open-backpack').addEventListener('click', () => {
+      if (IC.FX) IC.FX.playSfx('click');
+      IC.View.openBackpackModal(state);
+    });
+    document.getElementById('btn-close-backpack').addEventListener('click', () => {
+      if (IC.FX) IC.FX.playSfx('click');
+      IC.View.closeBackpackModal();
+    });
+    document.getElementById('modal-backpack').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-backpack') IC.View.closeBackpackModal();
+    });
+    document.getElementById('modal-dealer').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-dealer') IC.View.closeDealerModal();
+    });
+    document.getElementById('btn-close-growshop').addEventListener('click', () => {
+      if (IC.FX) IC.FX.playSfx('click');
+      IC.View.closeGrowShopModal();
+    });
+    document.getElementById('modal-growshop').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-growshop') IC.View.closeGrowShopModal();
+    });
+
+    document.getElementById('btn-toggle-phone').addEventListener('click', () => {
+      if (IC.FX) IC.FX.playSfx('click');
+      IC.View.togglePhoneDrawer();
+      IC.View.renderPhone(state, IC.State.nowSec());
+    });
+    document.getElementById('btn-close-phone').addEventListener('click', () => {
+      if (IC.FX) IC.FX.playSfx('click');
+      IC.View.togglePhoneDrawer(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        IC.View.togglePhoneDrawer(false);
+        IC.View.closeBackpackModal();
+        IC.View.closeDealerModal();
+        IC.View.closeGrowShopModal();
+        IC.View.hideWeedTooltip();
+      }
+    });
+
+    // Tooltip flotante instantáneo al pasar el ratón por cualquier variedad de hierba en el móvil
+    document.addEventListener('mouseover', (e) => {
+      const tag = e.target.closest('.weed-inline-tag');
+      if (tag) {
+        IC.View.showWeedTooltip(state, tag.dataset.weedStrain, tag.dataset.weedQuality, e.clientX, e.clientY);
+      }
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (e.target.closest && e.target.closest('.weed-inline-tag')) {
+        IC.View.positionWeedTooltip(e.clientX, e.clientY);
+      }
+    });
+    document.addEventListener('mouseout', (e) => {
+      const tag = e.target.closest('.weed-inline-tag');
+      if (tag && (!e.relatedTarget || !tag.contains(e.relatedTarget))) {
+        IC.View.hideWeedTooltip();
+      }
+    });
+
+    document.getElementById('btn-toggle-mute').addEventListener('click', (e) => {
+      if (!IC.FX) return;
+      const muted = IC.FX.toggleMute();
+      e.currentTarget.textContent = muted ? '🔇' : '🔊';
+      if (!muted) IC.FX.playSfx('click');
+    });
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const now = IC.State.nowSec();
+
+      switch (action) {
+        // Era 0 + Móvil Desechable + Localizaciones
+        case 'phone-tab':
+          if (IC.FX) IC.FX.playSfx('click');
+          state.phone.activeApp = id;
+          IC.View.closePhoneChat(state);
+          IC.State.saveState(state);
+          IC.View.renderPhone(state, now);
+          break;
+        case 'open-chat':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.openPhoneChat(state, id);
+          break;
+        case 'open-notif-chat':
+          if (IC.FX) IC.FX.playSfx('click');
+          btn.remove();
+          IC.View.togglePhoneDrawer(true);
+          IC.View.openPhoneChat(state, id);
+          break;
+        case 'close-chat':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.closePhoneChat(state);
+          break;
+        case 'phone-vet':
+          handleActionResult(IC.Actions.vetReferralMessage(state, id, now), 'buzz', btn, '🔍 CONTRASTADO', 'amber');
+          break;
+        case 'phone-accept':
+          handleActionResult(IC.Actions.acceptPhoneMessage(state, id, now), 'click', btn, '📱 ACEPTADO', 'green');
+          break;
+        case 'phone-block':
+          handleActionResult(IC.Actions.blockPhoneContact(state, id, now), 'stamp', btn, '🚫 BLOQUEADO', 'red');
+          break;
+        case 'phone-decline':
+          handleActionResult(IC.Actions.declinePhoneMessage(state, id), 'click', btn);
+          break;
+        case 'travel-loc': {
+          IC.View.closeGrowRoom(state);
+          const res = IC.Actions.travelToLocation(state, id, now);
+          IC.View.setTab('sede', state);
+          IC.View.togglePhoneDrawer(false); // Guarda el móvil al desplazarte para ver la escena entera
+          handleActionResult(res, 'click', btn);
+          break;
+        }
+        case 'stash-mattress':
+          handleActionResult(IC.Actions.stashMattressCash(state, 50), 'cash', btn, '🛏 +50€', 'green');
+          break;
+        case 'withdraw-mattress':
+          handleActionResult(IC.Actions.withdrawMattressCash(state), 'cash', btn, '💵 RETIRADO', 'amber');
+          break;
+        case 'rest-piso':
+          handleActionResult(IC.Actions.restInApartment(state, now), 'upgrade', btn, '+25⚡ · +45m', 'amber');
+          break;
+        case 'sleep-morning':
+          handleActionResult(IC.Actions.sleepUntilMorning(state), 'upgrade', btn, '🌅 09:00', 'amber');
+          break;
+        case 'wait-meetup': {
+          const msgRef = state.phone.messages.find((m) => m.id === id);
+          whenDone(IC.Actions.waitUntilMeetup(state, id), (res) => {
+            handleActionResult(res, 'click', btn, '⌚ LLEGÓ', 'green');
+            if (res.ok && msgRef && IC.FX && IC.FX.triggerSpriteTalk) {
+              const cardSprite = document.querySelector(`.scene-client-card .npc-sprite-frame[data-sprite-seed="${msgRef.contactId || msgRef.sender}"]`);
+              IC.FX.triggerSpriteTalk(cardSprite, msgRef.contactId || msgRef.sender, `Ey, ¿traes lo mío?`, msgRef.sender);
+            }
+          });
+          break;
+        }
+        case 'do-meetup': {
+          const msgRef = state.phone.messages.find((m) => m.id === id);
+          whenDone(IC.Actions.completePhoneMeetup(state, id, btn.dataset.credit === '1', now), (res) => {
+            if (IC.FX && IC.FX.playVoiceSpeech && msgRef) {
+              IC.FX.playVoiceSpeech(msgRef.contactId || msgRef.sender, res.message || 'Gracias bro!', msgRef.sender);
+            }
+            handleActionResult(
+              res,
+              res.betrayalTriggered ? 'alert' : res.netCash > 0 ? 'cash' : 'click',
+              btn,
+              res.ok && res.netCash > 0 ? `+${res.netCash}€` : '',
+              'green'
+            );
+          });
+          break;
+        }
+        case 'collect-client-debt': {
+          whenDone(IC.Actions.collectClientDebt(state, id, now), (res) =>
+            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash}€` : '', 'green')
+          );
+          break;
+        }
+        // Proveedores independientes (Modal estilo GTA CW x Papers, Please)
+        case 'open-dealer':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.openDealerModal(state, id);
+          break;
+        case 'close-dealer':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.closeDealerModal();
+          break;
+        case 'dealer-select-slot':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.selectDealerSlot(state, id);
+          break;
+        case 'dealer-qty':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.setDealerOrderGrams(state, Number(btn.dataset.grams));
+          break;
+        case 'dealer-buy':
+          handleActionResult(
+            IC.Actions.buyFromDealer(state, IC.View.getActiveDealerId(), id, Number(btn.dataset.grams), now),
+            'cash',
+            btn,
+            `+${btn.dataset.grams}g`,
+            'green'
+          );
+          break;
+        case 'dealer-credit':
+          handleActionResult(
+            IC.Actions.requestDealerCredit(state, IC.View.getActiveDealerId(), id, Number(btn.dataset.grams), now),
+            'stamp',
+            btn,
+            `+${btn.dataset.grams}g FIADO`,
+            'amber'
+          );
+          break;
+        case 'dealer-pay-debt':
+          handleActionResult(
+            IC.Actions.payDealerDebt(state, id || IC.View.getActiveDealerId(), now),
+            'cash',
+            btn,
+            'DEUDA PAGADA',
+            'green'
+          );
+          break;
+        case 'do-side-errand':
+          handleActionResult(IC.Actions.doSideErrand(state, id, now), 'stamp', btn, '🕶 EN MARCHA', 'amber');
+          break;
+        case 'dealer-deliver-contra': {
+          whenDone(IC.Actions.deliverContrabandToCartel(state, IC.View.getActiveDealerId(), Number(id), now), (res) =>
+            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
+          );
+          break;
+        }
+        case 'start-contra-lab': {
+          const sel = IC.View.getLabSelection();
+          handleActionResult(IC.Actions.startContrabandLab(state, sel.contraId, now), 'upgrade', btn, '⚗ SINTETIZANDO', 'amber');
+          break;
+        }
+        case 'select-camo-method':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.setCamoMethod(id);
+          IC.View.renderActiveTab(state, now);
+          break;
+        case 'launch-city-delivery': {
+          const cs = IC.View.getCamoSelection();
+          const sl = IC.State.getSlots(state)[cs.slotIdx];
+          const meth = IC.Catalog.CAMOUFLAGE_METHODS.find((m) => m.id === cs.methodId);
+          const amt = sl && meth ? Math.min(sl.grams, meth.maxGrams) : 0;
+          handleActionResult(
+            IC.Actions.launchCityDelivery(state, cs.slotIdx, amt, cs.methodId, cs.districtId, now),
+            'stamp',
+            btn,
+            '🎭 EN CAMINO',
+            'amber'
+          );
+          break;
+        }
+        case 'dealer-ask-strain': {
+          const askId = IC.View.getDealerAskStrain() || id;
+          handleActionResult(
+            IC.Actions.askDealerForStrain(state, IC.View.getActiveDealerId(), askId, now),
+            'click',
+            btn,
+            '🔍 CONSULTADO',
+            'amber'
+          );
+          break;
+        }
+        case 'start-grow': {
+          const strainId = IC.View.getGrowStrain(id);
+          const fertId = IC.View.getGrowFert(id);
+          handleActionResult(IC.Actions.startWeedGrow(state, id, strainId, fertId, now), 'upgrade', btn, '🌱 PLANTADO', 'green');
+          break;
+        }
+        case 'open-growshop':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.openGrowShopModal(state, btn.dataset.tab || 'supplies');
+          break;
+        case 'growshop-tab':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.setGrowShopTab(state, id);
+          break;
+        case 'buy-grow-seed':
+          handleActionResult(
+            IC.Actions.buyGrowSeed(state, id, Number(btn.dataset.qty || 1), now),
+            'cash',
+            btn,
+            `+${btn.dataset.qty || 1} 🌱`,
+            'green'
+          );
+          break;
+        case 'buy-grow-supply':
+          handleActionResult(IC.Actions.buyGrowSupply(state, id, now), 'cash', btn, '+1 🧪', 'amber');
+          break;
+        case 'buy-grow-equip':
+          handleActionResult(IC.Actions.upgradeGrowEquipment(state, id, now), 'upgrade', btn, '🛠 EQUIPO', 'amber');
+          break;
+        case 'apply-fert':
+          handleActionResult(
+            IC.Actions.applyFertilizerToPlant(state, id, btn.dataset.fert, now),
+            'upgrade',
+            btn,
+            '🧪 FERTILIZADA',
+            'green'
+          );
+          break;
+        case 'treat-plant':
+          handleActionResult(IC.Actions.treatPlantDisease(state, id, now), 'upgrade', btn, '🩺 CURADA', 'green');
+          break;
+        case 'open-grow-room':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.openGrowRoom(state, id || 'indoor');
+          break;
+        case 'close-grow-room':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.closeGrowRoom(state);
+          break;
+        case 'snip-bud': {
+          whenDone(IC.Actions.snipPlantBud(state, id, Number(btn.dataset.bud), now), (res) =>
+            handleActionResult(res, 'snip', btn, res.trimmed ? '✂️ ¡LISTA!' : '✂️', 'amber')
+          );
+          break;
+        }
+        case 'water-plant':
+          handleActionResult(IC.Actions.waterPlant(state, id, now), 'water', btn, '💧 REGADA', 'green');
+          break;
+        case 'cut-dry-plant':
+          handleActionResult(IC.Actions.cutAndDryPlant(state, id, false, now), 'stamp', btn, '✂️ SECANDO', 'amber');
+          break;
+        case 'cut-wet-plant':
+          handleActionResult(IC.Actions.cutAndDryPlant(state, id, true, now), 'cash', btn, '📦 RECOGIDA', 'amber');
+          break;
+        case 'collect-grow':
+          handleActionResult(IC.Actions.collectDriedPlant(state, id, now), 'upgrade', btn, '📦 COSECHA', 'green');
+          break;
+        case 'upgrade-grow-drying':
+          handleActionResult(IC.Actions.upgradeGrowDrying(state, id, now), 'upgrade', btn, '🛠 MEJORADO', 'amber');
+          break;
+        case 'go-to-grow': {
+          if (IC.FX) IC.FX.playSfx('click');
+          btn.remove();
+          IC.View.setTab('sede', state);
+          const hasIn = state.grow && state.grow.indoor;
+          const hasOut = state.grow && state.grow.outdoor;
+          if (hasIn || hasOut) {
+            IC.View.openGrowRoom(state, hasIn ? 'indoor' : 'outdoor');
+          }
+          break;
+        }
+        case 'neg-preset':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.updateNegotiationDraft(state, id, { preset: btn.dataset.preset });
+          break;
+        case 'neg-grams':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.updateNegotiationDraft(state, id, { deltaGrams: Number(btn.dataset.delta) });
+          break;
+        case 'neg-price':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.updateNegotiationDraft(state, id, { deltaPrice: Number(btn.dataset.delta) });
+          break;
+        case 'send-offer': {
+          const d = IC.View.getNegotiationDraft(state, id);
+          if (!d) break;
+          whenDone(IC.Actions.submitChatOffer(state, id, d.strainId, d.qualityId, d.grams, d.price, now, d.pitchTone, d.shortMode), (res) =>
+            handleActionResult(res, res.accepted ? 'cash' : 'buzz', btn, res.accepted ? '🤝 TRATO CERRADO' : '', 'green')
+          );
+          break;
+        }
+        case 'start-outgoing-pitch': {
+          whenDone(IC.Actions.startOutgoingPitch(state, id, now), (res) => {
+            handleActionResult(res, 'click', btn);
+            if (res.ok && res.threadKey) {
+              IC.View.openPhoneChat(state, res.threadKey);
+            }
+          });
+          break;
+        }
+        case 'resolve-dispute': {
+          const choice = btn.dataset.choice || 'calm';
+          const res = IC.Actions.resolveClientDispute(state, id, choice, now);
+          handleActionResult(res, choice === 'tough' ? 'stamp' : 'click', btn);
+          break;
+        }
+        case 'accept-counter':
+          handleActionResult(IC.Actions.acceptCounterOffer(state, id, now), 'cash', btn, '🤝 CERRADO', 'green');
+          break;
+        case 'buy-slot':
+          handleActionResult(IC.Actions.buyEmployerSlot(state, id, Number(btn.dataset.grams)), 'cash', btn, `+${btn.dataset.grams}g`, 'green');
+          break;
+        case 'start-lab': {
+          const sel = IC.View.getLabSelection();
+          handleActionResult(IC.Actions.startLabProcessing(state, sel.strainId, sel.qualityId, now), 'upgrade', btn, '🧪 PROCESANDO', 'amber');
+          break;
+        }
+        case 'switch-employer':
+          handleActionResult(IC.Actions.switchStreetEmployer(state, id), 'click', btn, 'PROVEEDOR CAMBIADO', 'amber');
+          break;
+        case 'ask-supplier':
+          handleActionResult(IC.Actions.askEmployerStock(state, now), 'buzz', btn);
+          break;
+        case 'take-bags':
+          handleActionResult(IC.Actions.takeBagsFromBoss(state, now), 'click', btn, '+5g FIADOS', 'amber');
+          break;
+        case 'pay-debt':
+          handleActionResult(IC.Actions.payBossDebt(state, now), 'cash', btn, 'DEUDA PAGADA', 'green');
+          break;
+        case 'start-street': {
+          const lotKey = IC.View.getHustleLotSelection(id);
+          handleActionResult(
+            IC.Actions.startStreetHustle(state, id, lotKey, now),
+            'stamp',
+            btn,
+            'EN LA CALLE',
+            'amber'
+          );
+          break;
+        }
+        case 'found-cartel': {
+          const inp = document.getElementById('input-cartel-name');
+          const name = inp ? inp.value : 'Cártel del Sur';
+          handleActionResult(IC.Actions.foundOwnCartel(state, name, now), 'upgrade', btn, '🔥 ¡CÁRTEL FUNDADO!', 'amber');
+          break;
+        }
+
+        // Sede & Mapa selecciones
+        case 'select-building':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.selectBuilding(id, state);
+          break;
+        case 'select-district':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.selectDistrict(id, state);
+          break;
+        case 'select-export-dest':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.selectExportDest(id, state);
+          break;
+        case 'select-export-vehicle':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.selectExportVehicle(id, state);
+          break;
+
+        // Edificios, Stats, Encargos
+        case 'upgrade-building':
+          handleActionResult(IC.Actions.startBuildingUpgrade(state, id, now), 'upgrade', btn, '🏛 OBRA', 'amber');
+          break;
+        case 'collect-vault': {
+          const amt = Math.floor(state.buildings.tapaderaVault);
+          handleActionResult(IC.Actions.collectTapaderaVault(state), 'cash', btn, `+${amt.toLocaleString('es-ES')}€`, 'green');
+          break;
+        }
+        case 'upgrade-stat':
+          handleActionResult(IC.Actions.upgradeStat(state, id), 'upgrade', btn, '+1 STAT', 'amber');
+          break;
+        case 'start-job':
+          handleActionResult(IC.Actions.startJob(state, id, now), 'stamp', btn, 'CONTRATO', 'amber');
+          break;
+        case 'refresh-board':
+          handleActionResult(IC.Actions.refreshBoard(state), 'click', btn);
+          break;
+        case 'open-event-modal':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.renderEventModal(state, now);
+          break;
+        case 'resolve-event': {
+          whenDone(IC.Actions.resolveNarrativeEvent(state, btn.dataset.key, now), (res) =>
+            handleActionResult(res, 'stamp', btn, res.summary || 'RESUELTO', res.injured ? 'red' : 'green')
+          );
+          break;
+        }
+
+        // Mochila 9 slots (dividir / juntar)
+        case 'open-backpack':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.openBackpackModal(state);
+          break;
+        case 'select-bp-slot':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.selectBackpackSlot(Number(id), state);
+          break;
+        case 'bp-split-half':
+          handleActionResult(IC.Actions.splitSlotHalf(state, Number(id)), 'click', btn, '÷2 DIVIDIDO', 'amber');
+          break;
+        case 'bp-split-kg':
+          handleActionResult(IC.Actions.splitSlotKilosAndGrams(state, Number(id)), 'click', btn, '⚖ SEPARADO', 'amber');
+          break;
+        case 'bp-split-custom': {
+          const inp = document.getElementById('bp-split-amount');
+          const unitSel = document.getElementById('bp-split-unit');
+          const rawVal = parseFloat(inp ? inp.value : '0');
+          const unit = unitSel ? unitSel.value : 'g';
+          const grams = Number.isFinite(rawVal) ? Math.round(unit === 'kg' ? rawVal * 1000 : rawVal) : 0;
+          handleActionResult(IC.Actions.splitInventorySlot(state, Number(id), grams), 'click', btn, '✂ SEPARADO', 'amber');
+          break;
+        }
+        case 'bp-merge-slot':
+          handleActionResult(IC.Actions.mergeInventorySlot(state, Number(id)), 'upgrade', btn, '🔗 JUNTADO', 'green');
+          break;
+        case 'bp-go-banda':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.closeBackpackModal();
+          IC.View.setTab('banda', state);
+          break;
+
+        // Banda
+        case 'buy-bulk-drug': {
+          const sel = IC.View.getBulkSelection();
+          const g = Number(btn.dataset.grams);
+          handleActionResult(
+            IC.Actions.buyBulkWholesaleDrug(state, sel.strainId, sel.qualityId, g),
+            'cash',
+            btn,
+            `+${IC.State.formatWeight(g)}`,
+            'green'
+          );
+          break;
+        }
+        case 'give-worker-drug': {
+          const slotEl = document.getElementById(`worker-slot-${id}`);
+          const amtEl = document.getElementById(`worker-amt-${id}`);
+          const unitEl = document.getElementById(`worker-unit-${id}`);
+          if (!slotEl) break;
+          const slotIdx = Number(slotEl.value);
+          const rawVal = parseFloat(amtEl ? amtEl.value : '');
+          const unit = unitEl ? unitEl.value : 'g';
+          const slotObj = IC.State.getSlots(state)[slotIdx];
+          const grams =
+            Number.isFinite(rawVal) && rawVal > 0
+              ? Math.round(unit === 'kg' ? rawVal * 1000 : rawVal)
+              : slotObj
+              ? slotObj.grams
+              : 0;
+          handleActionResult(
+            IC.Actions.giveDrugToHenchman(state, id, slotIdx, grams),
+            'stamp',
+            btn,
+            `📦 ${IC.State.formatWeight(grams)}`,
+            'amber'
+          );
+          break;
+        }
+        case 'give-worker-all': {
+          const slotEl = document.getElementById(`worker-slot-${id}`);
+          if (!slotEl) break;
+          const slotIdx = Number(slotEl.value);
+          const slotObj = IC.State.getSlots(state)[slotIdx];
+          const grams = slotObj ? slotObj.grams : 0;
+          handleActionResult(
+            IC.Actions.giveDrugToHenchman(state, id, slotIdx, grams),
+            'stamp',
+            btn,
+            `📦 ${IC.State.formatWeight(grams)}`,
+            'amber'
+          );
+          break;
+        }
+        case 'collect-worker-cash': {
+          whenDone(IC.Actions.collectHenchmanCash(state, id), (res) =>
+            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
+          );
+          break;
+        }
+        case 'collect-all-worker-cash': {
+          whenDone(IC.Actions.collectAllHenchmenCash(state), (res) =>
+            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
+          );
+          break;
+        }
+        case 'reclaim-worker-stash':
+          handleActionResult(IC.Actions.reclaimHenchmanStash(state, id), 'click', btn, '↩ RECOGIDO', 'amber');
+          break;
+        case 'recruit-henchman':
+          handleActionResult(IC.Actions.recruitHenchman(state, id), 'upgrade', btn, '+1 SICARIO', 'amber');
+          break;
+        case 'refresh-candidates':
+          handleActionResult(IC.Actions.refreshRecruitPool(state), 'click', btn);
+          break;
+        case 'send-route':
+          handleActionResult(IC.Actions.sendHenchmanOnRoute(state, id, now), 'stamp', btn, 'EN RUTA', 'amber');
+          break;
+        case 'pay-bonus':
+          handleActionResult(IC.Actions.payHenchmanBonus(state, id), 'cash', btn, '+25 LEALTAD', 'green');
+          break;
+        case 'dismiss-henchman':
+          handleActionResult(IC.Actions.dismissHenchman(state, id), 'click', btn);
+          break;
+
+        // Comisaría & Mapa
+        case 'pay-bribe':
+          handleActionResult(IC.Actions.payPoliceBribe(state, id, now), 'cash', btn, 'SOBORNADO', 'amber');
+          break;
+        case 'exec-police-op':
+          handleActionResult(
+            IC.Actions.executePoliceOp(state, id, IC.View.getSelectedPoliceOpFaction(), now),
+            'alert',
+            btn,
+            'OPERACIÓN',
+            'red'
+          );
+          break;
+        case 'fantasmas-clean':
+          handleActionResult(IC.Actions.useFantasmasHeatClear(state, now), 'upgrade', btn, '-25% CALOR', 'green');
+          break;
+        case 'expand-district':
+          handleActionResult(IC.Actions.expandDistrict(state, id, btn.dataset.mode, now), 'stamp', btn, '+CONTROL', 'green');
+          break;
+        case 'collect-tax': {
+          const tax = Math.floor(state.pendingDistrictTax);
+          handleActionResult(IC.Actions.collectDistrictTax(state), 'cash', btn, `+${tax.toLocaleString('es-ES')}€`, 'green');
+          break;
+        }
+
+        // Exportación Global (Era 3)
+        case 'buy-tons':
+          handleActionResult(IC.Actions.buyWholesaleTons(state, Number(id)), 'cash', btn, `+${id} t`, 'green');
+          break;
+        case 'unlock-vehicle':
+          e.stopPropagation();
+          handleActionResult(IC.Actions.unlockExportVehicle(state, id), 'upgrade', btn, 'FLOTA +1', 'amber');
+          break;
+        case 'launch-export':
+          handleActionResult(
+            IC.Actions.launchGlobalExport(state, IC.View.getSelectedExportVehicle(), IC.View.getSelectedExportDest(), now),
+            'stamp',
+            btn,
+            '✈ ENVÍO LANZADO',
+            'green'
+          );
+          break;
+      }
+    });
+
+    document.addEventListener('change', (e) => {
+      const sel = e.target;
+      if (sel.dataset && sel.dataset.action === 'neg-lot') {
+        IC.View.updateNegotiationDraft(state, sel.dataset.id, { lotVal: sel.value });
+      } else if (sel.dataset && sel.dataset.action === 'hustle-lot') {
+        IC.View.setHustleLotSelection(sel.dataset.id, sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-lab-strain') {
+        IC.View.setLabStrain(sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-lab-quality') {
+        IC.View.setLabQuality(sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-lab-contra') {
+        IC.View.setLabContra(sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-grow-indoor') {
+        IC.View.setGrowStrain('indoor', sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-grow-outdoor') {
+        IC.View.setGrowStrain('outdoor', sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-grow-fert-indoor') {
+        IC.View.setGrowFert('indoor', sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-grow-fert-outdoor') {
+        IC.View.setGrowFert('outdoor', sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'dealer-ask-select') {
+        IC.View.setDealerAskStrain(sel.value);
+      } else if (sel.id === 'select-camo-slot') {
+        IC.View.setCamoSlot(sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-camo-dist') {
+        IC.View.setCamoDistrict(sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-bulk-strain') {
+        IC.View.setBulkStrain(sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.id === 'select-bulk-quality') {
+        IC.View.setBulkQuality(sel.value);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.dataset && sel.dataset.action === 'assign-building') {
+        handleActionResult(IC.Actions.assignHenchmanToBuilding(state, sel.dataset.id, sel.value), 'click', sel);
+      } else if (sel.id === 'select-police-target') {
+        IC.View.setSelectedPoliceOpFaction(sel.value);
+      }
+    });
+
+    // Minijuego interactivo: Arrastrar la 💧 Regadera sobre la planta dentro del Armario / Parcela
+    let pourTimer = null;
+    let pourProgress = 0;
+
+    function stopCanDrag() {
+      if (pourTimer) {
+        clearInterval(pourTimer);
+        pourTimer = null;
+      }
+      if (draggingCan) {
+        draggingCan.classList.remove('dragging', 'pouring');
+        draggingCan.style.left = '';
+        draggingCan.style.top = '';
+        draggingCan.style.right = '';
+        draggingCan.style.bottom = '';
+        draggingCan = null;
+      }
+      const stream = document.getElementById('grow-water-stream');
+      const ring = document.getElementById('grow-pour-ring');
+      if (stream) stream.classList.add('hidden');
+      if (ring) ring.classList.add('hidden');
+      pourProgress = 0;
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      const can = e.target.closest('#grow-watering-can');
+      if (!can) return;
+      if (can.dataset.needsWater !== '1') {
+        IC.View.showToast('La tierra ya está húmeda. Espera a que baje para regar.', 'info');
+        return;
+      }
+      e.preventDefault();
+      draggingCan = can;
+      pourProgress = 0;
+      can.classList.add('dragging');
+      if (can.setPointerCapture) {
+        try {
+          can.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+    });
+
+    document.addEventListener('pointermove', (e) => {
+      if (!draggingCan) return;
+      const chamber = document.getElementById('grow-chamber');
+      const drop = document.getElementById('grow-plant-dropzone');
+      if (!chamber || !drop) {
+        stopCanDrag();
+        return;
+      }
+      const cRect = chamber.getBoundingClientRect();
+      const x = Math.max(24, Math.min(cRect.width - 24, e.clientX - cRect.left));
+      const y = Math.max(24, Math.min(cRect.height - 24, e.clientY - cRect.top));
+      draggingCan.style.right = 'auto';
+      draggingCan.style.bottom = 'auto';
+      draggingCan.style.left = `${x - 36}px`;
+      draggingCan.style.top = `${y - 26}px`;
+
+      const dRect = drop.getBoundingClientRect();
+      const overPlant =
+        e.clientX >= dRect.left &&
+        e.clientX <= dRect.right &&
+        e.clientY >= dRect.top &&
+        e.clientY <= dRect.bottom;
+
+      const stream = document.getElementById('grow-water-stream');
+      const ring = document.getElementById('grow-pour-ring');
+      const fill = document.getElementById('grow-pour-fill');
+
+      if (overPlant) {
+        draggingCan.classList.add('pouring');
+        if (stream) {
+          stream.classList.remove('hidden');
+          stream.style.left = `${x - 38}px`;
+          stream.style.top = `${y + 10}px`;
+        }
+        if (ring) ring.classList.remove('hidden');
+        if (!pourTimer) {
+          if (IC.FX) IC.FX.playSfx('water');
+          const envId = draggingCan.dataset.growEnv || 'indoor';
+          pourTimer = setInterval(() => {
+            if (!draggingCan) {
+              stopCanDrag();
+              return;
+            }
+            pourProgress += 12;
+            if (fill) fill.style.width = `${Math.min(100, pourProgress)}%`;
+            if (pourProgress % 24 === 0 && IC.FX) IC.FX.playSfx('water');
+            if (pourProgress >= 100) {
+              const targetEl = drop;
+              stopCanDrag();
+              const res = IC.Actions.waterPlant(state, envId, IC.State.nowSec());
+              handleActionResult(res, 'water', targetEl, '💧 ¡REGADA!', 'green');
+            }
+          }, 110);
+        }
+      } else {
+        draggingCan.classList.remove('pouring');
+        if (stream) stream.classList.add('hidden');
+        if (pourTimer) {
+          clearInterval(pourTimer);
+          pourTimer = null;
+        }
+      }
+    });
+
+    document.addEventListener('pointerup', () => {
+      if (draggingCan) stopCanDrag();
+    });
+    document.addEventListener('pointercancel', () => {
+      if (draggingCan) stopCanDrag();
+    });
+
+    document.getElementById('btn-open-tools').addEventListener('click', () => {
+      if (IC.FX) IC.FX.playSfx('click');
+      // De invitado solo puedes salir: el resto es cosa del anfitrión
+      document.getElementById('tools-host-only').classList.toggle('hidden', IC.Coop.isGuest());
+      document.getElementById('tools-game-name').textContent = state.meta.name;
+      document.getElementById('current-seed').textContent = (state.world && state.world.seed) || 'anterior a las seeds';
+      document.getElementById('modal-tools').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-tools').addEventListener('click', () => {
+      document.getElementById('modal-tools').classList.add('hidden');
+    });
+    document.getElementById('btn-close-offline').addEventListener('click', () => {
+      document.getElementById('modal-offline').classList.add('hidden');
+      if (state.pendingEvent) IC.View.renderEventModal(state, IC.State.nowSec());
+    });
+
+    document.querySelectorAll('[data-timeskip]').forEach((btn) => {
+      btn.addEventListener('click', () => simulateTimeSkip(Number(btn.dataset.timeskip)));
+    });
+
+    document.getElementById('btn-debug-era').addEventListener('click', () => {
+      const res = IC.Actions.debugAdvanceEra(state, IC.State.nowSec());
+      document.getElementById('modal-tools').classList.add('hidden');
+      handleActionResult(res, 'upgrade', null, res.ok ? '★ NUEVA ERA' : '', 'amber');
+      if (res.ok && state.era === 3) IC.View.setTab('exportar', state);
+      else if (res.ok && state.era === 2) IC.View.setTab('mapa', state);
+      else if (res.ok && state.era === 1) IC.View.setTab('sede', state);
+    });
+
+    document.getElementById('btn-export-save').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `imperio_criminal_${IC.State.nowSec()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      IC.View.showToast('Partida exportada en JSON.', 'success');
+    });
+
+    document.getElementById('btn-save-now').addEventListener('click', () => {
+      const saved = IC.State.saveState(state);
+      IC.View.showToast(saved ? 'Partida guardada.' : 'No se pudo guardar: el navegador no tiene espacio.', saved ? 'success' : 'error');
+    });
+    document.getElementById('btn-save-copy').addEventListener('click', () => {
+      const name = `${state.meta.name} · Día ${IC.State.getVirtualDay(state.worldMinutes)}`;
+      const saved = IC.State.copySave(state, name);
+      IC.View.showToast(saved ? 'Copia guardada. La tienes en el menú, en Mis partidas.' : 'No se pudo guardar la copia.', saved ? 'success' : 'error');
+    });
+    document.getElementById('btn-exit-menu').addEventListener('click', leaveToMenu);
+  }
+  // Avisos propios de cada jugador (en cooperativo, al invitado se los envía el anfitrión)
+  function announcePersonal(summary) {
+    if (summary.arrivedLocation) {
+      if (IC.FX) IC.FX.playSfx('click');
+      // Si al llegar ya hay un cliente esperándote en persona en esta zona, te saluda en Animalese!
+      const waitingHere = (state.phone.messages || []).find(
+        (m) =>
+          m.kind === 'client_order' &&
+          m.status === 'accepted' &&
+          m.locationId === summary.arrivedLocation &&
+          (!m.meetAtV || state.worldMinutes >= m.meetAtV)
+      );
+      if (waitingHere && IC.FX && IC.FX.playVoiceSpeech) {
+        setTimeout(() => {
+          const spriteEl = document.querySelector(`.scene-client-card .npc-sprite-frame[data-sprite-seed="${waitingHere.contactId || waitingHere.sender}"]`);
+          if (IC.FX.triggerSpriteTalk) {
+            IC.FX.triggerSpriteTalk(spriteEl, waitingHere.contactId || waitingHere.sender, 'Ey bro, ¿traes lo acordado?', waitingHere.sender);
+          }
+        }, 120);
+      }
+    }
+    if (summary.newPhoneMsg) {
+      if (IC.FX) IC.FX.playSfx('buzz');
+      IC.View.triggerPhoneBuzz();
+      IC.View.showIphoneNotification(summary.newPhoneMsg);
+    }
+    if (summary.plantAlert) {
+      if (IC.FX) IC.FX.playSfx('buzz');
+      IC.View.triggerPhoneBuzz();
+      IC.View.showIphonePlantReminder(summary.plantAlert);
+    }
+    if (summary.streetPayout > 0) {
+      if (IC.FX) IC.FX.playSfx('cash');
+      IC.View.showToast(`Venta callejera cobrada: +${summary.streetPayout}€`, 'success');
+    }
+  }
+
+  function renderIfChanged(tickNow) {
+    const sig = computeStructuralSignature(state);
+    const userBusyInput =
+      document.activeElement &&
+      (document.activeElement.tagName === 'SELECT' || document.activeElement.tagName === 'INPUT');
+
+    if (sig !== lastStructuralRenderSig && !userBusyInput && !draggingCan) {
+      IC.View.renderActiveTab(state, tickNow);
+      const phoneDrawer = document.getElementById('burner-phone');
+      const userBusyPhone =
+        (document.activeElement && document.activeElement.tagName === 'SELECT') ||
+        (document.getElementById('weed-hover-card') && !document.getElementById('weed-hover-card').classList.contains('hidden'));
+      if (phoneDrawer && !phoneDrawer.classList.contains('hidden') && !userBusyPhone) {
+        IC.View.renderPhone(state, tickNow);
+      }
+      lastStructuralRenderSig = sig;
+    }
+  }
+
+  // --- COOPERATIVO: lo que recibe un invitado ---
+  function onGuestSnapshot(parts, first) {
+    const now = IC.State.nowSec();
+    const hadPending = !first && !!state.pendingEvent;
+    const openApp = !first && state.phone.activeApp;
+    if (first) state = {};
+    Object.assign(state, parts);
+    if (openApp) state.phone.activeApp = openApp; // La pantalla del móvil la lleva cada navegador
+    if (first) {
+      IC.View.setTab('sede', state);
+      IC.View.renderAll(state, now);
+      lastStructuralRenderSig = computeStructuralSignature(state);
+      IC.Menu.hide();
+      IC.CoopUI.updateButton();
+      IC.View.showToast(`Estás en la partida de ${state.coopView.hostName}.`, 'success');
+    }
+    if (!hadPending && state.pendingEvent) IC.View.renderEventModal(state, now);
+  }
+
+  function refreshAll() {
+    const now = IC.State.nowSec();
+    IC.View.renderHeader(state, now);
+    renderIfChanged(now);
+  }
+
+  // --- ENTRAR Y SALIR DE UNA PARTIDA ---
+  let playing = false;
+
+  function closeAllModals() {
+    document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+    IC.View.togglePhoneDrawer(false);
+  }
+
+  // Pone en marcha la partida cargada (en cooperativo, cuando todos están listos)
+  function play() {
+    const now = IC.State.nowSec();
+    playing = true;
+    IC.Coop.setMode('solo');
+    // Una partida solo cooperativa no avanza mientras no estáis dentro
+    if (state.meta.mode === 'coop') IC.State.freezeUntil(state, now);
+    const summary = IC.Tick.processTick(state, now, true);
+    IC.State.saveState(state);
+    IC.Menu.hide();
+    IC.View.setTab('sede', state);
+    IC.View.renderAll(state, now);
+    lastStructuralRenderSig = computeStructuralSignature(state);
+    if (summary.elapsedSecs >= 60) IC.View.showOfflineModal(summary);
+    else if (state.pendingEvent) IC.View.renderEventModal(state, now);
+  }
+
+  // Partida solo cooperativa sin compañía: se guarda y vuelve a la sala
+  function pause() {
+    IC.State.saveState(state);
+    playing = false;
+    IC.Coop.setMode('menu');
+    closeAllModals();
+    IC.Menu.showRoom();
+  }
+
+  // Recargar deja la pantalla limpia para la siguiente partida
+  function leaveToMenu() {
+    if (playing) IC.State.saveState(state);
+    playing = false;
+    IC.CoopUI.stopHost();
+    IC.Net.leaveGame();
+    IC.Coop.setMode('menu');
+    setTimeout(() => location.replace(IC.CoopUI.pageUrl('')), 300); // Da tiempo a avisar a los demás
+  }
+
+  function boot() {
+    IC.State.migrateSingleSave();
+    bindEvents();
+    IC.Coop.setRemoteSender(IC.Net.sendAction);
+    IC.CoopUI.init({
+      getState: () => state,
+      isPlaying: () => playing,
+      play,
+      pause,
+      leave: leaveToMenu,
+      showToast: IC.View.showToast,
+      refresh: refreshAll,
+    });
+    IC.Menu.init({
+      setState: (s) => {
+        state = s;
+      },
+      play,
+      leave: leaveToMenu,
+      showToast: IC.View.showToast,
+      closeAllModals,
+      onGuestSnapshot,
+      onGuestSummary: announcePersonal,
+    });
+    setInterval(() => {
+      if (!playing && !IC.Coop.isGuest()) return;
+      const tickNow = IC.State.nowSec();
+      if (IC.Coop.isGuest()) {
+        // El invitado solo dibuja: la partida avanza en el navegador del anfitrión
+        IC.View.renderHeader(state, tickNow);
+        IC.View.updateCountdownsInPlace(tickNow, state);
+        renderIfChanged(tickNow);
+        return;
+      }
+      const hadPending = !!state.pendingEvent;
+      const summary = IC.Tick.processTick(state, tickNow, false);
+
+      announcePersonal(summary);
+      if (summary.exportsCompleted > 0) {
+        if (IC.FX) IC.FX.playSfx('cash');
+        IC.View.showToast(`✈ ¡Exportación entregada! +${summary.exportsCash.toLocaleString('es-ES')}€`, 'success');
+      }
+      if (summary.cityDeliveriesCompleted > 0) {
+        if (IC.FX) IC.FX.playSfx('cash');
+        IC.View.showToast(`🎭 ¡Entrega camuflada completada! +${summary.cityDeliveriesCash.toLocaleString('es-ES')}€`, 'success');
+      }
+      if (summary.buildingCompleted) {
+        if (IC.FX) IC.FX.playSfx('upgrade');
+        IC.View.showToast(`Obra terminada: ${summary.buildingCompleted}`, 'success');
+      }
+      if (summary.bribesExpired.length > 0) {
+        if (IC.FX) IC.FX.playSfx('alert');
+        IC.View.showToast(`Soborno caducado: ${summary.bribesExpired.join(', ')} (+15% Calor)`, 'error');
+      }
+      if (summary.raidTriggered) {
+        if (IC.FX) IC.FX.playSfx('alert');
+        IC.View.showToast(`¡REDADA AUTOMÁTICA! -40% dinero y herido.`, 'error');
+      }
+      if (summary.promotions.length > 0) {
+        if (IC.FX) IC.FX.playSfx('upgrade');
+        IC.View.showToast(`★ Ascenso a Lugarteniente: ${summary.promotions.join(', ')}`, 'success');
+      }
+      if (summary.eraUp) {
+        if (IC.FX) IC.FX.playSfx('upgrade');
+        IC.View.showToast(`★ ¡NUEVA ERA! ${IC.Catalog.ERAS[state.era].name}`, 'success');
+      }
+
+      IC.Net.hostTick(tickNow, summary);
+      IC.State.saveState(state);
+      IC.View.renderHeader(state, tickNow);
+      IC.View.updateCountdownsInPlace(tickNow, state);
+
+      renderIfChanged(tickNow);
+
+      if (!hadPending && state.pendingEvent) {
+        if (IC.FX) IC.FX.playSfx('alert');
+        IC.View.renderEventModal(state, tickNow);
+      }
+    }, 1000);
+  }
+
+  document.addEventListener('DOMContentLoaded', boot);
+})(window);

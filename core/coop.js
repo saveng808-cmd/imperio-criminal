@@ -1,0 +1,430 @@
+// Imperio Criminal — core/coop.js
+// Reglas del modo cooperativo (sin red: la conexión está en net/coopnet.js).
+//
+// El navegador del anfitrión tiene la única partida real. Cada invitado tiene un perfil dentro de ella con
+// su móvil, ubicación, energía y contactos. Para que actúe un invitado se cambian esas piezas del estado por
+// las suyas, se ejecuta la acción normal del juego y se devuelven a su sitio.
+// Dinero, mochila, plantas, proveedores y contactos del anfitrión son los mismos para todos.
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+
+  const HOST = 'host';
+  const STREET_KEYS = ['location', 'travelingTo', 'activeErrand', 'lastRestAt'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'activeJob', 'pendingEvent'];
+  const REST_COOLDOWN_SECS = 45;
+
+  const online = new Set(); // ids de invitados conectados
+  const sleeping = new Set(); // quién se ha acostado ya
+  let mode = 'menu'; // 'menu' (nada en marcha) | 'solo' (tu partida, con o sin invitados) | 'guest'
+  let current = null; // invitado que está actuando ahora mismo
+  let saved = null; // piezas del anfitrión mientras actúa un invitado
+  let remoteSender = null;
+
+  function ensureCoop(state) {
+    if (!state.coop || typeof state.coop !== 'object') state.coop = {};
+    const c = state.coop;
+    if (typeof c.roomCode !== 'string') c.roomCode = '';
+    if (typeof c.hostName !== 'string') c.hostName = '';
+    c.autoTransfer = !!c.autoTransfer;
+    if (!c.profiles || typeof c.profiles !== 'object') c.profiles = {};
+    return c;
+  }
+
+  function cleanName(raw) {
+    return String(raw || '').replace(/[<>"'&`\[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+  }
+
+
+  function createProfile(state, id, name) {
+    const v = Math.floor(state.worldMinutes || 570);
+    const now = IC.State.nowSec();
+    return {
+      id,
+      name,
+      location: 'piso',
+      travelingTo: null,
+      activeErrand: null,
+      lastRestAt: 0,
+      energy: 100,
+      lastEnergyTs: now,
+      injuredUntil: 0,
+      activeJob: null,
+      pendingEvent: null,
+      phone: {
+        activeApp: 'home',
+        nextMsgAtV: v + 8,
+        nextErrandAtV: v + 2 * 1440,
+        lastClientId: '',
+        unreadCount: 1,
+        flashExportBonus: null,
+        contacts: [],
+        underworldContacts: [],
+        blockedList: [],
+        messages: [
+          {
+            id: `msg_welcome_${now}`,
+            sender: state.coop.hostName || 'Tu socio',
+            roleTag: 'Tu socio',
+            kind: 'boss_note',
+            text: 'Aquí tienes tu propio móvil. La pasta, la mochila y las plantas son de los dos. Puedes escribir a mis contactos, pero si uno de los dos le vende a alguien, el otro tiene que esperar. Los clientes nuevos que te lleguen son tuyos.',
+            status: 'unread',
+            ts: now,
+            vMin: v,
+            expiresAtV: 0,
+          },
+        ],
+      },
+    };
+  }
+
+  // --- ACTUAR COMO UN INVITADO ---
+  function runAs(state, pid, fn) {
+    const p = state.coop.profiles[pid];
+    if (!p || current) throw new Error('Jugador no válido');
+    const hostPhone = state.phone;
+    const hostContacts = hostPhone.contacts;
+    const hostSet = new Set(hostContacts);
+    hostPhone.underworldContacts = hostPhone.underworldContacts || [];
+
+    saved = { phone: hostPhone, street: {}, root: {} };
+    STREET_KEYS.forEach((k) => {
+      saved.street[k] = state.street[k];
+      state.street[k] = p[k];
+    });
+    ROOT_KEYS.forEach((k) => {
+      saved.root[k] = state[k];
+      state[k] = p[k];
+    });
+    p.phone.contacts = hostContacts.concat(p.phone.contacts);
+    p.phone.underworldContacts = hostPhone.underworldContacts;
+    state.phone = p.phone;
+    current = pid;
+    const tutorialBefore = state.tutorialStep;
+    try {
+      return fn(state);
+    } finally {
+      p.phone = state.phone;
+      p.phone.contacts = p.phone.contacts.filter((c) => !hostSet.has(c));
+      p.phone.underworldContacts = [];
+      STREET_KEYS.forEach((k) => {
+        p[k] = state.street[k];
+        state.street[k] = saved.street[k];
+      });
+      ROOT_KEYS.forEach((k) => {
+        p[k] = state[k];
+        state[k] = saved.root[k];
+      });
+      state.phone = hostPhone;
+      // Si el invitado hace avanzar el tutorial, el siguiente mensaje llega al móvil del anfitrión
+      if (state.tutorialStep !== tutorialBefore) hostPhone.nextMsgAtV = state.worldMinutes + 3;
+      current = null;
+      saved = null;
+    }
+  }
+
+  function getActorId() {
+    return current || HOST;
+  }
+
+  function getActorName(state) {
+    return current && state.coop ? state.coop.profiles[current].name : '';
+  }
+
+  function getHostName(state) {
+    return (state.coop && state.coop.hostName) || 'el anfitrión';
+  }
+
+  // --- CONTACTOS: QUIÉN TRATA CON QUIÉN ---
+  function hostPhoneOf(state) {
+    return saved ? saved.phone : state.phone;
+  }
+
+  // Móviles de los demás jugadores conectados
+  function otherPhones(state) {
+    if (!state.coop || online.size === 0) return [];
+    const list = [];
+    if (current) list.push({ name: getHostName(state), phone: hostPhoneOf(state) });
+    online.forEach((pid) => {
+      if (pid !== current) list.push({ name: state.coop.profiles[pid].name, phone: state.coop.profiles[pid].phone });
+    });
+    return list;
+  }
+
+  function isOpenDeal(m) {
+    return m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted');
+  }
+
+  function whoIsDealingWith(state, contactId) {
+    const hit = otherPhones(state).find((o) => o.phone.messages.some((m) => m.contactId === contactId && isOpenDeal(m)));
+    return hit ? hit.name : '';
+  }
+
+  function getBusyElsewhereIds(state) {
+    const ids = [];
+    otherPhones(state).forEach((o) => o.phone.messages.forEach((m) => isOpenDeal(m) && ids.push(m.contactId)));
+    return ids;
+  }
+
+  // Contactos que ya son de alguien, incluidos los guardados en perfiles desconectados
+  function getTakenContactIds(state) {
+    const ids = hostPhoneOf(state).contacts.map((c) => c.id);
+    Object.values((state.coop && state.coop.profiles) || {}).forEach((p) => p.phone.contacts.forEach((c) => ids.push(c.id)));
+    return ids;
+  }
+
+  // ¿Le toca a quien actúa ahora recibir la respuesta de este contacto?
+  function handlesContact(state, contact) {
+    const seller = contact.handledBy || HOST;
+    if (!current) return seller === HOST || !online.has(seller);
+    return !hostPhoneOf(state).contacts.includes(contact) || seller === current;
+  }
+
+  function transferContacts(state, pid) {
+    const p = state.coop && state.coop.profiles[pid];
+    if (!p) return 0;
+    const known = new Set(state.phone.contacts.map((c) => c.id));
+    const moved = p.phone.contacts.filter((c) => !known.has(c.id));
+    moved.forEach((c) => {
+      c.relation = `${c.relation} · vía ${p.name}`;
+      state.phone.contacts.push(c);
+    });
+    p.phone.contacts = [];
+    return moved.length;
+  }
+
+  // --- ENTRAR Y SALIR ---
+  function connect(state, pid, rawName) {
+    const coop = ensureCoop(state);
+    const name = cleanName(rawName) || 'Invitado';
+    const known = Object.prototype.hasOwnProperty.call(coop.profiles, pid);
+    if (!known) coop.profiles[pid] = createProfile(state, pid, name);
+    const profile = coop.profiles[pid];
+    profile.name = name;
+    online.add(pid);
+    // Tratos que dejó a medias: caducan si mientras tanto otro jugador se ocupó de ese cliente
+    const busy = new Set(state.phone.messages.filter(isOpenDeal).map((m) => m.contactId));
+    online.forEach((other) => {
+      if (other !== pid) coop.profiles[other].phone.messages.filter(isOpenDeal).forEach((m) => busy.add(m.contactId));
+    });
+    profile.phone.messages.filter(isOpenDeal).forEach((m) => {
+      const c = state.phone.contacts.find((x) => x.id === m.contactId);
+      if (busy.has(m.contactId) || (c && (m.isReferral || (c.cooldownUntilV || 0) > state.worldMinutes))) m.status = 'expired';
+    });
+    IC.State.addLog(state, `👥 ${name} ${known ? 'vuelve a' : 'se une a'} la partida.`, 'success');
+    return coop.profiles[pid];
+  }
+
+  function disconnect(state, pid) {
+    if (!online.has(pid)) return 0;
+    online.delete(pid);
+    sleeping.delete(pid);
+    const p = state.coop.profiles[pid];
+    p.travelingTo = null;
+    const moved = state.coop.autoTransfer ? transferContacts(state, pid) : 0;
+    IC.State.addLog(state, `👥 ${p.name} sale de la partida${moved > 0 ? ` y te deja ${moved} contacto(s)` : ''}.`, 'info');
+    return moved;
+  }
+
+  function removeProfile(state, pid) {
+    if (online.has(pid) || !state.coop) return;
+    delete state.coop.profiles[pid];
+  }
+
+  function placeName(era, locationId, travelingTo) {
+    if (era > 0 && !travelingTo && locationId === 'piso') return 'La Sede';
+    const loc = IC.Catalog.STREET_LOCATIONS[travelingTo ? travelingTo.locationId : locationId];
+    return loc ? `${travelingTo ? '→ ' : ''}${loc.name.split(' /')[0]}` : 'La Ciudad';
+  }
+
+  function getPresence(state) {
+    if (mode === 'guest') return state.coopView || null;
+    if (online.size === 0) return null;
+    return buildPresence(state, null);
+  }
+
+  function buildPresence(state, forPid) {
+    const players = [
+      {
+        name: state.coop.hostName || 'Anfitrión',
+        place: placeName(state.era, state.street.location, state.street.travelingTo),
+        you: !forPid,
+        sleeping: sleeping.has(HOST),
+      },
+    ];
+    online.forEach((pid) => {
+      const p = state.coop.profiles[pid];
+      players.push({
+        name: p.name,
+        place: placeName(state.era, p.location, p.travelingTo),
+        you: pid === forPid,
+        sleeping: sleeping.has(pid),
+      });
+    });
+    return { isGuest: !!forPid, hostName: getHostName(state), players };
+  }
+
+  // Lo que ve un invitado, por trozos en JSON: así solo se envía lo que cambia
+  function snapshotFor(state, pid) {
+    const view = buildPresence(state, pid);
+    return runAs(state, pid, (s) => {
+      const parts = {};
+      Object.keys(s).forEach((k) => {
+        if (k !== 'coop') parts[k] = JSON.stringify(s[k]);
+      });
+      parts.coopView = JSON.stringify(view);
+      return parts;
+    });
+  }
+
+  function tickGuests(state, now) {
+    const out = [];
+    Array.from(online).forEach((pid) => {
+      out.push({ pid, summary: runAs(state, pid, (s) => IC.Tick.processTick(s, now, false)) });
+    });
+    return out;
+  }
+
+  // --- ACCIONES ---
+  const HOST_ONLY = ['foundOwnCartel', 'debugAdvanceEra'];
+  const SHARED_ACTIONS = [
+    'travelToLocation', 'waitUntilMeetup', 'sleepUntilMorning', 'stashMattressCash', 'withdrawMattressCash', 'restInApartment',
+    'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
+    'submitChatOffer', 'acceptCounterOffer', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
+    'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'buyEmployerSlot',
+    'buyBulkWholesaleDrug', 'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
+    'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',
+    'waterPlant', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
+    'startLabProcessing', 'startContrabandLab', 'doSideErrand', 'deliverContrabandToCartel', 'launchCityDelivery',
+    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startStreetHustle', 'upgradeStat', 'startBuildingUpgrade',
+    'collectTapaderaVault', 'startJob', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
+    'useFantasmasHeatClear', 'expandDistrict', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
+    'collectHenchmanCash', 'collectAllHenchmenCash', 'reclaimHenchmanStash', 'refreshRecruitPool', 'assignHenchmanToBuilding',
+    'sendHenchmanOnRoute', 'payHenchmanBonus', 'dismissHenchman', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
+  ];
+
+  const deny = (message) => ({ ok: false, message });
+
+  function sleepTogether(state, original) {
+    if (state.street.location !== 'piso') return deny('Solo puedes dormir en Tu Piso.');
+    const me = getActorId();
+    sleeping.add(me);
+    const missing = [];
+    if (!sleeping.has(HOST)) missing.push(getHostName(state));
+    online.forEach((pid) => {
+      if (!sleeping.has(pid)) missing.push(state.coop.profiles[pid].name);
+    });
+    if (missing.length > 0) return { ok: true, message: `🌙 Te acuestas. Falta que se acueste: ${missing.join(', ')}.` };
+
+    sleeping.clear();
+    const res = original(state);
+    const nextV = state.worldMinutes + 20;
+    if (current) {
+      saved.root.energy = 100;
+      saved.phone.nextMsgAtV = nextV;
+    }
+    online.forEach((pid) => {
+      if (pid === current) return;
+      state.coop.profiles[pid].energy = 100;
+      state.coop.profiles[pid].phone.nextMsgAtV = nextV + 10;
+    });
+    return res;
+  }
+
+  function runShared(name, original, state, args) {
+    const me = getActorId();
+    if (name === 'sleepUntilMorning') return sleepTogether(state, original);
+    if (name === 'travelToLocation') sleeping.delete(me);
+    if (name === 'waitUntilMeetup') {
+      const msg = state.phone.messages.find((m) => m.id === args[0]);
+      const left = msg ? Math.ceil((msg.meetAtV || 0) - state.worldMinutes) : 0;
+      if (left > 0) return deny(`En cooperativo el reloj es de todos: ${msg.sender} llega en ${left} segundos.`);
+    }
+    if (name === 'restInApartment') {
+      const left = (state.street.lastRestAt || 0) + REST_COOLDOWN_SECS - IC.State.nowSec();
+      if (left > 0) return deny(`Acabas de descansar. Puedes repetir en ${left} segundos.`);
+    }
+    if (name === 'blockPhoneContact' && current) {
+      const msg = state.phone.messages.find((m) => m.id === args[0]);
+      if (msg && hostPhoneOf(state).contacts.some((c) => c.id === msg.contactId)) {
+        return deny(`${msg.sender} es contacto de ${getHostName(state)}: no puedes bloquearlo.`);
+      }
+    }
+    const v = state.worldMinutes;
+    const res = original(state, ...args);
+    state.worldMinutes = v;
+    // El viaje no adelanta el reloj común, así que el aviso tampoco lo dice
+    if (name === 'travelToLocation' && res.message) res.message = res.message.replace(/\+\d+ min( · )?/, '').replace(' ()', '');
+    return res;
+  }
+
+  SHARED_ACTIONS.concat(HOST_ONLY).forEach((name) => {
+    const original = IC.Actions[name];
+    if (typeof original !== 'function') throw new Error(`Acción desconocida: ${name}`);
+    IC.Actions[name] = function (state, ...args) {
+      if (mode === 'menu') return deny('Abre primero una partida.');
+      if (mode === 'guest') {
+        if (HOST_ONLY.includes(name)) return deny('Eso solo puede hacerlo el anfitrión.');
+        return remoteSender ? remoteSender(name, args) : deny('Sin conexión con el anfitrión.');
+      }
+      if (online.size === 0) return original(state, ...args);
+      return runShared(name, original, state, args);
+    };
+  });
+
+  // Los datos llegan de otro navegador: solo acciones permitidas y valores simples
+  function cleanArgs(args) {
+    if (!Array.isArray(args) || args.length > 10) return null;
+    const out = [];
+    for (const a of args) {
+      if (a === null || a === undefined || typeof a === 'boolean') out.push(a);
+      else if (typeof a === 'number' && Number.isFinite(a) && a >= 0) out.push(a > 1e9 ? IC.State.nowSec() : a);
+      else if (typeof a === 'string' && a.length <= 120 && !/[<>&`]/.test(a)) out.push(a);
+      else return null;
+    }
+    return out;
+  }
+
+  function handleRemoteAction(state, pid, name, args) {
+    const clean = cleanArgs(args);
+    if (!online.has(pid) || !SHARED_ACTIONS.includes(name) || !clean) return deny('Acción no permitida.');
+    try {
+      return runAs(state, pid, (s) => IC.Actions[name](s, ...clean)) || deny('No se pudo hacer.');
+    } catch (err) {
+      console.error('Acción de invitado fallida', name, err);
+      return deny('No se pudo hacer.');
+    }
+  }
+
+  IC.Coop = {
+    ensureCoop,
+    cleanName,
+    connect,
+    disconnect,
+    removeProfile,
+    transferContacts,
+    snapshotFor,
+    tickGuests,
+    handleRemoteAction,
+    getActorId,
+    getActorName,
+    getPresence,
+    whoIsDealingWith,
+    getBusyElsewhereIds,
+    getTakenContactIds,
+    handlesContact,
+    isActingAsGuest: () => !!current,
+    isClockShared: () => online.size > 0,
+    isOnline: (pid) => online.has(pid),
+    onlineCount: () => online.size,
+    isSaveBlocked: () => !!current || mode !== 'solo',
+    isGuest: () => mode === 'guest',
+    setMode: (m) => {
+      mode = m;
+    },
+    setRemoteSender: (fn) => {
+      remoteSender = fn;
+    },
+  };
+})(window);

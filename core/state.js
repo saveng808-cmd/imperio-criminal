@@ -1,0 +1,1141 @@
+// Imperio Criminal — core/state.js
+// Estado único de la partida con progresión de 4 Eras (de camello a Zar Internacional).
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+
+  const SAVE_KEY = 'imperio_criminal_rattle_save_v8'; // Partida única de versiones anteriores
+  const SAVE_PREFIX = 'imperio_criminal_partida_';
+  const BACKPACK_SLOTS = 9;
+
+  function formatWeight(grams) {
+    const g = Math.max(0, Math.round(Number(grams) || 0));
+    if (g > 999) {
+      const kg = g / 1000;
+      const str = Number.isInteger(kg) ? String(kg) : parseFloat(kg.toFixed(3)).toString().replace('.', ',');
+      return `${str} kg`;
+    }
+    return `${g}g`;
+  }
+
+  function createEmptySlots() {
+    return new Array(BACKPACK_SLOTS).fill(null);
+  }
+
+  function ensureSlots(state) {
+    if (!state.street) state.street = {};
+    if (!Array.isArray(state.street.slots) || state.street.slots.length !== BACKPACK_SLOTS) {
+      const slots = createEmptySlots();
+      const legacy = Array.isArray(state.street.inventory) ? state.street.inventory : [];
+      legacy.forEach((lot, i) => {
+        if (i < BACKPACK_SLOTS && lot && lot.grams > 0) {
+          slots[i] = { strainId: lot.strainId, qualityId: lot.qualityId, grams: Math.round(lot.grams) };
+        }
+      });
+      state.street.slots = slots;
+    }
+    syncLegacyInventory(state);
+    return state.street.slots;
+  }
+
+  function isContrabandSlot(sl) {
+    return !!(sl && sl.kind === 'contraband' && sl.itemId);
+  }
+
+  function formatSlotAmount(sl) {
+    if (!sl) return '0g';
+    if (isContrabandSlot(sl)) {
+      const def = IC.Catalog.CONTRABAND_CATALOG && IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
+      if (def && def.unit === 'u') return `${Math.round(sl.grams || 0)} uds`;
+    }
+    return formatWeight(sl.grams || 0);
+  }
+
+  function getSlotUnitValue(sl) {
+    if (!sl) return 0;
+    if (isContrabandSlot(sl)) {
+      const def = IC.Catalog.CONTRABAND_CATALOG && IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
+      return def ? def.baseValue : 20;
+    }
+    return IC.Catalog.getStreetPricePerGram(sl.strainId, sl.qualityId);
+  }
+
+  // Mantiene state.street.inventory como resumen agregado de HIERBA por (variedad, calidad) para chats/La Calle
+  function syncLegacyInventory(state) {
+    if (!state.street || !Array.isArray(state.street.slots)) return [];
+    const map = {};
+    state.street.slots.forEach((sl) => {
+      if (!sl || sl.grams <= 0 || isContrabandSlot(sl)) return;
+      const key = `${sl.strainId}|${sl.qualityId}`;
+      if (!map[key]) map[key] = { strainId: sl.strainId, qualityId: sl.qualityId, grams: 0 };
+      map[key].grams += sl.grams;
+    });
+    const list = Object.values(map).sort((a, b) => {
+      const qa = IC.Catalog.WEED_QUALITIES[a.qualityId]?.tier || 0;
+      const qb = IC.Catalog.WEED_QUALITIES[b.qualityId]?.tier || 0;
+      return (
+        qb - qa ||
+        IC.Catalog.getStreetPricePerGram(b.strainId, b.qualityId) -
+          IC.Catalog.getStreetPricePerGram(a.strainId, a.qualityId)
+      );
+    });
+    state.street.inventory = list;
+    return list;
+  }
+
+  function getSlots(state) {
+    return ensureSlots(state);
+  }
+
+  function getContrabandSlots(state) {
+    return ensureSlots(state)
+      .map((sl, idx) => ({ sl, idx }))
+      .filter((x) => isContrabandSlot(x.sl) && x.sl.grams > 0);
+  }
+
+  function getOccupiedSlotCount(state) {
+    return ensureSlots(state).filter((s) => s && s.grams > 0).length;
+  }
+
+  function getFirstEmptySlotIndex(state) {
+    return ensureSlots(state).findIndex((s) => !s || s.grams <= 0);
+  }
+
+  function canFitInventoryLot(state, strainId, qualityId) {
+    const slots = ensureSlots(state);
+    if (slots.some((s) => s && !isContrabandSlot(s) && s.strainId === strainId && s.qualityId === qualityId)) return true;
+    return slots.some((s) => !s || s.grams <= 0);
+  }
+
+  function canFitContraband(state, itemId) {
+    const slots = ensureSlots(state);
+    if (slots.some((s) => isContrabandSlot(s) && s.itemId === itemId)) return true;
+    return slots.some((s) => !s || s.grams <= 0);
+  }
+
+  function getGramsOf(state, strainId, qualityId) {
+    return ensureSlots(state).reduce(
+      (sum, s) => sum + (s && !isContrabandSlot(s) && s.strainId === strainId && s.qualityId === qualityId ? s.grams : 0),
+      0
+    );
+  }
+
+  function rollWeightedQuality(weights) {
+    const r = Math.random();
+    let acc = 0;
+    for (const qId of ['mala', 'neutra', 'buena', 'excelente']) {
+      acc += weights[qId] || 0;
+      if (r <= acc) return qId;
+    }
+    return 'neutra';
+  }
+
+  const LEGACY_STRAIN_MAP = {
+    sour_diesel: 'white_widow',
+    green_crack: 'jack_herer',
+  };
+
+  function resolveValidStrainId(strainId) {
+    if (strainId && IC.Catalog.WEED_STRAINS[strainId]) return strainId;
+    if (strainId && LEGACY_STRAIN_MAP[strainId] && IC.Catalog.WEED_STRAINS[LEGACY_STRAIN_MAP[strainId]]) {
+      return LEGACY_STRAIN_MAP[strainId];
+    }
+    return 'og_kush';
+  }
+
+  function getEmployerStrainPool(empDef) {
+    const all = Object.values(IC.Catalog.WEED_STRAINS);
+    if (empDef.id === 'tuerto') {
+      // El Tuerto mueve sobre todo Índicas de interior e Híbridas locales
+      return all.filter((s) => s.lineage === 'indica' || s.lineage === 'hibrida').map((s) => s.id);
+    }
+    if (empDef.id === 'puerto') {
+      // Los del Puerto traen Sativas exóticas de exterior por barco e Híbridas
+      return all.filter((s) => s.lineage === 'sativa' || s.lineage === 'hibrida').map((s) => s.id);
+    }
+    return all.map((s) => s.id);
+  }
+
+  function generateEmployerStock(empDef, isDay1Tuerto) {
+    const pool = getEmployerStrainPool(empDef);
+    let chosen = [];
+    if (isDay1Tuerto) {
+      // Día 1 de El Tuerto: la primera es barata (es la que te fía) y las otras dos varían con la seed
+      const cheap = pool.filter((id) => IC.Catalog.WEED_STRAINS[id].prices.neutra <= 4);
+      const first = pickRandom(cheap);
+      const rest = pool.filter((id) => id !== first).sort(() => Math.random() - 0.5);
+      chosen = [first, rest[0], rest[1]];
+    } else {
+      const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+      chosen = shuffled.slice(0, 3);
+    }
+    return chosen.map((strainId, idx) => {
+      const qualityId = isDay1Tuerto
+        ? idx === 0
+          ? 'neutra' // Azul
+          : idx === 1
+          ? 'buena' // Morado
+          : 'neutra' // Azul
+        : rollWeightedQuality(empDef.qualityWeights);
+      const stockGrams =
+        empDef.restockGramsMin +
+        Math.floor(Math.random() * (empDef.restockGramsMax - empDef.restockGramsMin + 1));
+      return {
+        slotId: `${empDef.id}_${strainId}_${qualityId}_${Date.now()}_${idx}`,
+        strainId,
+        qualityId,
+        stockGrams,
+      };
+    });
+  }
+
+  // Reposición realista: NO borra el stock previo, sino que recarga gradualmente y reemplaza solo huecos agotados
+  function restockEmployerRealistically(empDef, rel) {
+    const maxPer = empDef.maxStockPerSlot || 50;
+    const addMin = empDef.restockAddMin || 8;
+    const addMax = empDef.restockAddMax || 18;
+    const current = Array.isArray(rel.stock) ? rel.stock.filter((s) => s && s.stockGrams > 0) : [];
+
+    // Recargar un poco lo que aún tiene sin pasarse de su límite realista de banda
+    current.forEach((s) => {
+      const add = addMin + Math.floor(Math.random() * (addMax - addMin + 1));
+      s.stockGrams = Math.min(maxPer, s.stockGrams + add);
+    });
+
+    // Mantener 3 variedades activas rotando del pool del cártel sin borrar stock previo
+    const pool = getEmployerStrainPool(empDef);
+    let guard = 0;
+    while (current.length < 3 && guard < 12) {
+      guard += 1;
+      const usedStrains = new Set(current.map((s) => s.strainId));
+      const candidates = pool.filter((id) => !usedStrains.has(id));
+      const strainId =
+        candidates.length > 0
+          ? candidates[Math.floor(Math.random() * candidates.length)]
+          : pool[Math.floor(Math.random() * pool.length)];
+      const qualityId = rollWeightedQuality(empDef.qualityWeights);
+      const stockGrams =
+        empDef.restockGramsMin +
+        Math.floor(Math.random() * (empDef.restockGramsMax - empDef.restockGramsMin + 1));
+      current.push({
+        slotId: `${empDef.id}_${strainId}_${qualityId}_${Date.now()}_${guard}`,
+        strainId,
+        qualityId,
+        stockGrams: Math.min(maxPer, stockGrams),
+      });
+    }
+
+    rel.stock = current;
+    return current;
+  }
+
+  function getTotalGrams(state) {
+    const slots = ensureSlots(state);
+    return slots.reduce((sum, lot) => sum + (lot && !isContrabandSlot(lot) && lot.grams ? lot.grams : 0), 0);
+  }
+
+  function getTotalBackpackUnits(state) {
+    const slots = ensureSlots(state);
+    return slots.reduce((sum, lot) => sum + (lot && lot.grams ? lot.grams : 0), 0);
+  }
+
+  function addInventoryLot(state, strainId, qualityId, grams) {
+    const g = Math.floor(Number(grams) || 0);
+    if (g <= 0) return false;
+    const slots = ensureSlots(state);
+    const existingIdx = slots.findIndex((s) => s && !isContrabandSlot(s) && s.strainId === strainId && s.qualityId === qualityId);
+    if (existingIdx !== -1) {
+      slots[existingIdx].grams += g;
+      syncLegacyInventory(state);
+      return true;
+    }
+    const emptyIdx = slots.findIndex((s) => !s || s.grams <= 0);
+    if (emptyIdx === -1) return false;
+    slots[emptyIdx] = { kind: 'weed', strainId, qualityId, grams: g };
+    syncLegacyInventory(state);
+    return true;
+  }
+
+  function addContrabandLot(state, itemId, grams) {
+    const g = Math.floor(Number(grams) || 0);
+    if (g <= 0) return false;
+    const slots = ensureSlots(state);
+    const existingIdx = slots.findIndex((s) => isContrabandSlot(s) && s.itemId === itemId);
+    if (existingIdx !== -1) {
+      slots[existingIdx].grams += g;
+      return true;
+    }
+    const emptyIdx = slots.findIndex((s) => !s || s.grams <= 0);
+    if (emptyIdx === -1) return false;
+    slots[emptyIdx] = { kind: 'contraband', itemId, grams: g };
+    return true;
+  }
+
+  function removeInventoryLot(state, strainId, qualityId, grams) {
+    const gNeed = Math.floor(Number(grams) || 0);
+    if (gNeed <= 0) return true;
+    const slots = ensureSlots(state);
+    if (getGramsOf(state, strainId, qualityId) < gNeed) return false;
+
+    const matchingIndices = slots
+      .map((s, idx) => ({ s, idx }))
+      .filter((x) => x.s && !isContrabandSlot(x.s) && x.s.strainId === strainId && x.s.qualityId === qualityId)
+      .sort((a, b) => a.s.grams - b.s.grams);
+
+    let left = gNeed;
+    for (const item of matchingIndices) {
+      if (left <= 0) break;
+      const take = Math.min(left, item.s.grams);
+      item.s.grams -= take;
+      left -= take;
+      if (item.s.grams <= 0) slots[item.idx] = null;
+    }
+    syncLegacyInventory(state);
+    return true;
+  }
+
+  function rollHenchmanIQ(role, trait) {
+    let min = 70;
+    let max = 122;
+    if (role === 'contable') { min = 94; max = 136; }
+    else if (role === 'hacker') { min = 98; max = 138; }
+    else if (role === 'conductor') { min = 78; max = 122; }
+    else if (role === 'maton') { min = 68; max = 114; }
+    if (trait === 'impulsivo') { min -= 4; max -= 4; }
+    return clamp(min + Math.floor(Math.random() * (max - min + 1)), 65, 140);
+  }
+
+  function getHenchmanSalesProfile(h) {
+    const iq = typeof h.iq === 'number' ? h.iq : 95;
+    const loyalty = typeof h.loyalty === 'number' ? h.loyalty : 75;
+    const isLt = !!h.isLieutenant;
+
+    // Margen de venta según IQ: IQ 70 (~0.77x), IQ 100 (~1.01x), IQ 135 (~1.30x) + 8% si es Lugarteniente
+    const rawMult = 0.72 + ((iq - 65) / 70) * 0.58 + (isLt ? 0.08 : 0);
+    const priceMult = Number(clamp(rawMult, 0.72, 1.42).toFixed(2));
+
+    // Velocidad de venta en gramos por hora virtual (permite mover 1kg en ~16-35h virtuales)
+    const roleSpeed = h.role === 'conductor' ? 14 : h.role === 'contable' ? 10 : h.role === 'hacker' ? 8 : 5;
+    const gramsPerVHour = Math.max(
+      14,
+      Math.round((16 + Math.max(0, iq - 65) * 0.45 + roleSpeed) * (isLt ? 1.35 : 1))
+    );
+
+    let iqTierLabel = 'Normal';
+    let iqColor = '#38bdf8';
+    if (iq >= 120) { iqTierLabel = 'Genio'; iqColor = '#facc15'; }
+    else if (iq >= 105) { iqTierLabel = 'Listo'; iqColor = '#4ade80'; }
+    else if (iq < 85) { iqTierLabel = 'Torpe'; iqColor = '#f87171'; }
+
+    let skimRate = 0;
+    let reliabilityLabel = 'Fiable';
+    let reliabilityColor = '#4ade80';
+
+    if (h.trait === 'leal') {
+      skimRate = 0;
+      reliabilityLabel = 'Muy fiable';
+      reliabilityColor = '#4ade80';
+    } else if (h.trait === 'codicioso') {
+      skimRate = loyalty < 40 ? 0.18 : loyalty < 70 ? 0.1 : 0.04;
+      reliabilityLabel = loyalty < 70 ? `Sisa ~${Math.round(skimRate * 100)}%` : 'Rentable (vigilar)';
+      reliabilityColor = loyalty < 70 ? '#f87171' : '#fbbf24';
+    } else if (h.trait === 'impulsivo') {
+      skimRate = loyalty < 50 ? 0.08 : 0.03;
+      reliabilityLabel = 'Impredecible';
+      reliabilityColor = '#fbbf24';
+    } else if (h.trait === 'ex_policia') {
+      skimRate = loyalty < 35 ? 0.08 : 0;
+      reliabilityLabel = loyalty >= 35 ? 'Discreto y fiable' : 'Dudoso';
+      reliabilityColor = loyalty >= 35 ? '#38bdf8' : '#f87171';
+    }
+
+    return {
+      iq,
+      iqTierLabel,
+      iqColor,
+      priceMult,
+      gramsPerVHour,
+      skimRate,
+      reliabilityLabel,
+      reliabilityColor,
+    };
+  }
+
+  // --- RELOJ VIRTUAL DEL JUEGO (Día 1 empieza a las 09:30 -> 570 minutos desde día 1 00:00) ---
+  function formatVirtualHM(totalMinutes) {
+    const minsInDay = ((Math.floor(totalMinutes) % 1440) + 1440) % 1440;
+    const h = Math.floor(minsInDay / 60);
+    const m = minsInDay % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
+  function getVirtualDay(totalMinutes) {
+    return Math.floor(Math.floor(totalMinutes) / 1440) + 1;
+  }
+
+  function getDayPhase(totalMinutes) {
+    const minsInDay = ((Math.floor(totalMinutes) % 1440) + 1440) % 1440;
+    const h = Math.floor(minsInDay / 60);
+    if (h >= 6 && h < 14) return IC.Catalog.DAY_PHASES[1]; // Mañana
+    if (h >= 14 && h < 21) return IC.Catalog.DAY_PHASES[2]; // Tarde
+    if (h >= 21 || h < 3) return IC.Catalog.DAY_PHASES[3]; // Noche
+    return IC.Catalog.DAY_PHASES[0]; // Madrugada (03:00-05:59)
+  }
+
+  function nowSec() {
+    // Los invitados de una partida cooperativa usan el reloj del anfitrión
+    return Math.floor(Date.now() / 1000) + (IC.clockOffset || 0);
+  }
+
+  function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function pickRandom(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function generateBoardJobs(Catalog) {
+    const categories = ['ruta', 'trato', 'sucio'];
+    return categories.map((cat, idx) => {
+      const tpl = pickRandom(Catalog.JOB_TEMPLATES[cat]);
+      const jitter = 0.9 + Math.random() * 0.25;
+      return {
+        uid: `job_${Date.now()}_${idx}_${Math.floor(Math.random() * 9999)}`,
+        title: tpl.title,
+        category: tpl.category,
+        categoryLabel: tpl.categoryLabel,
+        durationSecs: tpl.durationSecs,
+        energyCost: tpl.energyCost,
+        baseReward: Math.round(tpl.baseReward * jitter),
+        baseHeat: tpl.baseHeat,
+        tonsBonus: tpl.tonsBonus || 0.2,
+        eventId: pickRandom(tpl.eventPool),
+        desc: tpl.desc,
+      };
+    });
+  }
+
+  function generateCandidates(Catalog, existingNames) {
+    const roles = Object.keys(Catalog.HENCHMAN_ROLES);
+    const traits = Object.keys(Catalog.HENCHMAN_TRAITS);
+    const pool = Catalog.HENCHMAN_NAMES.filter((n) => !existingNames.includes(n));
+    const candidates = [];
+    for (let i = 0; i < 3; i++) {
+      const role = roles[Math.floor(Math.random() * roles.length)];
+      const trait = traits[Math.floor(Math.random() * traits.length)];
+      const name =
+        pool.length > 0
+          ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0]
+          : `Sicario #${Math.floor(100 + Math.random() * 900)}`;
+      const baseCost = Catalog.HENCHMAN_ROLES[role].hireBaseCost;
+      const iq = rollHenchmanIQ(role, trait);
+      const iqPriceFactor = 0.88 + ((iq - 65) / 75) * 0.35;
+      candidates.push({
+        id: `cand_${Date.now()}_${i}_${Math.floor(Math.random() * 9999)}`,
+        name,
+        role,
+        trait,
+        iq,
+        cost: Math.round(baseCost * iqPriceFactor * (0.92 + Math.random() * 0.18)),
+      });
+    }
+    return candidates;
+  }
+
+  // --- SEED: el mismo código genera siempre el mismo comienzo (contactos, género, encargos, candidatos...) ---
+  const SEED_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  function randomSeed() {
+    let s = '';
+    for (let i = 0; i < 6; i++) s += SEED_CHARS[Math.floor(Math.random() * SEED_CHARS.length)];
+    return s;
+  }
+
+  function normalizeSeed(raw) {
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  }
+
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function seededRandom(seed) {
+    let a = hashString(seed);
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function createInitialState(ts, seedInput, name, mode) {
+    const seed = normalizeSeed(seedInput) || randomSeed();
+    const originalRandom = Math.random;
+    Math.random = seededRandom(seed);
+    try {
+      const s = buildInitialState(ts);
+      s.world.seed = seed;
+      s.meta = newMeta(name, mode);
+      if (IC.Coop) IC.Coop.ensureCoop(s);
+      return s;
+    } finally {
+      Math.random = originalRandom;
+    }
+  }
+
+  function pickStarterContacts(Catalog) {
+    const pool = Catalog.STARTER_POOL.slice().sort(() => Math.random() - 0.5);
+    const chosen = [];
+    const take = (n, test) => {
+      for (const c of pool) {
+        if (n <= 0) break;
+        if (chosen.includes(c) || !test(c)) continue;
+        chosen.push(c);
+        n -= 1;
+      }
+    };
+    // 8 conocidos con horarios repartidos: siempre hay alguien por la mañana y alguien por la noche
+    take(3, (c) => c.preferredPhases.includes('manana'));
+    take(3, (c) => c.preferredPhases.includes('noche'));
+    take(2, () => true);
+    return chosen;
+  }
+
+  function getTutorialContact(state, idx) {
+    const ids = (state.world && state.world.tutorialContacts) || ['javi_bmx', 'carla_bar'];
+    const contacts = state.phone.contacts || [];
+    return contacts.find((c) => c.id === ids[idx]) || contacts[idx] || contacts[0];
+  }
+
+  function buildInitialState(ts) {
+    const now = ts || nowSec();
+    const Catalog = IC.Catalog;
+    const districtControl = {};
+    Catalog.DISTRICTS.forEach((d) => {
+      districtControl[d.id] = 0;
+    });
+
+    const initialContacts = pickStarterContacts(Catalog).map((c) => ({
+      id: c.id,
+      name: c.name,
+      relation: c.relation,
+      weedKnowledge: c.weedKnowledge || 'habitual',
+      locationId: c.locationId,
+      preferredPhases: c.preferredPhases || ['manana', 'tarde', 'noche'],
+      minGrams: c.minGrams,
+      maxGrams: c.maxGrams,
+      trust: clamp(c.trust - 6 + Math.floor(Math.random() * 13), 35, 66),
+      heat: c.heat,
+      deals: 0,
+      owedToYou: 0,
+      debtDueAt: 0,
+      cooldownUntilV: 0, // En minutos virtuales!
+      texts: c.texts,
+    }));
+
+    const startVMin = 9 * 60 + 30; // Día 1, 09:30 (Mañana)
+
+    const employersState = {};
+    Object.values(Catalog.STREET_EMPLOYERS).forEach((emp) => {
+      employersState[emp.id] = {
+        trust: emp.id === 'tuerto' ? 18 : 8,
+        suspicion: 0,
+        debt: 0,
+        debtDueAtV: 0,
+        debtOverdueNotified: false,
+        deals: 0,
+        stock: generateEmployerStock(emp, emp.id === 'tuerto'),
+        nextRestockV: 1440 + 9 * 60, // Recarga gradual cada día a las 09:00 o en 6h si se queda seco
+        backroomAskedDay: {},
+        lastDialogue: emp.greeting || '¿Qué buscas hoy?',
+        lastMood: 'neutral',
+      };
+    });
+
+    const tuertoStock = employersState.tuerto.stock;
+    const strainName = (id) => Catalog.WEED_STRAINS[id].name;
+    const seedOf = (lineage) => pickRandom(Object.values(Catalog.WEED_STRAINS).filter((s) => s.lineage === lineage)).id;
+    const startSeeds = {};
+    startSeeds[seedOf('hibrida')] = 2;
+    startSeeds[seedOf('indica')] = 1;
+    startSeeds[seedOf('sativa')] = 1;
+
+    return {
+      version: 8,
+      world: {
+        seed: '',
+        tutorialContacts: [initialContacts[0].id, initialContacts[3].id],
+      },
+      createdAt: now,
+      worldMinutes: startVMin,
+      era: 0,
+      tutorialStep: 0,
+      cartelName: 'Menudeo Callejero',
+      cash: 10,
+      energy: 100,
+      heat: 0,
+      respect: 0,
+      moral: 0,
+      injuredUntil: 0,
+      stats: {
+        fuerza: 3,
+        labia: 3,
+        conduccion: 3,
+        astucia: 3,
+      },
+      street: {
+        activeEmployer: 'tuerto',
+        location: 'piso',
+        travelingTo: null,
+        activeErrand: null,
+        slots: createEmptySlots(), // 9 slots stackeables infinito (g -> kg)
+        inventory: [], // Resumen agregado sincronizado automáticamente
+        mattressCash: 0,
+        lastRestAt: 0,
+        dealsDone: 0,
+        employers: employersState,
+        betrayed: false,
+      },
+      lab: {
+        activeBatch: null, // Era II+: { kind, strainId, qualityId, itemId, grams, startedAt, endsAt }
+      },
+      grow: {
+        indoor: null, // Cultivo Interior (ideal Índicas & Híbridas)
+        outdoor: null, // Cultivo Exterior (ideal Sativas & Híbridas)
+        seeds: startSeeds, // Paquetes de semillas (los 3 primeros dependen de la seed)
+        supplies: { fert_red: 0, fert_blue: 0, fert_green: 0, neem: 0, fungicida: 0, calmag: 0 },
+        upgrades: { indoorDryer: 0, outdoorRopes: 0, wateringCan: 0, pots: 0, lights: 0, soil: 0 },
+      },
+      cityDeliveries: [], // Era II+: entregas camufladas dentro de la ciudad
+      // Móvil Desechable: reloj virtual (cada mensaje lleva hora virtual del juego)
+      phone: {
+        activeApp: 'home',
+        nextMsgAtV: 0, // Minuto virtual en que llegará el siguiente mensaje
+        nextErrandAtV: 570 + 2 * 1440, // Los recados especiales son rarísimos (~1 cada 3-4 días virtuales)
+        lastClientId: '',
+        unreadCount: 1,
+        flashExportBonus: null,
+        contacts: initialContacts,
+        underworldContacts: [],
+        blockedList: [],
+        messages: [
+          {
+            id: `msg_init_boss_${now}`,
+            sender: 'El Tuerto',
+            roleTag: 'Proveedor',
+            kind: 'boss_note',
+            text: 'Oye chaval, me dijo tu primo que andas sin un duro. Pásate por mi Almacén (+15 min andando) y te fío 5g de ' + strainName(tuertoStock[0].strainId) + ' (Azul · Neutra) por 12€ de deuda para empezar. Hoy también tengo ' + strainName(tuertoStock[1].strainId) + ' Morada y ' + strainName(tuertoStock[2].strainId) + '.',
+            status: 'unread',
+            ts: now,
+            vMin: startVMin,
+            expiresAtV: 0,
+          },
+        ],
+      },
+      buildings: {
+        garito: 0,
+        garaje: 0,
+        tapadera: 0,
+        enfermeria: 0,
+        tapaderaVault: 0,
+        upgrading: null,
+      },
+      boardJobs: generateBoardJobs(Catalog),
+      activeJob: null,
+      pendingEvent: null,
+      police: {
+        patrulleroUntil: 0,
+        sargentoUntil: 0,
+        inspectorUntil: 0,
+        comisarioUntil: 0,
+        opCooldowns: {
+          precintar: 0,
+          redada_ruta: 0,
+          orden_captura: 0,
+        },
+        activeEffects: {
+          precintar: null,
+          orden_captura: null,
+        },
+      },
+      factions: {
+        puerto: 0,
+        firma: 0,
+        perros: -10,
+        fantasmas: 0,
+      },
+      districtControl,
+      pendingDistrictTax: 0,
+      henchmen: [],
+      recruitPool: generateCandidates(Catalog, []),
+      // Producción propia y Exportación Global (Era 2-3)
+      exports: {
+        tonsStock: 0,
+        unlockedVehicles: ['lancha'],
+        activeShipments: [], // { id, vehicleId, destId, tons, startedAt, endsAt, payout, risk }
+        totalTonsExported: 0,
+        totalExportRevenue: 0,
+      },
+      lastTickTs: now,
+      lastWorkerSalesV: startVMin,
+      lastEnergyTs: now,
+      lastHourlyTs: now,
+      lastTaxTs: now,
+      lastLoyaltyTs: now,
+      log: [
+        {
+          ts: now,
+          vMin: startVMin,
+          type: 'info',
+          text: 'Día 1 · 09:30 — Empiezas en Tu Piso con 10€ y 0g. Abre el 📱 Móvil, lee a El Tuerto y ve a recoger tus primeros 5g fiados.',
+        },
+      ],
+    };
+  }
+
+  function addLog(state, text, type = 'info', ts) {
+    const actor = IC.Coop ? IC.Coop.getActorName(state) : '';
+    if (actor) text = `[${actor}] ${text}`;
+    state.log.unshift({
+      ts: ts || nowSec(),
+      vMin: typeof state.worldMinutes === 'number' ? Math.floor(state.worldMinutes) : 570,
+      type,
+      text,
+    });
+    if (state.log.length > 65) {
+      state.log.length = 65;
+    }
+  }
+
+  function getEffectiveStats(state) {
+    let fuerzaBonus = 0;
+    let routeSpeedBonus = 0;
+    let hackerHeatReduction = 0;
+    let hackerCustomsBonus = 0;
+    let hasTapaderaAccountant = false;
+
+    for (const h of state.henchmen) {
+      if (h.role === 'maton' && !h.activeRoute) fuerzaBonus += 2;
+      if (h.trait === 'impulsivo' && !h.activeRoute) fuerzaBonus += 1;
+      if (h.role === 'conductor' && !h.activeRoute) routeSpeedBonus += 0.1;
+      if (h.role === 'contable' && h.assignedBuilding === 'tapadera') hasTapaderaAccountant = true;
+      if (h.role === 'hacker' && h.assignedBuilding) {
+        hackerHeatReduction += 3;
+        hackerCustomsBonus += 0.05;
+      }
+    }
+
+    return {
+      fuerza: state.stats.fuerza + fuerzaBonus,
+      labia: state.stats.labia,
+      conduccion: state.stats.conduccion,
+      astucia: state.stats.astucia,
+      fuerzaBonus,
+      routeSpeedBonus,
+      hackerHeatReduction,
+      hackerCustomsBonus,
+      hasTapaderaAccountant,
+    };
+  }
+
+  function getVaultCap(state) {
+    return state.buildings.tapadera > 0 ? state.buildings.tapadera * 1200 : 0;
+  }
+
+  function getTapaderaHourlyIncome(state, now) {
+    if (state.buildings.tapadera <= 0) return 0;
+    const eff = getEffectiveStats(state);
+    let income = state.buildings.tapadera * 150;
+    if (eff.hasTapaderaAccountant) income = Math.round(income * 1.25);
+    if (state.police.inspectorUntil > (now || nowSec())) income = Math.round(income * 1.15);
+    return income;
+  }
+
+  function getHourlyHeatReduction(state, now) {
+    const eff = getEffectiveStats(state);
+    let red = state.buildings.tapadera > 0 ? state.buildings.tapadera * 5 : 4; // En Era 0 el calor baja lento (-4%/h)
+    if (state.police.sargentoUntil > (now || nowSec())) red += 5;
+    red += eff.hackerHeatReduction;
+    return red;
+  }
+
+  function getHourlyTonsProduction(state) {
+    if (state.era < 1) return 0;
+    const base = state.buildings.garito * 0.4 + state.buildings.enfermeria * 0.6;
+    return Number(base.toFixed(2));
+  }
+
+  function getPlayerRank(respect) {
+    let current = IC.Catalog.RANKS[0].title;
+    for (const r of IC.Catalog.RANKS) {
+      if (respect >= r.minRespect) current = r.title;
+    }
+    return current;
+  }
+
+  function saveState(state) {
+    // Un invitado nunca pisa su propia partida, ni se guarda a medias mientras actúa otro jugador
+    if (IC.Coop && IC.Coop.isSaveBlocked()) return true;
+    return writeSave(state);
+  }
+
+  // --- PARTIDAS GUARDADAS: cada una en su propia clave, identificada por state.meta.id ---
+  function newMeta(name, mode) {
+    return {
+      id: `${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`,
+      name: String(name || '').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Partida sin nombre',
+      mode: mode === 'coop' ? 'coop' : 'solo',
+      savedAt: 0,
+    };
+  }
+
+  function writeSave(state) {
+    try {
+      state.meta.savedAt = Math.floor(Date.now() / 1000);
+      localStorage.setItem(SAVE_PREFIX + state.meta.id, JSON.stringify(state));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function isValidSave(parsed) {
+    return !!(
+      parsed &&
+      parsed.version === 8 &&
+      typeof parsed.worldMinutes === 'number' &&
+      typeof parsed.cash === 'number' &&
+      parsed.street &&
+      Array.isArray(parsed.street.inventory) &&
+      parsed.street.employers &&
+      parsed.phone &&
+      Array.isArray(parsed.phone.contacts) &&
+      Array.isArray(parsed.phone.messages) &&
+      parsed.exports
+    );
+  }
+
+  // Antes solo había una partida: pasa a ser la primera de la lista
+  function migrateSingleSave() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (!isValidSave(parsed)) return;
+      parsed.meta = newMeta('Mi partida', 'solo');
+      if (writeSave(parsed)) localStorage.removeItem(SAVE_KEY);
+    } catch (_) {}
+  }
+
+  function listSaves() {
+    const list = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key.startsWith(SAVE_PREFIX)) continue;
+      try {
+        const s = JSON.parse(localStorage.getItem(key));
+        if (!isValidSave(s) || !s.meta) continue;
+        list.push({
+          id: key.slice(SAVE_PREFIX.length),
+          name: s.meta.name,
+          mode: s.meta.mode,
+          savedAt: Number(s.meta.savedAt) || 0,
+          era: Number(s.era) || 0,
+          day: getVirtualDay(s.worldMinutes),
+          cash: Math.floor(s.cash),
+          respect: Math.floor(s.respect),
+          guests: Object.values((s.coop && s.coop.profiles) || {}).map((p) => String(p.name)),
+        });
+      } catch (_) {}
+    }
+    return list.sort((a, b) => b.savedAt - a.savedAt);
+  }
+
+  function renameSave(id, name) {
+    const s = loadState(id);
+    if (!s) return;
+    const savedAt = s.meta.savedAt;
+    s.meta.name = newMeta(name, 'solo').name;
+    s.meta.savedAt = savedAt;
+    localStorage.setItem(SAVE_PREFIX + id, JSON.stringify(s));
+  }
+
+  // Congela la partida desde la última vez que avanzó: adelanta todas sus marcas de tiempo real hasta ahora,
+  // de modo que plazos, obras y enfriamientos siguen justo donde se quedaron.
+  function freezeUntil(state, now) {
+    const from = state.lastTickTs || now;
+    const gap = now - from;
+    if (gap <= 0) return;
+    const isTimestamp = (v) => typeof v === 'number' && Math.abs(v - from) < 30 * 86400;
+    (function shift(obj) {
+      Object.keys(obj).forEach((k) => {
+        if (isTimestamp(obj[k])) obj[k] += gap;
+        else if (obj[k] && typeof obj[k] === 'object') shift(obj[k]);
+      });
+    })(state);
+  }
+
+  // Copia independiente. La sala cooperativa y sus códigos no se comparten entre copias
+  function copySave(state, name) {
+    const copy = JSON.parse(JSON.stringify(state));
+    copy.meta = newMeta(name, (state.meta && state.meta.mode) || 'solo');
+    if (copy.coop) copy.coop.roomCode = '';
+    return writeSave(copy);
+  }
+
+  // Une los mensajes sueltos con su contacto y deduce qué le gustó a cada cliente en partidas antiguas
+  function repairPhone(phone, contacts) {
+    phone.messages.forEach((m) => {
+      if (m.contactId) return;
+      const c = contacts.find((x) => x.name === m.sender);
+      if (c) m.contactId = c.id;
+    });
+    contacts.forEach((c) => {
+      if (c.liked !== undefined || !c.deals) return;
+      const last = phone.messages.find((m) => m.contactId === c.id && m.kind === 'client_order' && m.status === 'done' && m.agreed);
+      if (!last || last.agreed.qualityId === 'mala') return;
+      const a = last.agreed;
+      c.liked = { strainId: resolveValidStrainId(a.strainId), qualityId: a.qualityId, unitPrice: a.price / Math.max(1, a.grams) };
+    });
+  }
+
+  function normalizeState(parsed) {
+    ensureSlots(parsed);
+    if (!parsed.world || typeof parsed.world !== 'object') {
+      parsed.world = { seed: '', tutorialContacts: ['javi_bmx', 'carla_bar'] };
+      // Antes la calle no existía tras fundar el cártel: esas partidas arrancan en La Sede
+      if (parsed.era > 0 && parsed.street) parsed.street.location = 'piso';
+    }
+    if (IC.Coop) IC.Coop.ensureCoop(parsed);
+    if (!parsed.meta) parsed.meta = newMeta('', 'solo');
+    repairPhone(parsed.phone, parsed.phone.contacts);
+    Object.values((parsed.coop && parsed.coop.profiles) || {}).forEach((p) =>
+      repairPhone(p.phone, parsed.phone.contacts.concat(p.phone.contacts))
+    );
+    if (typeof parsed.lastWorkerSalesV !== 'number') {
+      parsed.lastWorkerSalesV = Math.floor(parsed.worldMinutes || 570);
+    }
+    if (Array.isArray(parsed.henchmen)) {
+      parsed.henchmen.forEach((h) => {
+        if (typeof h.iq !== 'number') h.iq = rollHenchmanIQ(h.role, h.trait);
+        if (typeof h.pendingCash !== 'number') h.pendingCash = 0;
+        if (typeof h.totalSoldGrams !== 'number') h.totalSoldGrams = 0;
+        if (typeof h.totalEarned !== 'number') h.totalEarned = 0;
+        if (typeof h.sellProgress !== 'number') h.sellProgress = 0;
+        if (typeof h.stash === 'undefined') h.stash = null;
+      });
+    }
+    if (Array.isArray(parsed.recruitPool)) {
+      parsed.recruitPool.forEach((c) => {
+        if (typeof c.iq !== 'number') c.iq = rollHenchmanIQ(c.role, c.trait);
+      });
+    }
+    if (parsed.street && parsed.street.employers) {
+      Object.values(IC.Catalog.STREET_EMPLOYERS).forEach((emp) => {
+        if (!parsed.street.employers[emp.id]) {
+          parsed.street.employers[emp.id] = {
+            trust: emp.id === 'tuerto' ? 18 : 8,
+            suspicion: 0,
+            debt: 0,
+            debtDueAtV: 0,
+            debtOverdueNotified: false,
+            deals: 0,
+            stock: generateEmployerStock(emp, false),
+            nextRestockV: Math.floor(parsed.worldMinutes || 570) + 720,
+            backroomAskedDay: {},
+            lastDialogue: emp.greeting || '¿Qué necesitas?',
+            lastMood: 'neutral',
+          };
+        } else {
+          const rel = parsed.street.employers[emp.id];
+          if (typeof rel.debtDueAtV !== 'number') rel.debtDueAtV = rel.debt > 0 ? Math.floor(parsed.worldMinutes || 570) + 1440 : 0;
+          if (typeof rel.debtOverdueNotified !== 'boolean') rel.debtOverdueNotified = false;
+          if (!rel.backroomAskedDay || typeof rel.backroomAskedDay !== 'object') rel.backroomAskedDay = {};
+          if (!rel.lastDialogue) rel.lastDialogue = emp.greeting || '¿Qué necesitas?';
+          if (!rel.lastMood) rel.lastMood = 'neutral';
+        }
+      });
+    }
+    if (!Array.isArray(parsed.cityDeliveries)) {
+      parsed.cityDeliveries = [];
+    }
+    if (parsed.phone && !Array.isArray(parsed.phone.blockedList)) {
+      parsed.phone.blockedList = [];
+    }
+    if (parsed.phone && typeof parsed.phone.nextErrandAtV !== 'number') {
+      parsed.phone.nextErrandAtV = Math.floor(parsed.worldMinutes || 570) + 3 * 1440;
+    }
+    if (parsed.phone && Array.isArray(parsed.phone.contacts)) {
+      const allDefs = (IC.Catalog.INITIAL_KNOWN_CONTACTS || []).concat(IC.Catalog.REFERRAL_POOL || []);
+      parsed.phone.contacts.forEach((c) => {
+        if (!c.weedKnowledge) {
+          const def = allDefs.find((d) => d.id === c.id);
+          c.weedKnowledge = (def && def.weedKnowledge) || 'habitual';
+        }
+      });
+    }
+    if (parsed.phone && !Array.isArray(parsed.phone.underworldContacts)) {
+      parsed.phone.underworldContacts = [];
+    }
+    if (parsed.street && typeof parsed.street.activeErrand === 'undefined') {
+      parsed.street.activeErrand = null;
+    }
+    if (!parsed.grow) {
+      parsed.grow = {
+        indoor: null,
+        outdoor: null,
+        seeds: { og_kush: 2, northern_lights: 1, mexican_sativa: 1 },
+        supplies: { fert_red: 0, fert_blue: 0, fert_green: 0, neem: 0, fungicida: 0, calmag: 0 },
+        upgrades: { indoorDryer: 0, outdoorRopes: 0, wateringCan: 0, pots: 0, lights: 0, soil: 0 },
+      };
+    } else {
+      if (!parsed.grow.seeds || typeof parsed.grow.seeds !== 'object') {
+        parsed.grow.seeds = { og_kush: 2, northern_lights: 1, mexican_sativa: 1 };
+      }
+      if (!parsed.grow.supplies || typeof parsed.grow.supplies !== 'object') {
+        parsed.grow.supplies = { fert_red: 0, fert_blue: 0, fert_green: 0, neem: 0, fungicida: 0, calmag: 0 };
+      }
+      parsed.grow.upgrades = Object.assign(
+        { indoorDryer: 0, outdoorRopes: 0, wateringCan: 0, pots: 0, lights: 0, soil: 0 },
+        parsed.grow.upgrades || {}
+      );
+      // Migrar cultivos antiguos a estructura con fases, hidratación, cuidado y secado
+      const vNowMig = Math.floor(parsed.worldMinutes || 570);
+      ['indoor', 'outdoor'].forEach((k) => {
+        const b = parsed.grow[k];
+        if (!b) return;
+        if (typeof b.endsAtV !== 'number') {
+          b.startedAtV = vNowMig;
+          b.endsAtV = vNowMig + 2 * 1440;
+          delete b.startedAt;
+          delete b.endsAt;
+        }
+        if (!b.status) b.status = 'growing';
+        if (typeof b.hydration !== 'number') b.hydration = 85;
+        if (typeof b.careScore !== 'number') b.careScore = 75;
+        if (typeof b.progressV !== 'number') {
+          b.progressV = Math.max(0, vNowMig - (b.startedAtV || vNowMig));
+        }
+        if (typeof b.durationVMins !== 'number') {
+          b.durationVMins = Math.max(1440, (b.endsAtV || vNowMig + 2880) - (b.startedAtV || vNowMig));
+        }
+        if (typeof b.lastUpdateV !== 'number') b.lastUpdateV = vNowMig;
+      });
+    }
+    // Migración transparente de variedades antiguas (sour_diesel -> white_widow, green_crack -> jack_herer)
+    if (parsed.street && Array.isArray(parsed.street.slots)) {
+      parsed.street.slots.forEach((sl) => {
+        if (sl && sl.kind !== 'contraband' && sl.strainId) {
+          sl.strainId = resolveValidStrainId(sl.strainId);
+        }
+      });
+      syncLegacyInventory(parsed);
+    }
+    if (parsed.street && parsed.street.employers) {
+      Object.values(parsed.street.employers).forEach((rel) => {
+        if (rel && Array.isArray(rel.stock)) {
+          rel.stock.forEach((s) => {
+            if (s && s.strainId) s.strainId = resolveValidStrainId(s.strainId);
+          });
+        }
+      });
+    }
+    if (parsed.phone && Array.isArray(parsed.phone.messages)) {
+      parsed.phone.messages.forEach((m) => {
+        if (m.requestedStrainId && m.requestedStrainId !== 'any') {
+          m.requestedStrainId = resolveValidStrainId(m.requestedStrainId);
+        }
+        if (m.agreed && m.agreed.strainId) m.agreed.strainId = resolveValidStrainId(m.agreed.strainId);
+        if (m.counterOffer && m.counterOffer.strainId) m.counterOffer.strainId = resolveValidStrainId(m.counterOffer.strainId);
+      });
+    }
+    if (parsed.lab && parsed.lab.activeBatch && parsed.lab.activeBatch.strainId) {
+      parsed.lab.activeBatch.strainId = resolveValidStrainId(parsed.lab.activeBatch.strainId);
+    }
+    if (Array.isArray(parsed.henchmen)) {
+      parsed.henchmen.forEach((h) => {
+        if (h.stash && h.stash.kind !== 'contraband' && h.stash.strainId) {
+          h.stash.strainId = resolveValidStrainId(h.stash.strainId);
+        }
+      });
+    }
+    return parsed;
+  }
+
+  function loadState(id) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVE_PREFIX + id));
+      return isValidSave(parsed) ? normalizeState(parsed) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function deleteSave(id) {
+    localStorage.removeItem(SAVE_PREFIX + id);
+  }
+
+  IC.State = {
+    BACKPACK_SLOTS,
+    nowSec,
+    clamp,
+    formatWeight,
+    isContrabandSlot,
+    formatSlotAmount,
+    getSlotUnitValue,
+    createEmptySlots,
+    ensureSlots,
+    syncLegacyInventory,
+    getSlots,
+    getContrabandSlots,
+    getOccupiedSlotCount,
+    getFirstEmptySlotIndex,
+    canFitInventoryLot,
+    canFitContraband,
+    getGramsOf,
+    rollWeightedQuality,
+    generateEmployerStock,
+    restockEmployerRealistically,
+    getTotalGrams,
+    getTotalBackpackUnits,
+    addInventoryLot,
+    addContrabandLot,
+    removeInventoryLot,
+    rollHenchmanIQ,
+    getHenchmanSalesProfile,
+    normalizeState,
+    formatVirtualHM,
+    getVirtualDay,
+    getDayPhase,
+    generateBoardJobs,
+    generateCandidates,
+    createInitialState,
+    normalizeSeed,
+    hashString,
+    getTutorialContact,
+    addLog,
+    getEffectiveStats,
+    getVaultCap,
+    getTapaderaHourlyIncome,
+    getHourlyHeatReduction,
+    getHourlyTonsProduction,
+    getPlayerRank,
+    saveState,
+    loadState,
+    newMeta,
+    writeSave,
+    isValidSave,
+    migrateSingleSave,
+    listSaves,
+    renameSave,
+    copySave,
+    freezeUntil,
+    deleteSave,
+  };
+})(window);
