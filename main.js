@@ -365,6 +365,9 @@
         case 'phone-decline':
           replyLater(id, IC.Actions.declinePhoneMessage, [id], 'click');
           break;
+        case 'phone-answer':
+          replyLater(id, IC.Actions.answerClient, [id, btn.dataset.choice, now], (res) => (res.accepted ? 'cash' : 'click'));
+          break;
         case 'travel-loc': {
           IC.View.closeGrowRoom(state);
           const res = IC.Actions.travelToLocation(state, id, now);

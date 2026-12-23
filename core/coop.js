@@ -291,7 +291,7 @@
   const SHARED_ACTIONS = [
     'travelToLocation', 'waitUntilMeetup', 'sleepUntilMorning', 'stashMattressCash', 'withdrawMattressCash', 'restInApartment',
     'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
-    'submitChatOffer', 'acceptCounterOffer', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
+    'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'buyEmployerSlot',
     'buyBulkWholesaleDrug', 'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',

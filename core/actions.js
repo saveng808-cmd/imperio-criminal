@@ -257,30 +257,9 @@
         IC.State.saveState(state);
         return ok('Borrador cancelado.');
       }
-      const isAny = msg.requestedStrainId === 'any';
-      const reqName = isAny ? 'hierba' : IC.Catalog.WEED_STRAINS[msg.requestedStrainId || 'og_kush']?.name || 'hierba';
-      const hasAny = IC.State.getTotalGrams(state) > 0;
-      msg.chatLog = msg.chatLog || [{ from: 'client', text: msg.text, vMin: msg.vMin || vCurr }];
-      msg.chatLog.push({
-        from: 'me',
-        text: hasAny && !isAny
-          ? `Lo siento, ahora mismo no tengo ${reqName}. Ya te aviso cuando traiga.`
-          : 'Ahora mismo no tengo nada encima, estoy seco. Otro día hablamos.',
-        vMin: vCurr,
-      });
-      if (!msg.isTrap) {
-        const clientReply =
-          msg.urgency === 'urgent'
-            ? 'Vaya faena, me urgía... bueno, ya buscaré por otro lado.'
-            : 'Sin problema, ya me dices otro día.';
-        msg.chatLog.push({ from: 'client', text: clientReply, vMin: vCurr });
-        const cRef = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
-        if (cRef) IC.People.onMissed(cRef, vCurr);
-      }
-      msg.counterOffer = null;
-      msg.status = 'declined';
+      const res = IC.Chat.decline(state, msg, vCurr);
       IC.State.saveState(state);
-      return ok(`Le contestaste a ${msg.sender} que no tienes ahora mismo.`);
+      return ok(res.more ? `${msg.sender} te pregunta algo más.` : `Le contestaste a ${msg.sender} que no tienes ahora mismo.`);
     }
 
     if (msg.kind === 'side_errand' && msg.status === 'unread') {
@@ -458,7 +437,8 @@
 
     const trustPriceExp = clientTrust >= 75 ? 1.45 : clientTrust >= 55 ? 1.2 : 1.0;
     const expectedUnit = Math.max(baseNeutraUnit, Math.round(baseNeutraUnit * trustPriceExp));
-    const refUnit = sameStrain ? Math.max(expectedUnit, statedUnitBudget) : expectedUnit;
+    // Si te ha preguntado qué más llevas, lo que traía para gastar vale también para otra variedad
+    const refUnit = sameStrain || msg.askedOther || msg.haggling ? Math.max(expectedUnit, statedUnitBudget) : expectedUnit;
     const fairTotal = refUnit * grams;
 
     const baseBudget = msg.clientBudget || Math.max(6, reqGramsSafe * refUnit);
@@ -537,6 +517,10 @@
       }
 
       score += urgencyInfo.subMod;
+      if (msg.askedOther) {
+        score += 16;
+        reasons.unshift('Te ha preguntado qué más llevas (+16%)');
+      }
       if (urgencyInfo.id === 'urgent') reasons.push('Tiene prisa (+18%)');
       else if (urgencyInfo.id === 'patient') reasons.push('Sin prisa (-18%)');
 
@@ -621,8 +605,22 @@
       }
     }
 
+    // Seguir la conversación: ceder ayuda, marear cansa
+    const last = msg.lastOffer;
+    if (last && last.strainId === strainId && last.qualityId === qualityId && grams >= last.grams && price < last.price) {
+      // Si el regateo lo ha pedido él, una rebaja de verdad casi siempre le vale
+      const begged = msg.ask && msg.ask.kind === 'price';
+      const eased = Math.min(begged ? 40 : 24, Math.round((1 - price / last.price) * (begged ? 200 : 90)));
+      score += eased;
+      reasons.unshift(`Le has bajado el precio (+${eased}%)`);
+    }
+    if ((msg.rounds || 0) >= 2) {
+      score -= (msg.rounds - 1) * 8;
+      reasons.push('Se está cansando de darle vueltas');
+    }
+
     score += (eff.labia - 3) * 3;
-    const maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : 82;
+    const maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : msg.askedOther ? 90 : 82;
     // La confianza convence, pero no pone dinero en el bolsillo ni gasta lo que tiene en casa
     const life = IC.People.judge(state, msg, grams, price);
     if (life) {
@@ -633,6 +631,7 @@
 
     return {
       chance,
+      qualityId,
       life,
       sameStrain,
       isNewClient,
@@ -658,8 +657,10 @@
 
   // Lo que le escribes al ofrecer. El móvil enseña este mismo texto antes de enviarlo
   function buildOfferLine(msg, strainId, g, p, details, vCurr) {
+    const next = IC.Chat.offerLine(msg, strainId, g, p, details, vCurr);
+    if (next) return next;
     const st = IC.Catalog.WEED_STRAINS[strainId].name;
-    const hora = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
+    const hora = IC.State.formatVirtualHM(IC.Chat.meetAt(msg, vCurr));
     const top = details.isPremiumAsk;
     const reserved = details.effectiveShortMode === 'reserved';
     if (msg.isOutgoing) {
@@ -710,6 +711,10 @@
     const reqStrainId = msg.requestedStrainId || 'og_kush';
     const wantsAny = reqStrainId === 'any' || !!msg.isOutgoing;
     const reqDef = wantsAny ? null : IC.Catalog.WEED_STRAINS[reqStrainId];
+    if (msg.promised) {
+      msg.meetAtV = IC.Chat.meetAt(msg, vCurr);
+      msg.expiresAtV = msg.meetAtV + 75;
+    }
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
 
     const details = computeNegotiationDetails(state, msg, strainId, qualityId, g, p, pitchTone, shortMode);
@@ -730,7 +735,11 @@
     msg.chatLog.push({ from: 'me', text: myLine, vMin: vCurr, qualityId });
 
     const chance = details.chance;
+    const offer = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: isPremium };
     msg.rounds = (msg.rounds || 0) + 1;
+    msg.lastOffer = offer;
+    msg.offered = (msg.offered || []).concat(strainId);
+    msg.ask = null;
 
     const pickLine = (arr) => arr[Math.floor(Math.random() * arr.length)];
     const kId = (details.knowledge && details.knowledge.id) || 'habitual';
@@ -738,18 +747,7 @@
     const isEntendido = kId === 'entendido';
 
     if (msg.isTrap || (chance > 0 && Math.random() * 100 <= chance)) {
-      msg.agreed = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: isPremium };
-      msg.grams = g;
-      msg.payout = p;
-      const owes = !!details.life && details.life.pays === 'owe';
-      if (owes) {
-        msg.shortOffer = Math.max(2, details.life.wallet);
-        msg.brokeForReal = true;
-      } else if (msg.shortOffer > 0) {
-        msg.shortOffer = p >= 6 ? Math.max(2, Math.min(p - 2, Math.round(p * 0.8))) : 0;
-      }
-      msg.counterOffer = null;
-      msg.status = 'accepted';
+      const owes = IC.Chat.seal(msg, offer, details.life);
       const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || '';
       let acceptLine = `Trato hecho: ${g}g de ${stDef.name} por ${p}€. Nos vemos a las ${horaStr} en ${locName}.`;
       if (isPremium && isNovato) {
@@ -814,6 +812,7 @@
         ]);
       }
       msg.chatLog.push({ from: 'client', text: acceptLine, vMin: vCurr });
+      IC.Chat.planFollowUp(state, msg, vCurr);
       IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${g}g ${stDef.name} (${qDef.name}) por ${p}€ a las ${horaStr}.`, 'success', ts);
       IC.State.saveState(state);
       return ok(`¡Trato cerrado! ${g}g por ${p}€ a las ${horaStr}.`, { accepted: true });
@@ -821,6 +820,10 @@
 
     const life = details.life;
     if (life && life.block) {
+      if (IC.Chat.askCredit(state, msg, life, offer, vCurr)) {
+        IC.State.saveState(state);
+        return ok(`A ${msg.sender} no le llega y te pide que le fíes.`, { countered: true });
+      }
       const fits = Math.min(g - 1, life.maxGrams);
       if (life.block === 'dinero' && fits >= 1 && msg.rounds <= 2 && (life.who.trust || 0) >= 30) {
         const fitPrice = Math.max(1, Math.min(life.wallet, Math.round((p / g) * fits)));
@@ -836,14 +839,8 @@
         IC.State.saveState(state);
         return ok(`A ${msg.sender} no le llega: te pide ${fits}g por ${fitPrice}€.`, { countered: true });
       }
-      msg.status = 'declined';
-      msg.counterOffer = null;
       msg.chatLog.push({ from: 'client', text: IC.People.refusal(life, p), vMin: vCurr });
-      const cRef = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
-      if (cRef) {
-        if (msg.isOutgoing) cRef.cooldownUntilV = Math.max(cRef.cooldownUntilV || 0, vCurr + 180);
-        else IC.People.onMissed(cRef, vCurr);
-      }
+      IC.Chat.drop(state, msg, vCurr, 180);
       IC.State.addLog(state, `📱 ${msg.sender} no te compra: ${life.reasons[0].toLowerCase()}.`, 'info', ts);
       IC.State.saveState(state);
       return ok(`${msg.sender}: ${life.reasons[0].toLowerCase()}.`);
@@ -900,11 +897,12 @@
       return ok(`${msg.sender} contraoferta ${finalCounter}€. ¿Aceptas?`, { countered: true });
     }
 
-    msg.status = 'declined';
     msg.counterOffer = null;
-    const cRef = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
-    if (cRef && msg.isOutgoing) cRef.cooldownUntilV = Math.max(cRef.cooldownUntilV || 0, vCurr + 120);
-    else if (cRef) IC.People.onMissed(cRef, vCurr);
+    if (IC.Chat.afterReject(state, msg, details, offer, vCurr)) {
+      IC.State.saveState(state);
+      return ok(`A ${msg.sender} no le convence, pero sigue hablando.`, { countered: true });
+    }
+    IC.Chat.drop(state, msg, vCurr);
     let rejectLine = 'Qué va tío, se me va de precio. Otro día hablamos.';
     if (isPremium && isNovato) {
       rejectLine =
@@ -968,20 +966,8 @@
     const lot = state.street.inventory.find((l) => l.strainId === co.strainId && l.qualityId === co.qualityId);
     if (!lot || lot.grams < co.grams) return fail('Ya no tienes esos gramos en la mochila.');
 
-    msg.agreed = {
-      strainId: co.strainId,
-      qualityId: co.qualityId,
-      grams: co.grams,
-      price: co.price,
-      pitchedAsPremium: !!co.pitchedAsPremium || !!msg.pitchedAsPremium,
-    };
-    msg.grams = co.grams;
-    msg.payout = co.price;
-    if (msg.shortOffer > 0) {
-      msg.shortOffer = co.price >= 6 ? Math.max(2, Math.min(co.price - 2, Math.round(co.price * 0.8))) : 0;
-    }
-    msg.counterOffer = null;
-    msg.status = 'accepted';
+    IC.Chat.seal(msg, Object.assign({}, co, { pitchedAsPremium: !!co.pitchedAsPremium || !!msg.pitchedAsPremium }));
+    IC.Chat.planFollowUp(state, msg, vCurr);
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
     const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || '';
     msg.chatLog = msg.chatLog || [];
@@ -3668,6 +3654,7 @@
     restInApartment,
     acceptPhoneMessage,
     declinePhoneMessage,
+    answerClient: (state, msgId, choice, now) => IC.Chat.answer(state, msgId, choice, now),
     blockPhoneContact,
     vetReferralMessage,
     URGENCY_META,

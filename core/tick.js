@@ -321,16 +321,24 @@
       state.phone.messages.forEach((m) => {
         if ((m.status === 'unread' || m.status === 'accepted') && (m.expiresAtV || 0) > 0 && vCurr >= m.expiresAtV) {
           const wasMeetup = m.status === 'accepted';
+          const letDown = !wasMeetup && m.promised && !m.rounds;
           m.status = 'expired';
+          m.ask = null;
           if (m.kind === 'client_order') {
             const waiting = (state.phone.contacts || []).find((c) => c.id === m.contactId);
             if (waiting && !m.isOutgoing) IC.People.onMissed(waiting, vCurr);
+            if (waiting && letDown) waiting.trust = IC.State.clamp((waiting.trust || 40) - 5, 0, 100);
             m.chatLog = m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }];
             if (!m.isOutgoing || wasMeetup) {
-              m.chatLog.push({ from: 'client', text: wasMeetup ? 'Llevo un buen rato aquí plantado. Me voy, ya pillo por otro lado.' : 'Nada, ya me he buscado la vida. Otra vez será.', vMin: vCurr });
+              m.chatLog.push({ from: 'client', text: wasMeetup ? 'Llevo un buen rato aquí plantado. Me voy, ya pillo por otro lado.' : letDown ? 'Me dijiste que me avisabas y aquí sigo esperando. Muy bonito.' : 'Nada, ya me he buscado la vida. Otra vez será.', vMin: vCurr });
             }
-            IC.State.addLog(state, `📱 ${m.sender} se cansó de esperar tras la hora acordada y se fue.`, 'info', now);
+            IC.State.addLog(state, letDown ? `📱 No avisaste a ${m.sender} como le dijiste (-5 Confianza).` : `📱 ${m.sender} se cansó de esperar tras la hora acordada y se fue.`, 'info', now);
           }
+        }
+        // Con la cita hecha, a veces te escribe otra vez antes de bajar
+        if (!isOffline && m.status === 'accepted' && m.followUpAtV > 0 && vCurr >= m.followUpAtV) {
+          const text = IC.Chat.followUp(state, m, vCurr);
+          if (text) summary.newPhoneMsg = Object.assign({}, m, { text });
         }
       });
 
@@ -575,6 +583,12 @@
 
       // El tutorial lo lleva el móvil del anfitrión: los invitados empiezan a recibir clientes al terminarlo
       const waitsTutorial = !!IC.Coop && IC.Coop.isActingAsGuest() && (state.tutorialStep || 0) < 3;
+      // Si el trato del tutorial se cae, el cliente vuelve a escribir al rato: si no, la partida se queda muda
+      const inTutorialSale = state.era === 0 && (state.tutorialStep === 1 || state.tutorialStep === 2);
+      if (!isOffline && !waitsTutorial && inTutorialSale && !(state.phone.nextMsgAtV > 0)) {
+        const talking = state.phone.messages.some((m) => m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'));
+        if (!talking) state.phone.nextMsgAtV = vCurr + 12;
+      }
       if (!isOffline && !waitsTutorial && (state.phone.nextMsgAtV || 0) > 0 && vCurr >= state.phone.nextMsgAtV) {
         if (state.era === 0 && state.tutorialStep === 0) {
           state.phone.nextMsgAtV = 0;
@@ -668,7 +682,8 @@
           }
 
           const activeClientMsgs = state.phone.messages.filter(
-            (m) => m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted')
+            // Quien espera a que le avises no ocupa sitio
+            (m) => m.kind === 'client_order' && (m.status === 'accepted' || (m.status === 'unread' && !m.promised))
           ).length;
 
           // Máximo 2 conversaciones a la vez (3 con una agenda grande); de vez en cuando escriben aunque lleves 0g

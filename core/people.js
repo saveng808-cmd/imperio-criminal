@@ -357,16 +357,18 @@
     const facts = [{ icon: 'clock', text: `${n.p.routine ? `${n.p.routine}. ` : ''}Suele pillar sobre las ${hour}` }];
     if (deals >= 1) facts.push({ icon: 'leaf', text: `Pide ${n.p.minG === n.p.maxG ? n.p.minG : `${n.p.minG}–${n.p.maxG}`}g y le duran ${formatDays(n.p.lasts)}` });
     if (deals >= 2) facts.push({ icon: 'coin', text: MONEY[n.p.money].label });
-    if (deals >= 3) facts.push({ icon: 'calendar', text: n.p.payEvery === 1 ? 'Saca algo de dinero cada día' : `Cobra cada ${n.p.payEvery} días. La próxima, ${payText(n.next)}` });
+    if (deals >= 3 || (contact.toldPay && n.p.payEvery > 1)) facts.push({ icon: 'calendar', text: n.p.payEvery === 1 ? 'Saca algo de dinero cada día' : `Cobra cada ${n.p.payEvery} días. La próxima, ${payText(n.next)}` });
     const away = awayToday(state, contact, v);
+    const waiting = (state.phone.messages || []).find((m) => m.contactId === contact.id && m.promised && m.status === 'unread');
     let now = null;
     if (contact.blockedByPlayer || contact.ghosted) now = null;
+    else if (waiting) now = { text: `Te espera hasta las ${IC.State.formatVirtualHM(waiting.meetAtV)}`, tone: 'hot' };
     else if ((state.phone.messages || []).some((m) => m.contactId === contact.id && m.kind === 'client_order' && ['unread', 'accepted'].includes(m.status))) now = { text: 'Quiere pillar', tone: 'hot' };
     else if (away && deals >= 1) now = { text: away.label, tone: 'off' };
     else if (deals < 1) now = { text: isAwake(n.p, v) ? 'Por el barrio' : 'No son sus horas', tone: isAwake(n.p, v) ? 'ok' : 'off' };
     else if (n.daysLeft < LOW_DAYS) now = { text: n.wallet < n.p.minG * 3 ? 'Seco y sin dinero' : 'Se le acaba', tone: n.wallet < n.p.minG * 3 ? 'off' : 'hot' };
     else now = { text: `Le queda para ${formatDays(n.daysLeft)}`, tone: 'ok' };
-    return { facts, now, hidden: Math.max(0, 3 - deals) };
+    return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
   IC.People = { ensure, peek, birth, personOf, pickBuyer, planOrder, orderText, judge, refusal, onSale, onMissed, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };

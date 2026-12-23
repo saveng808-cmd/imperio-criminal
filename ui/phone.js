@@ -97,6 +97,13 @@
     const inv = state.street.inventory || [];
     if (inv.length === 0) return null;
     let d = drafts[msg.id];
+    const q = msg.ask ? msg.ask.n : 0;
+    if (d && q && d.ask !== q) {
+      // Te ha preguntado algo: la oferta que preparas parte de ahí
+      if (msg.ask.kind === 'other') d = null;
+      else if (msg.ask.kind === 'price') d.price = Math.max(1, Math.min(d.price - 1, Math.round(d.price * 0.85)));
+      if (d) d.ask = q;
+    }
     const lot = d && inv.find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId);
     if (lot) {
       if (d.grams > lot.grams) d.grams = Math.max(1, lot.grams);
@@ -104,9 +111,14 @@
     }
     const asked = msg.requestedStrainId || 'og_kush';
     const best = inv.slice().sort((a, b) => tierOf(b.qualityId) - tierOf(a.qualityId))[0];
-    const match = msg.isOutgoing || asked === 'any' ? best : inv.find((l) => l.strainId === asked) || inv[0];
-    d = { strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie' };
-    d.price = Math.max(2, d.grams * unitPrice(d));
+    const tried = (msg.offered || []).concat(msg.denied ? asked : []);
+    const fresh = inv.filter((l) => !tried.includes(l.strainId)).sort((a, b) => tierOf(b.qualityId) - tierOf(a.qualityId))[0];
+    const last = msg.lastOffer;
+    const same = q && msg.ask.kind === 'price' && last && inv.find((l) => l.strainId === last.strainId && l.qualityId === last.qualityId);
+    const match = same || (q && fresh) ? same || fresh : msg.isOutgoing || asked === 'any' ? best : inv.find((l) => l.strainId === asked) || inv[0];
+    d = { ask: q, strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie' };
+    if (same) d.grams = Math.min(same.grams, last.grams);
+    d.price = same ? Math.max(1, Math.round(last.price * 0.85)) : Math.max(2, d.grams * unitPrice(d));
     drafts[msg.id] = d;
     return d;
   }
@@ -222,12 +234,15 @@
         const m = t.last;
         const log = m.chatLog && m.chatLog.length ? m.chatLog : [{ from: 'client', text: m.text || '', vMin: m.vMin }];
         const line = log[log.length - 1];
-        const fresh = t.msgs.some((x) => x.status === 'unread');
+        const fresh = t.msgs.some((x) => (x.status === 'unread' && !x.promised) || IC.Chat.options(state, x).length > 0);
+        const held = t.msgs.find((x) => x.status === 'unread' && x.promised);
         const meet = t.msgs.find((x) => x.status === 'accepted' && x.kind === 'client_order');
         const state2 = meet
           ? `<em class="meet">Cita ${IC.State.formatVirtualHM(meet.meetAtV || v)}</em>`
           : fresh
           ? '<em class="new"></em>'
+          : held
+          ? `<em class="meet">Espera hasta las ${IC.State.formatVirtualHM(held.meetAtV || v)}</em>`
           : '';
         return `
           <button class="ph-row ${fresh ? 'fresh' : ''}" data-action="open-chat" data-id="${esc(t.key)}">
@@ -261,6 +276,7 @@
       .forEach((m) => {
         const offered = m.agreed ? m.agreed.qualityId : m.qualityId || m.lastOfferedQualityId || '';
         const log = m.chatLog && m.chatLog.length ? m.chatLog : m.isOutgoing ? [] : [{ from: 'client', text: m.text || '', vMin: m.vMin }];
+        const from = items.length;
         let v = m.vMin;
         log.forEach((line) => {
           if (typeof line.vMin === 'number') v = line.vMin;
@@ -280,14 +296,15 @@
         if (m.status === 'blocked') items.push({ note: 'Lo bloqueaste', v });
         if (m.status === 'unread' && EXTRA[m.kind]) items.push({ card: m, v });
         if (m.kind === 'side_errand' && m.status === 'accepted') items.push({ card: m, v });
+        if (m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted')) items.slice(from).forEach((it) => (it.live = 1));
       });
-    // Una respuesta de ahora va al final aunque su conversación empezara antes que otras
+    // Una respuesta de ahora va al final aunque su conversación empezara antes que otras (en el mismo minuto, gana la que sigue abierta)
     let last = 0;
     items.forEach((it) => {
       if (typeof it.v !== 'number') it.v = last;
       last = it.v;
     });
-    return items.sort((a, b) => a.v - b.v);
+    return items.sort((a, b) => a.v - b.v || (a.live || 0) - (b.live || 0));
   }
 
   // Mensajes que se contestan con botones en vez de con una oferta
@@ -361,10 +378,22 @@
     return ['Ni de broma', '#d9776a'];
   }
 
+  // Te ha preguntado algo: lo que puedes contestarle
+  function replies(state, m) {
+    const list = IC.Chat.options(state, m);
+    if (!list.length) return '';
+    return `<div class="ph-replies">${list
+      .map((o) => `<button class="${o.tone || ''}" data-action="phone-answer" data-id="${m.id}" data-choice="${o.id}">${esc(o.label)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`)
+      .join('')}</div>`;
+  }
+
   function composer(state, m) {
     const id = m.id;
     const inv = state.street.inventory || [];
     const block = `<button data-action="phone-block" data-id="${id}">Bloquear</button>`;
+    const quick = replies(state, m);
+    // Pedirte fiado se contesta sí o no
+    if (m.ask && m.ask.kind === 'credit') return `<div class="ph-comp">${quick}</div>`;
     if (m.vetResult === 'trap') {
       return `<div class="ph-comp"><p class="ph-warn">Es una trampa: o es un secreta o te quieren dar el palo.</p><button class="ph-main danger" data-action="phone-block" data-id="${id}">Bloquear a ${esc(m.sender)}</button></div>`;
     }
@@ -376,7 +405,7 @@
         : '';
     const d = getOrInitDraft(state, m);
     if (!d) {
-      return `<div class="ph-comp">${vet}<p class="ph-warn">No llevas hierba encima para ofrecerle.</p><button class="ph-main" data-action="phone-decline" data-id="${id}">Decirle que no tienes</button><div class="ph-mini">${block}</div></div>`;
+      return `<div class="ph-comp">${vet}<p class="ph-warn">No llevas hierba encima para ofrecerle.</p>${quick || `<button class="ph-main" data-action="phone-decline" data-id="${id}">${m.promised ? 'Decirle que al final no' : 'Decirle que no tienes'}</button>`}<div class="ph-mini">${block}</div></div>`;
     }
 
     const det = IC.Actions.computeNegotiationDetails(state, m, d.strainId, d.qualityId, d.grams, d.price, d.pitchTone, d.shortMode);
@@ -392,7 +421,7 @@
           <button class="ph-lot ${on ? 'on' : ''}" style="--q:${q.color}" data-action="neg-lot" data-id="${id}" data-lot="${l.strainId}|${l.qualityId}" aria-pressed="${on}">
             ${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 30)}
             <span><strong>${esc(strainName(l.strainId))}</strong><small>${esc(q.name)}, ${IC.State.formatWeight(l.grams)}</small></span>
-            ${asked === l.strainId ? '<i>La que pide</i>' : ''}
+            ${asked === l.strainId ? `<i>${m.denied ? 'Le has dicho que no' : 'La que pide'}</i>` : ''}
           </button>`;
       })
       .join('');
@@ -404,6 +433,8 @@
            <button class="${det.effectiveShortMode === 'reserved' ? 'on' : ''}" data-action="neg-short" data-id="${id}" data-mode="reserved">«El resto es para otro»</button>
          </div>`
       : '';
+    // Si pinta mal interesa lo que resta, que va al final de la lista
+    const why = det.chance < 40 && !(det.life && det.life.block) ? det.reasons.slice(-2) : det.reasons.slice(0, 2);
     const co = m.counterOffer;
     const line = IC.Actions.buildOfferLine(m, d.strainId, d.grams, d.price, det, vNow(state));
     return `
@@ -422,9 +453,9 @@
           ${tone('top', 'Es crema', top, 'Véndela como calidad superior: depende de lo que se fíe de ti')}
         </div>
         ${partial}
-        <div class="ph-odds" style="--c:${oddsColor};--p:${det.chance}%"><strong>${oddsText}</strong><span>${det.chance}%</span><i></i><small>${esc(det.reasons.slice(0, 2).join(' · '))}</small></div>
+        <div class="ph-odds" style="--c:${oddsColor};--p:${det.chance}%"><strong>${oddsText}</strong><span>${det.chance}%</span><i></i><small>${esc(why.join(' · '))}</small></div>
         <div class="ph-send"><p>${formatRichChatText(line, d.qualityId)}</p><button data-action="send-offer" data-id="${id}" aria-label="Enviar la oferta">${ico('send')}</button></div>
-        <div class="ph-mini"><button data-action="phone-decline" data-id="${id}">${m.isOutgoing && !m.rounds ? 'No escribirle' : 'Decirle que no tienes'}</button>${block}</div>
+        ${quick || `<div class="ph-mini"><button data-action="phone-decline" data-id="${id}">${m.isOutgoing && !m.rounds ? 'No escribirle' : m.rounds ? 'Dejarlo para otro día' : m.promised ? 'Decirle que al final no' : 'Decirle que no tienes'}</button>${block}</div>`}
       </div>`;
   }
 
@@ -488,7 +519,7 @@
       : order
       ? order.status === 'unread'
         ? composer(state, order)
-        : meetBar(state, order)
+        : `${replies(state, order)}${meetBar(state, order)}`
       : who.client && !msgs.some((m) => m.kind === 'client_dispute' && m.status === 'unread')
       ? writeBar(state, who.client)
       : '';
