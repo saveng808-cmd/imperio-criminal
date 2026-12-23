@@ -175,11 +175,11 @@
   }
 
   // Cuánto pide: recién cobrado hace acopio; si va justo, lo que le dé
-  // likedUnit: lo que pagó por gramo la última vez que quedó contento
-  function planOrder(contact, v, unitBase, likedUnit) {
+  // likedUnit: lo que pagó por gramo quien se la recomendó. paidUnit: lo que ya te ha pagado él por esa misma
+  function planOrder(contact, v, unitBase, likedUnit, paidUnit) {
     const n = peek(contact, v);
     const m = MONEY[n.p.money];
-    const unit = Math.max(2, unitBase * m.budgetMult, Math.min(likedUnit || 0, m.unit * 1.3));
+    const unit = Math.max(2, unitBase * m.budgetMult, Math.min(likedUnit || 0, m.unit * 1.3), paidUnit || 0);
     const flush = n.wallet >= n.p.pay * 0.8;
     let grams = n.p.minG + Math.floor(Math.random() * (n.p.maxG - n.p.minG + 1));
     if (flush && n.p.payEvery > 1 && Math.random() < 0.6) grams = n.p.maxG + Math.round(n.p.maxG * 0.3 * Math.random());
@@ -227,8 +227,32 @@
         ]);
   }
 
+  // --- LO QUE YA TE HA PAGADO ---
+  // contact.paid[variedad] = { unit: €/g más alto que ha pagado a gusto, q: la calidad que le diste a ese precio }
+  const tierOf = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
+
+  function remember(contact, strainId, qualityId, unit) {
+    const was = (contact.paid = contact.paid || {})[strainId];
+    if (!was || unit > was.unit + 0.01) contact.paid[strainId] = { unit: Math.round(unit * 100) / 100, q: qualityId };
+    else if (unit > was.unit - 0.01 && tierOf(qualityId) < tierOf(was.q)) was.q = qualityId;
+  }
+
+  const forget = (contact, strainId) => {
+    if (contact.paid) delete contact.paid[strainId];
+  };
+
+  // seenQ: la calidad que ha visto en foto. Si es peor que la de entonces, aquel precio ya no cuenta
+  function paidFor(contact, strainId, seenQ) {
+    const p = contact && contact.paid && Object.prototype.hasOwnProperty.call(contact.paid, strainId) ? contact.paid[strainId] : null;
+    return p && p.unit > 0 && !(seenQ && tierOf(seenQ) < tierOf(p.q)) ? p : null;
+  }
+
+  const topPaid = (contact) => Math.max(0, ...Object.values(contact.paid || {}).map((p) => p.unit || 0));
+  const usualUnit = (contact) => MONEY[getProfile(contact).money].unit * 1.3;
+
   // --- QUÉ PUEDE Y QUÉ QUIERE GASTAR EN TU OFERTA ---
-  function judge(state, msg, grams, price) {
+  // mem: lo que te pagó por esa misma hierba, si la conoce ({ unit, ok: el precio de hoy le cuadra })
+  function judge(state, msg, grams, price, mem) {
     const who = personOf(state, msg);
     if (!who || (state.tutorialStep || 0) < 3) return null;
     const v = Math.floor(state.worldMinutes || 570);
@@ -236,6 +260,7 @@
     const reasons = [];
     let score = 0;
     let block = null; // 'dinero' | 'servido' | 'dia' | 'horario'
+    let soft = ''; // Lo que le frena sin cerrarle la puerta: 'horas' | 'queda'
 
     // Solo cuando escribes tú: si te ha escrito él, es que quiere y puede quedar
     if (msg.isOutgoing) {
@@ -245,12 +270,14 @@
         reasons.push(away.label);
       } else if (!isAwake(n.p, v)) {
         score -= 45;
+        soft = 'horas';
         reasons.push('No son sus horas');
       }
       if (n.daysLeft >= 1.2) {
         block = block || 'servido';
         reasons.push(`Le queda para ${formatDays(n.daysLeft)}`);
       } else if (n.daysLeft >= LOW_DAYS) {
+        soft = soft || 'queda';
         score -= Math.round(18 + n.daysLeft * 38);
         reasons.push('Aún le queda algo');
       } else {
@@ -278,10 +305,11 @@
       reasons.push(n.next.days <= 1 ? 'Se queda pelado hasta que cobre' : 'Se dejaría casi todo el dinero');
     }
 
-    // Tener el dinero no es querer tirarlo: cada uno está hecho a pagar lo suyo
-    const usual = Math.max(MONEY[n.p.money].unit, (msg.clientBudget || 0) / Math.max(1, msg.requestedGrams || grams));
+    // Tener el dinero no es querer tirarlo: cada uno está hecho a pagar lo suyo, y a lo que ya te ha pagado
+    const raised = !!mem && !mem.ok;
+    const usual = Math.max(MONEY[n.p.money].unit, raised ? 0 : (msg.clientBudget || 0) / Math.max(1, msg.requestedGrams || grams));
     const maxTimes = 1.5 + trust * 0.005;
-    const stretch = unit / usual - maxTimes;
+    const stretch = mem && mem.ok ? 0 : (unit - Math.max(usual * maxTimes, raised ? 0 : topPaid(who))) / usual;
     if (stretch > 0) {
       score -= Math.round(10 + stretch * 65);
       reasons.push(`Nunca paga a ${Math.round(unit)}€/g`);
@@ -292,8 +320,9 @@
       block,
       score,
       reasons,
+      soft,
       stretch,
-      fairUnit: usual * maxTimes * 0.85,
+      fairUnit: Math.max(usual * maxTimes * 0.85, mem ? mem.unit : 0),
       pays,
       wallet,
       next: n.next,
@@ -375,5 +404,5 @@
     return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
-  IC.People = { ensure, peek, birth, personOf, pickBuyer, planOrder, orderText, judge, refusal, onSale, onMissed, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
+  IC.People = { ensure, peek, birth, personOf, pickBuyer, planOrder, remember, forget, paidFor, usualUnit, orderText, judge, refusal, onSale, onMissed, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
 })(window);

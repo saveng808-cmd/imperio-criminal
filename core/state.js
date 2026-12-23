@@ -903,6 +903,19 @@
       const a = last.agreed;
       c.liked = { strainId: resolveValidStrainId(a.strainId), qualityId: a.qualityId, unitPrice: a.price / Math.max(1, a.grams) };
     });
+    // Lo que ya te han pagado, sacado de los tratos que aún se ven en el móvil
+    contacts.forEach((c) => {
+      if (c.paid || !c.deals) return;
+      c.paid = {};
+      phone.messages.forEach((m) => {
+        const a = m.contactId === c.id && m.kind === 'client_order' && m.status === 'done' && !m.isTrap && m.agreed;
+        const st = a && IC.Catalog.WEED_STRAINS[a.strainId];
+        const tier = a ? (IC.Catalog.WEED_QUALITIES[a.qualityId] || { tier: 0 }).tier : 0;
+        const unit = a ? a.price / Math.max(1, a.grams) : 0;
+        if (st && (tier >= 2 || (tier === 1 && unit <= st.prices.neutra * 1.65))) IC.People.remember(c, a.strainId, a.qualityId, unit);
+      });
+      if (c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId]) IC.People.remember(c, c.liked.strainId, c.liked.qualityId, c.liked.unitPrice || 0);
+    });
   }
 
   // Partidas de antes de los encargos por momentos: lo que estaba a medias se cobra y listo

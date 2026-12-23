@@ -663,6 +663,12 @@
     return { cls: 'is-thread', head, body: `<div class="ph-thread">${renderItems(state, items, now)}${typing}</div>`, foot, count: items.length + (typing ? 1 : 0) };
   }
 
+  // Lo que ya te ha pagado por ella, para que no tengas que acordarte tú
+  function paysFor(c, strainId) {
+    const p = IC.People.paidFor(c, strainId);
+    return p ? `. Te la pagó a ${String(Math.round(p.unit * 10) / 10).replace('.', ',')} €/g` : '';
+  }
+
   function screenPerson(state) {
     const c = state.phone.contacts.find((x) => x.id === openPerson);
     const info = IC.People.describe(state, c);
@@ -672,7 +678,7 @@
     const facts = info.facts
       .concat([
         { icon: 'pin', text: `Queda contigo en ${placeName(c.locationId)}` },
-        c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId] ? { icon: 'heart', text: `Le gustó tu ${strainName(c.liked.strainId)}` } : null,
+        c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId] ? { icon: 'heart', text: `Le gustó tu ${strainName(c.liked.strainId)}${paysFor(c, c.liked.strainId)}` } : null,
       ])
       .filter(Boolean);
     const busy = state.phone.messages.some((m) => threadKey(m) === c.id && m.kind === 'client_order' && isOpen(m));

@@ -391,7 +391,24 @@
     return meta;
   }
 
+  // Lo que ya te ha pagado por esa misma hierba manda: a ese precio no hay nada que discutir,
+  // y si se lo subes un poco se acuerda, pero no lo juzga como si fuera la primera vez
   function computeNegotiationDetails(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo) {
+    const weigh = (mem) => weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem);
+    const who = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
+    const seen = photo || IC.Chat.hasSeen(msg, { strainId, qualityId });
+    const paid = IC.People.paidFor(who, strainId, seen ? qualityId : null);
+    if (!paid) return weigh(null);
+    if (price <= Math.ceil(paid.unit * grams - 0.01)) return weigh({ unit: paid.unit, q: paid.q, ok: true, same: true });
+    const raised = weigh({ unit: paid.unit, q: paid.q, ok: false });
+    if (price / Math.max(1, grams) > Math.min(paid.unit * 1.15, IC.Catalog.getStreetPricePerGram(strainId, 'excelente') * 1.1)) return raised;
+    const near = weigh({ unit: paid.unit, q: paid.q, ok: true });
+    return near.chance > raised.chance ? near : raised;
+  }
+
+  const euroUnit = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+
+  function weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem) {
     const eff = IC.State.getEffectiveStats(state);
     const reqStrainId = msg.requestedStrainId || 'og_kush';
     const wantsAny = reqStrainId === 'any' || !!msg.isOutgoing;
@@ -413,13 +430,18 @@
     const askedUnit = price / Math.max(1, grams);
 
     const reqGramsSafe = Math.max(1, msg.requestedGrams || 2);
-    const statedUnitBudget = msg.clientBudget ? msg.clientBudget / reqGramsSafe : baseNeutraUnit;
+    const trusted = mem && mem.ok ? askedUnit : 0;
+    const saidUnit = msg.clientBudget ? msg.clientBudget / reqGramsSafe : baseNeutraUnit;
+    // Lo que trae pensado sale de lo que te pagó: no es una excusa para subirle otro tanto cada vez
+    const statedUnitBudget = mem && !mem.ok ? Math.min(saidUnit, Math.max(baseNeutraUnit, IC.People.usualUnit(contact))) : saidUnit;
     const baselineExpectedUnit = Math.max(baseNeutraUnit, statedUnitBudget);
 
     // Solo es "venta Premium / cara" si pides por gramo bastante MAS de lo que el propio cliente ya esperaba pagar
-    const isPremiumAsk =
+    const premiumPitch =
       (pitchTone === 'premium' && askedUnit > baselineExpectedUnit * 1.12) ||
       askedUnit >= Math.max(baseNeutraUnit * 1.45, statedUnitBudget * 1.25);
+    // A lo que ya ha pagado no hay que convencerle de que lo vale
+    const isPremiumAsk = premiumPitch && !trusted;
 
     // Cantidad parcial: el cliente pidió más gramos de los que le ofreces
     const isPartialGrams = !msg.isOutgoing && grams < reqGramsSafe;
@@ -447,16 +469,17 @@
     // Techo creíble por gramo si les vendes calidad superior: interpola desde baseNeutraUnit hasta topRefUnit
     const credibilityCapUnit = Math.max(
       statedUnitBudget,
+      trusted,
       baseNeutraUnit + (topRefUnit - baseNeutraUnit) * Math.min(1.18, pitchCredFactor)
     );
 
     const trustPriceExp = clientTrust >= 75 ? 1.45 : clientTrust >= 55 ? 1.2 : 1.0;
-    const expectedUnit = Math.max(baseNeutraUnit, Math.round(baseNeutraUnit * trustPriceExp));
+    const expectedUnit = Math.max(baseNeutraUnit, Math.round(baseNeutraUnit * trustPriceExp), trusted);
     // Si te ha preguntado qué más llevas, lo que traía para gastar vale también para otra variedad
     const refUnit = sameStrain || msg.askedOther || msg.haggling ? Math.max(expectedUnit, statedUnitBudget) : expectedUnit;
     const fairTotal = refUnit * grams;
 
-    const baseBudget = msg.clientBudget || Math.max(6, reqGramsSafe * refUnit);
+    const baseBudget = msg.clientBudget ? statedUnitBudget * reqGramsSafe : Math.max(6, reqGramsSafe * refUnit);
     const scaledBudget = (baseBudget / reqGramsSafe) * grams;
     const labiaBoost = Math.max(0, eff.labia - 3) * 0.06;
     const maxWillingNormal = Math.max(fairTotal * 1.22, scaledBudget * (1.22 + labiaBoost));
@@ -646,19 +669,29 @@
     score += (eff.labia - 3) * 3;
     let maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : msg.askedOther ? 90 : 82;
     // La confianza convence, pero no pone dinero en el bolsillo ni gasta lo que tiene en casa
-    const life = IC.People.judge(state, msg, grams, price);
+    const life = IC.People.judge(state, msg, grams, price, mem);
     if (life) {
       score += life.score;
       reasons.unshift(...life.reasons);
     }
+    if (mem) {
+      const up = askedUnit / mem.unit - 1;
+      score += mem.same ? 20 + Math.min(12, Math.max(0, -up) * 45) : mem.ok ? -30 - up * 250 : -Math.min(12, up * 40);
+    }
     // Sobre la mesa hay una contraoferta suya: cuenta lo cerca que te quedes de ella
-    const odds = IC.Chat.haggleOdds(state, msg, { strainId, qualityId, grams, price }, score);
+    const odds = IC.Chat.haggleOdds(state, msg, { strainId, qualityId, grams, price }, score, !!mem && !!mem.same);
     if (odds) {
       score = odds.score;
       maxCap = 97;
       reasons.unshift(odds.reason);
     }
     const chance = life && life.block ? 0 : IC.State.clamp(Math.round(score), 5, maxCap);
+    if (mem) {
+      const note = `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${euroUnit(mem.unit)}€/g`;
+      // El móvil enseña el principio de la lista si pinta bien y el final si pinta mal
+      if (chance < 40) reasons.push(note);
+      else reasons.unshift(note);
+    }
 
     return {
       chance,
@@ -670,6 +703,8 @@
       clientTrust,
       knowledge,
       isPremiumAsk,
+      premiumPitch,
+      known: mem,
       isPartialGrams,
       isActuallyShort,
       isHoldingBack,
@@ -694,8 +729,11 @@
     const hora = IC.State.formatVirtualHM(IC.Chat.meetAt(msg, vCurr));
     const top = details.isPremiumAsk;
     const reserved = details.effectiveShortMode === 'reserved';
+    const tier = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
+    const again = details.known && details.known.same && tier(details.qualityId) >= tier(details.known.q);
     if (msg.isOutgoing) {
       const who = msg.sender.split(' ')[0];
+      if (again) return `Ey ${who}, me queda ${st} como la de la otra vez. ${g}g por ${p}€, ¿quedamos a las ${hora}?`;
       return top
         ? `Ey ${who}, me ha llegado una ${st} de locos (${g}g por ${p}€). Confía en mí, esto es calidad top. ¿Quedamos a las ${hora}?`
         : `Ey ${who}, tengo ${g}g de ${st} por ${p}€ por si te interesa pillar hoy a las ${hora}.`;
@@ -769,7 +807,7 @@
     }
     msg.chatLog.push(line);
     // Si la ha visto y la quiere igual, luego no puede decir que le vendiste humo
-    msg.pitchedAsPremium = isPremium && !(qDef.tier < 2 && IC.Chat.hasSeen(msg, { strainId, qualityId }));
+    msg.pitchedAsPremium = details.premiumPitch && !(qDef.tier < 2 && IC.Chat.hasSeen(msg, { strainId, qualityId }));
 
     const chance = details.chance;
     const offer = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: msg.pitchedAsPremium, shortMode: sMode === 'reserved' ? 'reserved' : 'white_lie' };
@@ -785,6 +823,7 @@
     const kId = (details.knowledge && details.knowledge.id) || 'habitual';
     const isNovato = kId === 'novato';
     const isEntendido = kId === 'entendido';
+    const known = details.known;
 
     if (msg.isTrap || (chance > 0 && Math.random() * 100 <= chance)) {
       const owes = IC.Chat.seal(msg, offer, details.life);
@@ -822,6 +861,16 @@
           `Uf, ${p}€ pica bastante... pero venga, confío en tu palabra. Más te vale que esté buena. Nos vemos a las ${horaStr} en ${locName}.`,
           `Me la juego contigo por ${p}€, pero como no pegue fuerte me vas a oír. A las ${horaStr} en ${locName}.`,
         ]);
+      } else if (known && known.same) {
+        acceptLine =
+          p / g < known.unit * 0.95
+            ? `¿Más barata que la otra vez? Así da gusto. ${g}g de ${stDef.name} por ${p}€, a las ${horaStr} en ${locName}.`
+            : pickLine([
+                `Como la otra vez, perfecto. ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`,
+                `Esa ya sé lo que vale. Apúntame ${g}g por ${p}€, nos vemos a las ${horaStr} en ${locName}.`,
+              ]);
+      } else if (known) {
+        acceptLine = `La otra vez me la dejaste más barata... pero venga, ${p}€. Nos vemos a las ${horaStr} en ${locName}.`;
       } else if (msg.isOutgoing) {
         acceptLine = `¡Justo me viene de lujo! Guárdame esos ${g}g de ${stDef.name} por ${p}€, nos vemos a las ${horaStr} en ${locName}.`;
       } else if (isPartial && sameStrain) {
@@ -870,7 +919,7 @@
       const fits = Math.min(g - 1, life.maxGrams);
       if (life.block === 'dinero' && fits >= 1 && msg.rounds <= 2 && (life.who.trust || 0) >= 30) {
         const fitPrice = Math.max(1, Math.min(life.wallet, Math.round((p / g) * fits)));
-        msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: isPremium };
+        msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
           text: prevCo ? `Que no me llega, de verdad. ${fits}g por ${fitPrice}€ es lo que hay.` : pickLine([
@@ -889,10 +938,60 @@
       return ok(`${msg.sender}: ${life.reasons[0].toLowerCase()}.`);
     }
 
+    // Al precio que ya te pagó no se queja: o hoy le viene mal, o te pide una rebaja pequeña
+    if (known && known.same && !prevCo) {
+      const soft = life && msg.isOutgoing ? life.soft : '';
+      const less = Math.min(p - 1, Math.max(2, Math.round(p * 0.92)));
+      const broke = life && less > life.wallet;
+      if (soft || broke || msg.rounds > 1) {
+        const no = soft === 'queda'
+          ? [`La ${stDef.name} me gustó, pero aún me queda algo. Escríbeme cuando se me acabe.`, 'Todavía tengo de la última. En un par de días te digo.']
+          : soft
+          ? ['Ahora me pillas fatal, no puedo bajar. Escríbeme más tarde.', 'A estas horas no me muevo. Dímelo en otro rato y te la cojo.']
+          : broke
+          ? [IC.People.refusal(life, p)]
+          : ['Hoy al final no, lo siento. Otro día te la cojo.', 'Lo he pensado y hoy paso. Guárdame algo para otro día.'];
+        msg.chatLog.push({ from: 'client', text: pickLine(no), vMin: vCurr });
+        IC.Chat.drop(state, msg, vCurr);
+        IC.State.addLog(state, `📱 ${msg.sender} hoy no te compra ${stDef.name}.`, 'info', ts);
+        IC.State.saveState(state);
+        return ok(`${msg.sender} hoy no te compra.`);
+      }
+      if (p > 2) {
+        msg.counterOffer = { strainId, qualityId, grams: g, price: less, pitchedAsPremium: details.premiumPitch };
+        msg.chatLog.push({
+          from: 'client',
+          text: pickLine([
+            `La quiero, pero ¿me haces precio de cliente? ${less}€ por ${g === 1 ? 'el gramo' : `los ${g}g`} y voy.`,
+            `Esa me gustó. ¿Me la dejas en ${less}€ esta vez y cerramos?`,
+          ]),
+          vMin: vCurr,
+        });
+        IC.State.saveState(state);
+        return ok(`${msg.sender} te pide una rebaja pequeña: ${less}€.`, { countered: true });
+      }
+    }
+
+    // Se la subes: se acuerda de lo que pagó y te ofrece lo mismo
+    const before = known && !known.same ? Math.min(p - 1, Math.round(known.unit * g)) : 0;
+    if (before > 0 && msg.rounds === 1 && (!life || before <= life.wallet)) {
+      msg.counterOffer = { strainId, qualityId, grams: g, price: before, pitchedAsPremium: details.premiumPitch };
+      msg.chatLog.push({
+        from: 'client',
+        text: pickLine([
+          `La última vez me la dejaste a ${euroUnit(known.unit)}€ el gramo. ¿Y ahora a ${euroUnit(p / g)}€? Te doy ${before}€, como entonces.`,
+          `¿Ha subido o qué? Yo te la pagué a ${euroUnit(known.unit)}€ el gramo. ${before}€ y cerramos.`,
+        ]),
+        vMin: vCurr,
+      });
+      IC.State.saveState(state);
+      return ok(`${msg.sender} te ofrece lo que pagó la otra vez: ${before}€.`, { countered: true });
+    }
+
     // Le pides mucho más de lo que suele pagar: si os conocéis, te dice lo que sí pagaría
     if (life && life.stretch > 0 && msg.rounds === 1 && details.clientTrust >= 40 && sameStrain) {
       const top = Math.max(1, Math.min(p - 1, life.wallet, Math.round(life.fairUnit * g)));
-      msg.counterOffer = { strainId, qualityId, grams: g, price: top, pitchedAsPremium: isPremium };
+      msg.counterOffer = { strainId, qualityId, grams: g, price: top, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
         text: pickLine([
@@ -912,7 +1011,7 @@
 
     const willingRefTotal = isPremium
       ? Math.max(g * 3, Math.round(details.credibilityCapUnit * g))
-      : IC.Catalog.getStreetPricePerGram(strainId, 'neutra') * g;
+      : Math.max(IC.Catalog.getStreetPricePerGram(strainId, 'neutra'), sameStrain ? details.statedUnitBudget : 0) * g; // Nunca menos de lo que te dijo que llevaba
     const canCounter = sameStrain
       ? msg.rounds === 1 && chance >= 26
       : msg.rounds === 1 && chance >= 38 && (details.urgencyInfo.id === 'urgent' || !details.isNewClient) && Math.random() < 0.45;
@@ -923,7 +1022,7 @@
         Math.round((p + Math.min(p - 1, willingRefTotal)) / 2)
       );
       const finalCounter = targetPrice >= p ? Math.max(g * 2, p - 2) : targetPrice;
-      msg.counterOffer = { strainId, qualityId, grams: g, price: finalCounter, pitchedAsPremium: isPremium };
+      msg.counterOffer = { strainId, qualityId, grams: g, price: finalCounter, pitchedAsPremium: details.premiumPitch };
       const counterLine =
         isPremium && isNovato
           ? pickLine([
@@ -2323,6 +2422,9 @@
       } else if (contact.liked && contact.liked.strainId === agreed.strainId) {
         contact.liked = null;
       }
+      // Y lo que pagó a gusto: la próxima vez ese precio no le sorprenderá
+      if (satisfactionTrust > 0) IC.People.remember(contact, agreed.strainId, qualityId, agreed.price / Math.max(1, agreed.grams));
+      else IC.People.forget(contact, agreed.strainId);
       contact.trust = IC.State.clamp((contact.trust || 40) + satisfactionTrust + (owedNow > 0 ? 5 : 0), 0, 100);
       // Volverá cuando se le acabe: cuanto más se lleva, más tarda
       IC.People.onSale(contact, grams, paidNow, state.worldMinutes);

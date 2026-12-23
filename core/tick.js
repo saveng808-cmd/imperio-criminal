@@ -418,6 +418,7 @@
             summary.newPhoneMsg = praiseMsg;
           } else if (fb.type === 'real_scam' || fb.type === 'paranoid_scam') {
             const isReal = fb.type === 'real_scam';
+            if (isReal) IC.People.forget(c, fb.strainId);
             const refundAmt = Math.max(2, Math.round((fb.paidNow || 10) * 0.25));
             const paranoidTexts = [
               `Oye tío, no me mola decir esto pero un colega ha visto la ${stName} y dice que me has clavado ${fb.paidNow}€ por esto... ¿me estás tomando el pelo o qué?`,
@@ -849,7 +850,8 @@
                 const budgetPerG = isCasualAny
                   ? 4 + (state.respect >= 15 ? 2 : 1)
                   : reqStrain.prices.neutra + (state.respect >= 15 ? 3 : 1);
-                const plan = IC.People.planOrder(cli, vCurr, budgetPerG, liked && liked.unitPrice);
+                const knows = IC.People.paidFor(cli, reqStrainId);
+                const plan = IC.People.planOrder(cli, vCurr, budgetPerG, liked && liked.unitPrice, knows && knows.unit);
                 // Alguno con dinero de sobra te dirá en persona que no lo lleva todo, a ver si cuela
                 const shortOffer = plan.grams >= 2 && !plan.tight && Math.random() < 0.08 ? Math.max(3, Math.round(plan.budget * 0.78)) : 0;
                 state.phone.lastClientId = cli.id;

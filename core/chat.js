@@ -176,7 +176,7 @@
     const tried = msg.offered || [];
     const others = (state.street.inventory || []).some((l) => l.grams > 0 && !tried.includes(l.strainId));
     const trust = details.clientTrust;
-    if (others && (!details.sameStrain || msg.isOutgoing) && Math.random() < 0.5) {
+    if (others && !details.known && (!details.sameStrain || msg.isOutgoing) && Math.random() < 0.5) {
       msg.askedOther = true;
       return ask(msg, 'other', co ? pick(['Pues por eso no me sale. ¿No llevas nada más barato?', `Entonces esa no, que se me va. ¿Qué más llevas?`]) : pickNew(msg, [`Uf, ${strain(offer.strainId).name} no me va mucho. ¿Qué más llevas?`, 'Esa no me convence... ¿no tienes otra?']), v);
     }
@@ -473,7 +473,8 @@
   const sameLot = (a, b) => !!a && !!b && a.strainId === b.strainId && a.qualityId === b.qualityId;
 
   // Qué probabilidad tiene un precio entre lo que él ofrece y lo que tú pedías. null si no se está regateando eso
-  function haggleOdds(state, msg, offer, score) {
+  // known: es lo que ya te pagó por ella, así que plantarte ahí casi siempre funciona
+  function haggleOdds(state, msg, offer, score, known) {
     const co = msg.counterOffer;
     const last = lastOffer(msg);
     if (!sameLot(co, offer)) return null;
@@ -482,7 +483,7 @@
     // Por gramo, para que cambiar la cantidad no sea un truco
     const [unit, his, mine] = [offer, co, last].map((o) => o.price / o.grams);
     if (unit <= his) return null;
-    const firm = Math.min(score, firmChance(state, msg) * 100);
+    const firm = Math.min(score, known ? 85 : firmChance(state, msg) * 100);
     if (unit > mine * 1.01) return { score: firm * 0.4 * Math.pow(mine / unit, 3), reason: 'Se lo estás poniendo más caro que antes' };
     const eased = (mine - unit) / Math.max(0.01, mine - his);
     return { score: (firm + eased * (92 - firm)) * (msg.held ? 0.5 : 1), reason: msg.held ? `Ya ha dicho que de ${co.price}€ no pasa` : `Él ofrece ${co.price}€` };
@@ -554,7 +555,7 @@
         const grams = Math.max(1, Math.min(l.grams, msg.requestedGrams || 2));
         const price = Math.max(2, grams * unit);
         const det = IC.Actions.computeNegotiationDetails(state, msg, l.strainId, l.qualityId, grams, price, tierOf(l.qualityId) >= 2 ? 'premium' : 'normal', 'white_lie');
-        return { lot: l, unit, grams, price, chance: det.chance, block: det.life ? det.life.block : null };
+        return { lot: l, unit, grams, price, chance: det.chance, known: !!det.known && !!det.known.same, block: det.life ? det.life.block : null };
       })
       .sort((a, b) => b.chance - a.chance || b.price - a.price);
   }
@@ -617,7 +618,7 @@
     if (fit) {
       const st = strain(fit.lot.strainId).name;
       const fair = msg.isTrap || (fit.price <= wallet && Math.random() * 100 <= fit.chance);
-      const price = fair ? fit.price : Math.max(1, Math.min(wallet, Math.round(fit.price * (0.78 + Math.random() * 0.14))));
+      const price = fair ? fit.price : Math.max(1, Math.min(wallet, Math.round(fit.price * (fit.known ? 0.92 : 0.78 + Math.random() * 0.14))));
       return propose(fit.lot, fit.grams, price, fit, fair
         ? pick([`La ${st} me ha entrado por los ojos. ¿${fit.grams}g por ${price}€? Si me dices que sí, bajo.`, `¡Buah, qué surtido! Apúntame ${fit.grams}g de ${st}, ${price}€, ¿no?`])
         : pick([`Me quedo con la ${st}. ¿Me dejas ${fit.grams}g en ${price}€?`, `Qué bien vas hoy 😍 La ${st}, sin duda. ${fit.grams}g por ${price}€ y me la llevo.`]));
