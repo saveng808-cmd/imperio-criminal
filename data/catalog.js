@@ -1262,6 +1262,15 @@
       art: 'assets/scene_piso_empty.jpg',
       desc: 'Un sótano con hierros viejos y un saco. Abre de 7:00 a 23:00.',
     },
+    // No sale en el mapa: aquí te llevan
+    comisaria: {
+      id: 'comisaria',
+      name: 'La Comisaría',
+      icon: '🚓',
+      art: 'assets/scene_comisaria.jpg',
+      desc: 'Una silla, una lámpara y un reloj que no avanza.',
+      noMap: true,
+    },
   };
 
   // --- FASES DEL DÍA VIRTUAL (Reloj del juego: 1s real = 1 min virtual, viaje = +15 min virtuales) ---
@@ -1645,7 +1654,7 @@
       cost: 250,
       durationSecs: 24 * 3600,
       durationLabel: '24h',
-      benefit: 'Avisa con antelación de controles en rutas (desvío limpio y evita pérdidas).',
+      benefit: 'Las patrullas de la calle no te paran, y avisa de los controles en rutas (desvío limpio, sin pérdidas).',
     },
     {
       id: 'sargento',

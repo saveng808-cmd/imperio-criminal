@@ -364,10 +364,11 @@
         plantAlert: summary.plantAlert,
         trainingDone: summary.trainingDone,
         skillUps: summary.skillUps,
+        patrol: summary.patrol,
         streetPayout: summary.streetPayout,
         raidTriggered: !!summary.raidTriggered,
       };
-      if (s.arrivedLocation || s.newPhoneMsg || s.plantAlert || s.streetPayout || s.raidTriggered || s.trainingDone || s.skillUps) link.send({ t: 'sum', s });
+      if (s.arrivedLocation || s.newPhoneMsg || s.plantAlert || s.streetPayout || s.raidTriggered || s.trainingDone || s.skillUps || s.patrol) link.send({ t: 'sum', s });
       else link.send({ t: 'beat' });
     });
   }

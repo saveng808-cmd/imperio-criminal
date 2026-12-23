@@ -81,23 +81,29 @@
   const travelMins = (lvl, fromHome) => (fromHome ? 15 - over(lvl) : lvl >= 8 ? 3 : lvl >= 5 ? 4 : 5);
   const hunchChance = (lvl) => over(lvl) * 0.12;
 
+  const escape = (way, lvl) => `${Math.round(IC.Police.baseChance(way, lvl) * 100)}%`;
+
   const PERKS = {
     fuerza: [
       ['Energía al descansar', (l) => `+${restGain(l)}`],
       ['Energía que gastas al salir', (l) => String(travelEnergy(l, true))],
       ['Curarte de una herida', (l) => (over(l) ? `${Math.round(injuryCut(l) * 100)}% antes` : 'Lo normal')],
+      ['Escapar corriendo', (l) => escape('run', l)],
     ],
     labia: [
       ['Que acepten tu oferta', (l) => (over(l) ? `+${over(l) * 3}%` : 'Lo normal')],
       ['Te pagan de más hasta un', (l) => `${22 + over(l) * 6}%`],
+      ['Convencer a la policía', (l) => escape('talk', l)],
     ],
     conduccion: [
       ['Salir de casa', (l) => `${travelMins(l, true)} min`],
       ['De un sitio a otro', (l) => `${travelMins(l, false)} min`],
+      ['Escapar en coche', (l) => escape('car', l)],
     ],
     astucia: [
       ['Calidad de tus cosechas', (l) => (over(l) ? `+${Math.min(8, over(l) * 2)}` : 'Lo normal')],
       ['Oler una encerrona', (l) => (over(l) ? `${Math.round(hunchChance(l) * 100)}%` : 'Ni idea')],
+      ['Tirar la bolsa sin que te vean', (l) => escape('toss', l)],
     ],
   };
   const perks = (stat, lvl) => PERKS[stat].map(([label, f]) => ({ label, now: f(lvl), next: lvl < MAX ? f(lvl + 1) : '' }));
@@ -212,6 +218,8 @@
     const def = ACTS[actId];
     if (!def) return fail('Eso no se puede entrenar.');
     if (sk.act) return fail(`Ya estás a lo tuyo: ${ACTS[sk.act.id].doing.toLowerCase()}.`);
+    const stuck = IC.Police.blocked(state);
+    if (stuck) return fail(stuck);
     if ((state.tutorialStep || 0) < 3) return fail('Primero cumple con El Tuerto. Esto puede esperar.');
     const place = IC.Catalog.STREET_LOCATIONS[def.place];
     if (state.street.travelingTo || state.street.location !== def.place) return fail(`Eso se hace en ${place.name.split(' /')[0]}.`);
@@ -295,7 +303,8 @@
     newDay(state, dayOf(v));
     if (sk.act && v >= sk.act.endV) {
       const r = finish(state, 1);
-      summary.trainingDone = Object.assign(r, { message: describe(r) });
+      const note = IC.Police.onTraining(state, r.actId);
+      summary.trainingDone = Object.assign(r, { message: `${describe(r)}${note ? ` ${note}` : ''}` });
     }
     if (sk.ups.length) {
       summary.skillUps = sk.ups;

@@ -104,6 +104,8 @@
     const ts = now || IC.State.nowSec();
     const loc = IC.Catalog.STREET_LOCATIONS[locationId];
     if (!loc) return fail('Lugar desconocido.');
+    const stuck = IC.Police.blocked(state);
+    if (stuck) return fail(stuck);
     if (state.street.location === locationId && !state.street.travelingTo) {
       return ok(`Ya estás en ${loc.name}.`);
     }
@@ -117,6 +119,7 @@
     }
     IC.Skills.leave(state);
     IC.Skills.practice(state, 'conduccion', 0.04);
+    IC.Police.onLeave(state);
     state.street.travelingTo = {
       locationId,
       startedAt: ts,
@@ -131,8 +134,11 @@
   function waitUntilMeetup(state, msgId) {
     const msg = state.phone.messages.find((m) => m.id === msgId);
     if (!msg || msg.status !== 'accepted') return fail('Cita no disponible.');
-    const targetV = msg.meetAtV || state.worldMinutes;
-    if (state.worldMinutes >= targetV) return ok(`${msg.sender} ya está aquí.`);
+    const meetV = msg.meetAtV || state.worldMinutes;
+    if (state.worldMinutes >= meetV) return ok(`${msg.sender} ya está aquí.`);
+    const stuck = IC.Police.blocked(state);
+    if (stuck) return fail(stuck);
+    const targetV = IC.Police.waitLimit(state, meetV);
 
     const deltaV = Math.ceil(targetV - state.worldMinutes);
     state.worldMinutes = targetV;
@@ -140,6 +146,7 @@
     const energyGain = Math.floor(deltaV / 15);
     if (energyGain > 0) state.energy = IC.State.clamp(state.energy + energyGain, 0, 100);
     IC.State.saveState(state);
+    if (targetV < meetV) return ok(`Dejas de esperar: hay una patrulla. ${msg.sender} llega a las ${IC.State.formatVirtualHM(meetV)}.`, { needsTime: true });
     return ok(`Esperas ${deltaV} min hasta las ${IC.State.formatVirtualHM(targetV)}. ¡${msg.sender} acaba de llegar!`);
   }
 
@@ -2116,6 +2123,8 @@
   function completePhoneMeetup(state, msgId, allowCredit, now, giveQualityId, giveGrams, secs) {
     const ts = now || IC.State.nowSec();
     if (state.injuredUntil > ts) return fail('Estás herido. Espera a recuperarte.');
+    const stuck = IC.Police.blocked(state);
+    if (stuck) return fail(stuck);
     const msg = state.phone.messages.find((m) => m.id === msgId);
     if (!msg || msg.status !== 'accepted') return fail('El cliente ya no está aquí.');
     if (state.street.location !== msg.locationId) {
@@ -2181,6 +2190,7 @@
       const qN = IC.Catalog.WEED_QUALITIES[qualityId]?.name || '';
       return fail(`Te faltan ${grams}g de ${stN} (${qN}) en la mochila.`);
     }
+    if (IC.Police.carriedOf(state, agreed.strainId, qualityId) < grams) return fail('Eso lo has dejado en casa.');
 
     // ¿Se da cuenta de que le das de menos, o peor hierba de la que le prometiste?
     const baseNeutraUnit = IC.Catalog.getStreetPricePerGram(agreed.strainId, 'neutra');
@@ -2205,7 +2215,11 @@
     const dayPhase = IC.State.getDayPhase(state.worldMinutes);
     // Un pase limpio llama menos la atención que estar medio minuto con la mochila abierta en la calle
     const paceHeat = typeof secs !== 'number' ? 0 : secs <= 9 ? -1 : secs > 30 ? 2 : 0;
-    const finalHeat = Math.max(1, (msg.heat || 2) + (dayPhase.heatMod || 0) + paceHeat);
+    // Con la patrulla delante, peor
+    const watch = IC.Police.sight(state);
+    const watchHeat = watch && watch.here && !watch.bribed ? 3 : 0;
+    state.street.handoff = null;
+    const finalHeat = Math.max(1, (msg.heat || 2) + (dayPhase.heatMod || 0) + paceHeat + watchHeat);
     const qualDef = IC.Catalog.WEED_QUALITIES[qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
 
     // Satisfacción real del cliente al ver/probar la calidad (estrellas) tras la entrega!
@@ -3655,6 +3669,13 @@
 
   IC.Actions = {
     checkAndTriggerRaid,
+    calcInjuryDuration,
+    answerStop: (state, choice, now) => IC.Police.answer(state, choice, now),
+    hideBag: (state) => IC.Police.hideBag(state),
+    openBag: (state, msgId) => IC.Police.openBag(state, msgId),
+    closeBag: (state) => IC.Police.closeBag(state),
+    setLight: (state, on) => IC.Police.setLight(state, on),
+    moveMeet: (state, msgId) => IC.Chat.moveMeet(state, msgId),
     adjustFaction,
     checkEraAdvancement,
     pushPhoneMessage,

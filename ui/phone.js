@@ -590,7 +590,7 @@
       : order
       ? order.status === 'unread'
         ? composer(state, order)
-        : `${replies(state, order)}${meetBar(state, order)}`
+        : `${replies(state, order)}${IC.PoliceUI.meetWarn(state, order)}${meetBar(state, order)}`
       : who.client && !msgs.some((m) => m.kind === 'client_dispute' && m.status === 'unread')
       ? writeBar(state, who.client)
       : '';
@@ -695,7 +695,7 @@
     const cur = state.street.location || 'piso';
     const debt = Object.values(state.street.employers || {}).reduce((s, r) => s + (r.debt || 0), 0);
     const meets = state.phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted');
-    const locs = Object.values(IC.Catalog.STREET_LOCATIONS);
+    const locs = Object.values(IC.Catalog.STREET_LOCATIONS).filter((l) => !l.noMap);
     const pins = locs
       .map((loc) => {
         const [x, y] = PIN_AT[loc.id] || [50, 50];
@@ -703,14 +703,14 @@
         const here = cur === loc.id;
         const mark = here ? 'Tú' : n > 0 ? n : loc.id === 'trastero' && (state.tutorialStep === 0 || debt > 0) ? (debt > 0 ? '€' : '!') : '';
         const name = state.era > 0 && loc.id === 'piso' ? 'La Sede' : placeName(loc.id);
-        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}</span><small>${esc(name)}</small></button>`;
+        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}${IC.PoliceUI.pinBadge(state, loc.id)}</span><small>${esc(name)}</small></button>`;
       })
       .join('');
     const v = vNow(state);
     const go = meets
       .map((m) => {
         const here = m.locationId === cur;
-        return `<button class="ph-row" data-action="travel-loc" data-id="${m.locationId}">${avatar(m.contactId || m.sender, m.sender, 40)}<span class="ph-row-main"><span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${IC.State.formatVirtualHM(m.meetAtV || v)}</time></span><span class="ph-row-sub"><span>${esc(placeName(m.locationId))}</span><em class="meet">${here ? 'Estás aquí' : `Ir, +${cost} min`}</em></span></span></button>`;
+        return `<button class="ph-row" data-action="travel-loc" data-id="${m.locationId}">${avatar(m.contactId || m.sender, m.sender, 40)}<span class="ph-row-main"><span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${IC.State.formatVirtualHM(m.meetAtV || v)}</time></span><span class="ph-row-sub"><span>${esc(placeName(m.locationId))}</span><em class="meet">${here ? 'Estás aquí' : `Ir, +${cost} min`}</em></span></span></button>${IC.PoliceUI.meetWarn(state, m)}`;
       })
       .join('');
     const tutorial =
@@ -721,7 +721,7 @@
     return {
       cls: 'is-map',
       head: header('Mapa', { right: `<span class="ph-count">+${cost} min, -${energy} energía</span>` }),
-      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : '<p class="ph-empty small">Toca un sitio para ir. A Tu Piso siempre se vuelve gratis.</p>'}`,
+      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : '<p class="ph-empty small">Toca un sitio para ir. A Tu Piso siempre se vuelve gratis.</p>'}${IC.PoliceUI.mapNotes(state)}`,
       dock: 'maps',
     };
   }

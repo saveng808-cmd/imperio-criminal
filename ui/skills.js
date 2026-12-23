@@ -151,5 +151,5 @@
     });
   }
 
-  IC.SkillsUI = { card, spots, panel, open, close, refresh, announce };
+  IC.SkillsUI = { icon, card, spots, panel, open, close, refresh, announce };
 })(window);

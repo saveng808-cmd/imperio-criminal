@@ -37,6 +37,7 @@
       plantAlert: null,
       trainingDone: null,
       skillUps: null,
+      patrol: null,
     };
 
     // 0. Reloj Virtual del juego: cada 1s real avanza +1 minuto virtual en la ciudad
@@ -62,6 +63,7 @@
 
     const vCurr = Math.floor(state.worldMinutes || 570);
     IC.Skills.tick(state, vBefore, isOffline, summary);
+    IC.Police.tick(state, isOffline, summary, now);
 
     // 0a-bis. Reposición gradual y realista de proveedores (sin borrar su inventario previo) + vencimiento de deudas
     if (state.street && state.street.employers) {

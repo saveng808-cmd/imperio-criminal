@@ -11,8 +11,8 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   const HOST = 'host';
-  const STREET_KEYS = ['location', 'travelingTo', 'activeErrand', 'lastRestAt'];
-  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'activeJob', 'pendingEvent', 'stats', 'skills'];
+  const STREET_KEYS = ['location', 'travelingTo', 'activeErrand', 'lastRestAt', 'light', 'atHome', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'activeJob', 'pendingEvent', 'stats', 'skills', 'policeStop'];
   const REST_COOLDOWN_SECS = 45;
 
   const online = new Set(); // ids de invitados conectados
@@ -54,6 +54,7 @@
       pendingEvent: null,
       stats: { fuerza: 3, labia: 3, conduccion: 3, astucia: 3 },
       skills: IC.Skills.freshSkills(v),
+      policeStop: null,
       phone: {
         activeApp: 'home',
         nextMsgAtV: v + 8,
@@ -300,7 +301,7 @@
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'startLabProcessing', 'startContrabandLab', 'doSideErrand', 'deliverContrabandToCartel', 'launchCityDelivery',
-    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startStreetHustle', 'startTraining', 'stopTraining', 'skipTraining', 'startBuildingUpgrade',
+    'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startStreetHustle', 'startTraining', 'stopTraining', 'skipTraining', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
     'collectTapaderaVault', 'startJob', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
     'useFantasmasHeatClear', 'expandDistrict', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'reclaimHenchmanStash', 'refreshRecruitPool', 'assignHenchmanToBuilding',

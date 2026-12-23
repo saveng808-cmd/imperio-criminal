@@ -104,6 +104,27 @@
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.5);
+      } else if (kind === 'siren') {
+        // Sirena corta y lejana: asoma una patrulla
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const far = ctx.createBiquadFilter();
+        far.type = 'lowpass';
+        far.frequency.setValueAtTime(900, now);
+        osc.type = 'triangle';
+        [0, 0.5, 1].forEach((t) => {
+          osc.frequency.setValueAtTime(610, now + t);
+          osc.frequency.linearRampToValueAtTime(860, now + t + 0.25);
+          osc.frequency.linearRampToValueAtTime(610, now + t + 0.5);
+        });
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.4);
+        gain.gain.linearRampToValueAtTime(0.0001, now + 1.5);
+        osc.connect(far);
+        far.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 1.5);
       } else if (kind === 'snip') {
         // Tijeretazo metálico limpio al cortar un cogollo
         const len = Math.floor(ctx.sampleRate * 0.055);

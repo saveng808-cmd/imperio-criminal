@@ -19,7 +19,9 @@
   const strain = (id) => IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' };
   const quality = (id) => IC.Catalog.WEED_QUALITIES[id] || IC.Catalog.WEED_QUALITIES.neutra;
   const findMsg = () => d.state.phone.messages.find((m) => m.id === d.id);
-  const lots = () => (d.state.street.inventory || []).map((l) => Object.assign({ key: `${l.strainId}|${l.qualityId}` }, l));
+  // Solo lo que llevas encima: si saliste con lo justo, el resto está en casa
+  const lots = () => IC.Police.carried(d.state).map((l) => Object.assign({ key: `${l.strainId}|${l.qualityId}` }, l));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const sfx = (kind) => IC.FX && IC.FX.playSfx(kind);
   const secsSoFar = () => (Date.now() - startedAt[d.id]) / 1000;
 
@@ -154,6 +156,23 @@
   }
 
   function paintEyes() {
+    // Una patrulla cerca manda más que los mirones
+    const p = IC.Police.sight(d.state);
+    const cop = p && !p.bribed ? (p.here ? 'here' : 'coming') : '';
+    const street = $('.deal-street');
+    if ((street.dataset.patrol || '') !== cop) {
+      street.dataset.patrol = cop;
+      street.classList.toggle('patrol', !!cop);
+      $('.deal-patrol').innerHTML = IC.PoliceUI.layer(cop);
+      if (cop) say(cop === 'here' ? pick(['¡La poli! ¡Guarda eso!', 'Tío, la patrulla. Rápido o me piro.']) : pick(['Oye, eso que viene, ¿no son luces azules?', 'Date prisa, que se oye una sirena.']), 'suspicious');
+    }
+    if (cop) {
+      const eyes = $('.deal-eyes');
+      eyes.dataset.lvl = p.here ? 4 : 3;
+      eyes.style.setProperty('--p', p.here ? '100%' : `${100 - Math.min(100, (p.left / 8) * 100)}%`);
+      eyes.querySelector('span').textContent = p.here ? '¡Patrulla! Guárdalo todo' : `Patrulla en ${p.left} min`;
+      return;
+    }
     const s = secsSoFar();
     const lvl = s <= CLEAN_SECS ? 0 : s <= LOUD_SECS ? 1 : 2;
     const el = $('.deal-eyes');
@@ -309,6 +328,7 @@
         return;
       }
       delete startedAt[d.id];
+      d.finished = true; // La bolsa ya está cerrada
       if (!real.outcome || real.raid) {
         close();
         deal.onDone(real);
@@ -353,6 +373,7 @@
     const short = !msg.isTrap && msg.shortOffer > 0 && msg.shortOffer < agreed.price;
     d = { state, id: msgId, onDone, agreed, short, msgShort: msg.shortOffer, seed: msg.contactId || msg.sender, name: msg.sender, lot: null, grams: 0, drag: null, busy: false };
     startedAt[msgId] = startedAt[msgId] || Date.now();
+    IC.Actions.openBag(state, msgId);
     const loc = IC.Catalog.STREET_LOCATIONS[msg.locationId] || {};
     const trust = contact ? Math.round(contact.trust || 0) : null;
     const face = trust === null || trust < 30 ? 'suspicious' : trust >= 70 ? 'happy' : 'neutral';
@@ -361,6 +382,7 @@
     root.innerHTML = `
       <div class="deal-box">
         <section class="deal-street" style="background-image:url('${loc.art || 'assets/scene_esquina.jpg'}')">
+          <div class="deal-patrol"></div>
           <div class="deal-client" data-mood="${face}">${IC.Portraits.renderPortrait(d.seed, { size: 250, mood: face, name: msg.sender })}</div>
           <div class="deal-talk">
             <h2 id="deal-title">${esc(msg.sender)}</h2>
@@ -399,6 +421,8 @@
       }
       paintEyes();
     }, 250);
+    // Con la poli delante no está para saludos
+    if ($('.deal-street').dataset.patrol) return;
     say(
       short
         ? `Tío, solo llevo ${msg.shortOffer}€. ¿Te debo los otros ${agreed.price - msg.shortOffer}€?`
@@ -413,6 +437,7 @@
     clearInterval(d.clock);
     clearTimeout(d.filling);
     if (d.drag) clearTimeout(d.drag.timer);
+    if (!d.finished) IC.Actions.closeBag(d.state);
     d = null;
     const root = document.getElementById('modal-deal');
     root.classList.add('hidden');

@@ -54,6 +54,7 @@
       phoneContacts: (s.phone.contacts || []).map((c) => `${c.id}:${c.trust}:${c.ghosted ? 1 : 0}:${c.cooldownUntilV || 0}`).join(','),
       uwCount: (s.phone.underworldContacts || []).length,
       phoneApp: s.phone.activeApp,
+      police: IC.PoliceUI.signature(s),
       tons: s.exports.tonsStock,
       ships: s.exports.activeShipments.map((x) => x.id),
       cityDel: (s.cityDeliveries || []).map((x) => x.id),
@@ -139,6 +140,12 @@
     }
     IC.SkillsUI.refresh(state);
     lastStructuralRenderSig = computeStructuralSignature(state);
+    refreshPolice();
+  }
+
+  // La patrulla de la escena al día y, si te paran, la ventana del control
+  function refreshPolice() {
+    IC.PoliceUI.refresh(state, (res) => handleActionResult(res, 'click'));
   }
 
   function simulateTimeSkip(seconds) {
@@ -205,6 +212,10 @@
 
   function setSpeed(scale) {
     if (!playing || !IC.State.TIME_SCALES.includes(scale)) return;
+    if (scale === 0 && IC.Deal.isOpen()) {
+      IC.View.showToast('En mitad de un pase no puedes parar el tiempo.', 'error');
+      return;
+    }
     if (scale > 0) lastSpeed = scale;
     state.timeScale = scale;
     IC.State.setClockScale(scale);
@@ -407,6 +418,7 @@
         case 'open-deal':
           if (IC.FX) IC.FX.playSfx('click');
           IC.Phone.toggle(false);
+          if (state.timeScale === 0) togglePause(); // En la calle el tiempo corre
           IC.Deal.open(state, id, (res) =>
             // La propia ventana cuenta cómo ha ido; el aviso solo hace falta si algo se tuerce
             handleActionResult(Object.assign({}, res, res.outcome ? { message: '' } : null), res.betrayalTriggered ? 'alert' : res.netCash > 0 ? 'cash' : 'click')
@@ -730,6 +742,15 @@
         case 'open-skills':
           if (IC.FX) IC.FX.playSfx('click');
           IC.SkillsUI.open(state);
+          break;
+        case 'hide-bag':
+          handleActionResult(IC.Actions.hideBag(state), 'stamp', btn);
+          break;
+        case 'set-light':
+          handleActionResult(IC.Actions.setLight(state, btn.dataset.on === '1'), 'click', btn);
+          break;
+        case 'move-meet':
+          replyLater(id, IC.Actions.moveMeet, [id], 'click');
           break;
         case 'train-start': {
           IC.SkillsUI.close();
@@ -1173,6 +1194,7 @@
       IC.View.showToast(`Venta callejera cobrada: +${summary.streetPayout}€`, 'success');
     }
     IC.SkillsUI.announce(summary);
+    IC.PoliceUI.announce(summary);
   }
 
   function renderIfChanged(tickNow) {
@@ -1221,6 +1243,7 @@
   function closeAllModals() {
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
     IC.Deal.close();
+    IC.PoliceUI.close();
     IC.Phone.toggle(false);
   }
 
@@ -1241,6 +1264,7 @@
     lastStructuralRenderSig = computeStructuralSignature(state);
     if (summary.elapsedSecs >= 60) IC.View.showOfflineModal(summary);
     else if (state.pendingEvent) IC.View.renderEventModal(state, now);
+    refreshPolice();
   }
 
   // Partida solo cooperativa sin compañía: se guarda y vuelve a la sala
@@ -1299,6 +1323,12 @@
         IC.View.renderHeader(state, tickNow);
         IC.View.updateCountdownsInPlace(tickNow, state);
         renderIfChanged(tickNow);
+        refreshPolice();
+        return;
+      }
+      // Con la policía delante el reloj espera a que decidas (con invitados no: es de todos)
+      if (IC.PoliceUI.isOpen() && IC.Coop.onlineCount() === 0) {
+        state.lastTickTs = now;
         return;
       }
       const gap = now - (state.lastTickTs || now);
@@ -1351,6 +1381,7 @@
       IC.View.updateCountdownsInPlace(tickNow, state);
 
       renderIfChanged(tickNow);
+      refreshPolice();
 
       if (!hadPending && state.pendingEvent) {
         if (IC.FX) IC.FX.playSfx('alert');

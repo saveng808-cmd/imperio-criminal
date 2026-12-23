@@ -20,6 +20,9 @@
     miki_cerrajero: { rim: '#a78bfa', pitch: 132, wave: 'triangle' },
     vero_quimica: { rim: '#c084fc', pitch: 208, wave: 'triangle', female: true },
     nico_growshop: { rim: '#4ade80', pitch: 146, wave: 'triangle' },
+    agente_robles: { rim: '#4b8fe2', pitch: 98, wave: 'sawtooth' },
+    agente_vidal: { rim: '#4b8fe2', pitch: 126, wave: 'square' },
+    agente_cano: { rim: '#4b8fe2', pitch: 88, wave: 'sawtooth' },
     sandro_guante: { rim: '#f43f5e', pitch: 104, wave: 'sawtooth' },
   };
 

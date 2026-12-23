@@ -1076,7 +1076,7 @@
           ? 'assets/scene_piso.jpg'
           : 'assets/scene_piso_empty.jpg'
         : locMeta.art || 'assets/scene_piso_empty.jpg';
-    const indoors = locId === 'piso' || locId === 'growshop' || locId === 'gimnasio';
+    const indoors = locId === 'piso' || locId === 'growshop' || locId === 'gimnasio' || locId === 'comisaria';
     const sceneVisual =
       locId === 'gimnasio'
         ? IC.GymArt.scene(!!(state.skills && state.skills.act))
@@ -1204,7 +1204,8 @@
           const ag = m.agreed || { strainId: m.requestedStrainId || 'og_kush', grams: m.grams || 2, price: m.payout || 6 };
           const stName = esc((IC.Catalog.WEED_STRAINS[ag.strainId] || { name: 'hierba' }).name);
           const early = Math.max(0, (m.meetAtV || 0) - vCurr);
-          const hasAny = (st.inventory || []).some((l) => l.strainId === ag.strainId && l.grams > 0);
+          const hasAny = IC.Police.carried(state).some((l) => l.strainId === ag.strainId);
+          const atHome = !hasAny && (st.inventory || []).some((l) => l.strainId === ag.strainId && l.grams > 0);
           const body =
             early > 0
               ? `<strong>${esc(m.sender)}</strong><p>Llega a las ${IC.State.formatVirtualHM(m.meetAtV)}, faltan ${early} min</p>${
@@ -1213,6 +1214,8 @@
               : `<strong>${esc(m.sender)}</strong><p>${ag.grams}g de ${stName} por ${ag.price}€. Se va a las ${IC.State.formatVirtualHM(m.expiresAtV || vCurr + 60)}</p>${
                   hasAny
                     ? `<button class="btn btn-amber" data-action="open-deal" data-id="${m.id}">Hacer el pase</button>`
+                    : atHome
+                    ? `<button class="btn btn-secondary" data-action="travel-loc" data-id="piso">La tienes en casa. Ir a por ella</button>`
                     : `<button class="btn btn-secondary" data-action="travel-loc" data-id="trastero">No llevas ${stName}. Ir a Proveedores</button>`
                 }`;
           return `
@@ -1262,6 +1265,7 @@
       <div class="scene-stage phase-${indoors ? 'noche' : vPhase.id}">
         ${sceneVisual}
         <div class="scene-vignette"></div>
+        ${IC.PoliceUI.sceneLayer(state)}
         ${indoors ? '' : '<canvas class="rain-canvas" data-rain="1"></canvas>'}
         <div class="stage-hud-overlay">
           <div class="stage-title-pill">
@@ -1275,8 +1279,9 @@
         ${hotspotsHtml}
         ${travelHtml}
       </div>
+      ${IC.PoliceUI.bar(state)}
       ${pinsHtml ? `<div class="scene-pins">${pinsHtml}</div>` : ''}
-      ${IC.SkillsUI.panel(state)}
+      ${IC.SkillsUI.panel(state)}${IC.PoliceUI.jailCard(state)}
       </div>
 
       <div class="card">
@@ -1291,6 +1296,7 @@
           </div>
         </div>
         ${backpackHtml}
+        ${st.atHome && locId !== 'piso' ? `<p class="card-desc" style="margin:8px 0 0">Encima llevas ${IC.State.formatWeight(IC.Police.carriedGrams(state))}. El resto se ha quedado en casa.</p>` : ''}
       </div>
 
       <div class="street-hud-grid">

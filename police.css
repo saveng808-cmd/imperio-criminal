@@ -1,0 +1,171 @@
+/* Imperio Criminal — La policía de la calle (lo pinta ui/police.js) */
+:root { --pl-blue: 74, 144, 255; --pl-red: 255, 62, 56; }
+.pl-ico { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* --- LUCES: dos focos, azul y rojo, que se turnan --- */
+.pl-lights, .stop-flash { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; }
+.pl-lights::before, .pl-lights::after, .stop-flash::before, .stop-flash::after { content: ''; position: absolute; inset: 0; opacity: 0; animation: plFlash 1.1s linear infinite; }
+.pl-lights::before { background: radial-gradient(ellipse 60% 85% at var(--lx, 100%) 62%, rgba(var(--pl-blue), 0.62), transparent 72%); }
+.pl-lights::after { background: radial-gradient(ellipse 60% 85% at var(--lx, 100%) 62%, rgba(var(--pl-red), 0.58), transparent 72%); animation-delay: -0.55s; }
+.pl-lights.coming::before, .pl-lights.coming::after { filter: opacity(0.6); animation-duration: 1.7s; }
+.pl-lights.coming::after { animation-delay: -0.85s; }
+@keyframes plFlash { 0%, 46%, 100% { opacity: 0; } 8%, 16%, 30% { opacity: 1; } 22% { opacity: 0.35; } }
+
+/* --- LA PATRULLA EN LA ESCENA: coche, valla y agente recortados de art_control.jpg --- */
+.pl-scene { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.pl-control {
+  position: absolute;
+  left: 73%;
+  top: 56%;
+  width: 24%;
+  aspect-ratio: 235 / 165;
+  background: url('assets/art_control.jpg') 76.65% 66.8% / 571.9% 458.2%;
+  -webkit-mask: radial-gradient(ellipse 50% 52% at 50% 47%, #000 52%, transparent 100%);
+  mask: radial-gradient(ellipse 50% 52% at 50% 47%, #000 52%, transparent 100%);
+  animation: plArrive 1.6s ease-out;
+}
+@keyframes plArrive { from { opacity: 0; transform: translateX(14%) scale(0.9); } }
+.pl-scene[data-zone='callejon'] .pl-control { left: 62%; top: 52%; width: 21%; }
+.pl-scene[data-zone='callejon'] { --lx: 76%; }
+.pl-scene[data-zone='parque'] .pl-control { left: 66%; top: 54%; width: 32%; }
+.pl-scene[data-zone='trastero'] .pl-control { left: 0; top: 44%; width: 22%; }
+.pl-scene[data-zone='trastero'] { --lx: 0%; }
+
+/* --- EL AVISO SOBRE LA ESCENA --- */
+.pl-bar-host { position: absolute; z-index: 10; left: 14px; top: 78px; width: min(430px, calc(100% - 28px)); pointer-events: none; }
+.pl-bar-host > * { pointer-events: auto; }
+.pl-bar { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; align-items: center; padding: 12px 14px; border: 2px solid #000; border-radius: 12px; background: rgba(15, 19, 30, 0.94); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65); color: #eef2fb; animation: plDrop 0.3s cubic-bezier(0.2, 1, 0.3, 1); }
+@keyframes plDrop { from { opacity: 0; transform: translateY(-10px); } }
+.pl-bar > .pl-ico { width: 38px; height: 38px; padding: 6px; border-radius: 9px; background: #2456a8; color: #fff; }
+.pl-bar.here > .pl-ico { background: #b5322c; }
+.pl-bar strong { font-family: var(--font-serif); font-size: 1.04rem; line-height: 1.2; }
+.pl-bar p { margin: 2px 0 0; font-size: 0.88rem; line-height: 1.35; color: #c4cde0; }
+.pl-acts { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 9px; }
+.pl-acts .btn { flex: 1; min-height: 40px; justify-content: center; font-size: 0.9rem; }
+.pl-acts .btn { flex-direction: column; gap: 0; line-height: 1.2; }
+.pl-acts small { font-weight: 500; font-size: 0.78rem; opacity: 0.85; }
+.pl-next { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 5px 11px 5px 8px; border-radius: 6px; background: rgba(15, 19, 30, 0.86); color: #c4d3f0; font-size: 0.84rem; }
+.pl-next .pl-ico { width: 20px; height: 20px; }
+.pl-jail { z-index: 9; }
+.pl-jail .tr-ico { background: #2456a8; color: #fff; }
+
+/* --- EN EL MÓVIL --- */
+.pl-pin { position: absolute; left: -9px; top: -8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #b5322c; color: #fff; }
+.pl-pin .pl-ico { width: 16px; height: 16px; stroke-width: 2.2; }
+.pl-light { display: flex; align-items: center; gap: 12px; width: 100%; margin: 10px 0 4px; padding: 11px 14px; border: 0; border-radius: 16px; background: var(--panel); text-align: left; }
+.pl-light span { flex: 1; min-width: 0; }
+.pl-light strong { display: block; font-size: 15px; font-weight: 600; }
+.pl-light small { font-size: 12.5px; line-height: 1.3; color: var(--soft); }
+.pl-light i { position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--raise); transition: background 0.2s ease; }
+.pl-light i::before { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #cfc4b4; transition: transform 0.2s ease; }
+.pl-light.on i { background: #2f7a5b; }
+.pl-light.on i::before { transform: translateX(18px); background: #fff; }
+.pl-notes { margin: 0; padding: 0; list-style: none; }
+.pl-notes li { padding: 9px 2px; border-bottom: 1px solid var(--panel); }
+.pl-notes strong { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
+.pl-notes div { display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: center; }
+.pl-notes span { padding: 2px 9px; border-radius: 9px; background: #1f2a40; color: #c9d7f3; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pl-notes span.now { background: #b5322c; color: #fff; }
+.pl-notes em { font-style: normal; font-size: 12.5px; color: var(--soft); }
+.pl-clash { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin: 8px 10px 0; padding: 9px 12px; border-radius: 14px; background: #1b2438; color: #cfdcf6; font-size: 13px; }
+.pl-clash .pl-ico { width: 20px; height: 20px; }
+.pl-clash span { flex: 1; min-width: 150px; }
+.pl-clash button { flex: 1 1 100%; min-height: 40px; padding: 6px 13px; border: 0; border-radius: 12px; background: #2f5fae; color: #fff; font-weight: 600; }
+.pl-clash button:hover { background: #3a6fc6; }
+.ph-list .pl-clash { margin: 0 14px 8px; }
+
+/* --- EN MITAD DE UN PASE --- */
+.deal-patrol { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.deal-patrol .pl-control { left: auto; right: -3%; top: auto; bottom: 0; width: 36%; }
+.deal-street.patrol > :not(.deal-patrol) { z-index: 1; }
+.deal-eyes[data-lvl='3'] { color: #8db8ff; }
+.deal-eyes[data-lvl='4'] { color: #fff; background: #a52a24; animation: plPulse 0.8s ease-in-out infinite alternate; }
+@keyframes plPulse { to { background: #d4392f; } }
+
+/* --- EL CONTROL --- */
+.stop { position: fixed; inset: 0; z-index: 170; display: grid; place-items: center; padding: 14px; background: rgba(5, 6, 10, 0.84); }
+.stop button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.stop button:disabled { cursor: default; }
+.stop button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.stop-box { height: min(720px, 100%); }
+.stop-street { flex: 0 0 39%; background-color: #10131a; background-image: linear-gradient(90deg, rgba(8, 9, 13, 0.5), transparent 60%), url('assets/art_control.jpg'); background-size: auto, 290%; background-position: 0 0, 74% 69%; overflow: hidden; }
+.stop-street > :not(.stop-flash) { z-index: 1; }
+.stop-flash::before { background: radial-gradient(ellipse 55% 90% at 70% 34%, rgba(var(--pl-blue), 0.6), transparent 72%); }
+.stop-flash::after { background: radial-gradient(ellipse 55% 90% at 88% 34%, rgba(var(--pl-red), 0.55), transparent 72%); animation-delay: -0.55s; }
+.stop-cop { position: relative; flex: none; width: 250px; height: 250px; align-self: flex-end; }
+.stop-cop .npc-sprite-frame { border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(-8px 0 14px rgba(0, 0, 0, 0.65)); }
+.stop-cop .npc-sprite-frame::after { display: none; }
+.stop-cop[data-mood='angry'] .face { filter: saturate(1.3) sepia(0.15) hue-rotate(-12deg); }
+.stop-cop .fp-pelo { clip-path: inset(33% 0 0 0); }
+.stop-cap { position: absolute; left: -2.5%; top: -7%; width: 105%; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.55)); }
+
+.stop-table { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 18px 16px; border-top: 4px solid #000; background: linear-gradient(#1a1d26, #101218); overflow: auto; }
+.stop-load { display: flex; align-items: center; gap: 12px; }
+.stop-load .sk-ico { width: 34px; height: 34px; color: #cfd8ec; }
+.stop-load.heavy .sk-ico { color: #f0705c; }
+.stop-load p { margin: 0; }
+.stop-load strong { display: block; font-family: var(--font-serif); font-size: 19px; line-height: 1.2; }
+.stop-load span { color: #b7c0d4; font-size: 14px; }
+.stop-opts { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr); gap: 10px; }
+.stop-opt { display: flex; align-items: center; gap: 13px; padding: 10px 14px; border: 2px solid #000; border-radius: 10px; background: #262b39; text-align: left; }
+.stop-opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.stop-opt:not(:disabled):hover { background: #313849; }
+.stop-opt > .sk-ico { width: 40px; height: 40px; padding: 8px; border-radius: 9px; background: #11141c; color: var(--gold); }
+.stop-opt > span { flex: 1; min-width: 0; }
+.stop-opt strong { display: block; font-size: 16px; line-height: 1.25; }
+.stop-opt small { display: block; font-size: 13.5px; line-height: 1.35; color: #a9d8b9; }
+.stop-opt.sure small, .stop-opt small.bad { color: #d9c3a5; }
+.stop-opt small.jail { color: #f3a598; }
+.stop-opt:disabled { background: none; border: 2px dashed #3a4153; }
+.stop-opt:disabled strong, .stop-opt:disabled small { color: #8f99b0; }
+.stop-opt:disabled > .sk-ico { color: #8f99b0; background: none; }
+.stop-opt b { flex: none; width: 86px; text-align: right; font-family: var(--font-serif); font-size: 25px; line-height: 1; color: var(--c); }
+.stop-opt b em { display: block; margin-top: 4px; font-family: var(--font-sans); font-size: 12.5px; font-style: normal; font-weight: 500; color: #b7c0d4; }
+.stop-opt b i { display: block; height: 5px; margin-top: 6px; border-radius: 4px; background: linear-gradient(var(--c), var(--c)) 0 0 / var(--p) 100% no-repeat, #11141c; }
+.stop-opt.good { --c: #86d3a0; }
+.stop-opt.mid { --c: #efbf55; }
+.stop-opt.low { --c: #f0846f; }
+
+.stop-box.over .stop-result { gap: 12px; padding: 10px; text-align: center; background: #0f1219; }
+.stop-result button { background: var(--gold); color: #1c1206; }
+.stop-result strong { font-size: 40px; text-wrap: balance; }
+.stop-result strong.bad { font-size: 36px; }
+.stop-result p { max-width: 52ch; margin: 0; font-size: 16px; line-height: 1.45; color: #dfe5f2; text-wrap: pretty; }
+.stop-result .tip { font-size: 14px; color: #a9b4cb; }
+.stop-box.jailed .stop-street { background-image: linear-gradient(90deg, rgba(8, 9, 13, 0.55), transparent 70%), url('assets/scene_comisaria.jpg'); background-size: auto, cover; background-position: 0 0, 50% 45%; }
+
+@media (max-width: 760px) {
+  .deal-patrol .pl-control { width: 56%; right: -8%; }
+  .stop { padding: 0; }
+  .stop-box { height: 100%; }
+  .stop-street { flex-basis: 178px; background-size: auto, 520%; }
+  .stop-cop { width: 140px; height: 140px; }
+  .stop-cop .npc-sprite-frame { width: 140px !important; height: 140px !important; }
+  .stop-street .deal-talk { padding-bottom: 14px; }
+  .stop-table { padding: 12px; gap: 10px; }
+  .stop-load strong { font-size: 17px; }
+  .stop-load span { font-size: 13px; }
+  .stop-opts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .stop-opt { gap: 10px; padding: 9px 11px; }
+  .stop-opt > .sk-ico { width: 34px; height: 34px; padding: 6px; }
+  .stop-opt strong { font-size: 15px; }
+  .stop-opt small { font-size: 13px; }
+  .stop-opt b { width: 78px; font-size: 21px; }
+  .stop-result strong, .stop-result strong.bad { font-size: 29px; }
+}
+@media (max-height: 640px) and (min-width: 761px) {
+  .stop-street { flex-basis: 34%; }
+  .stop-cop { width: 190px; height: 190px; }
+  .stop-cop .npc-sprite-frame { width: 190px !important; height: 190px !important; }
+}
+/* En el móvil el aviso va debajo de la escena, como los demás botones */
+@media (max-width: 700px) {
+  .pl-bar-host { position: static; width: auto; margin-top: 8px; }
+  .pl-bar-host:empty { display: none; }
+  .pl-control { width: 36%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-lights::before, .pl-lights::after, .stop-flash::before, .stop-flash::after { animation: none; opacity: 0.55; }
+  .pl-control, .pl-bar, .deal-eyes[data-lvl='4'] { animation: none; }
+}
+body:has(#modal-stop:not(.hidden)) #phone-banner-host { display: none; }

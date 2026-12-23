@@ -432,6 +432,35 @@
     return done();
   }
 
+  // --- CAMBIAR LA HORA: a la que habéis quedado pasa la patrulla ---
+  // Hora a la que podrías moverla, o 0 si no hace falta. Solo se puede pedir una vez
+  function moveTo(state, msg) {
+    if (!msg || msg.kind !== 'client_order' || msg.status !== 'accepted' || msg.moved || vNow(state) >= (msg.meetAtV || 0)) return 0;
+    const r = IC.Police.clash(state, msg.locationId, msg.meetAtV);
+    return r ? r.endV + 5 : 0;
+  }
+
+  function moveMeet(state, msgId) {
+    const v = vNow(state);
+    const msg = state.phone.messages.find((m) => m.id === msgId);
+    const at = moveTo(state, msg);
+    if (!at) return { ok: false, message: 'Esa cita ya no se puede mover.' };
+    const c = contactOf(state, msg);
+    msg.moved = true;
+    say(msg, 'me', `A esa hora anda por ahí la patrulla. ¿Quedamos a las ${hm(at)}?`, v);
+    const agrees = (!c || IC.People.isAwake(c, at)) && Math.random() < 0.6 + ((c && c.trust) || 25) * 0.004;
+    if (agrees) {
+      msg.expiresAtV = (msg.expiresAtV || at + 60) + at - msg.meetAtV;
+      msg.meetAtV = at;
+      addTrust(c, 1);
+      say(msg, 'client', pick([`Uf, gracias por avisar. A las ${hm(at)} entonces.`, `Vale, a las ${hm(at)}. Ni loco me acerco con la poli ahí.`]), v);
+    } else {
+      say(msg, 'client', pick(['A esa hora no puedo. O a la que dijimos o nada.', 'Qué va, luego ya no puedo. Vente con cuidado y ya está.']), v);
+    }
+    IC.State.saveState(state);
+    return { ok: true, message: '' };
+  }
+
   // --- EL REGATEO: te ha hecho una contraoferta (msg.counterOffer) ---
   // Lo último que le pediste. Las charlas empezadas antes de guardarse este dato lo sacan del propio texto
   function lastOffer(msg) {
@@ -640,5 +669,5 @@
     return '';
   }
 
-  IC.Chat = { seal, drop, decline, afterReject, askCredit, planFollowUp, followUp, options, answer, offerLine, meetAt, lastOffer, haggle, haggleOdds, holdFirm, dealLine, budPic, hasSeen, markSeen, photoOdds, rankLots, bestLot, canShowMenu, showMenu };
+  IC.Chat = { seal, drop, decline, afterReject, askCredit, planFollowUp, followUp, options, answer, moveTo, moveMeet, offerLine, meetAt, lastOffer, haggle, haggleOdds, holdFirm, dealLine, budPic, hasSeen, markSeen, photoOdds, rankLots, bestLot, canShowMenu, showMenu };
 })(window);

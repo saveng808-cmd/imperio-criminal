@@ -935,6 +935,7 @@
       if (parsed.era > 0 && parsed.street) parsed.street.location = 'piso';
     }
     IC.Skills.ensure(parsed);
+    IC.Police.ensure(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
     if (!parsed.meta) parsed.meta = newMeta('', 'solo');

@@ -93,6 +93,10 @@
     vero_quimica: 'fina bob pelirrojo redondas sudadera serenos palido',
     nico_growshop: 'ovalada revuelto castaño gorro perilla redondas sudadera risueños claro',
     sandro_guante: 'huesuda engominado oscuro bigote aviador traje ladeada claro',
+    // La policía de la calle
+    agente_robles: 'cuadrada rapado oscuro desconfiados seria bigote tostado',
+    agente_vidal: 'huesuda engominado castaño afilados tensa claro',
+    agente_cano: 'gordo rapado canoso cansados gorda amplia claro',
     // Primeros contactos
     javi_bmx: 'ovalada revuelto castaño gorro sudadera normales picara claro',
     dani_flaco: 'huesuda undercut rubio aviador chandal claro',
