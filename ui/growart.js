@@ -1,5 +1,6 @@
 // Imperio Criminal — ui/growart.js
-// Decorado del cultivo: fondo pintado (recortes de las escenas), mesa, tierra, macetas, regaderas y luz.
+// Decorado del cultivo: armario, parcela, macetas, regaderas y deshumidificador pintados (assets/cultivo), más la luz.
+// Las piezas sueltas salen de tools/hornear-cultivo.ps1.
 // Todo en el lienzo de 380 x 310 que usa la cámara de cultivo. Las plantas las dibuja ui/plants.js.
 
 (function (global) {
@@ -7,11 +8,6 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   const INK = '#0b0806';
-
-  // Trozo de una escena pintada (coordenadas de la imagen original de 1344 x 756)
-  function crop(src, sx, sy, sw, sh, x, y, w, h, attrs) {
-    return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${sx} ${sy} ${sw} ${sh}" preserveAspectRatio="none" ${attrs || ''}><image href="assets/${src}" width="1344" height="756" preserveAspectRatio="none"/></svg>`;
-  }
 
   // Trazo tembloroso, como a mano, y degradados comunes
   const DEFS = `
@@ -29,7 +25,8 @@
     <radialGradient id="ga-vig" cx="0.5" cy="0.45" r="0.72">
       <stop offset="0.5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.72"/>
     </radialGradient>
-    <radialGradient id="ga-shadow"><stop offset="0.35" stop-color="#000" stop-opacity="0.75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>`;
+    <radialGradient id="ga-shadow"><stop offset="0.35" stop-color="#000" stop-opacity="0.75"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ga-dry"><stop offset="0.3" stop-color="#b98f5c" stop-opacity="0.8"/><stop offset="1" stop-color="#b98f5c" stop-opacity="0"/></radialGradient>`;
 
   const LAMPS = { 1: '#ffb347', 2: '#c26bff', 3: '#e08bff' };
 
@@ -43,17 +40,9 @@
   function dehumidifier(lvl) {
     const light = lvl >= 2 ? '#facc15' : '#7dd3fc';
     return `
-      <ellipse cx="318" cy="284" rx="38" ry="7" fill="url(#ga-shadow)"/>
-      <g filter="url(#ga-ink)">
-        <path d="M 290 214 Q 290 208 296 208 L 340 208 Q 346 208 346 214 L 346 282 L 290 282 Z" fill="#8a8577" stroke="${INK}" stroke-width="2.6"/>
-        <path d="M 290 214 Q 290 208 296 208 L 340 208 Q 346 208 346 214 L 346 282 L 290 282 Z" fill="url(#ga-shade)"/>
-        <rect x="297" y="216" width="42" height="24" fill="#17150f" stroke="${INK}" stroke-width="1.6"/>
-        <path d="M 299 220 h 38 M 299 225 h 38 M 299 230 h 38 M 299 235 h 38" stroke="#6f6a5c" stroke-width="1.7"/>
-        <circle cx="308" cy="258" r="8" fill="#2a2720" stroke="${INK}" stroke-width="1.8"/><path d="M 308 258 L 312 252" stroke="#e8dcc0" stroke-width="1.8"/>
-        <circle cx="331" cy="253" r="2.6" fill="${light}"/><path d="M 324 264 h 14 M 324 268 h 10" stroke="${INK}" stroke-width="1.3"/>
-        <path d="M 292 276 l 6 -5 M 341 280 l 4 -7" stroke="#4d3a25" stroke-width="2.2"/>
-      </g>
-      <circle cx="331" cy="253" r="8" fill="${light}" opacity="0.25"/>`;
+      <ellipse cx="318" cy="282" rx="34" ry="6" fill="url(#ga-shadow)"/>
+      <image href="assets/cultivo/deshumidificador.png" x="290" y="206" width="56" height="78"/>
+      <circle cx="312.500" cy="220.500" r="1.900" fill="${light}"/><circle cx="312.500" cy="220.500" r="6" fill="${light}" opacity="0.28"/>`;
   }
 
   // El armario por dentro: pintura entera, con el foco del color de tus lámparas
@@ -64,8 +53,9 @@
       ${o.dryLvl >= 1 ? `<g transform="translate(-40 -6)">${dehumidifier(o.dryLvl)}</g>` : ''}`;
   }
 
+  // La parcela: pintura entera con el montículo en el centro. La luz cambia con la hora; de noche manda la farola
   function outdoorBack(o) {
-    const DAY = { manana: 'brightness(1.65) saturate(0.95) sepia(0.12)', tarde: 'brightness(1.4) saturate(1.1) sepia(0.28)', noche: 'brightness(1.05)', madrugada: 'brightness(0.85) hue-rotate(8deg)' };
+    const DAY = { manana: 'brightness(1.5) saturate(0.85) hue-rotate(-6deg)', tarde: 'brightness(1.3) saturate(1.05) sepia(0.18)', noche: 'brightness(0.92)', madrugada: 'brightness(0.74) saturate(0.85) hue-rotate(8deg)' };
     const posts =
       o.dryLvl >= 1
         ? `<g filter="url(#ga-ink)" stroke="${INK}" stroke-width="2"><path d="M 36 84 h 8 v 168 h -8 z M 336 84 h 8 v 168 h -8 z" fill="#5c4028"/></g>
@@ -78,75 +68,39 @@
         : o.soilLvl === 2
         ? `<path d="M 0 30 Q 190 62 380 30 L 380 44 Q 190 78 0 44 Z" fill="#33402a" stroke="${INK}" stroke-width="2.4"/>${hatch(6, 40, 370, 16, 9, 5)}`
         : '';
-    let weeds = '';
-    [12, 34, 58, 92, 290, 318, 342, 366].forEach((x, i) => {
-      const h = 16 + ((i * 7) % 13);
-      weeds += `<path d="M ${x} 228 q -4 ${-h * 0.6} -9 ${-h} q 8 ${h * 0.3} 9 ${h} q 0 ${-h * 0.8} 3 ${-h * 1.25} q 3 ${h * 0.7} 0 ${h * 1.25} q 4 ${-h * 0.5} 11 ${-h * 0.85} q -4 ${h * 0.5} -9 ${h * 0.85} z" fill="#2c3a22" stroke="${INK}" stroke-width="1.2"/>`;
-    });
+    const SKY = { manana: ['#bcd6ea', 0.62], tarde: ['#ffb070', 0.42] }[o.phase];
+    const sky = SKY
+      ? `<linearGradient id="ga-sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${SKY[0]}" stop-opacity="${SKY[1]}"/><stop offset="0.55" stop-color="${SKY[0]}" stop-opacity="${SKY[1] * 0.45}"/><stop offset="1" stop-color="${SKY[0]}" stop-opacity="0"/></linearGradient>
+         <rect width="380" height="200" fill="url(#ga-sky)" style="mix-blend-mode:screen"/>`
+      : '';
     return `
-      <g style="filter:${DAY[o.phase] || 'none'}">${crop('scene_esquina.jpg', 905, 70, 439, 258, 0, 0, 380, 224)}</g>
-      ${cover}${posts}
-      ${weeds}
-      <path d="M 0 222 Q 60 214 120 220 Q 200 226 270 218 Q 330 213 380 221 L 380 310 L 0 310 Z" fill="#3a2a1c" stroke="${INK}" stroke-width="2.6"/>
-      ${crop('scene_growshop.jpg', 385, 628, 300, 86, 0, 223, 380, 87, 'style="mix-blend-mode:overlay" opacity="0.8"')}
-      <rect y="222" width="380" height="88" fill="url(#ga-fall)" opacity="0.8"/>`;
+      <image href="assets/cultivo/parcela.jpg" x="-21" y="0" width="415" height="332" preserveAspectRatio="none" style="filter:${DAY[o.phase] || 'none'}"/>
+      ${sky}
+      ${cover}${posts}`;
   }
 
-  // Tierra removida: terrones con luz arriba y sombra abajo
-  function soil(cx, cy, rx, ry, dry) {
-    const base = dry ? '#7a5f43' : '#33241a';
-    const lump = dry ? '#94785a' : '#4b3626';
-    let lumps = '';
-    for (let i = 0; i < 26; i++) {
-      const a = i * 2.4;
-      const r = Math.sqrt((i + 0.5) / 26) * 0.86;
-      const x = cx + Math.cos(a) * rx * r;
-      const y = cy + Math.sin(a) * ry * r;
-      const s = 1.6 + ((i * 5) % 4) * 0.7;
-      lumps += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(s * 1.7).toFixed(1)}" ry="${s.toFixed(1)}" fill="${i % 3 ? lump : base}" stroke="${INK}" stroke-width="0.7"/>`;
-    }
-    const cracks = dry ? `<path d="M ${cx - rx * 0.6} ${cy - 1} l 12 3 l 6 -4 l 12 4 M ${cx + 8} ${cy + 3} l 12 -4 l 10 3" fill="none" stroke="${INK}" stroke-width="1.4"/>` : '';
-    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${base}" stroke="${INK}" stroke-width="2.2"/>${lumps}${cracks}`;
-  }
-
+  // Macetas pintadas. w y h: tamaño en la escena; soil: a qué altura del dibujo queda la tierra (0 arriba, 1 abajo)
   const POTS = {
-    1: { fill: '#a4532c', rim: '#bd6a3c' },
-    2: { fill: '#34323a', rim: '#4a4752' },
-    3: { fill: '#2b5a80', rim: '#3f7ba8' },
+    1: { src: 'assets/cultivo/maceta_barro.png', w: 92, h: 84, dx: 0, soil: 0.19, rx: 34 },
+    2: { src: 'assets/cultivo/maceta_tela.png', w: 116, h: 84, dx: 0, soil: 0.19, rx: 34 },
+    3: { src: 'assets/cultivo/maceta_hidro.png', w: 84, h: 88, dx: 0, soil: 0.14, rx: 20 },
   };
 
   function pot(lvl, y, dry) {
     const p = POTS[Math.min(3, Math.max(1, lvl))];
-    const body = `M 141 ${y + 9} L 239 ${y + 9} L 229 ${y + 57} Q 190 ${y + 63} 151 ${y + 57} Z`;
-    const detail =
-      lvl >= 3
-        ? `<path d="M 236 ${y + 14} q 24 4 22 28 q -2 18 26 20" fill="none" stroke="${INK}" stroke-width="5"/><path d="M 236 ${y + 14} q 24 4 22 28 q -2 18 26 20" fill="none" stroke="#9db4c0" stroke-width="2.4"/>
-           <rect x="172" y="${y + 24}" width="36" height="20" fill="#d9cfae" stroke="${INK}" stroke-width="1.5"/><path d="M 190 ${y + 28} q 6 7 0 12 q -6 -5 0 -12" fill="#2b5a80"/>`
-        : lvl === 2
-        ? `<path d="M 150 ${y + 22} q 40 5 80 0 M 154 ${y + 42} q 36 5 72 0" fill="none" stroke="#6b6775" stroke-width="1.3" stroke-dasharray="4 3"/><path d="M 146 ${y + 16} q -9 6 -2 16 M 234 ${y + 16} q 9 6 2 16" fill="none" stroke="${INK}" stroke-width="3"/>`
-        : `<path d="M 158 ${y + 30} l 7 5 l -3 8 l 6 6" fill="none" stroke="${INK}" stroke-width="1.4"/><path d="M 150 ${y + 24} q 12 14 8 32 M 166 ${y + 15} q 6 8 3 20" fill="none" stroke="#d99a70" stroke-width="2.2" opacity="0.5"/>`;
+    const top = y - p.h * p.soil;
     return `
-      <ellipse cx="194" cy="${y + 60}" rx="68" ry="9" fill="url(#ga-shadow)"/>
-      <g filter="url(#ga-ink)">
-        <path d="${body}" fill="${p.fill}" stroke="${INK}" stroke-width="3"/>
-        ${detail}
-        <clipPath id="ga-pot"><path d="${body}"/></clipPath>
-        <g clip-path="url(#ga-pot)"><path d="${body}" fill="url(#ga-shade)"/><rect x="138" y="${y + 9}" width="104" height="9" fill="#000" opacity="0.4"/>${hatch(212, y + 14, 34, 50, 4.5, 7)}</g>
-        <path d="M 135 ${y} L 245 ${y} L 243 ${y + 12} Q 190 ${y + 21} 137 ${y + 12} Z" fill="${p.rim}" stroke="${INK}" stroke-width="2.8"/>
-        <path d="M 135 ${y} L 245 ${y} L 243 ${y + 12} Q 190 ${y + 21} 137 ${y + 12} Z" fill="url(#ga-shade)"/>
-        <ellipse cx="190" cy="${y}" rx="55" ry="10" fill="${p.rim}" stroke="${INK}" stroke-width="2.6"/>
-        ${soil(190, y + 1, 48, 7.4, dry)}
-      </g>`;
+      <ellipse cx="192" cy="${(top + p.h - 4).toFixed(1)}" rx="62" ry="9" fill="url(#ga-shadow)"/>
+      <image href="${p.src}" x="${190 - p.w / 2 + p.dx}" y="${top.toFixed(1)}" width="${p.w}" height="${p.h}" preserveAspectRatio="none"/>
+      ${dry ? `<ellipse cx="190" cy="${y}" rx="${p.rx}" ry="6.5" fill="url(#ga-dry)" style="mix-blend-mode:screen"/>` : ''}`;
   }
 
+  // Fuera, el montículo ya viene pintado en la parcela: aquí solo la sombra del tallo y, si falta agua, la tierra clara y agrietada
   function mound(dry) {
     return `
-      <ellipse cx="194" cy="262" rx="92" ry="14" fill="url(#ga-shadow)"/>
-      <g filter="url(#ga-ink)">
-        <path d="M 108 264 Q 136 240 190 240 Q 246 240 272 264 Q 232 276 190 276 Q 146 276 108 264 Z" fill="${dry ? '#6d543b' : '#2b1e15'}" stroke="${INK}" stroke-width="2.6"/>
-        ${soil(190, 252, 62, 11, dry)}
-        ${hatch(226, 256, 34, 12, 5, 8)}
-      </g>`;
+      ${dry ? `<ellipse cx="188" cy="254" rx="86" ry="20" fill="url(#ga-dry)" style="mix-blend-mode:screen"/>
+      <path d="M 128 252 l 14 4 l 8 -5 l 15 6 M 204 257 l 14 -5 l 12 4 l 10 -4 M 160 264 l 12 -4 l 9 5 l 13 -3" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" filter="url(#ga-ink)"/>` : ''}
+      <ellipse cx="190" cy="251" rx="26" ry="5" fill="url(#ga-shadow)"/>`;
   }
 
   // Luz y viñeta por encima de la planta: une fondo, maceta y hojas en la misma escena
@@ -164,28 +118,18 @@
       <rect width="380" height="310" fill="url(#ga-vig)" pointer-events="none"/>`;
   }
 
-  const CANS = { 1: '#c79a2a', 2: '#3f8f4e', 3: '#3483b5' };
+  // Regaderas pintadas, todas con el caño a la izquierda
+  const CANS = { 1: 'assets/cultivo/regadera_lata.png', 2: 'assets/cultivo/regadera_verde.png', 3: 'assets/cultivo/regadera_presion.png' };
 
   function wateringCan(lvl) {
-    const c = CANS[Math.min(3, Math.max(1, lvl))];
-    return `
-      <svg viewBox="0 0 92 66" width="84" height="60" aria-hidden="true">
-        <defs><linearGradient id="gc-shade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="0.4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></linearGradient></defs>
-        <path d="M 40 20 Q 62 -4 76 18 Q 82 34 68 46" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
-        <path d="M 40 20 Q 62 -4 76 18 Q 82 34 68 46" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round"/>
-        <path d="M 37 48 L 13 19 L 17 15 L 40 34 Z" fill="${c}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M 5 21 L 20 7 L 22 14 L 12 23 Z" fill="#a8a294" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M 35 23 L 69 23 L 72 60 Q 53 65 33 60 Z" fill="${c}" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
-        <path d="M 35 23 L 69 23 L 72 60 Q 53 65 33 60 Z" fill="url(#gc-shade)"/>
-        <path d="M 34 34 Q 53 38 70 34 M 34 53 Q 53 58 71 53" fill="none" stroke="${INK}" stroke-width="1.4"/>
-        <path d="M 60 38 l -3 13 M 64 38 l -3 13 M 68 38 l -3 13" stroke="${INK}" stroke-width="1" opacity="0.6"/>
-        <ellipse cx="52" cy="23" rx="17" ry="4.2" fill="#14110d" stroke="${INK}" stroke-width="2.2"/>
-        <path d="M 40 41 l 4 2 l -2 4" fill="none" stroke="${INK}" stroke-width="1.2"/>
-      </svg>`;
+    return `<svg viewBox="0 0 84 60" width="84" height="60" aria-hidden="true"><image href="${CANS[Math.min(3, Math.max(1, lvl))]}" width="84" height="60"/></svg>`;
   }
 
   IC.GrowArt = {
-    backdrop: (indoor, o) => `<defs>${DEFS}</defs>${indoor ? indoorBack(o) : outdoorBack(o)}`,
+    backdrop: (indoor, o) => {
+      IC.Plants.keep(['assets/cultivo/armario.jpg', 'assets/cultivo/parcela.jpg', POTS[1].src, POTS[2].src, POTS[3].src, CANS[1], CANS[2], CANS[3]]);
+      return `<defs>${DEFS}</defs>${indoor ? indoorBack(o) : outdoorBack(o)}`;
+    },
     ground: (indoor, potsLvl, baseY, dry) => (indoor ? pot(potsLvl, baseY, dry) : mound(dry)),
     lighting,
     wateringCan,

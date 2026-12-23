@@ -12,17 +12,8 @@
   const qualityOf = (id) => (IC.Catalog.WEED_QUALITIES[id] ? id : 'neutra');
   const grams = (n) => Math.max(1, Math.floor(Number(n) || 1));
 
-  // El dibujo grande de un cogollo pesa mucho: se guarda como imagen y en el chat solo va el enlace
-  const urls = new Map();
-  function budUrl(strainId, qualityId, size) {
-    const key = `${strainId}|${qualityId}|${size}`;
-    if (!urls.has(key)) {
-      const svg = IC.Plants.renderBudIcon(strainId, qualityId, size).trim();
-      urls.set(key, URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
-    }
-    return urls.get(key);
-  }
-  const bud = (s, q, size, style) => `<img class="ph-bud" src="${budUrl(s, q, size)}" width="${size}" height="${size}" alt="" style="${style || ''}" />`;
+  const budUrl = (strainId) => IC.Plants.budSrc(strainId);
+  const bud = (s, q, size, style) => IC.Plants.renderBudIcon(s, q, size).trim().replace('class="bud-svg"', `class="bud-svg ph-bud" style="${style || ''}"`);
 
   // Un montoncito: el mismo cogollo girado y a distinto tamaño, siempre igual para la misma foto
   function pile(s, q, n, seed, size) {

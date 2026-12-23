@@ -1,5 +1,5 @@
 // Imperio Criminal — ui/plants.js
-// Dibujo de cogollos y plantas en SVG, pieza a pieza (cálices, pistilos, tricomas, hojas).
+// Cogollos y plantas montados en SVG con piezas pintadas (assets/cultivo, salen de tools/hornear-cultivo.ps1).
 // La misma variedad sale siempre igual; cada planta tiene su propia forma y crece de forma continua.
 
 (function (global) {
@@ -26,170 +26,119 @@
     return '#' + [0, 1, 2].map((i) => Math.round(lerp(p(hexA, i), p(hexB, i), clamp(t, 0, 1))).toString(16).padStart(2, '0')).join('');
   }
 
-  // Ancho de foliolo, forma del cogollo y porte según el linaje
+  // Forma del cogollo y porte según el linaje
   const LINEAGES = {
-    indica: { leafWidth: 0.19, budW: 1.18, budH: 0.92, height: 122, spread: 66 },
-    hibrida: { leafWidth: 0.14, budW: 1, budH: 1, height: 144, spread: 58 },
-    sativa: { leafWidth: 0.095, budW: 0.8, budH: 1.16, height: 164, spread: 50 },
+    indica: { budW: 1.18, budH: 0.92, height: 122, spread: 66 },
+    hibrida: { budW: 1, budH: 1, height: 144, spread: 58 },
+    sativa: { budW: 0.8, budH: 1.16, height: 164, spread: 50 },
   };
   const getLineage = (st) => LINEAGES[st.lineage] || LINEAGES.hibrida;
   const getStrain = (id) => IC.Catalog.WEED_STRAINS[id] || IC.Catalog.WEED_STRAINS.og_kush;
 
-  const PISTILS = ['#f08a24', '#e2711d', '#d9541e', '#f3a847'];
-  // Aspecto según calidad: cuánta resina, cuánto se seca el color y lo apretado que está
+  // Aspecto según calidad: cuánta escarcha de resina, cuánto se apaga el color y lo apretado que está
   const LOOKS = {
-    mala: { trichomes: 0, dull: 0.55, density: 0.72, pistils: 0.4 },
-    neutra: { trichomes: 0.25, dull: 0.2, density: 0.9, pistils: 0.8 },
-    buena: { trichomes: 0.6, dull: 0, density: 1, pistils: 1 },
-    excelente: { trichomes: 1.3, dull: 0, density: 1.08, pistils: 1.2 },
+    mala: { frost: 0, dull: 0.85, density: 0.72, sparks: 0 },
+    neutra: { frost: 0.06, dull: 0.3, density: 0.9, sparks: 0 },
+    buena: { frost: 0.2, dull: 0, density: 1, sparks: 0.4 },
+    excelente: { frost: 0.42, dull: 0, density: 1.08, sparks: 1 },
   };
 
   // --- COGOLLO ---
-  // Racimos ("lóbulos") de cálices hinchados que se solapan. Punta hacia arriba, base en (0,0).
-  // detail 0 (icono) a 3 (lupa). mature 0-1: de pistilos blancos a naranjas.
-  // amber 0-1: tricomas pasados. dry 0-1: seco y curado.
-  const LOBES = [
-    [2, 2, 1],
-    [3, 3, 2, 1],
-    [3, 3, 3, 2, 1],
-    [3, 3, 4, 3, 3, 2, 1],
-  ];
+  // Los siete cogollos pintados comparten silueta: apilados con más o menos opacidad dan cualquier color intermedio
+  const BUDS = {
+    verde: 'assets/cultivo/cogollo_verde.png',
+    morado: 'assets/cultivo/cogollo_morado.png',
+    azul: 'assets/cultivo/cogollo_azul.png',
+    rosa: 'assets/cultivo/cogollo_rosa.png',
+    naranja: 'assets/cultivo/cogollo_naranja.png',
+    plata: 'assets/cultivo/cogollo_plata.png',
+    malo: 'assets/cultivo/cogollo_malo.png',
+  };
 
+  function hueOf(hex) {
+    const [r, g, b] = [0, 1, 2].map((i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16));
+    const mx = Math.max(r, g, b);
+    const d = mx - Math.min(r, g, b);
+    if (!d) return 120;
+    return 60 * (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  }
+
+  // Tono propio de cada variedad sobre el verde de base, según su color en el catálogo
+  const tones = {};
+  function budTone(strainId) {
+    if (tones[strainId]) return tones[strainId];
+    const h = hueOf(getStrain(strainId).leafColor);
+    const own = ((IC.State.hashString(strainId + 'g') % 100) / 100 - 0.5) * 0.24;
+    const [tone, a] =
+      h < 62 ? ['naranja', lerp(0.72, 0.36, clamp((h - 26) / 26, 0, 1))]
+      : h < 105 ? ['naranja', 0.12]
+      : h < 150 ? ['plata', 0.1]
+      : h < 186 ? ['plata', 0.42]
+      : h < 262 ? ['azul', 0.88]
+      : h < 286 ? ['morado', 0.94]
+      : ['rosa', 0.92];
+    return (tones[strainId] = { tone, a: clamp(a + own, 0, 1) });
+  }
+
+  // Punta hacia arriba, base en (0,0). mature 0-1: de verde a su color. amber 0-1: resina pasada. dry 0-1: seco y curado.
+  // detail 0 (icono) a 3 (lupa): solo cambia los destellos de resina.
   function budShape(strainId, qualityId, w, h, opts) {
     const o = Object.assign({ detail: 1, mature: 1, amber: 0, dry: 0, seed: '' }, opts);
-    const st = getStrain(strainId);
     const look = LOOKS[qualityId] || LOOKS.neutra;
-    const rnd = makeRng(`${strainId}|${o.seed}|${o.detail}`);
-    const width = w * (1 - o.dry * 0.1) * (0.86 + look.density * 0.14);
-    const height = h * (1 - o.dry * 0.05);
+    const own = budTone(strainId);
+    const iw = w * 2.05 * (1 - o.dry * 0.08) * (0.8 + look.density * 0.2);
+    const ih = h * 1.22 * (1 - o.dry * 0.04);
+    // La lámina es cuadrada, con el dibujo en el 82 % del centro y el tallo un pelo a la izquierda
+    const sw = iw / 0.82;
+    const x = -sw * 0.479;
+    const y = h * 0.1 - ih;
+    const layer = (id, a) =>
+      a < 0.04 ? '' : `<image href="${BUDS[id]}" x="${f1(x)}" y="${f1(y)}" width="${f1(sw)}" height="${f1(ih)}" preserveAspectRatio="none"${a < 0.99 ? ` opacity="${f2(a)}"` : ''}/>`;
 
-    // Cada cálice es verde o del tono propio de la variedad: así las moradas se ven moradas y no grises
-    const fade = (c) => mix(mix(c, '#75643a', clamp(look.dull * 0.8 + o.dry * 0.1, 0, 0.8)), '#e9f5d8', look.trichomes * 0.13 * o.mature);
-    const greenTone = fade(mix('#86b545', '#5f9a3c', IC.State.hashString(strainId + 'g') % 100 / 100));
-    const strainTone = fade(mix(mix(st.leafColor, '#2c3a1e', 0.2), greenTone, 0.12));
-    const tintShare = 0.18 + 0.34 * o.mature;
-    const outline = mix(mix(greenTone, strainTone, 0.4), '#060905', 0.7);
-    const pistil = mix('#fdf3dc', PISTILS[IC.State.hashString(strainId) % PISTILS.length], o.mature);
-    const leafCol = mix(mix('#3f7d32', st.leafColor, 0.12), '#6b5d33', look.dull * 0.7 + o.dry * 0.25);
-
-    const layout = LOBES[o.detail];
-    const rows = layout.length;
-    const profile = (t) => (t < 0.35 ? 0.66 + t * 0.97 : 1 - Math.pow((t - 0.35) / 0.65, 1.8) * 0.7);
-    const lobeR = Math.max((height / rows) * [1.15, 1.3, 1.42, 1.62][o.detail], width * 0.27);
-
-    // Hojitas de azúcar: asoman entre los racimos
-    const sugarLeaf = (x, y, len, rot) => {
-      const lw = len * 0.17;
-      return `<path transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)})" d="M0 0Q${f1(-lw * 1.3)} ${f1(-len * 0.35)} ${f1(-lw * 0.45)} ${f1(-len * 0.7)}L0 ${f1(-len)}L${f1(lw * 0.45)} ${f1(-len * 0.7)}Q${f1(lw * 1.3)} ${f1(-len * 0.35)} 0 0Z"/>`;
-    };
-    let back = '';
-    const sugar = [3, 5, 7, 9][o.detail];
-    for (let i = 0; i < sugar; i++) {
-      const side = i % 2 ? 1 : -1;
-      const t = 0.06 + (i / sugar) * 0.66;
-      back += sugarLeaf(side * width * 0.3 * profile(t), -t * height, height * (0.26 + rnd() * 0.1), side * (78 - t * 48 + rnd() * 14));
-    }
-
-    // Cuerpo oscuro detrás de los cálices, para que no se vea el fondo entre ellos
-    const hw = width * 0.4;
-    const body = `<path fill="${mix(mix(greenTone, strainTone, 0.35), '#0a1408', 0.62)}" d="M0 ${f1(height * 0.02)}C${f1(-hw)} ${f1(height * 0.02)} ${f1(-hw * 1.25)} ${f1(-height * 0.42)} ${f1(-hw * 0.62)} ${f1(-height * 0.68)}Q${f1(-hw * 0.3)} ${f1(-height * 0.86)} 0 ${f1(-height * 0.88)}Q${f1(hw * 0.3)} ${f1(-height * 0.86)} ${f1(hw * 0.62)} ${f1(-height * 0.68)}C${f1(hw * 1.25)} ${f1(-height * 0.42)} ${f1(hw)} ${f1(height * 0.02)} 0 ${f1(height * 0.02)}Z"/>`;
-    let calyxes = '';
-    const spots = [];
-    const calyx = (x, y, L, W, rot, shade) => {
-      const tone = rnd() < tintShare ? strainTone : greenTone;
-      const fill = shade > 0 ? mix(tone, '#0d1a0a', shade) : mix(tone, '#f1ffd0', -shade);
-      const d = `M0 ${f1(L * 0.12)}C${f1(-W)} ${f1(L * 0.1)} ${f1(-W * 1.05)} ${f1(-L * 0.55)} ${f1(-W * 0.1)} ${f1(-L)}L${f1(W * 0.1)} ${f1(-L)}C${f1(W * 1.05)} ${f1(-L * 0.55)} ${f1(W)} ${f1(L * 0.1)} 0 ${f1(L * 0.12)}Z`;
-      const shine =
-        o.detail > 0
-          ? `<path stroke="none" fill="${mix(tone, '#ffffff', 0.5)}" opacity="${f1(clamp(0.5 - shade, 0.12, 0.6))}" d="M${f1(-W * 0.3)} ${f1(-L * 0.18)}C${f1(-W * 0.78)} ${f1(-L * 0.36)} ${f1(-W * 0.5)} ${f1(-L * 0.7)} ${f1(-W * 0.1)} ${f1(-L * 0.86)}C${f1(-W * 0.34)} ${f1(-L * 0.6)} ${f1(-W * 0.36)} ${f1(-L * 0.4)} ${f1(-W * 0.3)} ${f1(-L * 0.18)}Z"/>`
-          : '';
-      calyxes += `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)})"><path fill="${fill}" d="${d}"/>${shine}</g>`;
-      const a = (rot * Math.PI) / 180;
-      spots.push({ x, y, a, L, W, tx: x + Math.sin(a) * L, ty: y - Math.cos(a) * L });
-    };
-
-    // De arriba abajo: los racimos bajos tapan la base de los altos
-    for (let r = rows - 1; r >= 0; r--) {
-      const t = rows === 1 ? 0 : r / (rows - 1);
-      const n = layout[r];
-      const half = (width / 2) * profile(t) - lobeR * 0.62;
-      const lobes = [];
-      for (let i = 0; i < n; i++) lobes.push(n === 1 ? 0 : (i / (n - 1)) * 2 - 1);
-      lobes.sort((a, b) => Math.abs(b) - Math.abs(a));
-      lobes.forEach((u) => {
-        const R = lobeR * (0.88 + rnd() * 0.26) * (r === rows - 1 ? 0.94 : 1);
-        const x = u * Math.max(0, half) + (rnd() - 0.5) * width * 0.07;
-        const y = -height * (0.12 + t * 0.62) + (rnd() - 0.5) * height * 0.04 + Math.abs(u) * height * 0.025;
-        const tilt = u * (44 - t * 18) + (rnd() - 0.5) * 12;
-        const lobeShade = 0.05 + Math.max(0, u) * 0.2 + Math.abs(u) * 0.08 + (1 - t) * 0.1;
-        [-82, 82, -46, 46, 0].forEach((off) => {
-          const k = 1 - Math.abs(off) / 260;
-          calyx(x, y, R * 1.02 * k, R * 0.44, tilt + off + (rnd() - 0.5) * 12, lobeShade + 0.16 + rnd() * 0.14);
-        });
-        if (o.detail > 0) {
-          [-40, 38, -2].forEach((off) =>
-            calyx(x + Math.sin((off * Math.PI) / 180) * R * 0.1, y + R * 0.2, R * 0.78, R * 0.38, tilt + off + (rnd() - 0.5) * 14, lobeShade - 0.12 + rnd() * 0.14)
-          );
-        } else calyx(x, y + R * 0.16, R * 0.72, R * 0.4, tilt, lobeShade - 0.1);
-      });
-      // Alguna hojita por delante rompe el contorno
-      if (o.detail > 0 && r > 0 && r < rows - 1 && rnd() < 0.8) {
-        const side = rnd() < 0.5 ? -1 : 1;
-        calyxes += `<g fill="${leafCol}">${sugarLeaf(side * width * 0.2, -height * (0.06 + t * 0.6), height * 0.2, side * (52 + rnd() * 26))}</g>`;
+    let sparks = '';
+    const n = o.detail < 2 ? 0 : Math.round([0, 0, 22, 90][o.detail] * look.sparks * (0.3 + 0.7 * o.mature));
+    if (n) {
+      const rnd = makeRng(`${strainId}|${o.seed}`);
+      for (let i = 0; i < n; i++) {
+        const t = rnd();
+        sparks += `M${f2((rnd() - 0.5) * iw * 0.56 * (1 - t * 0.72))} ${f2(-ih * (0.08 + t * 0.78))}h.01`;
       }
+      sparks = `<path d="${sparks}" fill="none" stroke="${mix('#fbfff2', '#f7c560', o.amber)}" stroke-width="${f2(ih * [0, 0, 0.014, 0.008][o.detail])}" stroke-linecap="round" opacity="0.8"/>`;
     }
 
-    // Pistilos: pelos finos y rizados
-    let hairs = '';
-    const hairCount = Math.round([4, 11, 20, 46][o.detail] * look.pistils);
-    for (let i = 0; i < hairCount; i++) {
-      const s = spots[Math.floor(rnd() * spots.length)];
-      const len = height * (0.065 + rnd() * 0.075);
-      const a = s.a + (rnd() - 0.5) * 2.2;
-      const curl = (rnd() < 0.5 ? -1 : 1) * len * (0.35 + rnd() * 0.45);
-      const ex = Math.sin(a) * len;
-      const ey = -Math.cos(a) * len;
-      hairs += `M${f2(lerp(s.x, s.tx, 0.8))} ${f2(lerp(s.y, s.ty, 0.8))}c${f2(ex * 0.35)} ${f2(ey * 0.35)} ${f2(ex * 0.8 + Math.cos(a) * curl)} ${f2(ey * 0.8 + Math.sin(a) * curl)} ${f2(ex)} ${f2(ey)}`;
-    }
-
-    // Tricomas: escarcha fina de resina, más densa cuanto mejor es
-    const frost = { '#fbfff2': '', '#f0ab3f': '' };
-    const tricCount = Math.round([12, 70, 220, 950][o.detail] * look.trichomes * (0.3 + 0.7 * o.mature));
-    const tr = [0.4, 0.3, 0.24, 0.19][o.detail] * (h / 36);
-    for (let i = 0; i < tricCount; i++) {
-      const s = spots[Math.floor(rnd() * spots.length)];
-      const k = Math.sqrt(rnd());
-      const px = lerp(s.x, s.tx, k) + (rnd() - 0.5) * s.W * 1.3 * (1.1 - k);
-      const py = lerp(s.y, s.ty, k) + (rnd() - 0.5) * s.W * 0.5;
-      const col = rnd() < o.amber * 0.75 ? '#f0ab3f' : '#fbfff2';
-      frost[col] += `M${f2(px)} ${f2(py)}h.01`;
-    }
-
-    const sw = [0.8, 0.55, 0.42, 0.34][o.detail] * (h / 36);
-    return `
-      <g fill="${leafCol}" stroke="${outline}" stroke-width="${f2(sw)}" stroke-linejoin="round">${back}</g>
-      <g stroke="${outline}" stroke-width="${f2(sw)}" stroke-linejoin="round">${body}${calyxes}</g>
-      <path d="${hairs}" fill="none" stroke="${mix(pistil, '#6b4a26', look.dull * 0.6)}" stroke-width="${f2([0.8, 0.6, 0.5, 0.42][o.detail] * (h / 36))}" stroke-linecap="round"/>
-      ${Object.keys(frost)
-        .filter((c) => frost[c])
-        .map((c) => `<path d="${frost[c]}" fill="none" stroke="${c}" stroke-width="${f2(tr * 2)}" stroke-linecap="round" opacity="0.82"/>`)
-        .join('')}`;
+    // Sombra detrás para que se despegue de las hojas
+    const shade = o.shade ? `<ellipse cx="0" cy="${f1(-ih * 0.42)}" rx="${f1(iw * 0.5)}" ry="${f1(ih * 0.52)}" fill="url(#bud-shade)"/>` : '';
+    const flip = o.seed % 2 === 1;
+    return `${shade}${flip ? '<g transform="scale(-1 1)">' : ''}${layer('verde', 1)}${layer(own.tone, own.a * (0.25 + 0.75 * o.mature))}${layer('malo', look.dull)}${layer('plata', look.frost * (0.35 + 0.65 * o.mature))}${layer('naranja', o.amber * 0.42 + o.dry * 0.2)}${sparks}${flip ? '</g>' : ''}`;
   }
+  // Lámina suelta que más se le parece, para donde solo cabe una imagen
+  const budSrc = (strainId) => {
+    const own = budTone(strainId);
+    return BUDS[own.a >= 0.5 ? own.tone : 'verde'];
+  };
   const iconCache = new Map();
 
-  // Cogollo suelto para mochila, chips, chats y lupa
+  // Con las imágenes ya cargadas, al redibujar la escena no parpadea nada
+  const kept = new Map();
+  function keep(list) {
+    list.forEach((src) => {
+      if (kept.has(src)) return;
+      const img = new Image();
+      img.src = src;
+      kept.set(src, img);
+    });
+  }
+
+  // Cogollo suelto para mochila, chips, chats y lupa. Se dibuja sobre 48 x 48
   function renderBudIcon(strainId, qualityId, size, opts) {
     const sz = size || 20;
     const key = `${strainId}|${qualityId}|${sz}|${opts ? JSON.stringify(opts) : ''}`;
     if (iconCache.has(key)) return iconCache.get(key);
     const lin = getLineage(getStrain(strainId));
-    const detail = sz <= 26 ? 0 : sz <= 44 ? 1 : sz <= 80 ? 2 : 3;
-    const w = 28 * lin.budW;
-    const h = 42 * clamp(lin.budH, 0.95, 1.02);
+    const detail = sz <= 44 ? 0 : sz <= 80 ? 2 : 3;
     const svg = `
       <svg class="bud-svg" width="${sz}" height="${sz}" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M24 47.5Q23.4 44 24 40" stroke="#7f8446" stroke-width="2.6" stroke-linecap="round"/>
-        <g transform="translate(24 43)">${budShape(strainId, qualityId, w, h, Object.assign({ detail, dry: 0.6 }, opts))}</g>
+        <g transform="translate(23.4 43.4)">${budShape(strainId, qualityId, 19.6 * lerp(1, lin.budW, 0.7), 38, Object.assign({ detail, dry: 0.6 }, opts))}</g>
       </svg>`;
     if (iconCache.size > 400) iconCache.clear();
     iconCache.set(key, svg);
@@ -197,33 +146,28 @@
   }
 
   // --- HOJA PALMEADA ---
-  // Foliolo aserrado apuntando hacia arriba, de largo 100
-  function leafletPath(widthFactor) {
-    const teeth = 7;
-    const half = (t) => Math.sin(Math.PI * Math.pow(t, 0.8)) * 100 * widthFactor * 0.62 + 0.6;
-    let left = '';
-    let right = '';
-    for (let i = 1; i <= teeth; i++) {
-      const t = i / (teeth + 1);
-      const inner = half(t) * 0.76;
-      left += `L${f1(-half(t))} ${f1(-t * 100 - 3)}L${f1(-inner)} ${f1(-t * 100 - 4)}`;
-      right = `L${f1(inner)} ${f1(-t * 100 - 4)}L${f1(half(t))} ${f1(-t * 100 - 3)}` + right;
-    }
-    return `M0 0${left}L0 -100${right}Z`;
-  }
-
-  const LEAFLETS = [
-    [104, 0.4], [-104, 0.4], [68, 0.68], [-68, 0.68], [34, 0.9], [-34, 0.9], [0, 1],
-  ];
+  // Hojas pintadas con la unión de los foliolos en (0,0), la punta en (0,-100) y el rabillo hacia abajo
+  const LEAVES = {
+    indica: { front: 'assets/cultivo/hoja_indica.png', back: 'assets/cultivo/hoja_indica_sombra.png', x: -70.2, w: 139.8, h: 140.4 },
+    sativa: { front: 'assets/cultivo/hoja_sativa.png', back: 'assets/cultivo/hoja_sativa_sombra.png', x: -69.4, w: 138.8, h: 137.5 },
+    hibrida: { front: 'assets/cultivo/hoja_hibrida.png', back: 'assets/cultivo/hoja_hibrida_sombra.png', x: -67.3, w: 134.8, h: 139.9 },
+  };
+  const DRY_LEAF = { src: 'assets/cultivo/hoja_seca.png', x: -66.3, w: 127.9, h: 142.8 };
 
   function leafDefs(lineageId) {
-    const d = leafletPath((LINEAGES[lineageId] || LINEAGES.hibrida).leafWidth);
-    const build = (n) =>
-      LEAFLETS.slice(7 - n)
-        .map(([a, s]) => `<g transform="rotate(${a}) scale(${s})"><path d="${d}"/><path d="M0 0V-88" fill="none" stroke-opacity="0.45"/></g>`)
-        .join('');
-    return `<defs><g id="leaf7-${lineageId}">${build(7)}</g><g id="leaf5-${lineageId}">${build(5)}</g></defs>`;
+    const l = LEAVES[lineageId] || LEAVES.hibrida;
+    keep([l.front, l.back, DRY_LEAF.src].concat(Object.values(BUDS)));
+    const img = (id, src, p) => `<image id="${id}" href="${src}" x="${p.x}" y="-100" width="${p.w}" height="${p.h}"/>`;
+    return `<defs>${img(`leaf-${lineageId}`, l.front, l)}${img(`leafb-${lineageId}`, l.back, l)}${img('leaf-dry', DRY_LEAF.src, DRY_LEAF)}<radialGradient id="bud-shade"><stop offset="0.45" stop-color="#050a04" stop-opacity="0.8"/><stop offset="1" stop-color="#050a04" stop-opacity="0"/></radialGradient></defs>`;
   }
+
+  // Los primeros días es un brote pintado: hasta qué crecimiento vale cada uno y su proporción
+  const SPROUTS = [
+    { until: 0.05, src: 'assets/cultivo/brote_1.png', w: 0.68, stem: 0.493 },
+    { until: 0.1, src: 'assets/cultivo/brote_2.png', w: 1.117, stem: 0.477 },
+    { until: 0.16, src: 'assets/cultivo/brote_3.png', w: 0.932, stem: 0.473 },
+    { until: 0.23, src: 'assets/cultivo/brote_4.png', w: 1.033, stem: 0.482 },
+  ];
 
   // --- PLANTA ---
   // Puntos de cogollo que tiene cada tipo de poda (el índice es el que se corta en la cosecha)
@@ -260,11 +204,11 @@
         const ty = y - rise;
         stems.push({ d: `M${f1(x)} ${f1(y)}Q${f1(x + side * len * 0.6)} ${f1(y - rise * 0.3)} ${f1(tx)} ${f1(ty)}`, w: lerp(1.2, 2.7, age * (1 - k / nodes)) });
         // Hoja grande del nudo y hojas de la punta de la rama
-        leaves.push({ x: x + side * len * 0.28, y: y - rise * 0.1, s: (46 + rnd() * 9) * age, a: side * (80 + rnd() * 22), n: 7, back: true, tone: rnd() });
-        leaves.push({ x: x + side * len * 0.55, y: y - rise * 0.42, s: (31 + rnd() * 8) * age, a: side * (98 + rnd() * 26), n: 7, tone: rnd() * 0.5 });
-        leaves.push({ x: x + side * len * 0.7, y: y - rise * 0.6, s: (27 + rnd() * 6) * age, a: side * (22 + rnd() * 22), n: 7, back: true, tone: rnd() });
-        leaves.push({ x: tx, y: ty, s: 32 * age, a: side * (56 + rnd() * 14), n: 5, tone: rnd() });
-        leaves.push({ x: tx, y: ty, s: 27 * age, a: side * -14 + (rnd() - 0.5) * 18, n: 5, tone: rnd() });
+        leaves.push({ x: x + side * len * 0.28, y: y - rise * 0.1, s: (46 + rnd() * 9) * age, a: side * (80 + rnd() * 22), back: true });
+        leaves.push({ x: x + side * len * 0.55, y: y - rise * 0.42, s: (31 + rnd() * 8) * age, a: side * (98 + rnd() * 26) });
+        leaves.push({ x: x + side * len * 0.7, y: y - rise * 0.6, s: (27 + rnd() * 6) * age, a: side * (22 + rnd() * 22), back: true });
+        leaves.push({ x: tx, y: ty, s: 32 * age, a: side * (56 + rnd() * 14) });
+        leaves.push({ x: tx, y: ty, s: 27 * age, a: side * -14 + (rnd() - 0.5) * 18 });
         tips.push({ k, side, x: tx, y: ty });
       });
     }
@@ -285,10 +229,9 @@
     }
     apexes.forEach((p) => {
       const s = lerp(10, 35, clamp(grown * 1.3, 0, 1));
-      if (g < 0.1) return; // Recién brotada solo tiene cotiledones
-      leaves.push({ x: p.x, y: p.y, s, a: -58, n: 5, tone: rnd() });
-      leaves.push({ x: p.x, y: p.y, s, a: 58, n: 5, tone: rnd() });
-      leaves.push({ x: p.x, y: p.y, s: s * 0.9, a: (rnd() - 0.5) * 16, n: 5, tone: rnd() });
+      leaves.push({ x: p.x, y: p.y, s, a: -58 });
+      leaves.push({ x: p.x, y: p.y, s, a: 58 });
+      leaves.push({ x: p.x, y: p.y, s: s * 0.9, a: (rnd() - 0.5) * 16 });
     });
 
     // De arriba abajo y por parejas: puntas principales y después ramas
@@ -316,17 +259,11 @@
     const p = buildPlant(batch, pct, cx, baseY);
     const linId = LINEAGES[p.st.lineage] ? p.st.lineage : 'hibrida';
     const sick = batch.diseaseId;
-    let green = mix('#3f9a3a', p.st.leafColor, 0.08);
-    if (sick === 'carencia') green = mix(green, '#d6b32c', 0.62);
-    if (o.thirsty) green = mix(green, '#a3a04a', 0.4);
-    const stroke = mix(green, '#07120a', 0.72);
     const droop = o.thirsty ? 34 : 0;
+    // El color de la planta entera cuando algo va mal
+    const mood = sick === 'carencia' ? 'sepia(0.55) saturate(1.8) hue-rotate(-6deg) brightness(1.12)' : o.thirsty ? 'sepia(0.35) saturate(0.85)' : '';
 
-    const leafSvg = (l) => {
-      const a = l.a + Math.sign(l.a || 1) * droop;
-      const fill = mix(green, l.back ? '#153c1c' : '#b6e36a', l.back ? 0.25 + l.tone * 0.25 : l.tone * 0.24);
-      return `<use href="#leaf${l.n}-${linId}" transform="translate(${f1(l.x)} ${f1(l.y)}) rotate(${f1(a)}) scale(${(l.s / 100).toFixed(3)})" fill="${fill}"/>`;
-    };
+    const leafSvg = (l) => `<use href="#leaf${l.back ? 'b' : ''}-${linId}" transform="translate(${f1(l.x)} ${f1(l.y)}) rotate(${f1(l.a + Math.sign(l.a || 1) * droop)}) scale(${(l.s / 100).toFixed(3)})"/>`;
 
     const flower = clamp((p.g - 0.6) / 0.4, 0, 1);
     const snipped = Array.isArray(batch.snippedBuds) ? batch.snippedBuds : [];
@@ -340,7 +277,7 @@
         const y = s.y + h * 0.42;
         buds.push({ x: s.x, y: y - h * 0.5, r: Math.max(w, h) * 0.5 });
         if (snipped.includes(i)) return;
-        budSvg += `<g transform="translate(${f1(s.x)} ${f1(y)})${droop ? ` rotate(${s.x < cx ? -9 : 9})` : ''}">${budShape(batch.strainId, o.qualityId, w, h, { detail: o.detail, mature: clamp((flower - 0.25) / 0.75, 0, 1), amber: o.amber, seed: i % 3 })}</g>`;
+        budSvg += `<g transform="translate(${f1(s.x)} ${f1(y)})${droop ? ` rotate(${s.x < cx ? -9 : 9})` : ''}">${budShape(batch.strainId, o.qualityId, w, h, { detail: o.detail, mature: clamp((flower - 0.25) / 0.75, 0, 1), amber: o.amber, seed: i % 3, shade: true })}</g>`;
       });
     }
 
@@ -351,7 +288,7 @@
       const d = p.dead[id];
       if (!d) return;
       dead.push({ id, x: d.x + Math.sign(d.a) * 9, y: d.y + 6 });
-      deadSvg += `<use href="#leaf5-${linId}" transform="translate(${f1(d.x)} ${f1(d.y)}) rotate(${d.a}) scale(0.26)" fill="#c9a227"/>`;
+      deadSvg += `<use href="#leaf-dry" transform="translate(${f1(d.x)} ${f1(d.y)}) rotate(${d.a}) scale(0.28)"/>`;
     });
 
     let sickSvg = '';
@@ -366,23 +303,29 @@
         .join('')}</g>`;
     }
 
-    // Brote: dos cotiledones redondos antes de las primeras hojas de verdad
-    const sprout =
-      p.g < 0.2
-        ? [-1, 1].map((s) => `<ellipse cx="${cx + s * 6}" cy="${f1(p.topY + 3)}" rx="6.5" ry="3.2" transform="rotate(${s * 18} ${cx + s * 6} ${f1(p.topY + 3)})" fill="#86c95a" stroke="${stroke}" stroke-width="0.9"/>`).join('')
-        : '';
+    const sprout = SPROUTS.find((s) => p.g < s.until);
+    if (sprout) {
+      const sh = (baseY - p.topY) * 1.12 + 4;
+      const svg = `
+        <g class="${o.still ? '' : 'plant-sway'}" style="transform-origin:${cx}px ${baseY}px${mood ? `;filter:${mood}` : ''}">
+          <image href="${sprout.src}" x="${f1(cx - sh * sprout.w * sprout.stem)}" y="${f1(baseY + 2 - sh)}" width="${f1(sh * sprout.w)}" height="${f1(sh)}" preserveAspectRatio="none"/>
+          ${sickSvg}
+        </g>`;
+      return { svg, buds, dead: [] };
+    }
 
     const stemColor = mix('#6f9a48', '#5b4a2a', p.g * 0.45);
     const svg = `
       ${leafDefs(linId)}
       <g class="${o.still ? '' : 'plant-sway'}" style="transform-origin:${cx}px ${baseY}px">
-        <g stroke="${stroke}" stroke-width="3.4" stroke-linejoin="round">${p.leaves.filter((l) => l.back).map(leafSvg).join('')}</g>
-        <g fill="none" stroke-linecap="round">${p.stems
-          .map((s) => `<path d="${s.d}" stroke="${mix(stemColor, '#0b1208', 0.7)}" stroke-width="${f1(s.w + 1.8)}"/>`)
-          .join('')}${p.stems.map((s) => `<path d="${s.d}" stroke="${stemColor}" stroke-width="${f1(s.w)}"/>`).join('')}</g>
-        ${sprout}
-        <g stroke="${stroke}" stroke-width="4" stroke-linejoin="round">${p.leaves.filter((l) => !l.back).map(leafSvg).join('')}</g>
-        <g stroke="#5f4710" stroke-width="4" stroke-linejoin="round">${deadSvg}</g>
+        <g${mood ? ` style="filter:${mood}"` : ''}>
+          ${p.leaves.filter((l) => l.back).map(leafSvg).join('')}
+          <g fill="none" stroke-linecap="round">${p.stems
+            .map((s) => `<path d="${s.d}" stroke="${mix(stemColor, '#0b1208', 0.8)}" stroke-width="${f1(s.w + 1.8)}"/>`)
+            .join('')}${p.stems.map((s) => `<path d="${s.d}" stroke="${stemColor}" stroke-width="${f1(s.w)}"/>`).join('')}</g>
+          ${p.leaves.filter((l) => !l.back).map(leafSvg).join('')}
+        </g>
+        ${deadSvg}
         ${budSvg}
         ${sickSvg}
       </g>`;
@@ -393,7 +336,6 @@
   function renderHanging(batch, dry, hangY, qualityId, detail) {
     const lin = getLineage(getStrain(batch.strainId));
     const linId = LINEAGES[getStrain(batch.strainId).lineage] ? getStrain(batch.strainId).lineage : 'hibrida';
-    const leafCol = mix('#4c8a3a', '#7a6a35', dry);
     return (
       leafDefs(linId) +
       [104, 162, 220, 278]
@@ -401,8 +343,11 @@
           const y = hangY + (i === 1 || i === 2 ? 11 : 7);
           const bud = (dx, dy, w, h, rot, seed) =>
             `<g transform="translate(${x + dx} ${y + dy}) rotate(${180 + rot})">${budShape(batch.strainId, qualityId, w * lin.budW, h * lin.budH, { detail: detail === undefined ? 1 : detail, dry, seed })}</g>`;
-          const leaf = (dx, dy, a) =>
-            `<use href="#leaf5-${linId}" transform="translate(${x + dx} ${y + dy}) rotate(${a}) scale(${f1(0.2 - dry * 0.04)})" fill="${leafCol}" stroke="#1a2210" stroke-width="4"/>`;
+          // La hoja verde se va borrando y deja ver la seca que tiene debajo
+          const leaf = (dx, dy, a) => {
+            const at = `transform="translate(${x + dx} ${y + dy}) rotate(${a}) scale(${f2(0.23 - dry * 0.05)})"`;
+            return `<use href="#leaf-dry" ${at}/>${dry < 0.95 ? `<use href="#leaf-${linId}" ${at} opacity="${f2(1 - dry)}"/>` : ''}`;
+          };
           return `
             <g class="hang-sway" style="transform-origin:${x}px ${y}px;animation-delay:${-i * 0.9}s">
               <path d="M${x - 4} ${y - 5}L${x} ${y + 3}L${x + 4} ${y - 5}" fill="none" stroke="#d6c7a1" stroke-width="1.6"/>
@@ -415,5 +360,5 @@
     );
   }
 
-  IC.Plants = { renderBudIcon, renderPlant, renderHanging, BUD_COUNT };
+  IC.Plants = { renderBudIcon, budSrc, keep, renderPlant, renderHanging, BUD_COUNT };
 })(window);
