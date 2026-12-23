@@ -129,6 +129,11 @@
     });
   }
 
+  // Todo lo que puede salir en una planta. Se pide al abrir el juego para que el primer cultivo no se vea a medias
+  function preload() {
+    keep(Object.values(LEAVES).flatMap((l) => [l.front, l.back]).concat(DRY_LEAF.src, SPROUTS.map((s) => s.src), Object.values(BUDS)));
+  }
+
   // Cogollo suelto para mochila, chips, chats y lupa. Se dibuja sobre 48 x 48
   function renderBudIcon(strainId, qualityId, size, opts) {
     const sz = size || 20;
@@ -360,5 +365,5 @@
     );
   }
 
-  IC.Plants = { renderBudIcon, budSrc, keep, renderPlant, renderHanging, BUD_COUNT };
+  IC.Plants = { renderBudIcon, budSrc, keep, preload, renderPlant, renderHanging, BUD_COUNT };
 })(window);

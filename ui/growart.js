@@ -125,9 +125,15 @@
     return `<svg viewBox="0 0 84 60" width="84" height="60" aria-hidden="true"><image href="${CANS[Math.min(3, Math.max(1, lvl))]}" width="84" height="60"/></svg>`;
   }
 
+  function preload() {
+    IC.Plants.keep(['assets/cultivo/armario.jpg', 'assets/cultivo/parcela.jpg', POTS[1].src, POTS[2].src, POTS[3].src, CANS[1], CANS[2], CANS[3]]);
+    IC.Plants.preload();
+  }
+
   IC.GrowArt = {
+    preload,
     backdrop: (indoor, o) => {
-      IC.Plants.keep(['assets/cultivo/armario.jpg', 'assets/cultivo/parcela.jpg', POTS[1].src, POTS[2].src, POTS[3].src, CANS[1], CANS[2], CANS[3]]);
+      preload();
       return `<defs>${DEFS}</defs>${indoor ? indoorBack(o) : outdoorBack(o)}`;
     },
     ground: (indoor, potsLvl, baseY, dry) => (indoor ? pot(potsLvl, baseY, dry) : mound(dry)),
