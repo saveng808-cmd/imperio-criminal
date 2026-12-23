@@ -1146,6 +1146,7 @@
     getGramsOf,
     rollWeightedQuality,
     generateEmployerStock,
+    getEmployerStrainPool,
     restockEmployerRealistically,
     getTotalGrams,
     getTotalBackpackUnits,

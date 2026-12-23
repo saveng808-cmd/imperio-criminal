@@ -1501,71 +1501,6 @@
     );
   }
 
-  function askDealerForStrain(state, empId, strainId, now) {
-    const ts = now || IC.State.nowSec();
-    const vCurr = Math.floor(state.worldMinutes || 570);
-    const today = IC.State.getVirtualDay(vCurr);
-    const { def, rel } = getDealerState(state, empId);
-    const stDef = IC.Catalog.WEED_STRAINS[strainId];
-    if (!stDef) return fail('Variedad inválida.');
-    if (state.respect < def.minRespect) return fail(`Necesitas ${def.minRespect} de Respeto para hablar con ${def.dealerName}.`);
-
-    const onTable = (rel.stock || []).find((s) => s.strainId === strainId && s.stockGrams > 0);
-    if (onTable) {
-      rel.lastMood = 'neutral';
-      rel.lastDialogue = `¿${stDef.name}? Pero si la tienes delante de tus narices en el mostrador (${IC.State.formatWeight(onTable.stockGrams)} disponibles).`;
-      IC.State.saveState(state);
-      return ok(`${def.dealerName} ya tiene ${stDef.name} en el mostrador.`, { dealerId: def.id, mood: 'neutral' });
-    }
-
-    rel.backroomAskedDay = rel.backroomAskedDay || {};
-    if (rel.backroomAskedDay[strainId] === today) {
-      rel.lastMood = 'suspicious';
-      rel.lastDialogue = `Ya te dije hoy que no me queda más ${stDef.name} atrás. Vuelve mañana o pregunta a otro grupo.`;
-      IC.State.saveState(state);
-      return fail(`Ya le preguntaste hoy por ${stDef.name}.`);
-    }
-    rel.backroomAskedDay[strainId] = today;
-
-    const trustBoost = (rel.trust || 0) / 220;
-    const chance = Math.min(0.88, (def.backroomChance || 0.5) + trustBoost);
-
-    if (Math.random() < chance) {
-      // Saca un alijo realista de la trastienda!
-      const qWeights = Object.assign({}, def.qualityWeights);
-      if ((rel.trust || 0) >= 55) {
-        qWeights.buena = (qWeights.buena || 0.2) + 0.15;
-        qWeights.excelente = (qWeights.excelente || 0.05) + 0.08;
-      }
-      const qualityId = IC.State.rollWeightedQuality(qWeights);
-      const qDef = IC.Catalog.WEED_QUALITIES[qualityId];
-      const gramsFound = Math.min(
-        def.maxStockPerSlot || 45,
-        (def.restockAddMin || 8) + Math.floor(Math.random() * ((def.restockAddMax || 16) - (def.restockAddMin || 8) + 1))
-      );
-
-      rel.stock.push({
-        slotId: `${def.id}_${strainId}_${qualityId}_back_${ts}`,
-        strainId,
-        qualityId,
-        stockGrams: gramsFound,
-      });
-      rel.lastMood = 'happy';
-      rel.lastDialogue =
-        rel.trust >= 45
-          ? `Solo porque me fío de ti... mira lo que tengo atrás: ${gramsFound}g de ${stDef.name} (${qDef.name}). Te la pongo en el mostrador.`
-          : `Algo queda en la trastienda: ${gramsFound}g de ${stDef.name} (${qDef.name}). Pero no es barata hasta que nos conozcamos mejor.`;
-      IC.State.addLog(state, `🔍 ${def.dealerName} saca de la trastienda ${gramsFound}g de ${stDef.name} (${qDef.name}).`, 'success', ts);
-      IC.State.saveState(state);
-      return ok(`¡Encontrado! ${def.dealerName} sacó ${gramsFound}g de ${stDef.name} (${qDef.name}).`, { dealerId: def.id, mood: 'happy' });
-    }
-
-    rel.lastMood = 'neutral';
-    rel.lastDialogue = `Hoy estoy seco de ${stDef.name}. Si te corre prisa llévate algo de lo que hay en la mesa o pásate a preguntar a otro proveedor.`;
-    IC.State.saveState(state);
-    return ok(`${def.dealerName} no tiene ${stDef.name} hoy.`, { dealerId: def.id, mood: 'neutral' });
-  }
-
   function buyEmployerSlot(state, slotId, grams) {
     return buyFromDealer(state, state.street.activeEmployer, slotId, grams);
   }
@@ -3464,7 +3399,8 @@
     buyFromDealer,
     requestDealerCredit,
     payDealerDebt,
-    askDealerForStrain,
+    askDealerForStrain: (state, empId, strainId, now) => IC.Supplier.askStrain(state, empId, strainId, now),
+    askDealerForMore: (state, empId, now) => IC.Supplier.askMore(state, empId, now),
     buyEmployerSlot,
     buyBulkWholesaleDrug,
     splitInventorySlot,

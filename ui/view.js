@@ -19,7 +19,6 @@
   let selectedGrowIndoorFert = '';
   let selectedGrowOutdoorFert = '';
   let openGrowRoomEnv = null; // null | hueco de cultivo ('indoor', 'indoor2', 'outdoor'...)
-  let selectedDealerAskStrain = '';
   let selectedCamoSlotIdx = -1;
   let selectedCamoMethodId = 'obra';
   let selectedCamoDistrictId = 'zona_industrial';
@@ -2422,20 +2421,15 @@
             })
             .join('');
 
-    const visibleStrains = new Set(stockList.filter((s) => s.stockGrams > 0).map((s) => s.strainId));
-    const missingStrains = Object.values(IC.Catalog.WEED_STRAINS).filter((s) => !visibleStrains.has(s.id));
-    if (!selectedDealerAskStrain || visibleStrains.has(selectedDealerAskStrain) || !IC.Catalog.WEED_STRAINS[selectedDealerAskStrain]) {
-      selectedDealerAskStrain = missingStrains[0] ? missingStrains[0].id : '';
-    }
-    const backroomHtml =
-      missingStrains.length === 0
-        ? '<span class="muted-sm" style="margin:0">Ya tiene todas las variedades sobre la mesa.</span>'
-        : `<div class="dealer-backroom-row" style="align-items:center">
-             <select class="select-dark" id="dealer-ask-select" style="flex:1;min-width:155px;font-size:0.74rem">
-               ${renderStrainOptgroups(selectedDealerAskStrain, (s) => !visibleStrains.has(s.id))}
-             </select>
-             <button class="btn btn-secondary btn-sm" data-action="dealer-ask-strain" data-id="${esc(selectedDealerAskStrain)}">🔍 Preguntar trastienda</button>
-           </div>`;
+    // Hablar con él: si guarda algo más y si tiene lo que te han pedido
+    const talk = IC.Supplier.view(state, id);
+    const askHtml = `
+      <div class="dealer-ask">
+        ${talk.done ? '<p>Hoy no hay más. Mañana puedes preguntarle.</p>' : `<button data-action="dealer-ask-more">${talk.question}</button>`}
+        ${talk.wanted
+          .map((w) => `<button data-action="dealer-ask-strain" data-id="${w.strainId}" ${w.refused ? 'disabled' : ''}>¿Tienes ${esc(w.name)}? <small>${w.refused ? 'Hoy no le queda' : `Te la ${w.who.length > 1 ? 'piden' : 'pide'} ${esc(w.who.join(' y '))}`}</small></button>`)
+          .join('')}
+      </div>`;
 
     const isTut0 = state.tutorialStep === 0 && def.id === 'tuerto';
     let tradeBoxHtml = '<div class="muted-sm" style="margin:0">Elige un lote con stock para negociar.</div>';
@@ -2560,10 +2554,6 @@
             <span class="mono-tag" style="font-size:0.66rem">Recarga: D${restockDay} ${restockHM}</span>
           </div>
           <div class="dealer-inv-grid">${invItemsHtml}</div>
-          <div style="border-top:1px dashed var(--border-subtle);padding-top:8px;margin-top:auto">
-            <div class="muted-sm" style="margin:0 0 5px;font-size:0.72rem">¿Un cliente te pide algo que no está en la mesa? Pregúntale:</div>
-            ${backroomHtml}
-          </div>
         </div>
 
         <div class="dealer-talk-pane" style="--dealer-col:${def.color}">
@@ -2586,9 +2576,11 @@
             </div>
           </div>
 
+          ${talk.last ? `<p class="dealer-you">${esc(talk.last)}</p>` : ''}
           <div class="dealer-speech-box" id="dealer-speech-text">
             "${formatRichChatText(rel.lastDialogue || def.greeting || '¿Qué necesitas?')}"
           </div>
+          ${askHtml}
 
           ${debtBoxHtml}
           ${cartelDeliverHtml}
@@ -2681,8 +2673,7 @@
       if (IC.Actions.getPlotEnv(plotId) === 'indoor') selectedGrowIndoorFert = f;
       else selectedGrowOutdoorFert = f;
     },
-    setDealerAskStrain: (s) => { selectedDealerAskStrain = s; },
-    getDealerAskStrain: () => selectedDealerAskStrain,
+    pickDealerSlot: (slotId) => { selectedDealerSlotId = slotId; },
     setCamoSlot: (idx) => { selectedCamoSlotIdx = Number(idx); },
     setCamoMethod: (m) => { selectedCamoMethodId = m; },
     setCamoDistrict: (d) => { selectedCamoDistrictId = d; },

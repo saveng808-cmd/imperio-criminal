@@ -548,15 +548,17 @@
           );
           break;
         }
+        case 'dealer-ask-more':
         case 'dealer-ask-strain': {
-          const askId = IC.View.getDealerAskStrain() || id;
-          handleActionResult(
-            IC.Actions.askDealerForStrain(state, IC.View.getActiveDealerId(), askId, now),
-            'click',
-            btn,
-            '🔍 CONSULTADO',
-            'amber'
-          );
+          const dealer = IC.View.getActiveDealerId();
+          const res = btn.dataset.action === 'dealer-ask-more' ? IC.Actions.askDealerForMore(state, dealer, now) : IC.Actions.askDealerForStrain(state, dealer, id, now);
+          whenDone(res, (r) => {
+            if (r.slotId) IC.View.pickDealerSlot(r.slotId); // Lo que acaba de sacar, listo para comprarlo
+            handleActionResult(r, 'click', btn);
+            // En el móvil la mesa crece por arriba y empujaría su respuesta fuera de la vista
+            const said = document.getElementById('dealer-speech-text');
+            if (said && window.matchMedia('(max-width: 740px)').matches) said.scrollIntoView({ block: 'center' });
+          });
           break;
         }
         case 'start-grow': {
@@ -1055,8 +1057,6 @@
       } else if (sel.id === 'select-lab-contra') {
         IC.View.setLabContra(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'dealer-ask-select') {
-        IC.View.setDealerAskStrain(sel.value);
       } else if (sel.id === 'select-camo-slot') {
         IC.View.setCamoSlot(sel.value);
         IC.Phone.render(state);
