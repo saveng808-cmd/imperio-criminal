@@ -61,7 +61,7 @@
     const pct = (m) => Math.round(Math.abs(m - 1) * 100);
     if (f.id === 'fert_red') return `Un ${pct(f.yieldMult)} % más de cosecha, pero de peor calidad.`;
     if (f.id === 'fert_blue') return `Crece un ${pct(f.timeMult)} % más rápido, sin perder nada.`;
-    return `Mucha más calidad. A cambio tarda un ${pct(f.timeMult)} % más.`;
+    return `Sube la calidad. A cambio tarda un ${pct(f.timeMult)} % más.`;
   };
 
   // Un sobre de semillas. o: { attrs, on, note, tone, tag, off }
@@ -85,6 +85,8 @@
   // LA TIENDA
   // =========================================================================
   function nicoLine(state) {
+    const tip = IC.Garden.todaysTip(state);
+    if (tip) return tip;
     const shop = IC.Shop.ensure(state);
     const when = IC.Shop.nextText(state);
     const left = Object.values(shop.seeds).filter((n) => n > 0).length;
@@ -168,7 +170,7 @@
     return { body: `<h3 class="gs-h">Para que rinda más</h3><ul class="gs-list">${ferts.join('')}</ul><h3 class="gs-h">Si se pone mala</h3><ul class="gs-list">${rems.join('')}</ul>` };
   }
 
-  function equipRow(state, icon, title, cur, next, max, action, id) {
+  function equipRow(state, icon, title, cur, next, max, action, id, key) {
     const poor = next && state.cash < next.cost;
     return `
       <li class="gs-row">
@@ -176,7 +178,7 @@
         <div>
           <strong>${esc(title)}</strong>
           <p>${next ? `<b>${esc(next.name)}.</b> ${esc(next.desc)}` : esc(cur.desc)}</p>
-          <small><span>Ahora: ${esc(cur.name)}</span>${poor ? '<span>No te llega</span>' : ''}</small>
+          <small><span>Ahora: ${esc(cur.name)}</span>${next ? IC.GardenUI.boost(state, key) : ''}${poor ? '<span>No te llega</span>' : ''}</small>
         </div>
         ${next ? `<button class="gs-main" data-action="${action}" data-id="${id}" ${poor ? 'disabled' : ''} aria-label="Comprar ${esc(next.name)} por ${next.cost} euros">${max === 0 ? 'Comprar' : 'Mejorar'}<b>${euros(next.cost)}</b></button>` : '<span class="gs-done">Lo mejor</span>'}
       </li>`;
@@ -185,11 +187,11 @@
   function equipTab(state) {
     const gear = Object.keys(IC.Catalog.GROW_EQUIPMENT).map((id) => {
       const i = IC.Actions.getGrowEquipTier(state, id);
-      return equipRow(state, i.def.icon, i.def.category, i.current, i.next, i.lvl, 'buy-grow-equip', id);
+      return equipRow(state, i.def.icon, i.def.category, i.current, i.next, i.lvl, 'buy-grow-equip', id, id);
     });
     const dry = ['indoor', 'outdoor'].map((env) => {
       const i = IC.Actions.getGrowDryingUpgrade(state, env);
-      return equipRow(state, i.current.icon, env === 'indoor' ? 'Secado en el armario' : 'Secado en la parcela', i.current, i.next, i.lvl, 'upgrade-grow-drying', env);
+      return equipRow(state, i.current.icon, env === 'indoor' ? 'Secado en el armario' : 'Secado en la parcela', i.current, i.next, i.lvl, 'upgrade-grow-drying', env, i.key);
     });
     return { body: `<ul class="gs-list">${gear.concat(dry).join('')}</ul>` };
   }
@@ -201,7 +203,7 @@
     const html = `
       <header class="gs-head">
         ${IC.Portraits.renderPortrait('nico_growshop', { size: 62, mood: 'happy', name: 'Nico' })}
-        <div><h2 id="gs-title">La Hoja Verde</h2><p>${nicoLine(state)}</p></div>
+        <div><h2 id="gs-title">La Hoja Verde</h2><p class="${IC.Garden.canAsk(state) ? '' : 'gs-tip'}">${nicoLine(state)}</p>${IC.Garden.canAsk(state) ? '<button class="gs-ask" data-action="ask-nico">Pedirle un consejo</button>' : ''}</div>
         <button class="gs-close" data-action="gs-close" aria-label="Salir de la tienda">✕</button>
       </header>
       <nav class="gs-tabs">
@@ -284,6 +286,7 @@
           ['Calor', `+${prev.heatGain} %`],
         ])}
         <p class="gs-fit ${FIT[cur.fit].tone}">${FIT[cur.fit][o.env]}</p>
+        ${IC.GardenUI.odds(state, prev.quality, o.env, 'Si la cuidas bien, puede salir')}
         <button class="gs-main wide" data-action="start-grow" data-id="${o.plotId}" data-strain="${cur.st.id}" data-fert="${fert ? fert.id : ''}">Plantar ${esc(cur.st.name)}</button>
       </div>`;
   }

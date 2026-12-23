@@ -146,7 +146,8 @@
             const canTier = IC.Actions.getGrowEquipTier(state, 'wateringCan').current;
             const potsTier = IC.Actions.getGrowEquipTier(state, 'pots').current;
             const soilTier = IC.Actions.getGrowEquipTier(state, 'soil').current;
-            const dryRatePerMin = (envId === 'outdoor' ? 0.105 : 0.082) * (canTier.dryRateMult || 1.0);
+            const lvl = b.know || 1;
+            const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0);
             const isBigJump = deltaV > 60;
             const drop = deltaV * dryRatePerMin;
             const floorHyd = Math.max(canTier.minHydFloor || 0, isBigJump ? Math.min(b.hydration, 24) : 0);
@@ -162,11 +163,13 @@
 
             if (!isBigJump) {
               if (disDef) {
-                b.careScore = IC.State.clamp((b.careScore || 70) - deltaV * disDef.carePenaltyPerMin, 5, 100);
+                b.careScore = IC.State.clamp((b.careScore || 0) - deltaV * disDef.carePenaltyPerMin, 5, 100);
               } else if (b.hydration >= 35) {
-                b.careScore = IC.State.clamp((b.careScore || 70) + deltaV * 0.022, 0, 100);
+                // Sin que le falte agua va ganando sola: poco, y según la regadera y la mano que tengas
+                const steady = ((canTier.steadyCare || 0) * IC.Garden.hand(lvl)) / Math.max(1, b.durationVMins || 1);
+                b.careScore = IC.State.clamp((b.careScore || 0) + deltaV * steady, 0, 100);
               } else if (b.hydration < 22) {
-                b.careScore = IC.State.clamp((b.careScore || 70) - deltaV * 0.055, 5, 100);
+                b.careScore = IC.State.clamp((b.careScore || 0) - deltaV * 0.055, 5, 100);
               }
 
               // Posibilidad realista de plaga o enfermedad durante el cultivo (reducida con macetas/suelo del Grow Shop)
@@ -181,8 +184,8 @@
               if (!b.diseaseId && progPct >= 0.16 && progPct <= 0.86) {
                 const basePerMin = envId === 'outdoor' ? 0.00042 : 0.00028;
                 const dryStress = (b.hydration < 28 ? 1.85 : 1.0) * ((b.deadLeaves || []).length >= 2 ? 1.5 : 1.0);
-                const envProt = envId === 'outdoor' ? soilTier.diseaseMult || 1.0 : 1.0;
-                const chance = Math.min(0.25, deltaV * basePerMin * (potsTier.diseaseMult || 1.0) * envProt * dryStress);
+                const envProt = (envId === 'outdoor' ? soilTier : potsTier).diseaseMult || 1.0;
+                const chance = Math.min(0.25, deltaV * basePerMin * IC.Garden.sickMult(lvl) * envProt * dryStress);
                 if (Math.random() < chance) {
                   const dIds = Object.keys(IC.Catalog.GROW_DISEASES || {});
                   if (dIds.length > 0) {

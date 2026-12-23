@@ -1639,32 +1639,8 @@
     return { key, lvl, current, next };
   }
 
-  function computeGrowExpectedQuality(state, batch, skipDrying) {
-    const eff = IC.State.getEffectiveStats(state);
-    const care = IC.State.clamp(Math.round(batch.careScore || 70), 0, 100);
-    const carePts = Math.round((care / 100) * 50);
-    const envPts =
-      batch.rating === 'optimal' ? 16 : batch.rating === 'good' ? 9 : batch.rating === 'bad' ? -22 : 0;
-    const pots = getGrowEquipTier(state, 'pots').current;
-    const envEq = getGrowEquipTier(state, batch.envId === 'indoor' ? 'lights' : 'soil').current;
-    const equipPts = (pots.qualityPts || 0) + (envEq.qualityPts || 0);
-    const fertDef = batch.fertilizerId ? IC.Catalog.GROW_FERTILIZERS[batch.fertilizerId] : null;
-    const fertPts = fertDef ? fertDef.qualityPts || 0 : 0;
-    const diseasePts = batch.diseaseId ? -16 : 0;
-    const dryInfo = getGrowDryingUpgrade(state, batch.envId);
-    const dryLvlUsed =
-      typeof batch.dryUpgradeLvl === 'number' && (batch.status === 'drying' || batch.status === 'ready_bag')
-        ? batch.dryUpgradeLvl
-        : dryInfo.lvl;
-    const dryDef = (IC.Catalog.GROW_DRYING_UPGRADES[batch.envId] || [])[dryLvlUsed] || dryInfo.current;
-    const dryPts = skipDrying ? -18 : dryDef ? dryDef.qualityPts : 4;
-    const astuciaPts = Math.min(8, Math.max(0, eff.astucia - 3) * 2);
-    const trainPts = getTraining(batch).qualityPts;
-    const ripePts = batch.status === 'growing' ? IC.Catalog.GROW_RIPENESS.peak.qualityPts : getRipeness(batch).qualityPts;
-    const total = carePts + envPts + equipPts + fertPts + diseasePts + dryPts + astuciaPts + trainPts + ripePts;
-    const qualityId = total >= 82 ? 'excelente' : total >= 60 ? 'buena' : total >= 35 ? 'neutra' : 'mala';
-    return { total, carePts, envPts, equipPts, fertPts, diseasePts, dryPts, astuciaPts, trainPts, ripePts, qualityId, dryDef };
-  }
+  // Lo que se puede saber de cómo va a salir una planta (las reglas están en core/garden.js)
+  const computeGrowExpectedQuality = (state, batch, skipDrying) => IC.Garden.forecast(state, batch, skipDrying);
 
   function computeGrowPreview(state, envId, strainId, fertId) {
     const g = ensureGrowState(state);
@@ -1678,11 +1654,9 @@
 
     const labLvl = state.era === 0 ? 0 : Math.max(1, state.buildings.enfermeria || 1);
     const baseGrams = state.era === 0 ? 12 : 24 + labLvl * 14;
-    const envYieldMult = envId === 'outdoor' ? soil.yieldMult || 1.0 : 1.0;
-    const grams = Math.max(
-      5,
-      Math.round(baseGrams * match.yieldMult * (pots.yieldMult || 1.0) * envYieldMult * (fert ? fert.yieldMult : 1.0))
-    );
+    // Las macetas son del armario; en la parcela manda el sustrato
+    const envYieldMult = (envId === 'outdoor' ? soil : pots).yieldMult || 1.0;
+    const grams = Math.max(5, Math.round(baseGrams * match.yieldMult * envYieldMult * (fert ? fert.yieldMult : 1.0)));
 
     const baseVirtualMins = 3 * 1440;
     const envTimeMult = envId === 'indoor' ? lights.timeMult || 1.0 : 1.0;
@@ -1705,6 +1679,7 @@
       seedsOwned,
       seedPrice: IC.Catalog.getSeedPrice(st.id),
       fert,
+      quality: IC.Garden.preview(state, env.id, match.rating, fert ? fert.id : '', durationVMins),
     };
   }
 
@@ -1844,7 +1819,9 @@
       diseaseNotified: false,
       status: 'growing', // growing -> ready_harvest -> drying -> ready_bag
       hydration: 100,
-      careScore: 72,
+      careScore: IC.Garden.CARE.start,
+      know: IC.Garden.ensure(state).lvl,
+      luck: IC.Garden.roll(),
       waterings: 0,
       progressV: 0,
       durationVMins: prev.durationVMins,
@@ -1917,11 +1894,13 @@
     g.supplies[rem.id] -= 1;
     b.diseaseId = null;
     b.diseaseNotified = false;
-    b.careScore = IC.State.clamp((b.careScore || 60) + 6, 0, 100);
+    b.careScore = IC.State.clamp((b.careScore || 0) + 5, 0, 100);
+    IC.Garden.touch(state, b);
+    const up = IC.Garden.learn(state, IC.Garden.LEARN.cure);
     const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-    IC.State.addLog(state, `🩺 Curas la ${dis.name} de tu ${st.name} con ${rem.icon} ${rem.name} (+6% Cuidado).`, 'success', ts);
+    IC.State.addLog(state, `🩺 Curas la ${dis.name} de tu ${st.name} con ${rem.icon} ${rem.name} (+5% Cuidado).`, 'success', ts);
     IC.State.saveState(state);
-    return ok(`🩺 ¡${dis.name} curada con ${rem.icon} ${rem.name}!`);
+    return ok(`🩺 ¡${dis.name} curada con ${rem.icon} ${rem.name}!${up ? ` ${up}` : ''}`);
   }
 
   function waterPlant(state, envId, now) {
@@ -1932,32 +1911,28 @@
       return fail(`La tierra sigue húmeda (${Math.round(b.hydration)}%). Espera a que baje para no ahogar las raíces.`);
     }
 
-    const canBonus = getGrowEquipTier(state, 'wateringCan').current.careBonus || 0;
     const prevHyd = Math.round(b.hydration || 0);
-    let careGain = 3 + canBonus;
-    let note = 'Regada a tiempo';
-    if (prevHyd >= 18 && prevHyd <= 58) {
-      careGain = 6 + canBonus;
-      note = '¡Riego en el punto exacto!';
-    } else if (prevHyd < 18) {
-      careGain = 2 + Math.ceil(canBonus / 2);
-      note = 'Salvada por los pelos de secarse';
-    }
+    const careGain = IC.Garden.waterGain(state, prevHyd);
+    const gainText = `+${String(careGain).replace('.', ',')}% Cuidado`;
+    const onPoint = prevHyd >= 18 && prevHyd <= 58;
+    const note = onPoint ? '¡Riego en el punto exacto!' : prevHyd < 18 ? 'Salvada por los pelos de secarse' : 'Regada antes de que lo pidiera';
 
     b.hydration = 100;
-    b.careScore = IC.State.clamp((b.careScore || 70) + careGain, 0, 100);
+    b.careScore = IC.State.clamp((b.careScore || 0) + careGain, 0, 100);
+    IC.Garden.touch(state, b);
+    const up = onPoint ? IC.Garden.learn(state, IC.Garden.LEARN.water) : '';
     b.waterings = (b.waterings || 0) + 1;
     b.waterNotified = false;
 
     const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
     IC.State.addLog(
       state,
-      `💧 Riegas tu ${st.name} (${getPlotLabel(envId)}): ${note} (+${careGain}% Cuidado → ${Math.round(b.careScore)}%).`,
+      `💧 Riegas tu ${st.name} (${getPlotLabel(envId)}): ${note} (${gainText} → ${Math.round(b.careScore)}%).`,
       'success',
       ts
     );
     IC.State.saveState(state);
-    return ok(`💧 ${note} (+${careGain}% Cuidado · Humedad 100%).`);
+    return ok(up || `💧 ${note} (${gainText} · Humedad 100%).`);
   }
 
   function waterAllPlants(state, envId, now) {
@@ -1988,11 +1963,13 @@
     b.durationVMins = Math.round(b.durationVMins * tr.timeMult);
     b.progressV = (b.durationVMins * pct) / 100;
     b.endsAtV = Math.floor(state.worldMinutes) + Math.max(1, Math.round(b.durationVMins - b.progressV));
-    b.careScore = IC.State.clamp((b.careScore || 70) - tr.careCost, 5, 100);
+    b.careScore = IC.State.clamp((b.careScore || 0) - tr.careCost, 5, 100);
+    IC.Garden.touch(state, b);
+    const up = IC.Garden.learn(state, IC.Garden.LEARN.train);
     const st = IC.Catalog.WEED_STRAINS[b.strainId];
     IC.State.addLog(state, `${tr.icon} ${st.name} (${getPlotLabel(plotId)}): ${tr.name}. ${tr.desc}.`, 'info', now || IC.State.nowSec());
     IC.State.saveState(state);
-    return ok(`${tr.icon} ${tr.name}: hecho.`);
+    return ok(up || `${tr.icon} ${tr.name}: hecho.`);
   }
 
   function pluckDeadLeaf(state, plotId, leafId) {
@@ -2000,9 +1977,11 @@
     const idx = b && Array.isArray(b.deadLeaves) ? b.deadLeaves.indexOf(Number(leafId)) : -1;
     if (idx < 0) return fail('Esa hoja ya no está.');
     b.deadLeaves.splice(idx, 1);
-    b.careScore = IC.State.clamp((b.careScore || 70) + 2, 0, 100);
+    b.careScore = IC.State.clamp((b.careScore || 0) + 2, 0, 100);
+    IC.Garden.touch(state, b);
+    const up = IC.Garden.learn(state, IC.Garden.LEARN.leaf);
     IC.State.saveState(state);
-    return ok('');
+    return ok(up);
   }
 
   function harvestEarly(state, plotId, now) {
@@ -2033,13 +2012,14 @@
     const done = b.snippedBuds.length >= total;
     if (done && !b.trimmed) {
       b.trimmed = true;
-      b.careScore = IC.State.clamp((b.careScore || 70) + 5, 0, 100);
+      b.careScore = IC.State.clamp((b.careScore || 0) + IC.Garden.CARE.trim, 0, 100);
+      IC.Garden.touch(state, b);
       const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-      IC.State.addLog(state, `✂️ ¡Manicura perfecta! Cortaste todos los cogollos de ${st.name} (+5% Cuidado). Ya puedes ponerla a secar.`, 'success', ts);
+      IC.State.addLog(state, `✂️ ¡Manicura perfecta! Cortaste todos los cogollos de ${st.name} (+${IC.Garden.CARE.trim}% Cuidado). Ya puedes ponerla a secar.`, 'success', ts);
     }
     IC.State.saveState(state);
     return ok(
-      done ? '✂️ ¡Todos los cogollos cortados (+5% Cuidado)! Ponlos a secar.' : '',
+      done ? '✂️ ¡Todos los cogollos cortados! Ponlos a secar.' : '',
       { trimmed: done, snipped: b.snippedBuds.length, total }
     );
   }
@@ -2068,7 +2048,7 @@
     const verb = envId === 'outdoor' ? 'la cuelgas a secar en' : 'la metes a secar en';
     IC.State.addLog(
       state,
-      `✂️ Cortas ${st.name} y ${verb} ${dryDef.icon} ${dryDef.name} (${hrs}h virtuales · +${dryDef.qualityPts} pts calidad).`,
+      `✂️ Cortas ${st.name} y ${verb} ${dryDef.icon} ${dryDef.name} (${hrs}h virtuales).`,
       'info',
       ts
     );
@@ -2084,9 +2064,7 @@
 
     const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
     const evalQ = computeGrowExpectedQuality(state, b, !!forcedWetSkip);
-    const jitter = Math.round((Math.random() - 0.5) * 6);
-    const finalPts = evalQ.total + jitter;
-    const qualityId = finalPts >= 82 ? 'excelente' : finalPts >= 60 ? 'buena' : finalPts >= 35 ? 'neutra' : 'mala';
+    const qualityId = IC.Garden.qualityAt(IC.Garden.finalPts(state, b, !!forcedWetSkip));
     const qDef = IC.Catalog.WEED_QUALITIES[qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
 
     if (!IC.State.canFitInventoryLot(state, st.id, qualityId)) {
@@ -2094,11 +2072,12 @@
     }
 
     const dryYieldMult = forcedWetSkip ? 0.9 : (evalQ.dryDef && evalQ.dryDef.yieldMult) || 1.0;
-    const careYieldMult = 0.72 + (IC.State.clamp(b.careScore || 70, 0, 100) / 100) * 0.34;
+    const careYieldMult = 0.72 + (IC.State.clamp(b.careScore || 0, 0, 100) / 100) * 0.34;
     const finalGrams = Math.max(3, Math.round(b.grams * dryYieldMult * careYieldMult));
 
     IC.State.addInventoryLot(state, st.id, qualityId, finalGrams);
     if (qDef.tier >= 2) IC.Skills.practice(state, 'astucia', 0.2);
+    const up = IC.Garden.onHarvest(state, b, !!forcedWetSkip);
     state.grow[envId] = null;
     state.respect += qDef.tier >= 3 ? 4 : qDef.tier >= 2 ? 2 : 1;
 
@@ -2109,7 +2088,7 @@
       ts
     );
     IC.State.saveState(state);
-    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) en tu mochila.`);
+    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) en tu mochila.${up ? ` ${up}` : ''}`);
   }
 
   function upgradeGrowDrying(state, envId, now) {
@@ -2129,7 +2108,7 @@
     state.grow.upgrades[info.key] = info.next.level;
     IC.State.addLog(
       state,
-      `🛠 Instalado ${info.next.icon} ${info.next.name} (${envId === 'indoor' ? 'Interior' : 'Exterior'}): -${info.next.cost}€ · +${info.next.qualityPts} pts calidad al secar.`,
+      `🛠 Instalado ${info.next.icon} ${info.next.name} (${envId === 'indoor' ? 'Interior' : 'Exterior'}): -${info.next.cost}€.`,
       'success',
       ts
     );
@@ -3503,6 +3482,7 @@
     startWeedGrow,
     applyFertilizerToPlant,
     treatPlantDisease,
+    askNico: (state) => IC.Garden.askNico(state),
     waterPlant,
     snipPlantBud,
     waterAllPlants,

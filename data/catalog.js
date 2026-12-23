@@ -234,29 +234,29 @@
         icon: '📦',
         cost: 0,
         dryVMins: 14 * 60, // 14h virtuales
-        qualityPts: 4,
+        qualityPts: 0,
         yieldMult: 1.0,
-        desc: 'Secado básico sin equipo dentro de casa. Lento y sin mejora extra de calidad.',
+        desc: 'Una caja de cartón y paciencia. Tarda y se pierde calidad por el camino.',
       },
       {
         level: 1,
         name: 'Deshumidificador y Armario Secador',
         icon: '💨',
-        cost: 85,
+        cost: 130,
         dryVMins: 9 * 60, // 9h virtuales
-        qualityPts: 16,
+        qualityPts: 4,
         yieldMult: 1.08,
-        desc: 'Máquina de secado interior con control de humedad: mejora notablemente la calidad (+16 pts) y acelera el secado.',
+        desc: 'Seca en 9 h con la humedad controlada: sale mejor y pierde menos peso (+8% gramos).',
       },
       {
         level: 2,
         name: 'Cámara Curadora Automática',
         icon: '⚙️',
-        cost: 240,
+        cost: 480,
         dryVMins: 6 * 60, // 6h virtuales
-        qualityPts: 26,
+        qualityPts: 8,
         yieldMult: 1.18,
-        desc: 'Máquina profesional dentro de tu piso: curado perfecto (+26 pts calidad, ideal para sacar ★★★★ Top+) y +18% peso seco.',
+        desc: 'Seca y cura en 6 h como los profesionales: la calidad que tenía la planta se queda dentro. +18% gramos.',
       },
     ],
     outdoor: [
@@ -266,29 +266,29 @@
         icon: '🪨',
         cost: 0,
         dryVMins: 16 * 60, // 16h virtuales
-        qualityPts: 4,
+        qualityPts: 0,
         yieldMult: 1.0,
-        desc: 'Secado improvisado al raso. Tarda bastante y no potencia los tricomas.',
+        desc: 'Al raso y en el suelo. Tarda y se pierde calidad por el camino.',
       },
       {
         level: 1,
         name: 'Cuerdas de Secado al Aire',
         icon: '🪢',
-        cost: 65,
+        cost: 100,
         dryVMins: 10 * 60, // 10h virtuales
-        qualityPts: 16,
+        qualityPts: 4,
         yieldMult: 1.08,
-        desc: 'Cuerdas tensadas para colgar las ramas boca abajo en exterior: seca uniforme y sube la calidad (+16 pts).',
+        desc: 'Las ramas cuelgan boca abajo y secan por igual en 10 h: sale mejor y pierde menos peso (+8% gramos).',
       },
       {
         level: 2,
         name: 'Cobertizo con Cuerdas y Ventilación',
         icon: '🏚',
-        cost: 190,
+        cost: 390,
         dryVMins: 7 * 60, // 7h virtuales
-        qualityPts: 26,
+        qualityPts: 8,
         yieldMult: 1.18,
-        desc: 'Instalación completa de cuerdas a la sombra con corriente de aire: curado gourmet (+26 pts calidad) y +18% cosecha seca.',
+        desc: 'A la sombra y con corriente de aire, en 7 h: la calidad que tenía la planta se queda dentro. +18% gramos.',
       },
     ],
   };
@@ -305,8 +305,8 @@
       cost: 15,
       yieldMult: 1.45,
       timeMult: 1.0,
-      qualityPts: -16,
-      desc: 'El más barato: dispara la producción (+45% gramos), pero sacrifica la calidad (-16 pts). Ideal para menudeo masivo.',
+      qualityPts: -12,
+      desc: 'El más barato: dispara la producción (+45% gramos), pero sacrifica la calidad. Para vender mucho y barato.',
     },
     fert_blue: {
       id: 'fert_blue',
@@ -328,11 +328,11 @@
       icon: '🟢',
       color: '#22C55E',
       bg: 'rgba(34, 197, 94, 0.16)',
-      cost: 45,
+      cost: 60,
       yieldMult: 1.05,
       timeMult: 1.25,
-      qualityPts: 20,
-      desc: 'El más caro: nutrición lenta orgánica (+25% tiempo de espera), pero eleva muchísimo la calidad (+20 pts hacia ★★★★ Top+).',
+      qualityPts: 8,
+      desc: 'El más caro: alimento lento (+25% tiempo de espera) que sube la calidad. En una planta que ha salido fuerte es donde luce.',
     },
   };
 
@@ -406,9 +406,9 @@
       icon: '💧',
       tiers: [
         { level: 0, name: 'Sin regadera', cost: 0, careBonus: 0, dryRateMult: 1.0, minHydFloor: 0, desc: 'Necesitas comprar al menos una regadera básica en el Grow Shop para poder cultivar.' },
-        { level: 1, name: 'Regadera Básica', cost: 18, careBonus: 0, dryRateMult: 1.0, minHydFloor: 0, desc: 'Desbloquea el riego de plantas (Interior y Exterior).' },
-        { level: 2, name: 'Regadera de Ducha Fina', cost: 55, careBonus: 3, dryRateMult: 0.85, minHydFloor: 0, desc: '+3% cuidado extra por riego, la humedad dura un 15% más y puedes regar todas las plantas a la vez.' },
-        { level: 3, name: 'Riego por Goteo Programado', cost: 145, careBonus: 6, dryRateMult: 0.65, minHydFloor: 18, desc: '+6% cuidado, humedad dura un 35% más y nunca baja del 18%.' },
+        { level: 1, name: 'Regadera Básica', cost: 18, careBonus: 0, steadyCare: 10, dryRateMult: 1.0, minHydFloor: 0, desc: 'Desbloquea el riego de plantas (Interior y Exterior).' },
+        { level: 2, name: 'Regadera de Ducha Fina', cost: 75, careBonus: 1, steadyCare: 17, dryRateMult: 0.85, minHydFloor: 0, desc: 'Cada riego cuida más, la humedad dura un 15% más y puedes regar todas las plantas a la vez.' },
+        { level: 3, name: 'Riego por Goteo Programado', cost: 260, careBonus: 2, steadyCare: 30, dryRateMult: 0.65, minHydFloor: 18, desc: 'La planta se cuida casi sola: la humedad dura un 35% más, nunca baja del 18% y cada riego cuenta más.' },
       ],
     },
     pots: {
@@ -418,8 +418,8 @@
       tiers: [
         { level: 0, name: 'Sin macetas', cost: 0, yieldMult: 1.0, qualityPts: 0, diseaseMult: 1.0, desc: 'Necesitas macetas y tierra del Grow Shop para poder plantar en Interior.' },
         { level: 1, name: 'Macetas y Tierra Básica', cost: 25, yieldMult: 1.0, qualityPts: 0, diseaseMult: 1.0, desc: 'Desbloquea el cultivo en maceta dentro de casa.' },
-        { level: 2, name: 'Macetas de Tela Air-Pot', cost: 75, yieldMult: 1.18, qualityPts: 4, diseaseMult: 0.8, desc: '+18% cosecha, +4 pts calidad y -20% riesgo de enfermedades.' },
-        { level: 3, name: 'Macetas Hidro Inteligentes', cost: 180, yieldMult: 1.35, qualityPts: 9, diseaseMult: 0.62, desc: '+35% cosecha, +9 pts calidad y -38% riesgo de enfermedades.' },
+        { level: 2, name: 'Macetas de Tela Air-Pot', cost: 110, yieldMult: 1.18, qualityPts: 2, diseaseMult: 0.8, desc: 'Las raíces respiran: +18% cosecha, algo más de calidad y -20% riesgo de plagas.' },
+        { level: 3, name: 'Macetas Hidro Inteligentes', cost: 380, yieldMult: 1.35, qualityPts: 5, diseaseMult: 0.62, desc: 'Agua y alimento justos: +35% cosecha, más calidad y -38% riesgo de plagas.' },
       ],
     },
     lights: {
@@ -429,8 +429,8 @@
       tiers: [
         { level: 0, name: 'Sin armario ni focos', cost: 0, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Aún no tienes armario de cultivo en Tu Piso. Cómpralo en el Grow Shop para instalarlo.' },
         { level: 1, name: 'Armario + Lámpara LED', cost: 45, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Instala el armario de cultivo en Tu Piso y desbloquea el cultivo Interior.' },
-        { level: 2, name: 'Panel LED Full Spectrum', cost: 120, timeMult: 0.86, qualityPts: 10, heatMod: 0, desc: 'Caben 2 plantas en Interior. -14% tiempo de floración y +10 pts calidad.' },
-        { level: 3, name: 'Focos LED Pro + Filtro Carbón', cost: 280, timeMult: 0.76, qualityPts: 18, heatMod: -1, desc: 'Caben 3 plantas en Interior. -24% tiempo, +18 pts calidad y -1% Calor al plantar.' },
+        { level: 2, name: 'Panel LED Full Spectrum', cost: 190, timeMult: 0.86, qualityPts: 4, heatMod: 0, desc: 'Caben 2 plantas en Interior, tardan un 14% menos y salen mejor.' },
+        { level: 3, name: 'Focos LED Pro + Filtro Carbón', cost: 680, timeMult: 0.76, qualityPts: 8, heatMod: -1, desc: 'Caben 3 plantas en Interior, tardan un 24% menos y salen bastante mejor. -1% Calor al plantar.' },
       ],
     },
     soil: {
@@ -440,8 +440,8 @@
       tiers: [
         { level: 0, name: 'Sin preparación exterior', cost: 0, yieldMult: 1.0, qualityPts: 0, heatMod: 0, diseaseMult: 1.0, desc: 'Necesitas sustrato y pala del Grow Shop para preparar tu parcela Exterior.' },
         { level: 1, name: 'Pala y Sustrato Exterior', cost: 35, yieldMult: 1.0, qualityPts: 0, heatMod: 0, diseaseMult: 1.0, desc: 'Desbloquea el cultivo en Exterior (ideal para Sativas Puras).' },
-        { level: 2, name: 'Sustrato Coco + Malla Camuflaje', cost: 95, yieldMult: 1.18, qualityPts: 6, heatMod: -2, diseaseMult: 0.8, desc: 'Caben 2 plantas en Exterior. +18% cosecha, +6 pts calidad, -2% Calor y -20% plagas.' },
-        { level: 3, name: 'Invernadero Oculto Solar', cost: 240, yieldMult: 1.32, qualityPts: 14, heatMod: -3, diseaseMult: 0.55, desc: 'Caben 3 plantas en Exterior. +32% cosecha, +14 pts calidad, -3% Calor y -45% plagas.' },
+        { level: 2, name: 'Sustrato Coco + Malla Camuflaje', cost: 150, yieldMult: 1.35, qualityPts: 6, heatMod: -2, diseaseMult: 0.7, desc: 'Caben 2 plantas en Exterior. +35% cosecha, más calidad, -2% Calor y -30% plagas.' },
+        { level: 3, name: 'Invernadero Oculto Solar', cost: 560, yieldMult: 1.7, qualityPts: 13, heatMod: -3, diseaseMult: 0.42, desc: 'Caben 3 plantas en Exterior. +70% cosecha, mucha más calidad, -3% Calor y -58% plagas.' },
       ],
     },
   };
@@ -470,14 +470,14 @@
   const GROW_TRAINING = {
     natural: { id: 'natural', icon: '🌲', name: 'Natural', yieldMult: 1, timeMult: 1, qualityPts: 0, careCost: 0, desc: 'Sin podar' },
     topped: { id: 'topped', icon: '✂️', name: 'Podar la punta', yieldMult: 1.25, timeMult: 1.1, qualityPts: 0, careCost: 8, desc: 'Dos colas grandes: +25% gramos, tarda algo más y se estresa (-8% Cuidado)' },
-    lst: { id: 'lst', icon: '🪢', name: 'Guiar las ramas', yieldMult: 1.08, timeMult: 1.05, qualityPts: 8, careCost: 0, desc: 'Más luz para todos los cogollos: +8 pts de calidad y +8% gramos' },
+    lst: { id: 'lst', icon: '🪢', name: 'Guiar las ramas', yieldMult: 1.08, timeMult: 1.05, qualityPts: 5, careCost: 0, desc: 'Más luz para todos los cogollos: sale mejor y da un 8% más' },
   };
   const GROW_TRAINING_WINDOW = { minPct: 25, maxPct: 60 };
 
   // Momento del corte. Una vez madura, está en su punto durante untilV minutos virtuales
   const GROW_RIPENESS = {
     early: { id: 'early', name: 'Temprana', color: '#bae6fd', qualityPts: -10, yieldMult: 0.85, resin: 'Resina todavía transparente' },
-    peak: { id: 'peak', name: 'En su punto', color: '#fde68a', qualityPts: 6, yieldMult: 1, resin: 'Resina lechosa' },
+    peak: { id: 'peak', name: 'En su punto', color: '#fde68a', qualityPts: 4, yieldMult: 1, resin: 'Resina lechosa' },
     late: { id: 'late', name: 'Pasada', color: '#f59e0b', qualityPts: -6, yieldMult: 1, resin: 'Resina ámbar' },
     untilV: 30 * 60,
     earlyMinPct: 88,

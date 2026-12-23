@@ -12,7 +12,7 @@
 
   const HOST = 'host';
   const STREET_KEYS = ['location', 'travelingTo', 'lastRestAt', 'light', 'atHome', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
-  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'policeStop', 'op'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op'];
   const REST_COOLDOWN_SECS = 45;
 
   const online = new Set(); // ids de invitados conectados
@@ -52,6 +52,7 @@
       pendingEvent: null,
       stats: { fuerza: 3, labia: 3, conduccion: 3, astucia: 3 },
       skills: IC.Skills.freshSkills(v),
+      garden: IC.Garden.fresh(1),
       policeStop: null,
       op: null,
       phone: {
@@ -297,7 +298,7 @@
     'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'buyEmployerSlot',
     'buyBulkWholesaleDrug', 'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
-    'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',
+    'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'startLabProcessing', 'startContrabandLab', 'deliverContrabandToCartel', 'launchCityDelivery',
     'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'trainRep', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',

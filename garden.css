@@ -1,0 +1,49 @@
+/* Imperio Criminal — jardinería: lo que puede salir de una planta y tu nivel (lo pinta ui/garden.js) */
+
+/* --- QUÉ PUEDE SALIR --- */
+.gd-odds { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px 14px; border: 1px solid #40372f; border-radius: 10px; background: #1c1815; }
+.gs-plant .gd-odds { margin-top: 0; }
+.gd-odds h4 { margin: 0; font-size: 0.94rem; font-weight: 600; color: #f1e6d5; }
+.gd-odds p { margin: 0; color: #c9bdac; font-size: 0.9rem; line-height: 1.4; }
+.gd-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border: 2px solid #000; border-radius: 6px; background: #000; }
+.gd-bar i { min-width: 3px; transition: flex 0.4s ease-out; }
+.gd-legend { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0; padding: 0; list-style: none; color: #b8ab99; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.gd-legend li { display: flex; align-items: center; gap: 6px; }
+.gd-legend li::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: var(--q); }
+.gd-legend b { font-weight: 600; }
+.gd-legend .on { color: #fff4dd; }
+.gd-odds .gd-sure { color: var(--q); font-size: 1rem; }
+.gd-odds .gd-vig { color: #f1e6d5; }
+.gd-odds .gd-vig.strong { color: #93dba9; }
+.gd-odds .gd-vig.weak { color: #f3b562; }
+
+/* --- TU NIVEL --- */
+.gd-leaf { flex: none; width: 40px; height: 40px; padding: 7px; border-radius: 10px; background: #24301f; fill: none; stroke: #9bd68a; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.gd-panel { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 11px 13px; border: 1px solid #40372f; border-radius: 10px; background: #1c1815; color: #f1e6d5; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.gd-panel:hover { border-color: #5d5044; background: #241f1a; }
+.gd-panel:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.gd-panel > span { flex: 1; min-width: 0; }
+.gd-panel strong { font-size: 0.98rem; }
+.gd-panel em { margin-left: 4px; color: #b8ab99; font-size: 0.9rem; font-style: normal; }
+.gd-panel .sk-bar { margin: 6px 0 5px; }
+.gd-panel small { display: block; color: #c9bdac; font-size: 0.86rem; line-height: 1.35; }
+.gd-panel .sk-bar i, .gd-item .sk-bar i { background: linear-gradient(90deg, #3f7d3a, #8fd07c); }
+
+/* En la ficha ocupa la fila entera: no tiene racha ni sitio donde entrenarla */
+.sk-item.gd-item { display: flex; flex-direction: column; grid-column: 1 / -1; grid-row: auto; }
+.gd-how { max-width: 72ch; margin: 0; color: var(--text-muted); font-size: 0.86rem; line-height: 1.45; }
+@container (min-width: 720px) {
+  .gd-item dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+}
+
+/* --- EL CONSEJO DE NICO --- */
+.gs-ask { min-height: 38px; margin-top: 8px; padding: 5px 14px; border: 2px solid #000; border-radius: 9px; background: #46603a; color: #f4f7e9; font-size: 0.94rem !important; font-weight: 600 !important; cursor: pointer; }
+.gs-ask:hover { background: #557546; }
+.gs-head p.gs-tip::before { content: '«'; }
+.gs-head p.gs-tip::after { content: '»'; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-bar i { transition: none; }
+}
+
+.gd-why { margin-bottom: 12px; }

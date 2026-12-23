@@ -686,8 +686,8 @@
     const leftV = IC.Catalog.GROW_RIPENESS.untilV - (batch.ripeV || 0);
     const note = growing
       ? pct < 80 ? 'Los cogollos están engordando.' : 'Casi está. Si la cortas ya, pierdes gramos y calidad.'
-      : ripe.id === 'peak' ? `Buen momento para cortar: +${ripe.qualityPts} pts. Le quedan ${formatVirtualDuration(leftV)}.`
-      : ripe.id === 'late' ? `Se te ha pasado un poco: ${ripe.qualityPts} pts de calidad.` : `Cortada antes de tiempo: ${ripe.qualityPts} pts de calidad.`;
+      : ripe.id === 'peak' ? `Buen momento para cortar. Le quedan ${formatVirtualDuration(leftV)} en su punto.`
+      : ripe.id === 'late' ? 'Se te ha pasado un poco y pierde calidad.' : 'Cortada antes de tiempo: saldrá peor.';
     return `
       <div class="bud-closeup">
         <div class="bud-lens">${IC.Plants.renderBudIcon(batch.strainId, qualityId, 104, { dry: 0, mature: Math.round(IC.State.clamp((flower - 0.25) / 0.75, 0, 1) * 5) / 5, amber })}</div>
@@ -766,7 +766,7 @@
         const remV = Math.max(0, (batch.endsAtV || vCurr + (durV - progV)) - vCurr);
         const stage = getGrowStageInfo(pct);
         const hyd = IC.State.clamp(Math.round(batch.hydration || 0), 0, 100);
-        const care = IC.State.clamp(Math.round(batch.careScore || 70), 0, 100);
+        const care = IC.State.clamp(Math.round(batch.careScore || 0), 0, 100);
         const hydColor = hyd <= 22 ? '#ef4444' : hyd <= 45 ? '#f59e0b' : '#38bdf8';
 
         const disDef = batch.diseaseId ? IC.Catalog.GROW_DISEASES[batch.diseaseId] : null;
@@ -822,9 +822,7 @@
                 ? `<button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px" data-action="harvest-early" data-id="${plotId}">✂️ Cortar ya, antes de tiempo</button>`
                 : ''
             }
-            <div style="margin-top:8px;font-size:0.74rem">
-              Calidad estimada tras secar: <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong>
-            </div>
+            ${IC.GardenUI.odds(state, evalQ, envId, evalQ.sure ? 'Si la sigues cuidando, saldrá' : 'Si la sigues cuidando, puede salir', batch)}
             ${
               appliedFert
                 ? `<div style="font-size:0.71rem;color:${appliedFert.color};margin-top:6px">Fertilizante: <strong>${esc(appliedFert.name)}</strong></div>`
@@ -873,7 +871,7 @@
             ${renderBudCloseup(batch, evalQ.qualityId)}
             ${
               !trimmed
-                ? `<p class="card-desc">Toca los <strong>${totalB} cogollos</strong> de la planta para cortarlos (<strong>+5% Cuidado</strong>).</p>
+                ? `<p class="card-desc">Toca los <strong>${totalB} cogollos</strong> de la planta para cortarlos. Hasta que acabes no se puede secar.</p>
                    <div class="progress-wrap" style="margin-bottom:8px">
                      <div class="progress-labels">
                        <span>Cogollos recortados</span>
@@ -881,16 +879,17 @@
                      </div>
                      <div class="progress-bar"><div class="progress-fill" style="width:${Math.round((snipped / totalB) * 100)}%"></div></div>
                    </div>`
-                : `<p class="card-desc" style="color:#86efac">✓ ¡Todos los cogollos cortados! Ahora sécalos para potenciar la calidad hasta <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong>.</p>
+                : `<p class="card-desc" style="color:#86efac">✓ Todos los cogollos cortados. Ahora toca secarla.</p>
                    <div class="btn-row" style="flex-direction:column;gap:7px">
                      <button class="btn btn-amber" style="width:100%" data-action="cut-dry-plant" data-id="${plotId}">
                        ${dryInfo.current.icon} ${cutVerb} ${esc(dryInfo.current.name)} (${dryHrs}h)
                      </button>
                      <button class="btn btn-ghost btn-sm" style="width:100%" data-action="cut-wet-plant" data-id="${plotId}">
-                       ⚡ Embolsar húmeda ya (baja a ${qWet.stars} ${esc(qWet.name)})
+                       ⚡ Embolsar húmeda ya (saldría ${qWet.stars} ${esc(qWet.name)})
                      </button>
                    </div>`
             }
+            ${IC.GardenUI.odds(state, evalQ, envId, evalQ.sure ? 'Bien seca, saldrá' : 'Bien seca, puede salir', batch)}
           </div>
         `;
       } else if (batch.status === 'drying') {
@@ -907,14 +906,14 @@
               </div>
               <div class="progress-bar"><div class="progress-fill" data-vprogress-start="${dStart}" data-vprogress-end="${dEnd}" style="width:${dPct}%"></div></div>
             </div>
-            <div class="muted-sm">Calidad esperada al terminar: <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong> (~${batch.grams}g).</div>
+            ${IC.GardenUI.odds(state, evalQ, envId, evalQ.sure ? 'Cuando se seque, saldrá' : 'Cuando se seque, puede salir', batch)}
           </div>
         `;
       } else if (batch.status === 'ready_bag') {
         controlsHtml = `
           <div class="grow-ctrl-block">
             <h4 class="card-title" style="color:#4ade80;margin-bottom:6px">📦 ¡${esc(bSt.name)} curada y lista!</h4>
-            <p class="card-desc">Cuidado final: <strong>${Math.round(batch.careScore || 70)}%</strong> · Calidad estimada: <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong> (~${batch.grams}g).</p>
+            <p class="card-desc">Ha salido <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(IC.GardenUI.nameOf(evalQ.qualityId))}</strong>, con un ${Math.round(batch.careScore || 0)}% de cuidado. ${evalQ.qualityId === 'excelente' ? 'Esto no sale todos los días.' : ''}</p>\n            ${evalQ.qualityId === 'excelente' ? '' : IC.GardenUI.why(evalQ, envId)}
             <button class="btn btn-green" style="width:100%" data-action="collect-grow" data-id="${plotId}">📦 Recoger cosecha a la Mochila</button>
           </div>
         `;
@@ -959,6 +958,7 @@
               ${eqSummary}
               <span class="tag" style="font-size:0.64rem">${dryInfo.current.icon} ${esc(dryInfo.current.name)}</span>
             </div>
+            ${IC.GardenUI.panel(state)}
           </div>
           <div class="grow-room-right">
             ${controlsHtml}

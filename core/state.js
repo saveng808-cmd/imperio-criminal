@@ -486,6 +486,7 @@
       s.world.seed = seed;
       s.meta = newMeta(name, mode);
       if (IC.Coop) IC.Coop.ensureCoop(s);
+      IC.Garden.ensure(s);
       IC.Shop.ensure(s); // Lo último, para que las seeds de antes sigan dando lo mismo
       return s;
     } finally {
@@ -954,6 +955,7 @@
     IC.War.ensure(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
+    IC.Garden.repair(parsed);
     if (!parsed.meta) parsed.meta = newMeta('', 'solo');
     repairPhone(parsed.phone, parsed.phone.contacts);
     Object.values((parsed.coop && parsed.coop.profiles) || {}).forEach((p) =>

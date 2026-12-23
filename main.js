@@ -42,10 +42,12 @@
             Math.floor((b.careScore || 0) / 5),
             Math.floor(IC.Actions.getGrowPct(b) / 2),
             Math.floor((b.ripeV || 0) / 60),
+            b.know || 0,
             b.status === 'drying' ? Math.floor((s.worldMinutes - b.dryStartV) / Math.max(1, (b.dryEndV - b.dryStartV) / 8)) : 0,
           ];
         }),
         up: s.grow && s.grow.upgrades ? s.grow.upgrades : 0,
+        garden: s.garden ? [s.garden.lvl, Math.floor(s.garden.xp * 20), s.garden.tipDay] : 0,
         sup: s.grow && s.grow.supplies ? s.grow.supplies : 0,
         seeds: s.grow && s.grow.seeds ? s.grow.seeds : 0,
         shop: s.grow && s.grow.shop ? [s.grow.shop.seeds, s.grow.shop.supplies, s.grow.shop.nextV] : 0,
@@ -615,6 +617,9 @@
           break;
         case 'buy-grow-supply':
           handleActionResult(IC.Actions.buyGrowSupply(state, id, now), 'cash', btn, '+1', 'amber');
+          break;
+        case 'ask-nico':
+          handleActionResult(IC.Actions.askNico(state), 'upgrade', btn);
           break;
         case 'buy-grow-equip':
           handleActionResult(IC.Actions.upgradeGrowEquipment(state, id, now), 'upgrade', btn, '🛠 EQUIPO', 'amber');

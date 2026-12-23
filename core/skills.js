@@ -86,6 +86,7 @@
   const travelEnergy = (lvl, fromHome) => (fromHome ? (lvl >= 9 ? 2 : lvl >= 5 ? 3 : 4) : lvl >= 7 ? 1 : 2);
   const travelMins = (lvl, fromHome) => (fromHome ? 15 - over(lvl) : lvl >= 8 ? 3 : lvl >= 5 ? 4 : 5);
   const hunchChance = (lvl) => over(lvl) * 0.12;
+  const cropBonus = (lvl) => Math.min(3, over(lvl) * 0.5); // Lo gordo de las plantas es la jardinería (core/garden.js)
 
   const escape = (way, lvl) => `${Math.round(IC.Police.baseChance(way, lvl) * 100)}%`;
 
@@ -107,7 +108,7 @@
       ['Escapar en coche', (l) => escape('car', l)],
     ],
     astucia: [
-      ['Calidad de tus cosechas', (l) => (over(l) ? `+${Math.min(8, over(l) * 2)}` : 'Lo normal')],
+      ['Ojo con las plantas', (l) => (cropBonus(l) ? `+${String(cropBonus(l)).replace('.', ',')} de calidad` : 'Lo normal')],
       ['Oler una encerrona', (l) => (over(l) ? `${Math.round(hunchChance(l) * 100)}%` : 'Ni idea')],
       ['Tirar la bolsa sin que te vean', (l) => escape('toss', l)],
     ],
@@ -370,5 +371,5 @@
     };
   }
 
-  IC.Skills = { STATS, MAX, ACTS, START, ensure, ensureProfiles, freshSkills, shiftDays, dayOf, practice, start, stop, rep, leave, tick, view, describe, title, restGain, injuryCut, travelEnergy, travelMins, hunchChance, doneOf, CUT };
+  IC.Skills = { STATS, MAX, ACTS, START, ensure, ensureProfiles, freshSkills, shiftDays, dayOf, practice, start, stop, rep, leave, tick, view, describe, title, restGain, injuryCut, travelEnergy, travelMins, hunchChance, cropBonus, doneOf, CUT };
 })(window);
