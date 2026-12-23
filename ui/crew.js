@@ -22,6 +22,7 @@
   const placeOf = (h, state) => {
     const off = h.life.off;
     if (off) return off.why === 'viaje' ? 'muelles' : off.why === 'jail' ? 'puerta' : 'fachada';
+    if (h.guard) return IC.WarData.PLACES[h.guard].art;
     if (h.activeRoute) return 'desguace';
     if (h.stash && h.stash.grams > 0) return ['esquina', 'callejon', 'muelles', 'trastero'][IC.State.hashString(h.id) % 4];
     return state.buildings.garito && h.assignedBuilding ? 'desguace' : 'mesa';
@@ -137,15 +138,18 @@
       html = `
         <label class="cw-post"><span>Su puesto</span>
           <select data-action="assign-building" data-id="${h.id}" ${r ? 'disabled' : ''}>
-            <option value="" ${h.assignedBuilding ? '' : 'selected'}>Sin puesto fijo</option>
+            <option value="" ${h.assignedBuilding || h.guard ? '' : 'selected'}>Sin puesto fijo</option>
             ${Object.values(IC.Catalog.BUILDINGS)
               .filter((b) => state.buildings[b.id] > 0)
               .map((b) => `<option value="${b.id}" ${h.assignedBuilding === b.id ? 'selected' : ''}>${esc(b.name.split(' (')[0])}</option>`)
               .join('')}
+            ${IC.WarUI.posts(state, h)}
           </select>
         </label>
         ${
-          r
+          h.guard
+            ? `<p>Vigila ${esc(IC.War.zoneName(h.guard))}. Mientras tanto no vende ni reparte.</p>`
+            : r
             ? `<div class="cw-route"><span>${h.isLieutenant ? 'Reparte sin parar' : 'Repartiendo'}<b>+${euros(r.reward)}</b></span><div class="progress-bar"><div class="progress-fill" data-progress-start="${r.startedAt}" data-progress-end="${r.endsAt}" style="width:${Math.min(100, Math.max(0, Math.round(((ts - r.startedAt) / Math.max(1, r.endsAt - r.startedAt)) * 100)))}%"></div></div></div>`
             : `<button class="btn btn-secondary" data-action="send-route" data-id="${h.id}">Mandar a repartir</button>`
         }`;

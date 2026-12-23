@@ -8,7 +8,6 @@
 
   let activeTab = 'sede';
   let selectedBuildingId = 'garito';
-  let selectedDistrictId = 'muelles_sur';
   let selectedPoliceOpFaction = 'perros';
   let selectedExportDestId = 'miami';
   let selectedExportVehicleId = 'lancha';
@@ -315,15 +314,6 @@
     enfermeria: { left: '76%', top: '71%' },
   };
 
-  const DISTRICT_POSITIONS = {
-    muelles_sur: { left: '17%', top: '76%' },
-    distrito_financiero: { left: '53%', top: '23%' },
-    barrio_asfalto: { left: '57%', top: '76%' },
-    suburbio_digital: { left: '84%', top: '28%' },
-    mercado_viejo: { left: '28%', top: '47%' },
-    zona_industrial: { left: '81%', top: '68%' },
-  };
-
   const POLICE_STARS = {
     patrullero: '★',
     sargento: '★★',
@@ -360,14 +350,6 @@
     if (m <= -40) return `Despiadado (${m})`;
     if (m <= -10) return `Crueldad (${m})`;
     return `Neutral (${m})`;
-  }
-
-  function affinityDescriptor(val) {
-    if (val >= 40) return { label: 'Aliado', cls: 'tag-green' };
-    if (val >= 15) return { label: 'Respetado', cls: 'tag-blue' };
-    if (val <= -40) return { label: 'Enemigo Mortal', cls: 'tag-red' };
-    if (val <= -15) return { label: 'Hostil', cls: 'tag-red' };
-    return { label: 'Neutral', cls: '' };
   }
 
   function showToast(text, kind) {
@@ -564,7 +546,9 @@
       return u > ts && u - ts < 3600;
     }).length;
     setBadge('badge-comisaria', !isTabUnlocked(state, 'comisaria') ? '🔒' : expBribes > 0 ? `!${expBribes}` : '', false);
-    setBadge('badge-mapa', !isTabUnlocked(state, 'mapa') ? '🔒' : state.pendingDistrictTax > 0 ? '€' : '', true);
+    const fight = isTabUnlocked(state, 'mapa') && state.war && state.war.attack;
+    const rivals = IC.War.pending(state);
+    setBadge('badge-mapa', !isTabUnlocked(state, 'mapa') ? '🔒' : fight ? '!' : rivals ? String(rivals) : state.pendingDistrictTax > 0 ? '€' : '', !fight && !rivals);
     setBadge(
       'badge-exportar',
       !isTabUnlocked(state, 'exportar') ? '🔒' : state.exports.activeShipments.length > 0 ? `${state.exports.activeShipments.length}✈` : '',
@@ -1778,121 +1762,11 @@
   // =========================================================================
   // PESTAÑA 5: MAPA Y FACCIONES (ERA 2+)
   // =========================================================================
-  function renderTabMapa(state, ts) {
+  function renderTabMapa(state) {
     if (!isTabUnlocked(state, 'mapa')) {
-      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Mapa de la Ciudad y Facciones (Era III)</h3><p class="card-desc">Sube <strong>El Garito a Nivel 2</strong> (o alcanza <strong>40 de Respeto</strong>) para disputar los 6 distritos a las 4 facciones de la ciudad.</p></div>`;
+      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Los barrios (Era III)</h3><p class="card-desc">Sube <strong>El Garito a Nivel 2</strong> y llega a <strong>95 de Respeto</strong> para disputarles la ciudad a las otras cuatro bandas.</p></div>`;
     }
-
-    let dailyTaxSum = 0;
-    const mapPinsHtml = IC.Catalog.DISTRICTS.map((d) => {
-      const pos = DISTRICT_POSITIONS[d.id];
-      const ctrl = state.districtControl[d.id] || 0;
-      const faction = IC.Catalog.FACTIONS[d.faction];
-      dailyTaxSum += Math.round((d.maxDailyTax * ctrl) / 100);
-      const isSelected = selectedDistrictId === d.id;
-
-      const precintado =
-        state.police.activeEffects.precintar &&
-        state.police.activeEffects.precintar.factionId === d.faction &&
-        state.police.activeEffects.precintar.endsAt > ts;
-      const captura =
-        state.police.activeEffects.orden_captura &&
-        state.police.activeEffects.orden_captura.factionId === d.faction &&
-        state.police.activeEffects.orden_captura.endsAt > ts;
-
-      const r = 23;
-      const circ = 2 * Math.PI * r;
-      const dashOffset = circ - (ctrl / 100) * circ;
-
-      return `
-        <button class="map-pin ${isSelected ? 'selected' : ''}" style="left:${pos.left};top:${pos.top}" data-action="select-district" data-id="${d.id}">
-          ${captura ? '<span class="map-pin-alert">🎯 CAPTURA</span>' : precintado ? '<span class="map-pin-alert">🚧 PRECINTADO</span>' : ''}
-          <div class="map-ring-wrap">
-            <svg class="map-ring-svg" viewBox="0 0 56 56">
-              <circle cx="28" cy="28" r="${r}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="5"></circle>
-              <circle cx="28" cy="28" r="${r}" fill="none" stroke="${faction.color}" stroke-width="5" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" stroke-linecap="round"></circle>
-            </svg>
-            <span class="map-ring-pct">${ctrl}%</span>
-          </div>
-          <span class="map-pin-label">${esc(d.name)}</span>
-        </button>
-      `;
-    }).join('');
-
-    const selD = IC.Catalog.DISTRICTS.find((d) => d.id === selectedDistrictId) || IC.Catalog.DISTRICTS[0];
-    const selCtrl = state.districtControl[selD.id] || 0;
-    const selFaction = IC.Catalog.FACTIONS[selD.faction];
-    const selDaily = Math.round((selD.maxDailyTax * selCtrl) / 100);
-    const disabledAll = selCtrl >= 100 || state.injuredUntil > ts;
-    const nextTaxIn = Math.max(1, 86400 - ((ts - state.lastTaxTs) % 86400));
-
-    const factionsHtml = Object.values(IC.Catalog.FACTIONS)
-      .map((f) => {
-        const val = state.factions[f.id] || 0;
-        const st = affinityDescriptor(val);
-        const pct = Math.round(((val + 100) / 200) * 100);
-        const fantasmaBtn =
-          f.id === 'fantasmas'
-            ? `<button class="btn btn-green btn-sm" style="width:100%" data-action="fantasmas-clean" ${val >= 15 && state.cash >= 450 && state.heat > 0 ? '' : 'disabled'}>Borrar -25% Calor (450€)</button>`
-            : '';
-
-        return `
-          <div class="card">
-            <div class="card-top">
-              <div><h4 class="card-title" style="color:${f.color}">${esc(f.name)}</h4><span class="muted-sm">${esc(f.archetype)}</span></div>
-              <span class="tag ${st.cls}">${st.label} (${val > 0 ? '+' : ''}${val})</span>
-            </div>
-            <p class="card-desc">${esc(f.desc)}</p>
-            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${f.color}"></div></div>
-            ${fantasmaBtn ? `<div class="card-footer">${fantasmaBtn}</div>` : ''}
-          </div>
-        `;
-      })
-      .join('');
-
-    return `
-      <div class="scene-stage city-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
-        <img class="scene-stage-img" src="assets/scene_mapa.jpg" alt="Mapa de la ciudad" />
-        <div class="scene-vignette"></div>
-        <canvas class="rain-canvas" data-rain="1"></canvas>
-        <div class="stage-hud-overlay split">
-          <div class="stage-title-pill">
-            <h2>MAPA DE DOMINIO CRIMINAL</h2>
-            <span>Impuesto diario: ${dailyTaxSum.toLocaleString('es-ES')}€/día · Cobro en <strong data-countdown="${ts + nextTaxIn}">${formatDuration(nextTaxIn)}</strong></span>
-          </div>
-          <div class="stage-actions-pill">
-            <button class="btn btn-green btn-sm" data-action="collect-tax" ${state.pendingDistrictTax <= 0 ? 'disabled' : ''}>
-              💵 Cobrar (${Math.floor(state.pendingDistrictTax).toLocaleString('es-ES')}€)
-            </button>
-          </div>
-        </div>
-        ${mapPinsHtml}
-      </div>
-      <p class="stage-note">Impuesto diario: ${dailyTaxSum.toLocaleString('es-ES')}€/día. Cobro en <strong data-countdown="${ts + nextTaxIn}">${formatDuration(nextTaxIn)}</strong></p>
-
-      <div class="card highlight-amber">
-        <div class="card-top">
-          <div><h4 class="card-title">📍 ${esc(selD.name)}</h4><p class="card-desc">${esc(selD.desc)}</p></div>
-          <span class="tag" style="color:${selFaction.color}">${esc(selFaction.name)}</span>
-        </div>
-        <div class="progress-wrap">
-          <div class="progress-labels">
-            <span>Control: <strong>${selCtrl}%</strong></span>
-            <span>Impuesto: ${selDaily.toLocaleString('es-ES')}€ / ${selD.maxDailyTax.toLocaleString('es-ES')}€ día</span>
-          </div>
-          <div class="progress-bar"><div class="progress-fill green" style="width:${selCtrl}%"></div></div>
-        </div>
-        <div class="card-footer">
-          <div class="btn-row">
-            <button class="btn btn-secondary btn-sm" data-action="expand-district" data-id="${selD.id}" data-mode="negociar" ${disabledAll || state.energy < 12 || state.cash < 350 ? 'disabled' : ''}>🤝 Negociar (12⚡ 350€)</button>
-            <button class="btn btn-amber btn-sm" data-action="expand-district" data-id="${selD.id}" data-mode="presionar" ${disabledAll || state.energy < 18 || state.cash < 150 ? 'disabled' : ''}>🕵 Presionar (18⚡ 150€)</button>
-            <button class="btn btn-danger btn-sm" data-action="expand-district" data-id="${selD.id}" data-mode="golpe" ${disabledAll || state.energy < 24 ? 'disabled' : ''}>⚔ Golpe (24⚡)</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="cards-grid-4">${factionsHtml}</div>
-    `;
+    return IC.WarUI.tab(state);
   }
 
   // =========================================================================
@@ -2101,7 +1975,7 @@
     else if (activeTab === 'encargos') container.innerHTML = renderTabEncargos(state, ts);
     else if (activeTab === 'banda') container.innerHTML = renderTabBanda(state, ts);
     else if (activeTab === 'comisaria') container.innerHTML = renderTabComisaria(state, ts);
-    else if (activeTab === 'mapa') container.innerHTML = renderTabMapa(state, ts);
+    else if (activeTab === 'mapa') container.innerHTML = renderTabMapa(state);
     else if (activeTab === 'exportar') container.innerHTML = renderTabExportar(state, ts);
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -2283,11 +2157,6 @@
 
   function selectBuilding(id, state) {
     selectedBuildingId = id;
-    renderActiveTab(state, IC.State.nowSec());
-  }
-
-  function selectDistrict(id, state) {
-    selectedDistrictId = id;
     renderActiveTab(state, IC.State.nowSec());
   }
 
@@ -3066,7 +2935,6 @@
     updateCountdownsInPlace,
     setTab,
     selectBuilding,
-    selectDistrict,
     selectExportDest,
     selectExportVehicle,
     getSelectedExportDest: () => selectedExportDestId,

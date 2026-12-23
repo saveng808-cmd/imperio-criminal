@@ -1562,12 +1562,12 @@
   };
 
   const DISTRICTS = [
-    { id: 'muelles_sur', name: 'Muelles del Sur', faction: 'puerto', maxDailyTax: 1100, desc: 'Contenedores nocturnos y aduanas permeables.' },
-    { id: 'distrito_financiero', name: 'Distrito Financiero', faction: 'firma', maxDailyTax: 1900, desc: 'Despachos blindados y blanqueo de capitales.' },
-    { id: 'barrio_asfalto', name: 'Barrio del Asfalto', faction: 'perros', maxDailyTax: 950, desc: 'Tu antiguo barrio: esquinas, talleres y peaje callejero.' },
-    { id: 'suburbio_digital', name: 'Suburbio Tecnológico', faction: 'fantasmas', maxDailyTax: 1400, desc: 'Servidores en sótanos y pasaportes falsos.' },
-    { id: 'mercado_viejo', name: 'Mercado Viejo', faction: 'puerto', maxDailyTax: 1200, desc: 'Almacenes de contrabando y subastas privadas.' },
-    { id: 'zona_industrial', name: 'Zona Industrial', faction: 'perros', maxDailyTax: 1650, desc: 'Naves de empaquetado y pistas clandestinas.' },
+    { id: 'muelles_sur', name: 'Muelles del Sur', faction: 'puerto', maxDailyTax: 450, desc: 'Contenedores nocturnos y aduanas permeables.' },
+    { id: 'distrito_financiero', name: 'Distrito Financiero', faction: 'firma', maxDailyTax: 800, desc: 'Despachos blindados y blanqueo de capitales.' },
+    { id: 'barrio_asfalto', name: 'Barrio del Asfalto', faction: 'perros', maxDailyTax: 400, desc: 'Tu antiguo barrio: esquinas, talleres y peaje callejero.' },
+    { id: 'suburbio_digital', name: 'Suburbio Tecnológico', faction: 'fantasmas', maxDailyTax: 600, desc: 'Servidores en sótanos y pasaportes falsos.' },
+    { id: 'mercado_viejo', name: 'Mercado Viejo', faction: 'puerto', maxDailyTax: 500, desc: 'Almacenes de contrabando y subastas privadas.' },
+    { id: 'zona_industrial', name: 'Zona Industrial', faction: 'perros', maxDailyTax: 700, desc: 'Naves de empaquetado y pistas clandestinas.' },
   ];
 
   const HENCHMAN_ROLES = {

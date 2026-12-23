@@ -1122,7 +1122,7 @@
     if (deltaVWorkers > 0 && Array.isArray(state.henchmen) && state.henchmen.length > 0) {
       const streetMins = IC.Crew.workMins(lastWSV, vCurr);
       state.henchmen.forEach((h) => {
-        if (!h.stash || h.stash.grams <= 0 || !IC.Crew.isFree(h) || streetMins <= 0) return;
+        if (!h.stash || h.stash.grams <= 0 || !IC.Crew.isFree(h) || h.guard || streetMins <= 0) return;
         const prof = IC.State.getHenchmanSalesProfile(h);
         const soldFloat = (prof.gramsPerVHour / 60) * streetMins + (h.sellProgress || 0);
         const soldGrams = Math.min(h.stash.grams, Math.floor(soldFloat));
@@ -1173,23 +1173,8 @@
     // 8. La vida de tu gente: lo que piden, sus líos y sus traiciones
     IC.Crew.tick(state, isOffline, summary);
 
-    // 9. Impuestos diarios de distritos (Era 2+)
-    if (now > state.lastTaxTs) {
-      const days = Math.floor((now - state.lastTaxTs) / 86400);
-      if (days > 0) {
-        let dailyTotal = 0;
-        IC.Catalog.DISTRICTS.forEach((d) => {
-          dailyTotal += Math.round((d.maxDailyTax * (state.districtControl[d.id] || 0)) / 100);
-        });
-        const totalAccrued = dailyTotal * days;
-        if (totalAccrued > 0) {
-          state.pendingDistrictTax += totalAccrued;
-          summary.taxAccrued = totalAccrued;
-          IC.State.addLog(state, `Impuestos territoriales listos: +${totalAccrued.toLocaleString('es-ES')}€.`, 'success', now);
-        }
-        state.lastTaxTs += days * 86400;
-      }
-    }
+    // 9. La guerra por los barrios: ataques, mensajes de los jefes e impuestos de cada día (Era 2+)
+    IC.War.tick(state, isOffline, summary);
 
     if (IC.Actions.checkEraAdvancement(state, now)) summary.eraUp = true;
 

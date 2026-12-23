@@ -122,6 +122,11 @@
     op_estibadora: 'fuerte coleta oscuro gorro serenos firme gabardina tostado',
     op_portero: 'cuadrada calvo perilla oscuro fieros traje seria moreno',
     op_patrulla: 'cuadrada rapado oscuro desconfiados ancha seria claro',
+    // Los jefes de las otras bandas (data/war.js)
+    jefe_puerto: 'fuerte moño canoso serenos firme arrugas gabardina tostado',
+    jefe_firma: 'ovalada engominado canoso pasta bigote traje cejudos finos larga claro',
+    jefe_perros: 'cuadrada undercut platino cicatriz chandal fieros amplia rota tostado',
+    jefe_fantasmas: 'fina flequillo azul cuero ojerosos pequeña menuda palido',
     // Tu gente (sus nombres están en data/crew.js)
     crew_buitre: 'huesuda entradas canoso aguileña afilados finos cuero demacrado tostado',
     crew_sombra: 'fina ondulado oscuro capucha maquillados tensa gabardina palido',

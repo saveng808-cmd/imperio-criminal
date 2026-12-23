@@ -302,7 +302,7 @@
     'startLabProcessing', 'startContrabandLab', 'deliverContrabandToCartel', 'launchCityDelivery',
     'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'skipTraining', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
     'collectTapaderaVault', 'startOp', 'chooseOp', 'leaveOp', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
-    'useFantasmasHeatClear', 'expandDistrict', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
+    'useFantasmasHeatClear', 'startHit', 'guardCrew', 'joinDefense', 'hireDefense', 'answerRival', 'callRival', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'reclaimHenchmanStash', 'refreshRecruitPool', 'assignHenchmanToBuilding',
     'sendHenchmanOnRoute', 'payHenchmanBonus', 'dismissHenchman', 'answerCrew', 'talkCrew', 'faceCrew', 'dayOffCrew', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
   ];
@@ -312,6 +312,8 @@
   function sleepTogether(state, original) {
     if (state.street.location !== 'piso') return deny('Solo puedes dormir en Tu Piso.');
     const me = getActorId();
+    const awake = IC.War.keepsAwake(state);
+    if (awake) return deny(awake);
     IC.Skills.leave(state);
     sleeping.add(me);
     const missing = [];

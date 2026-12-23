@@ -12,7 +12,7 @@
   function computeStructuralSignature(s) {
     return JSON.stringify({
       era: s.era,
-      crew: IC.Coop.getPresence(s),
+      coop: IC.Coop.getPresence(s),
       tut: s.tutorialStep,
       vMin5: Math.floor((s.worldMinutes || 570) / 5), // Refresca citas/fase cada 5 min virtuales
       vPhase: IC.State.getDayPhase(s.worldMinutes || 570).id,
@@ -72,6 +72,7 @@
         Math.floor(h.pendingCash || 0),
       ]),
       tax: Math.floor(s.pendingDistrictTax),
+      war: IC.War.signature(s),
       logLen: s.log.length > 0 ? s.log[0].ts : 0,
     });
   }
@@ -158,7 +159,6 @@
     state.lastTickTs -= shift;
     state.lastEnergyTs -= shift;
     state.lastHourlyTs -= shift;
-    state.lastTaxTs -= shift;
     state.lastLoyaltyTs -= shift;
 
     if (state.injuredUntil > 0) state.injuredUntil -= shift;
@@ -734,7 +734,9 @@
           break;
         case 'select-district':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.selectDistrict(id, state);
+          IC.WarUI.select(id);
+          IC.View.renderActiveTab(state, now);
+          IC.WarUI.reveal();
           break;
         case 'select-export-dest':
           if (IC.FX) IC.FX.playSfx('click');
@@ -920,8 +922,38 @@
         case 'fantasmas-clean':
           handleActionResult(IC.Actions.useFantasmasHeatClear(state, now), 'upgrade', btn, '-25% CALOR', 'green');
           break;
-        case 'expand-district':
-          handleActionResult(IC.Actions.expandDistrict(state, id, btn.dataset.mode, now), 'stamp', btn, '+CONTROL', 'green');
+        // La guerra por los barrios
+        case 'start-hit':
+          handleActionResult(IC.Actions.startHit(state, id, btn.dataset.choice), 'click', btn);
+          break;
+        case 'guard-set':
+          handleActionResult(IC.Actions.guardCrew(state, id, btn.dataset.choice), 'click');
+          break;
+        case 'join-defense':
+          handleActionResult(IC.Actions.joinDefense(state, !!btn.dataset.choice), 'stamp');
+          break;
+        case 'hire-defense':
+          handleActionResult(IC.Actions.hireDefense(state), 'cash');
+          break;
+        case 'rival-answer': {
+          const msg = state.phone.messages.find((m) => m.issueId === id);
+          if (btn.closest('.ph') && msg) replyLater(msg.id, IC.Actions.answerRival, [id, btn.dataset.choice], (res) => (res.gained > 0 || res.cost > 0 ? 'cash' : 'click'));
+          else whenDone(IC.Actions.answerRival(state, id, btn.dataset.choice), (res) => handleActionResult(res, res.gained > 0 || res.cost > 0 ? 'cash' : 'click'));
+          break;
+        }
+        case 'rival-call':
+          replyLater('', IC.Actions.callRival, [id, btn.dataset.choice], (res) => (res.cost > 0 ? 'cash' : 'click'), IC.War.bossOf(id).id);
+          break;
+        case 'rival-chat':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(true);
+          IC.Phone.openChat(state, id);
+          break;
+        case 'war-map':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.WarUI.select(id);
+          IC.Phone.toggle(false);
+          IC.View.setTab('mapa', state);
           break;
         case 'collect-tax': {
           const tax = Math.floor(state.pendingDistrictTax);
@@ -992,7 +1024,10 @@
       } else if (sel.dataset && sel.dataset.action === 'crew-give') {
         IC.CrewUI.keep(sel.dataset.id, sel.dataset.key, sel.value);
       } else if (sel.dataset && sel.dataset.action === 'assign-building') {
-        handleActionResult(IC.Actions.assignHenchmanToBuilding(state, sel.dataset.id, sel.value), 'click', sel);
+        const post = sel.value.split(':');
+        handleActionResult(post[0] === 'guard' ? IC.Actions.guardCrew(state, sel.dataset.id, post[1]) : IC.Actions.assignHenchmanToBuilding(state, sel.dataset.id, sel.value), 'click', sel);
+      } else if (sel.dataset && sel.dataset.action === 'guard-pick') {
+        if (sel.value) handleActionResult(IC.Actions.guardCrew(state, sel.value, sel.dataset.id), 'click');
       } else if (sel.id === 'select-police-target') {
         IC.View.setSelectedPoliceOpFaction(sel.value);
       }
@@ -1373,6 +1408,10 @@
       if (summary.raidTriggered) {
         if (IC.FX) IC.FX.playSfx('alert');
         IC.View.showToast(`¡REDADA AUTOMÁTICA! -40% dinero y herido.`, 'error');
+      }
+      if (summary.war) {
+        if (IC.FX) IC.FX.playSfx(summary.war.win ? 'upgrade' : 'alert');
+        IC.View.showToast(summary.war.text, summary.war.win ? 'success' : 'error');
       }
       if (summary.betrayals.length > 0) {
         if (IC.FX) IC.FX.playSfx('alert');

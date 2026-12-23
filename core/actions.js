@@ -52,7 +52,7 @@
       promotedEra = IC.Catalog.ERAS[2];
       IC.State.addLog(
         state,
-        `★ ¡NUEVA ERA DESBLOQUEADA! ${promotedEra.name}: Se abre el Mapa de la Ciudad y la Guerra de Facciones.`,
+        `★ ¡NUEVA ERA DESBLOQUEADA! ${promotedEra.name}: Se abre el Mapa. Cuatro bandas se reparten la ciudad y ya saben tu nombre.`,
         'success',
         ts
       );
@@ -153,6 +153,8 @@
 
   function sleepUntilMorning(state) {
     if (state.street.location !== 'piso') return fail('Solo puedes dormir en Tu Piso.');
+    const awake = IC.War.keepsAwake(state);
+    if (awake) return fail(awake);
     const curMin = Math.floor(state.worldMinutes);
     const minInDay = ((curMin % 1440) + 1440) % 1440;
     // Saltar hasta las 09:00 de mañana (o +6h si ya es de mañana temprano)
@@ -335,7 +337,7 @@
 
   function markMessageRead(state, msgId) {
     const msg = state.phone.messages.find((m) => m.id === msgId);
-    if (msg && (msg.kind === 'boss_note' || msg.kind === 'crew_note') && msg.status === 'unread') msg.status = 'read';
+    if (msg && ['boss_note', 'crew_note', 'war_note'].includes(msg.kind) && msg.status === 'unread') msg.status = 'read';
     IC.State.saveState(state);
     return ok('');
   }
@@ -3027,64 +3029,14 @@
     return ok('-25% Calor Policial.');
   }
 
-  function expandDistrict(state, districtId, mode, now) {
-    const ts = now || IC.State.nowSec();
-    const dist = IC.Catalog.DISTRICTS.find((d) => d.id === districtId);
-    if (!dist) return fail('Distrito inválido.');
-    const currentCtrl = state.districtControl[districtId] || 0;
-    if (currentCtrl >= 100) return fail(`${dist.name} ya está al 100%.`);
-    if (state.injuredUntil > ts) return fail('Estás herido.');
-
-    const eff = IC.State.getEffectiveStats(state);
-    const faction = IC.Catalog.FACTIONS[dist.faction];
-    const precintado =
-      state.police.activeEffects.precintar &&
-      state.police.activeEffects.precintar.factionId === dist.faction &&
-      state.police.activeEffects.precintar.endsAt > ts;
-    const captura =
-      state.police.activeEffects.orden_captura &&
-      state.police.activeEffects.orden_captura.factionId === dist.faction &&
-      state.police.activeEffects.orden_captura.endsAt > ts;
-
-    let energyCost = 15, cashCost = 0, baseGain = 8, heatAdd = 6, moralDelta = 0, factionDelta = -5;
-    if (mode === 'negociar') {
-      cashCost = 350; energyCost = 12; baseGain = 7 + Math.floor(eff.labia / 2); heatAdd = 2; moralDelta = 3; factionDelta = 4;
-    } else if (mode === 'presionar') {
-      cashCost = 150; energyCost = 18; baseGain = 9 + Math.floor(eff.astucia / 2); heatAdd = 8; moralDelta = -3; factionDelta = -6;
-    } else if (mode === 'golpe') {
-      cashCost = 0; energyCost = 24; baseGain = 12 + Math.floor(eff.fuerza / 2); heatAdd = 16; moralDelta = -6; factionDelta = -12;
-    }
-
-    if (state.energy < energyCost) return fail(`Necesitas ${energyCost} de Energía.`);
-    if (state.cash < cashCost) return fail(`Necesitas ${cashCost.toLocaleString('es-ES')}€.`);
-
-    if (precintado) { baseGain += 6; heatAdd = Math.max(0, heatAdd - 4); }
-    if (captura) baseGain += 15;
-
-    state.energy = IC.State.clamp(state.energy - energyCost, 0, 100);
-    state.cash -= cashCost;
-    state.districtControl[districtId] = IC.State.clamp(currentCtrl + baseGain, 0, 100);
-    state.heat = IC.State.clamp(state.heat + heatAdd, 0, 100);
-    state.moral = IC.State.clamp(state.moral + moralDelta, -100, 100);
-    state.respect += 7;
-    IC.Skills.practice(state, 'fuerza', 0.2);
-    adjustFaction(state, dist.faction, factionDelta);
-
-    IC.State.addLog(state, `Territorio [${dist.name}]: +${baseGain}% control (${state.districtControl[districtId]}%) frente a ${faction.name}.`, 'success', ts);
-    const eraUp = !!checkEraAdvancement(state, ts);
-    const raid = checkAndTriggerRaid(state, ts);
-    IC.State.saveState(state);
-    return ok(`Control en ${dist.name}: ${state.districtControl[districtId]}%.`, { raid, eraUp });
-  }
-
   function collectDistrictTax(state) {
     const amount = Math.floor(state.pendingDistrictTax);
     if (amount <= 0) return fail('No hay impuestos pendientes.');
     state.cash += amount;
     state.pendingDistrictTax = 0;
-    IC.State.addLog(state, `Impuestos territoriales cobrados: +${amount.toLocaleString('es-ES')}€.`, 'success');
+    IC.State.addLog(state, `Cobras lo de tus barrios: +${amount.toLocaleString('es-ES')}€.`, 'success');
     IC.State.saveState(state);
-    return ok(`Recaudados ${amount.toLocaleString('es-ES')}€.`);
+    return ok(`Tus barrios te dejan ${amount.toLocaleString('es-ES')} €.`);
   }
 
   // --- TU BANDA ---
@@ -3225,6 +3177,8 @@
     if (!h) return fail('Ya no está en la banda.');
     if (h.activeRoute) return fail(`${h.name} está en una ruta.`);
     if (buildingId && state.buildings[buildingId] <= 0) return fail('Aún no has comprado ese edificio.');
+    h.guard = null;
+    h.guardResume = false;
     h.assignedBuilding = buildingId || null;
     IC.State.saveState(state);
     return ok(`${h.name} reasignado.`);
@@ -3255,6 +3209,7 @@
     if (h.activeRoute) return fail('Ya está repartiendo.');
     if (!IC.Crew.isFree(h)) return fail(`${h.name} no está ahora.`);
     h.assignedBuilding = null;
+    h.guard = null;
     h.activeRoute = buildSecondaryRouteFor(state, h, ts);
     IC.State.addLog(state, `${h.name} sale en ruta secundaria (${h.activeRoute.durationSecs}s).`, 'info', ts);
     IC.State.saveState(state);
@@ -3479,7 +3434,13 @@
     payPoliceBribe,
     executePoliceOp,
     useFantasmasHeatClear,
-    expandDistrict,
+    // La guerra por los barrios: las reglas están en core/war.js
+    startHit: (state, districtId, mode) => IC.War.hit(state, districtId, mode),
+    guardCrew: (state, id, districtId) => IC.War.guard(state, id, districtId),
+    joinDefense: (state, on) => IC.War.join(state, on),
+    hireDefense: (state) => IC.War.hire(state),
+    answerRival: (state, issueId, choice) => IC.War.answer(state, issueId, choice),
+    callRival: (state, faction, what) => IC.War.call(state, faction, what),
     collectDistrictTax,
     recruitHenchman,
     giveDrugToHenchman,

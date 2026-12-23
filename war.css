@@ -1,0 +1,165 @@
+/* Imperio Criminal — La guerra por los barrios (la pinta ui/war.js). Cabeceras y fondos pintados: jobs.css */
+
+/* Las cifras van con la letra normal: la de los títulos baja los números y un 0 parece una o */
+.wr-odds strong, .wr-line b, .wr-answers b, .wr-share strong, .wr-act header strong { font-family: var(--font-sans); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.wr-top .btn { min-height: 46px; padding-inline: 22px; font-size: 1.02rem; }
+.wr-top .btn:disabled { opacity: 1; border-color: #453c33; background: #2a2521; color: #b5a999; }
+.wr-soft { margin: 0; color: #b8ab99; font-size: 0.93rem; line-height: 1.4; }
+
+/* --- EL ATAQUE QUE VIENE --- */
+.wr-attack { overflow: hidden; margin-bottom: 16px; border: 2px solid #000; border-radius: 12px; background: #221613; box-shadow: 0 0 0 2px #c2402f, 0 12px 28px rgba(0, 0, 0, 0.45); }
+.wr-attack-head { display: flex; align-items: flex-end; gap: 18px; min-height: 124px; padding: 14px 20px 0; border-bottom: 3px solid #000; box-shadow: inset 0 0 0 999px rgba(20, 7, 5, 0.5), inset 0 -80px 60px -20px rgba(20, 7, 5, 0.9); }
+.wr-attack-head .npc-sprite-frame { flex: none; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.wr-attack-head > div:nth-of-type(2) { flex: 1; min-width: 0; padding-bottom: 14px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.wr-attack h2 { margin: 0; font-family: var(--font-serif); font-size: 1.6rem; line-height: 1.14; text-wrap: balance; }
+.wr-attack-head p { margin: 5px 0 0; color: #f2ddd2; font-size: 1.02rem; line-height: 1.35; }
+.wr-odds { flex: none; align-self: center; min-width: 142px; padding: 9px 16px 10px; border: 2px solid #000; border-radius: 9px; background: #14100e; text-align: center; }
+.wr-odds strong { display: block; font-size: 2rem; line-height: 1; color: var(--c); }
+.wr-odds span { display: block; margin-top: 4px; color: #dccfbe; font-size: 0.88rem; }
+:is(.wr-odds, .wr-mood, .wr-answers b).good { --c: #86d3a0; }
+:is(.wr-odds, .wr-mood, .wr-answers b).mid { --c: #efbf55; }
+:is(.wr-odds, .wr-mood, .wr-answers b).low { --c: #f0846f; }
+:is(.wr-odds, .wr-mood, .wr-answers b).bad { --c: #f36455; }
+.wr-attack-body { display: grid; grid-template-columns: 1.25fr 1fr; gap: 22px; padding: 16px 20px 20px; }
+.wr-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wr-col h3 { margin: 0; font-family: var(--font-serif); font-size: 1.12rem; }
+.wr-mates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr)); gap: 8px; }
+.wr-mate { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 56px; padding: 4px 12px 4px 5px; border: 1px solid #52493e; border-radius: 9px; background: #26211c; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wr-mate .npc-sprite-frame { flex: none; border-radius: 6px; }
+.wr-mate span { min-width: 0; }
+.wr-mate strong { display: block; font-size: 0.97rem; line-height: 1.2; }
+.wr-mate small { display: block; margin-top: 1px; color: #b8ab99; font-size: 0.85rem; line-height: 1.25; }
+.wr-mate.on { border-color: #f0b440; background: #3a2f1e; box-shadow: 0 0 0 1px #f0b440; }
+.wr-mate.on small { color: #f0cf8c; }
+.wr-mate:not(:disabled):hover { border-color: #f0b440; }
+.wr-mate:disabled { border-style: dashed; background: none; color: #a99e8f; cursor: default; }
+.wr-line, .wr-answers button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 56px; padding: 8px 14px; border: 2px solid #000; border-radius: 9px; background: #352d26; box-shadow: 0 0 0 1px #51463a; color: inherit; font: inherit; font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer; }
+.wr-line:not(:disabled):hover, .wr-answers button:not(:disabled):hover { background: #453a30; }
+.wr-line small, .wr-answers small { display: block; margin-top: 2px; color: #cbbfae; font-size: 0.87rem; font-weight: 400; line-height: 1.32; }
+.wr-line b, .wr-answers b { flex: none; color: var(--c, #f0b440); font-size: 1.06rem; white-space: nowrap; }
+.wr-line:disabled, .wr-answers button:disabled { border: 2px dashed #453c33; background: none; box-shadow: none; color: #a99e8f; cursor: default; }
+.wr-line:disabled small, .wr-answers button:disabled small, .wr-line:disabled b { color: inherit; }
+.wr-line.go { background: #f0b440; box-shadow: none; color: #1b1207; }
+.wr-line.go small { color: #46320e; }
+.wr-line.go:not(:disabled):hover { background: #ffca5e; }
+.wr-line.go.on { background: #1d3a29; box-shadow: 0 0 0 2px #86d3a0; color: #d9f4e2; }
+.wr-line.go.on small { color: #b4e6c4; }
+.wr-line.go:disabled { background: none; color: #a99e8f; }
+.wr-answers { display: grid; gap: 8px; }
+.wr-line:focus-visible, .wr-answers button:focus-visible, .wr-mate:focus-visible, .wr-pin:focus-visible, .wr-post select:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+
+/* --- UN JEFE TE HA ESCRITO --- */
+.wr-ask { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(280px, 0.9fr); align-items: center; gap: 16px 18px; margin-bottom: 16px; padding: 14px 16px; border: 2px solid #000; border-radius: 12px; background: #1d1a17; box-shadow: 0 0 0 2px #f0b440; }
+.wr-ask > .npc-sprite-frame { border-radius: 9px; }
+.wr-ask-say strong { font-family: var(--font-serif); font-size: 1.16rem; }
+.wr-ask-say p { width: fit-content; margin: 6px 0; padding: 10px 15px 11px; border: 2px solid #000; border-radius: 4px 14px 14px 14px; background: #f5ecd9; color: #1b1510; font-size: 1.04rem; font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+.wr-ask-say small { color: #b8ab99; font-size: 0.88rem; }
+.wr-favor { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 9px 16px 9px 10px; border-radius: 9px; background: #2b2417; color: #eadcc0; font-size: 0.98rem; line-height: 1.4; }
+.wr-favor .npc-sprite-frame { flex: none; border-radius: 6px; }
+
+/* --- LA CIUDAD --- */
+.wr-board { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(370px, 1fr); grid-template-rows: auto 1fr; gap: 14px 16px; align-items: start; }
+.wr-city { max-height: none; aspect-ratio: 1.42 / 1; }
+.wr-zone { grid-column: 2; grid-row: 1 / span 2; }
+.wr-pin { gap: 3px; color: inherit; font: inherit; }
+.wr-ring { width: 66px; height: 66px; padding: 5px; border: 2px solid #000; background: conic-gradient(#f0b440 var(--p), color-mix(in srgb, var(--c) 72%, #000) 0); }
+.wr-ring .npc-sprite-frame { width: 100% !important; height: 100% !important; border: 2px solid #000; border-radius: 50%; box-shadow: none; }
+.wr-pin.selected .wr-ring { box-shadow: 0 0 0 3px #fff6df, 0 6px 20px rgba(0, 0, 0, 0.8); }
+.wr-pin.mine .npc-sprite-frame { filter: grayscale(0.85) brightness(0.75); }
+.wr-pin .map-pin-label { padding: 3px 9px 4px; border: 2px solid #000; border-radius: 6px; background: rgba(16, 14, 12, 0.94); font-size: 0.85rem; line-height: 1.2; text-align: center; }
+.wr-pin .map-pin-label b { display: block; color: #f0b440; font-size: 0.83rem; font-weight: 600; }
+.wr-pin.selected .map-pin-label { background: #f0b440; color: #1b1207; }
+.wr-pin.selected .map-pin-label b { color: #46320e; }
+.wr-guards { position: absolute; right: -9px; top: -5px; display: flex; align-items: center; gap: 1px; padding: 1px 7px 1px 4px; border: 2px solid #000; border-radius: 10px; background: #1d3a29; color: #c9f0d6; font-size: 0.82rem; font-style: normal; font-weight: 700; }
+.wr-guards .sk-ico { width: 15px; height: 15px; }
+.wr-flag { padding: 3px 9px; border: 2px solid #000; border-radius: 5px; background: #2d4d86; color: #fff; font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
+.wr-flag.hot { background: #d03a30; animation: wrHot 1.6s ease-in-out infinite; }
+@keyframes wrHot { 50% { background: #8d2119; } }
+.wr-news { padding: 2px 4px; }
+.wr-news h3 { margin: 0 0 7px; font-family: var(--font-serif); font-size: 1.12rem; }
+.wr-news ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 0.94rem; line-height: 1.4; }
+.wr-news li { display: grid; grid-template-columns: 54px 1fr; gap: 10px; color: #d3c9ba; }
+.wr-news time { color: #a99e8f; }
+.wr-news li.good { color: #a6dab7; }
+.wr-news li.bad { color: #f0ab9d; }
+
+/* --- EL BARRIO --- */
+.wr-zone { overflow: hidden; border: 2px solid #000; border-radius: 12px; background: #1d1a17; box-shadow: 0 0 0 1px #3f372e, 0 12px 28px rgba(0, 0, 0, 0.45); scroll-margin-top: 12px; }
+.wr-zone > header { display: flex; align-items: flex-end; gap: 14px; min-height: 118px; padding: 12px 16px 0; border-bottom: 3px solid #000; box-shadow: inset 0 0 0 999px rgba(8, 7, 6, 0.28), inset 0 -80px 60px -20px rgba(8, 7, 6, 0.92); }
+.wr-zone > header .npc-sprite-frame { flex: none; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.wr-zone > header > div:last-child { min-width: 0; padding-bottom: 12px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.wr-zone h3 { margin: 0; font-family: var(--font-serif); font-size: 1.45rem; line-height: 1.12; }
+.wr-zone > header p { margin: 3px 0 0; color: #e8dccb; font-size: 0.96rem; line-height: 1.3; }
+.wr-zone-body { display: flex; flex-direction: column; gap: 13px; padding: 15px 16px 17px; }
+.wr-share { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 6px 12px; }
+.wr-share strong { color: #f0b440; font-size: 1.22rem; line-height: 1; }
+.wr-share span { color: #cbbfae; font-size: 0.92rem; text-align: right; }
+.wr-share i { grid-column: 1 / -1; height: 11px; border: 2px solid #000; border-radius: 6px; background: linear-gradient(90deg, #f0b440 var(--p), color-mix(in srgb, var(--c) 72%, #000) 0); }
+.wr-pay { margin: 0; color: #d3c9ba; font-size: 0.96rem; line-height: 1.42; }
+.wr-pay b { color: #93d3a8; }
+.wr-post { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); align-items: end; gap: 9px; }
+.wr-post > .wr-soft { align-self: center; }
+.wr-post label span { display: block; margin-bottom: 4px; color: #b8ab99; font-size: 0.88rem; }
+.wr-post select { width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; border: 1px solid #52493e; border-radius: 7px; background: #131210; color: inherit; font: inherit; font-size: 0.94rem; }
+.wr-acts { display: grid; gap: 10px; }
+.wr-act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; padding: 12px 14px 13px; border-radius: 9px; background: #28221d; }
+.wr-act header { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.wr-act h4 { margin: 0; font-size: 1.04rem; line-height: 1.25; }
+.wr-act header strong { flex: none; color: #f0b440; font-size: 0.98rem; }
+.wr-act > p { grid-column: 1 / -1; margin: 0; color: #cbbfae; font-size: 0.91rem; line-height: 1.38; }
+.wr-act ul { display: flex; flex-wrap: wrap; align-content: center; gap: 4px 13px; margin: 0; padding: 0; list-style: none; color: #ddd2c1; font-size: 0.88rem; }
+.wr-act li { display: flex; align-items: center; gap: 5px; }
+.wr-act .sk-ico { width: 17px; height: 17px; flex: none; color: #b8a78f; }
+.wr-act .btn { align-self: end; justify-content: center; min-width: 132px; max-width: 176px; min-height: 44px; font-size: 0.94rem; line-height: 1.2; white-space: normal; }
+.wr-act .btn:disabled { opacity: 1; border-color: #453c33; background: #211d19; color: #b5a999; }
+.wr-act > .wr-warn { color: #f7bfb3; font-weight: 600; }
+
+/* --- LOS JEFES --- */
+.wr-rivals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap: 14px; }
+.wr-rival { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 11px 14px; padding: 13px 14px 14px; border: 2px solid #000; border-radius: 10px; background: linear-gradient(color-mix(in srgb, var(--c) 17%, #1d1a17), #1d1a17 96px); box-shadow: 0 0 0 1px #3f372e; }
+.wr-rival > .npc-sprite-frame { border-radius: 8px; }
+.wr-rival h3 { margin: 0; font-family: var(--font-serif); font-size: 1.14rem; line-height: 1.18; }
+.wr-rival p { margin: 0; }
+.wr-rival > p { grid-column: 1 / -1; color: #d3c9ba; font-size: 0.93rem; line-height: 1.42; text-wrap: pretty; }
+.wr-rival .wr-of { margin-top: 4px; color: #c4b8a6; font-size: 0.87rem; line-height: 1.32; }
+.wr-mood { margin-top: 5px !important; color: var(--c); font-size: 0.94rem; font-weight: 600; }
+.wr-rival-acts { grid-column: 1 / -1; display: grid; gap: 8px; }
+.wr-rival-acts .btn { justify-content: center; min-height: 44px; font-size: 0.94rem; line-height: 1.2; white-space: normal; }
+
+/* Lo que aguantas en una defensa, con la marca de lo que hace falta */
+.op-meter.hold { color: #86b8f0; }
+.op-meter.hold i { position: relative; }
+.op-meter.hold i::after { content: ''; position: absolute; left: var(--mark); top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: #fff3d6; }
+.ph-crew b.good { color: #86d3a0; }
+.ph-crew b.mid { color: #efbf55; }
+.ph-crew b.low { color: #f0846f; }
+
+@media (max-width: 1100px) {
+  .wr-board { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .wr-city { aspect-ratio: 16 / 9; }
+  .wr-zone { grid-column: 1; grid-row: auto; }
+  .wr-news { order: 3; }
+  .wr-ask { grid-template-columns: auto minmax(0, 1fr); }
+  .wr-ask .wr-answers { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .wr-top { flex-direction: column; align-items: stretch; gap: 11px; }
+  .wr-attack-body { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 14px 13px 16px; }
+  .wr-attack-head { flex-wrap: wrap; gap: 0 12px; padding: 12px 13px 0; }
+  .wr-attack-head .npc-sprite-frame { width: 78px !important; height: 78px !important; }
+  .wr-attack h2 { font-size: 1.28rem; }
+  .wr-attack-head p { font-size: 0.95rem; }
+  .wr-attack-head > div:nth-of-type(2) { flex: 1 1 0; }
+  .wr-odds { order: 3; flex: 1 0 calc(100% + 26px); display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 0 -13px; padding: 9px; border-width: 3px 0 0; border-radius: 0; }
+  .wr-odds strong { font-size: 1.6rem; }
+  .wr-ask { padding: 12px; gap: 12px; }
+  .wr-ask > .npc-sprite-frame { width: 62px !important; height: 62px !important; align-self: start; }
+  .wr-act { grid-template-columns: minmax(0, 1fr); }
+  .wr-act .btn { max-width: none; }
+  .wr-zone > header .npc-sprite-frame { width: 82px !important; height: 82px !important; }
+  .wr-zone > header { min-height: 100px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr-flag.hot { animation: none; }
+}

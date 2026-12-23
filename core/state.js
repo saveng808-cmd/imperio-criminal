@@ -686,7 +686,6 @@
       lastWorkerSalesV: startVMin,
       lastEnergyTs: now,
       lastHourlyTs: now,
-      lastTaxTs: now,
       lastLoyaltyTs: now,
       log: [
         {
@@ -938,6 +937,7 @@
     IC.Police.ensure(parsed);
     IC.Jobs.ensure(parsed);
     IC.Crew.ensure(parsed);
+    IC.War.ensure(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
     if (!parsed.meta) parsed.meta = newMeta('', 'solo');

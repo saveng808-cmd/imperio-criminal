@@ -29,6 +29,10 @@
     agente_vidal: { rim: '#4b8fe2', pitch: 126, wave: 'square' },
     agente_cano: { rim: '#4b8fe2', pitch: 88, wave: 'sawtooth' },
     sandro_guante: { rim: '#f43f5e', pitch: 104, wave: 'sawtooth' },
+    jefe_puerto: { rim: '#38bdf8', pitch: 172, wave: 'sawtooth', female: true },
+    jefe_firma: { rim: '#a78bfa', pitch: 100, wave: 'triangle' },
+    jefe_perros: { rim: '#ef4444', pitch: 118, wave: 'square' },
+    jefe_fantasmas: { rim: '#34d399', pitch: 214, wave: 'triangle', female: true },
   };
 
   const RIMS = ['#f59e0b', '#38bdf8', '#ef4444', '#34d399', '#c084fc', '#f97316'];

@@ -743,5 +743,5 @@
     asalto: { era: 1, category: 'sucio', giver: 'op_portero', giverName: 'Tu gente', title: 'Asalto a un alijo rival', zone: 'trastero', hours: [22, 30], pay: 1150, tons: 0.6, energy: 26, heat: 17, respect: 7, start: 'asalto_1', end: 'asalto_2', greed: 'asalto_3', kinds: ['barrio', 'muelle'], stats: ['fuerza', 'astucia'], brief: 'Un almacén que no es tuyo, dos guardias y un coche. Cuanto más cargues, más pesa.' },
   };
 
-  IC.JobsData = { JOBS, MOMENTS, TWISTS, CHASE, PEOPLE };
+  IC.JobsData = { JOBS, MOMENTS, TWISTS, CHASE, PEOPLE, make: { o, s, r } }; // make: para data/war.js
 })(window);

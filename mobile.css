@@ -33,9 +33,11 @@
   .scene-pins .vault-loot-bubble { position: static; transform: none; animation: none; grid-column: 1 / -1; padding: 10px 14px; border-radius: 10px; font-size: 0.95rem; }
 
   /* Mapa de la ciudad: más alto, para que quepan los seis barrios */
-  .city-stage { aspect-ratio: 1 / 1.12; }
-  .city-stage .map-ring-wrap { width: 48px; height: 48px; }
-  .city-stage .map-pin-label { max-width: 84px; padding: 2px 5px; white-space: normal; line-height: 1.15; text-align: center; }
+  .city-stage { aspect-ratio: 1 / 1.14; }
+  .city-stage .map-ring-wrap { width: 54px; height: 54px; padding: 4px; }
+  .city-stage .map-pin-label { max-width: 96px; padding: 2px 6px 3px; font-size: 0.78rem; line-height: 1.15; white-space: normal; }
+  .city-stage .map-pin-label b { font-size: 0.78rem; white-space: nowrap; }
+  .city-stage .wr-flag { font-size: 0.76rem; padding: 2px 6px; }
   .map-pin:hover, .map-pin.selected { transform: translate(-50%, -50%); }
 
   /* Radar: puntos en el mapa y las ciudades en una lista debajo */

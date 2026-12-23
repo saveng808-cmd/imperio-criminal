@@ -125,6 +125,7 @@
       if (off.why === 'viaje') return { text: `En la carretera, vuelve ${till.startsWith('las') ? 'a ' : ''}${till}`, tone: 'ok' };
       return { text: off.why === 'casa' ? `Escondid${f} en casa hasta ${till}` : `Día libre hasta ${till}`, tone: 'off' };
     }
+    if (h.guard) return { text: `Vigilando en ${ZONES[h.guard]}`, tone: 'ok' };
     if (h.activeRoute) return { text: 'Repartiendo con el coche', tone: 'ok' };
     const hour = Math.floor(minOf(v) / 60);
     if (hour >= 4 && hour < WORK_FROM) return { text: 'Durmiendo', tone: 'off' };
@@ -1000,12 +1001,17 @@
     if (!state.crew) return '';
     return [
       state.crew.issues.map((i) => i.id).join(),
-      state.henchmen.map((h) => (h.life ? [h.life.off ? h.life.off.why + h.life.off.untilV : '', h.life.signs.length, h.life.known ? 1 : 0, h.life.cut, h.life.vs ? 1 : 0, moodOf(h).id, h.life.owes].join('.') : '')).join(),
+      state.henchmen.map((h) => (h.life ? [h.life.off ? h.life.off.why + h.life.off.untilV : '', h.life.signs.length, h.life.known ? 1 : 0, h.life.cut, h.life.vs ? 1 : 0, moodOf(h).id, h.life.owes, h.guard || ''].join('.') : '')).join(),
       Math.floor(vNow(state) / 30),
     ].join('|');
   }
 
   IC.Crew = {
+    ZONES,
+    tell: note, // Alguien de tu gente te cuenta algo
+    injure: hurt,
+    withHostPhone,
+    deadline,
     BONUS,
     DAY_OFF,
     ensure,

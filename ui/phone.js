@@ -42,7 +42,7 @@
     `<span class="ph-av ${tone ? `tone-${tone}` : ''}">${IC.Portraits.renderPortrait(seed, { size, name })}</span>`;
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
-  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note';
+  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note';
   const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
   const firstName = (name) => String(name || '').split(' ')[0];
   const strainName = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' }).name;
@@ -89,6 +89,12 @@
       return { kind: 'crew', name: mate.name, trust: null, mate, sub: now.text, tone: now.tone === 'bad' ? 'bad' : now.tone };
     }
     if (key === IC.CrewData.LAWYER.id) return { kind: 'lawyer', name: IC.CrewData.LAWYER.name, trust: null, sub: IC.CrewData.LAWYER.role, tone: 'off' };
+    const rival = IC.War.byFace(key);
+    if (rival) {
+      const truce = IC.War.truceOf(state, rival);
+      const mood = IC.War.moodOf(state, rival);
+      return { kind: 'rival', name: IC.War.bossOf(rival).name, trust: null, rival, sub: truce ? `Tregua hasta ${IC.War.when(state, truce).replace('hoy a ', '')}` : `${IC.Catalog.FACTIONS[rival].name}. ${mood.label}`, tone: truce || mood.tone === 'good' ? 'ok' : mood.tone === 'mid' ? 'off' : 'bad' };
+    }
     const gone = state.crew && state.crew.gone.find((g) => g.face === key);
     if (gone) return { kind: 'gone', name: gone.name, trust: null, sub: 'Ya no está en tu banda', tone: 'off' };
     const dealer = IC.Catalog.STREET_EMPLOYERS[key];
@@ -437,6 +443,15 @@
     return `<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button><button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
   }
 
+  // Un jefe rival: lo que puedes contestarle, y lo que puedes proponerle tú
+  function warReplies(state, msg) {
+    const issue = (state.war ? state.war.issues : []).find((i) => i.id === msg.issueId);
+    if (!issue) return '';
+    const left = issue.untilV - vNow(state);
+    return `<div class="ph-replies ph-crew">${IC.WarUI.answers(state, issue)}${left < 240 && issue.kind !== 'amenaza' ? `<p>Espera tu respuesta hasta las ${IC.State.formatVirtualHM(issue.untilV)}</p>` : ''}</div>`;
+  }
+  const rivalBar = (state, f) => (state.era < 2 ? '' : `<div class="ph-replies ph-crew">${IC.WarUI.calls(state, f)}</div>`);
+
   function composer(state, m) {
     const id = m.id;
     const inv = state.street.inventory || [];
@@ -610,11 +625,12 @@
       typing = '<div class="ph-msg them tail ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></div>';
     }
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
+    const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const t = who.trust === null ? null : trustTone(who.trust);
     const head = `
       <header class="ph-head thread">
         <button class="ph-back" data-action="close-chat" aria-label="Volver a mensajes">${ico('back')}</button>
-        <button class="ph-who" ${who.client ? `data-action="ph-person" data-id="${esc(openThread)}"` : who.mate ? `data-action="crew-file" data-id="${who.mate.id}"` : 'disabled'}>
+        <button class="ph-who" ${who.client ? `data-action="ph-person" data-id="${esc(openThread)}"` : who.mate ? `data-action="crew-file" data-id="${who.mate.id}"` : who.rival ? `data-action="war-map" data-id="${who.rival}"` : 'disabled'}>
           ${avatar(openThread, who.name, 38)}
           <span><strong>${esc(who.name)}</strong><small class="${waiting ? 'typing' : `tone-${who.tone}`}">${waiting ? doing : esc(who.sub)}</small></span>
         </button>
@@ -624,6 +640,10 @@
       ? '<p class="ph-closed">Mensaje enviado</p>'
       : ask
       ? crewReplies(state, ask)
+      : threat
+      ? warReplies(state, threat)
+      : who.rival
+      ? rivalBar(state, who.rival)
       : who.mate
       ? crewBar(state, who.mate)
       : who.kind === 'gone'
@@ -700,6 +720,7 @@
             .join('')}
         </div>
         ${crewList(state)}
+        ${rivalList(state)}
         <h3 class="ph-group">Submundo</h3>
         ${
           uw.length === 0
@@ -720,6 +741,28 @@
         }`,
       dock: 'contacts',
     };
+  }
+
+  // Los jefes de las otras bandas que ya se han presentado
+  function rivalList(state) {
+    const met = state.era < 2 || !state.war ? [] : IC.War.FACTIONS.filter((f) => state.war.bosses[f].met);
+    if (!met.length) return '';
+    return `
+      <h3 class="ph-group">Otras bandas</h3>
+      <div class="ph-list">${met
+        .map((f) => {
+          const b = IC.War.bossOf(f);
+          const who = whoIs(state, b.id);
+          return `
+          <button class="ph-row" data-action="open-chat" data-id="${b.id}">
+            ${avatar(b.id, b.name, 46)}
+            <span class="ph-row-main">
+              <span class="ph-row-top"><strong>${esc(b.name)}</strong></span>
+              <span class="ph-row-sub"><span>${esc(IC.Catalog.FACTIONS[f].name)}</span><em class="tone-${who.tone}">${esc(IC.War.truceOf(state, f) ? 'En tregua' : IC.War.moodOf(state, f).label)}</em></span>
+            </span>
+          </button>`;
+        })
+        .join('')}</div>`;
   }
 
   function crewList(state) {
@@ -866,7 +909,7 @@
 
     const app = phone.activeApp === 'gps' ? 'maps' : phone.activeApp || 'home';
     if (openPerson && !phone.contacts.some((c) => c.id === openPerson)) openPerson = null;
-    if (openThread && !phone.messages.some((m) => threadKey(m) === openThread)) openThread = null;
+    if (openThread && !IC.War.byFace(openThread) && !phone.messages.some((m) => threadKey(m) === openThread)) openThread = null;
     const s = openPerson
       ? screenPerson(state)
       : app === 'chats'

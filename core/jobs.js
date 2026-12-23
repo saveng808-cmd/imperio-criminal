@@ -6,6 +6,7 @@
 //   state.op   = el encargo que tienes entre manos (de cada jugador)
 //     loot  = parte del pago que ya es tuya (1 = todo)     alert = lo que se ha notado (con 100 van a por ti)
 //     path  = momentos que tocan, step = por cuál vas      chase = ahora mismo estás huyendo
+//     war   = si es un golpe, un trato o una defensa en un barrio (core/war.js): { mode, d, f }
 
 (function (global) {
   'use strict';
@@ -180,6 +181,12 @@
     return ensure(state).list.filter((j) => !j.taken && D.JOBS[j.key].zone === zone).map((j) => info(state, j.uid)).filter((i) => i.open);
   }
 
+  // Los imprevistos que pueden tocar. Con el patrullero comprado no hay controles
+  function twistsFor(state, kinds) {
+    const bribed = state.police.patrulleroUntil > IC.State.nowSec();
+    return Object.keys(D.TWISTS).filter((t) => D.TWISTS[t].in.some((k) => (kinds || []).includes(k)) && !(bribed && t === 'control'));
+  }
+
   // --- EMPEZAR ---
   function begin(state, id, key) {
     const i = info(state, id, key);
@@ -203,9 +210,7 @@
     st.hidden = null;
     st.handoff = null;
 
-    const kinds = def.kinds || [];
-    const bribed = state.police.patrulleroUntil > IC.State.nowSec();
-    const twists = Object.keys(D.TWISTS).filter((t) => D.TWISTS[t].in.some((k) => kinds.includes(k)) && !(bribed && t === 'control'));
+    const twists = twistsFor(state, def.kinds);
     const path = [def.start];
     if (twists.length) path.push(pick(twists));
     path.push(def.end);
@@ -249,6 +254,7 @@
 
   // --- EL MOMENTO EN EL QUE ESTÁS ---
   function defOf(state, op) {
+    if (op.war) return IC.War.opDef(state, op);
     const f = D.JOBS[op.key];
     if (!f.errand) return f;
     const msg = state.phone.messages.find((m) => m.id === op.id);
@@ -259,7 +265,7 @@
   function chanceOf(state, op, opt) {
     const eff = IC.State.getEffectiveStats(state);
     const lame = op.hurt && (opt.stat === 'fuerza' || opt.stat === 'conduccion') ? 0.1 : 0;
-    return clamp(opt.base + (eff[opt.stat] - needOf(state)) * 0.07 - (op.chase ? 0 : op.alert * 0.003) - lame, 0.08, 0.95);
+    return clamp(opt.base + (eff[opt.stat] - needOf(state)) * 0.07 - (op.chase ? 0 : op.alert * 0.003) - lame + (op.chase ? 0 : op.help || 0), 0.08, 0.95);
   }
 
   const amountText = (itemId, n) => {
@@ -268,6 +274,7 @@
   };
   // Lo que te llevarías ahora mismo si te fueras
   function secured(state, op, full) {
+    if (op.war) return IC.War.secured(state, op);
     const loot = clamp(op.loot, 0, 1.9);
     if (op.kind !== 'errand') return { money: Math.round(op.pay * loot), items: 0, text: `${Math.round(op.pay * loot)} €` };
     const items = loot > 0.05 ? Math.max(1, Math.round(op.amount * Math.min(1.5, loot))) : 0;
@@ -283,13 +290,16 @@
     const sign = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
     if (e.end) add({ escaped: 'escapas', caught: 'multa y calabozo', surrender: 'pierdes lo del encargo, pero la multa es menor' }[e.end], { escaped: 'good', caught: 'bad' }[e.end]);
     if (e.loot) {
-      if (op.kind === 'errand') add(`${sign(Math.round(e.loot * 100))}% del botín`, e.loot > 0 ? 'good' : 'bad');
+      if (op.war) add(op.war.mode === 'defensa' ? (e.loot > 0 ? `aguantáis un ${Math.round(e.loot * 100)} % más` : `cedéis un ${Math.round(-e.loot * 100)} %`) : `${sign(Math.round(op.pay * e.loot))} % de control${op.cash ? ` y ${sign(Math.round(op.cash * e.loot))} €` : ''}`, e.loot > 0 ? 'good' : 'bad');
+      else if (op.kind === 'errand') add(`${sign(Math.round(e.loot * 100))}% del botín`, e.loot > 0 ? 'good' : 'bad');
       else add(`${sign(Math.round(op.pay * e.loot))} €`, e.loot > 0 ? 'good' : 'bad');
     }
     if (e.cash) add(`pagas ${-e.cash * k} €`, 'bad');
     if (e.tons) add(`+${e.tons} t`, 'good');
     if (e.alert) add(`${sign(e.alert)} de alerta`, e.alert > 0 ? 'bad' : 'good');
     if (e.hurt) add('acabas herido', 'bad');
+    if (e.mate && op.war && IC.War.readyGuards(state, op.war.d).length) add('cae herido uno de los tuyos', 'bad');
+    if (e.rival && op.war) add(`${sign(e.rival)} con ${IC.Catalog.FACTIONS[op.war.f].name}`, e.rival > 0 ? 'good' : 'bad');
     if (e.heat) add(`${sign(e.heat)} de calor`, e.heat > 0 ? 'bad' : 'good');
     if (e.respect) add(`${sign(e.respect)} de respeto`, e.respect > 0 ? 'good' : 'bad');
     if (e.moral) add(`${sign(e.moral)} de moral`, e.moral > 0 ? 'good' : 'bad');
@@ -308,6 +318,8 @@
     const k = scaleOf(state);
     const have = secured(state, op);
     const carry = def.zone ? IC.Police.carriedGrams(state) : 0;
+    const boss = op.war && m.who ? IC.War.personOf(op, m.who) : null;
+    const tale = (t) => (op.war ? IC.War.fill(t, op.war.f, { d: op.war.d }) : t);
     const opts = m.opts.map((x, i) => {
       if (x.sure) {
         const cost = -(x.win.cash || 0) * k;
@@ -322,7 +334,8 @@
       patrol: !!op.patrolUntilV && vNow(state) < op.patrolUntilV,
       have, total: op.kind === 'errand' ? amountText(op.itemId, op.amount) : `${op.pay} €`, share: clamp(op.loot, 0, 1), carry,
       goods: op.goods ? op.goods.reduce((n, l) => n + l.grams, 0) : 0,
-      who: m.who || '', whoName: m.who ? D.PEOPLE[m.who] || def.giverName || '' : '', text: m.text, opts,
+      who: boss ? boss.id : m.who || '', whoName: boss ? boss.name : m.who ? D.PEOPLE[m.who] || def.giverName || '' : '', text: tale(m.text), opts,
+      war: op.war ? IC.War.opView(state, op) : null,
       sell: op.kind === 'quick',
     };
   }
@@ -357,6 +370,12 @@
     if (e.tons) op.tons += e.tons;
     if (e.factions) Object.keys(e.factions).forEach((f) => IC.Actions.adjustFaction(state, f, e.factions[f]));
     if (e.moral <= -10) state.henchmen.forEach((h) => h.trait === 'ex_policia' && (h.loyalty = clamp(h.loyalty - 8, 0, 100)));
+    if (e.rival && op.war) IC.Actions.adjustFaction(state, op.war.f, e.rival);
+    const fx = effectsOf(state, op, Object.assign({}, e, { end: '' })); // Antes de que caiga nadie
+    if (e.mate && op.war) {
+      const name = IC.War.hurtMate(state, op.war.d, 1);
+      fx.forEach((x) => name && x.text.startsWith('cae herido') && (x.text = `${name} cae herido`));
+    }
     if (e.hurt) {
       op.hurt = true;
       state.injuredUntil = Math.max(state.injuredUntil, now + IC.Actions.calcInjuryDuration(state, 240, now));
@@ -365,7 +384,7 @@
     const mins = (wasChase ? 6 : stepMins(state, def)) + (e.mins || 0);
     state.worldMinutes += mins;
 
-    const out = { win, sure: !!opt.sure, chance, roll, stat: opt.stat || '', text: e.text, fx: effectsOf(state, op, Object.assign({}, e, { end: '' })), patrol: null, chase: false, end: null };
+    const out = { win, sure: !!opt.sure, chance, roll, stat: opt.stat || '', text: e.text, fx, patrol: null, chase: false, end: null };
     let raid = null;
     const finishWith = (how) => {
       const done = finish(state, how);
@@ -438,8 +457,9 @@
         state.exports.tonsStock = Number((state.exports.tonsStock + end.tons).toFixed(2));
       }
     }
+    if (op.war) IC.War.settle(state, op, how, end);
     const tier = op.kind === 'errand' ? ((IC.Catalog.CONTRABAND_CATALOG[op.itemId] || {}).tier || 1) + 2 : def.respect || 1;
-    if (how === 'done') state.respect += tier;
+    if (how === 'done' && !end.bad) state.respect += tier;
     else if (how === 'escaped') state.respect += Math.floor(tier / 2);
     const noise = 0.4 + (op.alert / 100) * 0.9;
     state.heat = clamp(state.heat + def.heat * noise * ({ done: 1, left: 0.5, escaped: 1.4 }[how] || 0), 0, 100);
@@ -452,14 +472,14 @@
     st.watch = null;
     st.hidden = null;
 
-    tellGiver(state, op, def, how, end, v);
+    if (!op.war) tellGiver(state, op, def, how, end, v);
     if (op.kind === 'quick' && end.money > 0) {
       st.dealsDone += 1;
       const emp = st.employers[st.activeEmployer] || st.employers.tuerto;
       emp.deals += 1;
     }
     const got = [end.money ? `+${end.money}€` : '', end.items ? `+${end.items}` : '', end.tons ? `+${end.tons} t` : ''].filter(Boolean).join(', ');
-    IC.State.addLog(
+    if (!op.war || caught) IC.State.addLog(
       state,
       caught
         ? `Te pillan en mitad de un encargo (${def.title}). Multa de ${end.fine}€${end.jail ? ' y calabozo' : ''}.`
@@ -510,5 +530,5 @@
     end.trust = delta;
   }
 
-  IC.Jobs = { REFRESH_COST, ensure, info, here, saleOf, stockOf, lotKey, begin, view, keyOf, choose, leave, refreshBoard, chanceOf, defOf };
+  IC.Jobs = { REFRESH_COST, ensure, info, here, saleOf, stockOf, lotKey, begin, view, keyOf, choose, leave, refreshBoard, chanceOf, defOf, isOpen, hoursText, twistsFor };
 })(window);

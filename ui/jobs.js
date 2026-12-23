@@ -144,13 +144,18 @@
   const STEPS = ['Entrar', 'Imprevisto', 'Rematar', '¿Algo más?'];
   function stepsHtml(v) {
     if (v.chase) return '<ol class="op-steps chase"><li class="on">Huye</li></ol>';
-    const names = v.steps === 2 ? [STEPS[0], STEPS[2]] : STEPS.slice(0, v.steps);
+    const names = v.war ? v.war.steps : v.steps === 2 ? [STEPS[0], STEPS[2]] : STEPS.slice(0, v.steps);
     return `<ol class="op-steps">${names.map((n, i) => `<li class="${i < v.step ? 'past' : i === v.step ? 'on' : ''}">${n}</li>`).join('')}</ol>`;
   }
 
   const alertWord = (n) => (n >= 75 ? 'Te están buscando' : n >= 50 ? 'Alguien se ha fijado' : n >= 25 ? 'Algo se nota' : 'Nadie sospecha');
   function meters(v) {
     const lvl = v.alert >= 75 ? 3 : v.alert >= 50 ? 2 : v.alert >= 25 ? 1 : 0;
+    if (v.war) {
+      return `
+      <div class="op-meter" data-lvl="${lvl}"><span>Alerta</span><strong>${alertWord(v.alert)}</strong><i style="--p:${v.alert}%"></i></div>
+      <div class="op-meter ${v.war.defense ? 'hold' : 'loot'}"><span>${esc(v.war.goal)}</span><strong>${esc(v.war.have)}</strong><i style="--p:${pct(v.share)};--mark:${pct(IC.War.HOLD)}"></i></div>`;
+    }
     const have = v.kind === 'errand' ? (v.have.items ? `Llevas ${v.have.text}` : 'Aún no llevas nada') : v.have.money > 0 ? `Llevas ${euros(v.have.money)}` : 'Aún no has ganado nada';
     return `
       <div class="op-meter" data-lvl="${lvl}"><span>Alerta</span><strong>${alertWord(v.alert)}</strong><i style="--p:${v.alert}%"></i></div>
@@ -158,6 +163,7 @@
   }
 
   function leaveLabel(v) {
+    if (v.war) return v.war.leave;
     const items = v.kind === 'errand' ? v.have.items : v.have.money;
     if (!items) return v.goods ? 'Dejarlo y volver con la hierba' : 'Dejarlo estar';
     return `Largarte con ${v.kind === 'errand' ? v.have.text : euros(v.have.money)}${v.goods && v.share < 1 ? ' y lo que te queda' : ''}`;
@@ -168,7 +174,7 @@
     if (!v) return;
     d.key = keyOf(d.state.op);
     d.showing = false;
-    const risk = v.chase ? 'Si te pillan, pierdes también lo que has ganado con el encargo.' : '';
+    const risk = v.chase ? (v.war ? 'Si te pillan, pierdes lo que has ganado en el barrio.' : 'Si te pillan, pierdes también lo que has ganado con el encargo.') : v.war ? v.war.help : '';
     const carry = v.carry > 0 ? `Además llevas ${IC.State.formatWeight(v.carry)} tuyos encima: si te pillan, también caen.` : '';
     root().innerHTML = `
       <div class="deal-box op-box ${v.chase ? 'chase' : ''}">
@@ -294,10 +300,11 @@
     const caught = e.how === 'caught' || e.how === 'surrender';
     const chip = (text, tone) => ({ text, tone: tone || '' });
     const list = [];
+    (e.chips || []).forEach((c) => list.push(c));
     if (e.money) list.push(chip(`+${euros(e.money)}`, 'good'));
     if (e.items) list.push(chip(`+${e.items}`, 'good'));
     if (e.tons) list.push(chip(`+${e.tons} t al almacén`, 'good'));
-    if (!e.money && !e.items && !caught) list.push(chip('Te vas de vacío', 'bad'));
+    if (!e.money && !e.items && !caught && !e.chips) list.push(chip('Te vas de vacío', 'bad'));
     if (e.back) list.push(chip(`Vuelves con ${IC.State.formatWeight(e.back)} sin vender`));
     if (e.lost) list.push(chip(`Pierdes ${IC.State.formatWeight(e.lost)}`, 'bad'));
     if (e.fine) list.push(chip(`Multa de ${euros(e.fine)}`, 'bad'));
@@ -310,9 +317,9 @@
     const tone = caught ? 'caught' : e.how === 'done' && e.share >= 0.85 ? 'great' : e.how;
     root().innerHTML = `
       <div class="deal-box op-box op-end ${caught ? 'caught' : ''}">
-        <strong class="${caught ? 'lose' : ''}">${TITLES[e.how]}</strong>
+        <strong class="${caught || e.bad ? 'lose' : ''}">${esc(e.heading || TITLES[e.how])}</strong>
         <p class="op-sub">${esc(e.title)}</p>
-        ${e.giver ? `<div class="op-giver">${portrait(e.giver, e.giverName, 120, caught ? 'angry' : e.how === 'done' ? 'happy' : 'neutral')}<p class="op-text">${esc(pick(SAY[tone]))}</p></div>` : ''}
+        ${e.giver ? `<div class="op-giver">${portrait(e.giver, e.giverName, 120, e.mood || (caught ? 'angry' : e.how === 'done' ? 'happy' : 'neutral'))}<p class="op-text">${esc(e.quote || pick(SAY[tone]))}</p></div>` : ''}
         <ul class="op-chips">${chips(list)}</ul>
         <button class="btn btn-amber" data-op="close">${e.jail ? 'Al calabozo' : 'Seguir'}</button>
       </div>`;
