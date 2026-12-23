@@ -610,6 +610,16 @@
           if (IC.FX) IC.FX.playSfx('click');
           IC.Phone.updateDraft(state, id, { deltaPrice: Number(btn.dataset.delta) });
           break;
+        case 'neg-more':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.updateDraft(state, id, { full: true });
+          break;
+        case 'haggle': {
+          const m = state.phone.messages.find((x) => x.id === id);
+          const o = m && IC.Chat.lastOffer(m);
+          if (o) replyLater(id, IC.Actions.submitChatOffer, [id, o.strainId, o.qualityId, o.grams, Number(btn.dataset.price), now, o.pitchedAsPremium ? 'premium' : 'normal', o.shortMode || 'white_lie'], (res) => (res.accepted ? 'cash' : 'buzz'));
+          break;
+        }
         case 'send-offer': {
           const d = IC.Phone.getDraft(state, id);
           if (d) replyLater(id, IC.Actions.submitChatOffer, [id, d.strainId, d.qualityId, d.grams, d.price, now, d.pitchTone, d.shortMode], (res) => (res.accepted ? 'cash' : 'buzz'));

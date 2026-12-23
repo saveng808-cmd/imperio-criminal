@@ -12,6 +12,11 @@
   const AFTER_DEAL = ['hour', 'extra', 'good', 'life'];
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  // Sin repetir algo que ya haya dicho en esta charla
+  const pickNew = (msg, arr) => {
+    const unsaid = arr.filter((t) => !(msg.chatLog || []).some((l) => l.text === t));
+    return pick(unsaid.length ? unsaid : arr);
+  };
   const clamp = (n, a, b) => IC.State.clamp(n, a, b);
   const hm = (v) => IC.State.formatVirtualHM(v);
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
@@ -161,17 +166,18 @@
   }
 
   // --- NO LE CONVENCE TU OFERTA ---
-  function afterReject(state, msg, details, offer, v) {
+  function afterReject(state, msg, details, offer, v, co) {
     if (msg.isTrap || (msg.asks || 0) >= MAX_ASKS || (msg.rounds || 0) > 3) return false;
     const tried = msg.offered || [];
     const others = (state.street.inventory || []).some((l) => l.grams > 0 && !tried.includes(l.strainId));
     const trust = details.clientTrust;
     if (others && (!details.sameStrain || msg.isOutgoing) && Math.random() < 0.5) {
       msg.askedOther = true;
-      return ask(msg, 'other', pick([`Uf, ${strain(offer.strainId).name} no me va mucho. ¿Qué más llevas?`, 'Esa no me convence... ¿no tienes otra?']), v);
+      return ask(msg, 'other', co ? pick(['Pues por eso no me sale. ¿No llevas nada más barato?', `Entonces esa no, que se me va. ¿Qué más llevas?`]) : pickNew(msg, [`Uf, ${strain(offer.strainId).name} no me va mucho. ¿Qué más llevas?`, 'Esa no me convence... ¿no tienes otra?']), v);
     }
     const floor = IC.Catalog.getStreetPricePerGram(offer.strainId, 'mala') * offer.grams;
-    if (offer.price > floor && offer.price >= 4 && Math.random() < 0.3 + trust * 0.003) {
+    // Si ya te dijo su precio, no te vuelve a pedir que se lo bajes
+    if (!co && offer.price > floor && offer.price >= 4 && Math.random() < 0.3 + trust * 0.003) {
       msg.haggling = true;
       return ask(
         msg,
@@ -414,15 +420,101 @@
     return done();
   }
 
+  // --- EL REGATEO: te ha hecho una contraoferta (msg.counterOffer) ---
+  // Lo último que le pediste. Las charlas empezadas antes de guardarse este dato lo sacan del propio texto
+  function lastOffer(msg) {
+    if (msg.lastOffer || !msg.counterOffer) return msg.lastOffer || null;
+    const mine = (msg.chatLog || []).filter((l) => l.from === 'me').pop();
+    const price = mine && Number((mine.text.match(/(\d+)\s*€/) || [])[1]);
+    return price ? Object.assign({}, msg.counterOffer, { price: Math.max(price, msg.counterOffer.price) }) : null;
+  }
+
+  const sameLot = (a, b) => !!a && !!b && a.strainId === b.strainId && a.qualityId === b.qualityId;
+
+  // Qué probabilidad tiene un precio entre lo que él ofrece y lo que tú pedías. null si no se está regateando eso
+  function haggleOdds(state, msg, offer, score) {
+    const co = msg.counterOffer;
+    const last = lastOffer(msg);
+    if (!sameLot(co, offer)) return null;
+    if (offer.grams >= co.grams && offer.price <= co.price) return { score: 97, reason: 'Es lo que te ha ofrecido' };
+    if (!last || last.grams !== co.grams) return null;
+    // Por gramo, para que cambiar la cantidad no sea un truco
+    const [unit, his, mine] = [offer, co, last].map((o) => o.price / o.grams);
+    if (unit <= his) return null;
+    const firm = Math.min(score, firmChance(state, msg) * 100);
+    if (unit > mine * 1.01) return { score: firm * 0.4 * Math.pow(mine / unit, 3), reason: 'Se lo estás poniendo más caro que antes' };
+    const eased = (mine - unit) / Math.max(0.01, mine - his);
+    return { score: (firm + eased * (92 - firm)) * (msg.held ? 0.5 : 1), reason: msg.held ? `Ya ha dicho que de ${co.price}€ no pasa` : `Él ofrece ${co.price}€` };
+  }
+
+  // Respuestas rápidas a su contraoferta: aceptarla, partir la diferencia o plantarte
+  function haggle(state, msg) {
+    const co = msg.counterOffer;
+    const lot = co && lotOf(state, co);
+    if (!lot || lot.grams < co.grams) return null;
+    const last = lastOffer(msg);
+    const prices = [];
+    if (last && last.grams === co.grams) {
+      const mid = Math.floor((co.price + last.price) / 2);
+      if (mid > co.price && mid < last.price) prices.push({ price: mid, label: `¿Y ${mid}€?` });
+      if (last.price > co.price) prices.push({ price: last.price, label: `${last.price}€ o nada` });
+    }
+    prices.forEach((m) => {
+      m.chance = IC.Actions.computeNegotiationDetails(state, msg, co.strainId, co.qualityId, co.grams, m.price, last.pitchedAsPremium ? 'premium' : 'normal', last.shortMode).chance;
+    });
+    return { co, moves: prices };
+  }
+
+  // No acepta tu réplica, pero mantiene su oferta sobre la mesa una vez más
+  function holdFirm(msg, co, offer, v) {
+    if (!sameLot(co, offer) || offer.grams !== co.grams || msg.held || Math.random() >= 0.7) return false;
+    msg.held = true;
+    msg.counterOffer = co;
+    say(msg, 'client', pick([`No puedo pasar de ${co.price}€, de verdad. ¿Los quieres así o lo dejamos?`, `Que no, que ${co.price}€ es lo que llevo pensado. Tú dirás.`, `${co.price}€ y no me hagas darle más vueltas.`]), v);
+    return true;
+  }
+
+  // Cómo cierra el trato cuando ya lleváis un rato hablando
+  function dealLine(co, last, o, where) {
+    const st = strain(o.strainId).name;
+    if (sameLot(co, o) && co.grams === o.grams) {
+      if (o.price <= co.price) return `Hecho, ${o.price}€. ${where}`;
+      if (last && o.price < last.price) return pick([`Venga, ${o.price}€ y no se hable más. ${where}`, `Vale, ni para ti ni para mí: ${o.price}€. ${where}`]);
+      return pick([`Joder, cómo eres... Venga, ${o.price}€. ${where}`, `No hay quien te baje, eh. Vale, ${o.price}€. ${where}`]);
+    }
+    if (sameLot(last, o) && o.price < last.price) return pick([`Así sí. ${o.grams}g por ${o.price}€, hecho. ${where}`, `Mucho mejor. Me quedo esos ${o.grams}g por ${o.price}€. ${where}`]);
+    return pick([`Vale, eso sí me encaja: ${o.grams}g de ${st} por ${o.price}€. ${where}`, `Venga, me quedo ${o.grams}g de ${st} por ${o.price}€. ${where}`]);
+  }
+
   // --- LO QUE ESCRIBES AL SEGUIR LA CONVERSACIÓN (la primera oferta la redacta actions.buildOfferLine) ---
   function offerLine(msg, strainId, g, p, details, v) {
+    const line = nextLine(msg, { strainId, qualityId: details.qualityId, grams: g, price: p }, details, v);
+    const said = line && (msg.chatLog || []).some((l) => l.from === 'me' && l.text === line);
+    return said ? `En serio, ${line.replace(/^([¿¡]?)(.)/, (_, a, b) => a + b.toLowerCase())}` : line;
+  }
+
+  function nextLine(msg, o, details, v) {
+    const { strainId, grams: g, price: p } = o;
     const st = strain(strainId).name;
-    const last = msg.lastOffer;
+    const co = msg.counterOffer;
+    const last = lastOffer(msg);
     const top = details.isPremiumAsk;
-    if (last && last.strainId === strainId && last.qualityId === details.qualityId) {
+    // La vista previa y lo que se envía tienen que decir lo mismo: nada de azar aquí
+    const vary = (arr) => arr[IC.State.hashString(`${msg.id}:${msg.rounds || 0}`) % arr.length];
+    if (co) {
+      if (!sameLot(co, o)) return p <= co.price ? `Si buscas algo más barato, llevo ${st}: ${g}g por ${p}€.` : `Por ${co.price}€ esa no te la puedo dejar. También llevo ${st}: ${g}g por ${p}€, ¿te cuadra?`;
+      if (g > co.grams) return `Si te llevas ${g}g te los dejo en ${p}€.`;
+      if (g < co.grams) return `Por ${co.price}€ no me sale. Te puedo pasar ${g}g por ${p}€.`;
+      if (p <= co.price) return `Venga va, ${p}€ y son tuyos.`;
+      if (last && p < last.price) return vary([`¿Y si lo dejamos en ${p}€? Ni para ti ni para mí.`, `${co.price}€ es poco... Dame ${p}€ y cerramos ya.`, `Súbeme un poco: ${p}€ y te lo guardo.`]);
+      if (last && p > last.price) return `Pensándolo bien, por menos de ${p}€ no me sale.`;
+      return vary([`De ${p}€ no bajo, que ya va ajustado.`, `Por ${co.price}€ no me sale a cuenta. Son ${p}€.`, `Menos de ${p}€ no puedo, que a mí también me cuesta.`]);
+    }
+    if (sameLot(last, o)) {
       if (g !== last.grams) return `¿Y si te llevas ${g}g por ${p}€?`;
       return p < last.price ? `Venga, te lo dejo en ${p}€ y no se hable más.` : `Son ${g}g de ${st} por ${p}€, es lo que vale.`;
     }
+    if (last && (msg.offered || []).includes(strainId)) return `¿Y la ${st} que te decía antes? ${g}g por ${p}€.`;
     if (last) return top ? `También llevo ${st}, y esta es de las buenas: ${g}g por ${p}€.` : `También tengo ${st}. ${g}g por ${p}€, ¿cómo lo ves?`;
     if (details.isPartialGrams || msg.isOutgoing) return '';
     if (details.sameStrain && msg.denied) return `Espera, que mirando bien sí me queda ${st}: ${g}g por ${p}€.`;
@@ -431,5 +523,5 @@
     return '';
   }
 
-  IC.Chat = { seal, drop, decline, afterReject, askCredit, planFollowUp, followUp, options, answer, offerLine, meetAt };
+  IC.Chat = { seal, drop, decline, afterReject, askCredit, planFollowUp, followUp, options, answer, offerLine, meetAt, lastOffer, haggle, haggleOdds, holdFirm, dealLine };
 })(window);

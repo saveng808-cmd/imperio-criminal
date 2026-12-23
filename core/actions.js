@@ -606,8 +606,8 @@
     }
 
     // Seguir la conversación: ceder ayuda, marear cansa
-    const last = msg.lastOffer;
-    if (last && last.strainId === strainId && last.qualityId === qualityId && grams >= last.grams && price < last.price) {
+    const last = IC.Chat.lastOffer(msg);
+    if (last && !msg.counterOffer && last.strainId === strainId && last.qualityId === qualityId && grams >= last.grams && price < last.price) {
       // Si el regateo lo ha pedido él, una rebaja de verdad casi siempre le vale
       const begged = msg.ask && msg.ask.kind === 'price';
       const eased = Math.min(begged ? 40 : 24, Math.round((1 - price / last.price) * (begged ? 200 : 90)));
@@ -620,12 +620,19 @@
     }
 
     score += (eff.labia - 3) * 3;
-    const maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : msg.askedOther ? 90 : 82;
+    let maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : msg.askedOther ? 90 : 82;
     // La confianza convence, pero no pone dinero en el bolsillo ni gasta lo que tiene en casa
     const life = IC.People.judge(state, msg, grams, price);
     if (life) {
       score += life.score;
       reasons.unshift(...life.reasons);
+    }
+    // Sobre la mesa hay una contraoferta suya: cuenta lo cerca que te quedes de ella
+    const odds = IC.Chat.haggleOdds(state, msg, { strainId, qualityId, grams, price }, score);
+    if (odds) {
+      score = odds.score;
+      maxCap = 97;
+      reasons.unshift(odds.reason);
     }
     const chance = life && life.block ? 0 : IC.State.clamp(Math.round(score), 5, maxCap);
 
@@ -735,7 +742,10 @@
     msg.chatLog.push({ from: 'me', text: myLine, vMin: vCurr, qualityId });
 
     const chance = details.chance;
-    const offer = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: isPremium };
+    const offer = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: isPremium, shortMode: sMode === 'reserved' ? 'reserved' : 'white_lie' };
+    const prevCo = msg.counterOffer;
+    const prevOffer = IC.Chat.lastOffer(msg);
+    msg.counterOffer = null;
     msg.rounds = (msg.rounds || 0) + 1;
     msg.lastOffer = offer;
     msg.offered = (msg.offered || []).concat(strainId);
@@ -805,6 +815,8 @@
           acceptLine = `No es ${reqDef.name}, pero por probar... vale, ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`;
         }
       }
+      // Si ya llevabais un rato hablando, cierra contestando a lo último
+      if (msg.rounds > 1) acceptLine = IC.Chat.dealLine(prevCo, prevOffer, offer, `Nos vemos a las ${horaStr} en ${locName}.`);
       if (owes) {
         acceptLine = pickLine([
           `Vale, pero solo llevo ${msg.shortOffer}€. Los otros ${p - msg.shortOffer}€ te los doy cuando cobre, ¿te fías? A las ${horaStr} en ${locName}.`,
@@ -830,7 +842,7 @@
         msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: isPremium };
         msg.chatLog.push({
           from: 'client',
-          text: pickLine([
+          text: prevCo ? `Que no me llega, de verdad. ${fits}g por ${fitPrice}€ es lo que hay.` : pickLine([
             `Uf, ${p}€ no los tengo, voy con ${life.wallet}€. ¿Me pasas ${fits}g por ${fitPrice}€ y listo?`,
             `No me da para tanto. Con lo que llevo me llega para ${fits}g (${fitPrice}€). ¿Te vale?`,
           ]),
@@ -860,6 +872,11 @@
       });
       IC.State.saveState(state);
       return ok(`A ${msg.sender} le parece carísimo: te ofrece ${top}€.`, { countered: true });
+    }
+
+    if (prevCo && IC.Chat.holdFirm(msg, prevCo, offer, vCurr)) {
+      IC.State.saveState(state);
+      return ok(`${msg.sender} no pasa de ${prevCo.price}€. ¿Aceptas?`, { countered: true });
     }
 
     const willingRefTotal = isPremium
@@ -897,8 +914,7 @@
       return ok(`${msg.sender} contraoferta ${finalCounter}€. ¿Aceptas?`, { countered: true });
     }
 
-    msg.counterOffer = null;
-    if (IC.Chat.afterReject(state, msg, details, offer, vCurr)) {
+    if (IC.Chat.afterReject(state, msg, details, offer, vCurr, prevCo)) {
       IC.State.saveState(state);
       return ok(`A ${msg.sender} no le convence, pero sigue hablando.`, { countered: true });
     }
@@ -951,6 +967,7 @@
         rejectLine = `Ya sé que lo tuyo suele estar bien, pero hoy me apetece justo ${reqDef.name}. Para la próxima.`;
       }
     }
+    if (prevCo) rejectLine = pickLine([`Por ${p}€ no, lo siento. Otro día hablamos.`, 'Nada, pues lo dejamos. Otro día será.', 'Pues miro por ahí, a ver. Ya te digo algo otro día.']);
     msg.chatLog.push({ from: 'client', text: rejectLine, vMin: vCurr });
     IC.State.addLog(state, `📱 ${msg.sender} rechazó tu oferta (${g}g ${stDef.name} por ${p}€).`, 'info', ts);
     IC.State.saveState(state);

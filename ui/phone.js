@@ -98,12 +98,10 @@
     if (inv.length === 0) return null;
     let d = drafts[msg.id];
     const q = msg.ask ? msg.ask.n : 0;
-    if (d && q && d.ask !== q) {
-      // Te ha preguntado algo: la oferta que preparas parte de ahí
-      if (msg.ask.kind === 'other') d = null;
-      else if (msg.ask.kind === 'price') d.price = Math.max(1, Math.min(d.price - 1, Math.round(d.price * 0.85)));
-      if (d) d.ask = q;
-    }
+    const co = msg.counterOffer;
+    // Te ha contestado algo nuevo: la oferta que preparas parte de ahí, no de la que ya le mandaste
+    const turn = q || co ? `${q}/${co ? msg.rounds : 0}` : '';
+    if (d && turn && d.turn !== turn) d = null;
     const lot = d && inv.find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId);
     if (lot) {
       if (d.grams > lot.grams) d.grams = Math.max(1, lot.grams);
@@ -113,12 +111,18 @@
     const best = inv.slice().sort((a, b) => tierOf(b.qualityId) - tierOf(a.qualityId))[0];
     const tried = (msg.offered || []).concat(msg.denied ? asked : []);
     const fresh = inv.filter((l) => !tried.includes(l.strainId)).sort((a, b) => tierOf(b.qualityId) - tierOf(a.qualityId))[0];
-    const last = msg.lastOffer;
-    const same = q && msg.ask.kind === 'price' && last && inv.find((l) => l.strainId === last.strainId && l.qualityId === last.qualityId);
+    const last = IC.Chat.lastOffer(msg);
+    const same = (co || (q && msg.ask.kind === 'price')) && last && inv.find((l) => l.strainId === last.strainId && l.qualityId === last.qualityId);
     const match = same || (q && fresh) ? same || fresh : msg.isOutgoing || asked === 'any' ? best : inv.find((l) => l.strainId === asked) || inv[0];
-    d = { ask: q, strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie' };
-    if (same) d.grams = Math.min(same.grams, last.grams);
-    d.price = same ? Math.max(1, Math.round(last.price * 0.85)) : Math.max(2, d.grams * unitPrice(d));
+    d = { turn, strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie' };
+    if (same) d.grams = Math.min(same.grams, co ? co.grams : last.grams);
+    d.price = !same
+      ? Math.max(2, d.grams * unitPrice(d))
+      : !co
+      ? Math.max(1, Math.round(last.price * 0.85))
+      : co.grams === last.grams
+      ? Math.floor((co.price + last.price) / 2)
+      : co.price;
     drafts[msg.id] = d;
     return d;
   }
@@ -158,6 +162,7 @@
       }
     }
     if (patch.shortMode) d.shortMode = patch.shortMode;
+    if (patch.full) d.full = true;
     render(state);
   }
 
@@ -408,6 +413,20 @@
       return `<div class="ph-comp">${vet}<p class="ph-warn">No llevas hierba encima para ofrecerle.</p>${quick || `<button class="ph-main" data-action="phone-decline" data-id="${id}">${m.promised ? 'Decirle que al final no' : 'Decirle que no tienes'}</button>`}<div class="ph-mini">${block}</div></div>`;
     }
 
+    // Te ha hecho una contraoferta: lo normal es contestarle a eso, y así se lee bien la charla
+    const deal = m.counterOffer ? IC.Chat.haggle(state, m) : null;
+    if (deal && !d.full) {
+      return `
+        <div class="ph-comp">
+          ${vet}
+          <div class="ph-replies">
+            <button class="go" data-action="accept-counter" data-id="${id}">Vale, ${deal.co.price}€<small>por ${deal.co.grams}g</small></button>
+            ${deal.moves.map((x) => `<button data-action="haggle" data-id="${id}" data-price="${x.price}">${x.label}<small>${x.chance}% de que sí</small></button>`).join('')}
+          </div>
+          <div class="ph-mini"><button data-action="neg-more" data-id="${id}">Hacerle otra oferta</button><button data-action="phone-decline" data-id="${id}">Dejarlo para otro día</button></div>
+        </div>`;
+    }
+
     const det = IC.Actions.computeNegotiationDetails(state, m, d.strainId, d.qualityId, d.grams, d.price, d.pitchTone, d.shortMode);
     const [oddsText, oddsColor] = readOdds(det.chance, det.life && det.life.block);
     const asked = m.isOutgoing || m.requestedStrainId === 'any' ? null : m.requestedStrainId || 'og_kush';
@@ -434,8 +453,8 @@
          </div>`
       : '';
     // Si pinta mal interesa lo que resta, que va al final de la lista
-    const why = det.chance < 40 && !(det.life && det.life.block) ? det.reasons.slice(-2) : det.reasons.slice(0, 2);
-    const co = m.counterOffer;
+    const why = det.chance < 40 && !deal && !(det.life && det.life.block) ? det.reasons.slice(-2) : det.reasons.slice(0, 2);
+    const co = deal && deal.co;
     const line = IC.Actions.buildOfferLine(m, d.strainId, d.grams, d.price, det, vNow(state));
     return `
       <div class="ph-comp">
@@ -819,8 +838,13 @@
     if (!el) return;
     el.classList.toggle('hidden', typeof force === 'boolean' ? !force : undefined);
     if (el.classList.contains('hidden')) IC.View.hideWeedTooltip();
-    // Con el móvil en la mano sobran los avisos de fuera: tapaban el botón de enviar
-    else document.getElementById('phone-banner-host').innerHTML = '';
+    else {
+      // Con el móvil en la mano sobran los avisos de fuera: tapaban el botón de enviar
+      document.getElementById('phone-banner-host').innerHTML = '';
+      // Lo que se pintó con el móvil guardado no pudo bajar hasta el último mensaje
+      const chat = el.querySelector('.is-thread .ph-scroll');
+      if (chat) chat.scrollTop = chat.scrollHeight;
+    }
   }
 
   function buzz() {
