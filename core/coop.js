@@ -295,7 +295,7 @@
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'buyEmployerSlot',
     'buyBulkWholesaleDrug', 'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease',
-    'waterPlant', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
+    'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'startLabProcessing', 'startContrabandLab', 'doSideErrand', 'deliverContrabandToCartel', 'launchCityDelivery',
     'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startStreetHustle', 'upgradeStat', 'startBuildingUpgrade',
     'collectTapaderaVault', 'startJob', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',

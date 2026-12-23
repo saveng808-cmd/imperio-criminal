@@ -19,77 +19,60 @@
     <!-- HUD Superior Compacto en 1 Sola Fila (optimizado para portátiles) -->
     <header class="topbar" id="topbar">
       <div class="boss-hud-chip">
-        <div class="boss-avatar-frame">
-          <img src="assets/portrait_boss.jpg" alt="El Jefe" />
-        </div>
-        <div class="brand-block">
+        <img class="boss-avatar" src="assets/portrait_boss.jpg" alt="El Jefe" />
+        <div>
           <div class="brand-title" id="cartel-name-title">IMPERIO CRIMINAL</div>
-          <div class="brand-sub">
-            <span id="era-badge" class="era-pill">Era I</span>
-            <span id="player-rank-badge" class="rank-pill">Camello de Esquina</span>
-          </div>
+          <div class="brand-sub"><span id="era-badge">Era I</span> · <span id="player-rank-badge">Camello de Esquina</span></div>
         </div>
       </div>
 
-      <div class="hud-meters-bar">
-        <div class="hud-pill clock-pill" id="hud-clock-pill" title="Reloj virtual de la ciudad (1s = 1 min virtual · viajar gasta 15 min)">
-          <span class="hud-ico" id="hud-phase-ico">🌅</span>
-          <div class="hud-stack" style="min-width:64px">
-            <span class="hud-val" id="hud-virtual-clock" style="color:#fde68a">09:30</span>
-            <span class="hud-tiny" id="hud-virtual-day">Día 1 · Mañana</span>
+      <div class="hud-time" id="hud-time">
+        <div class="hud-clock" id="hud-clock-pill">
+          <span class="hud-phase" id="hud-phase-ico" aria-hidden="true"></span>
+          <div>
+            <span class="hud-clock-time" id="hud-virtual-clock">09:30</span>
+            <span class="hud-label" id="hud-virtual-day">Día 1 · Mañana</span>
           </div>
         </div>
-
-        <div class="hud-pill cash-pill" title="Efectivo disponible">
-          <span class="hud-ico">💶</span>
-          <span class="hud-val cash" id="res-cash">10€</span>
+        <div class="time-controls" id="time-controls" role="group" aria-label="Velocidad del tiempo">
+          <button data-speed="0" title="Parar o seguir (Espacio)" aria-label="Parar el tiempo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+          <button data-speed="0.5" title="A la mitad (tecla 1)">½</button>
+          <button data-speed="1" title="Ritmo normal (tecla 2)" aria-label="Ritmo normal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15L19 12z"/></svg></button>
+          <button data-speed="2" title="El doble de rápido (tecla 3)" aria-label="El doble de rápido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14l9-7zM12 5v14l9-7z"/></svg></button>
         </div>
+        <div class="hud-daybar" aria-hidden="true"><i id="hud-daybar-fill"></i></div>
+      </div>
 
-        <button class="hud-pill stock-pill backpack-hud-btn" id="btn-open-backpack" title="Abrir Mochila (9 slots stackeables infinito · dividir gramos y kilos)">
-          <span class="hud-ico" id="res-stock-label">🎒</span>
-          <div class="hud-stack" style="min-width:52px">
-            <span class="hud-val stock" id="res-stock">0g</span>
-            <span class="hud-tiny" id="res-backpack-slots">0/9 slots</span>
-          </div>
+      <div class="hud-stats">
+        <div class="hud-stat hud-cash" title="Efectivo disponible">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></svg>
+          <span class="hud-num" id="res-cash">10€</span>
+        </div>
+        <button class="hud-stat" id="btn-open-backpack" title="Abrir Mochila">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5A6 6 0 0 1 18 9.5V20H6z"/><path d="M9.5 4.6V3h5v1.6M8.5 14h7v6h-7zM10.5 9.5h3"/></svg>
+          <span><span class="hud-num" id="res-stock">0g</span><span class="hud-label" id="res-backpack-slots">0/9 slots</span></span>
         </button>
-
-        <div class="hud-pill" title="Energía (0-100, +1 cada 3 min)">
-          <span class="hud-ico">⚡</span>
-          <div class="hud-stack">
-            <div class="hud-line"><span class="hud-val energy" id="res-energy">100</span><span class="hud-tiny" id="res-energy-timer"></span></div>
-            <div class="hud-bar"><div class="hud-fill energy-fill" id="bar-energy" style="width:100%"></div></div>
-          </div>
+        <div class="hud-stat hud-meter" title="Energía: +1 cada 3 minutos">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></svg>
+          <span><span class="hud-line"><span class="hud-num" id="res-energy">100</span><span class="hud-label" id="res-energy-timer"></span></span><span class="hud-bar"><i class="energy-fill" id="bar-energy"></i></span></span>
         </div>
-
-        <div class="hud-pill" title="Calor Policial (100% = Redada Automática: -40% dinero)">
-          <span class="hud-ico">🚨</span>
-          <div class="hud-stack">
-            <div class="hud-line"><span class="hud-val heat" id="res-heat">0%</span><span class="hud-tiny" id="res-heat-rate">-4%/h</span></div>
-            <div class="hud-bar"><div class="hud-fill heat-fill" id="bar-heat" style="width:0%"></div></div>
-          </div>
+        <div class="hud-stat hud-meter" id="hud-heat" title="Calor policial: al 100% hay redada y pierdes el 40% del dinero">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 18v-5.5a5.5 5.5 0 0 1 11 0V18M4 21v-3h16v3zM12 2v2M4 5.5 5.5 7M20 5.5 18.5 7"/></svg>
+          <span><span class="hud-line"><span class="hud-num" id="res-heat">0%</span><span class="hud-label" id="res-heat-rate">-4%/h</span></span><span class="hud-bar"><i class="heat-fill" id="bar-heat"></i></span></span>
         </div>
-
-        <div class="hud-pill" title="Respeto / Influencia en la calle">
-          <span class="hud-ico">★</span>
-          <span class="hud-val respect" id="res-respect">0</span>
+        <div class="hud-stat" title="Respeto en la calle">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"/></svg>
+          <span><span class="hud-num" id="res-respect">0</span><span class="hud-label">Respeto</span></span>
         </div>
-
-        <div class="hud-pill moral-pill" title="Eje Moral: Crueldad (-100) ↔ Código de Calle (+100)">
-          <span class="hud-ico">⚖</span>
-          <div class="hud-stack">
-            <span class="hud-tiny" id="res-moral-label">Neutral (0)</span>
-            <div class="moral-rail-mini">
-              <div class="moral-center"></div>
-              <div class="moral-marker-mini" id="bar-moral" style="left:50%"></div>
-            </div>
-          </div>
+        <div class="hud-stat hud-moral" title="De Crueldad (-100) a Código de Calle (+100)">
+          <span><span class="hud-label" id="res-moral-label">Neutral (0)</span><span class="moral-rail"><i id="bar-moral" style="left:50%"></i></span></span>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <button class="icon-btn" id="btn-open-coop" title="Cooperativo: invitar o unirse">👥</button>
-        <button class="icon-btn" id="btn-toggle-mute" title="Activar/Silenciar audio">🔊</button>
-        <button class="icon-btn" id="btn-open-tools" title="Guardar, herramientas y salir al menú">⚙</button>
+        <button class="icon-btn" id="btn-open-coop" title="Cooperativo: invitar o unirse" aria-label="Cooperativo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-4 2.5-6.2 6-6.2s6 2.2 6 6.2M15.5 5.2a3.2 3.2 0 0 1 0 5.8M17.5 14.2c2.2.7 3.5 2.7 3.5 5.8"/></svg></button>
+        <button class="icon-btn" id="btn-toggle-mute" title="Activar o silenciar el sonido" aria-label="Sonido"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.500-4H4z"/><path class="ico-wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/><path class="ico-mute" d="m16 9.500 5 5m0-5-5 5"/></svg></button>
+        <button class="icon-btn" id="btn-open-tools" title="Guardar, herramientas y salir al menú" aria-label="Opciones"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/></svg></button>
       </div>
     </header>
 
@@ -319,6 +302,7 @@
   </div>
   <script src="data/catalog.js"></script>
   <script src="data/clients.js"></script>
+  <script src="data/faces.js"></script>
   <script src="core/state.js"></script>
   <script src="core/actions.js"></script>
   <script src="core/tick.js"></script>
@@ -327,6 +311,8 @@
   <script src="ui/fx.js"></script>
   <script src="ui/portraits.js"></script>
   <script src="ui/scenes.js"></script>
+  <script src="ui/plants.js"></script>
+  <script src="ui/growart.js"></script>
   <script src="ui/view.js"></script>
   <script src="ui/coopui.js"></script>
   <script src="ui/menu.js"></script>

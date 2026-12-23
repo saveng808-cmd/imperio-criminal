@@ -200,7 +200,8 @@
     const btn = el('btn-open-coop');
     const n = IC.Coop.onlineCount();
     btn.classList.toggle('coop-on', !!IC.Net.getHost() || IC.Coop.isGuest());
-    btn.textContent = n > 0 ? `👥${n}` : '👥';
+    if (n > 0) btn.dataset.count = n;
+    else delete btn.dataset.count;
   }
 
   async function copy(text, label) {

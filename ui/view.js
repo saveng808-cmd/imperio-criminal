@@ -20,7 +20,7 @@
   let selectedGrowIndoorFert = '';
   let selectedGrowOutdoorFert = '';
   let activeGrowShopTab = 'supplies';
-  let openGrowRoomEnv = null; // null | 'indoor' | 'outdoor'
+  let openGrowRoomEnv = null; // null | hueco de cultivo ('indoor', 'indoor2', 'outdoor'...)
   let selectedDealerAskStrain = '';
   let selectedCamoSlotIdx = -1;
   let selectedCamoMethodId = 'obra';
@@ -46,27 +46,12 @@
   }
 
   function renderPersonSprite(seed, opts) {
-    if (IC.Portraits && IC.Portraits.renderPortraitSvg) {
-      return IC.Portraits.renderPortraitSvg(seed, opts);
-    }
-    return '';
+    return IC.Portraits.renderPortrait(seed, opts);
   }
 
   function renderWeedIconSvg(strainId, qualityId, size) {
-    const st = IC.Catalog.WEED_STRAINS[strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-    const q = IC.Catalog.WEED_QUALITIES[qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-    const sz = size || 20;
-    return `
-      <svg width="${sz}" height="${sz}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="4" y="4" width="20" height="21" rx="3.5" fill="${q.bg}" stroke="${q.color}" stroke-width="1.8"/>
-        <rect x="4" y="4" width="20" height="4.5" rx="1.5" fill="${q.color}" opacity="0.28"/>
-        <line x1="4" y1="8.8" x2="24" y2="8.8" stroke="${q.color}" stroke-width="1.3" opacity="0.85"/>
-        <path d="M14 11 C14 11 17 14 16.2 17 C17.9 16.2 19.6 16.8 19.6 16.8 C19.6 16.8 17.8 19.2 15.3 19.6 L14.7 22 H13.3 L12.7 19.6 C10.2 19.2 8.4 16.8 8.4 16.8 C8.4 16.8 10.1 16.2 11.8 17 C11 14 14 11 14 11 Z" fill="${st.leafColor}" stroke="#0b0b0c" stroke-width="0.9"/>
-        <circle cx="20.5" cy="12" r="1.4" fill="${q.color}"/>
-      </svg>
-    `;
+    return IC.Plants.renderBudIcon(strainId, qualityId, size || 26);
   }
-
   function renderContrabandIconSvg(itemId, size) {
     const item = IC.Catalog.CONTRABAND_CATALOG[itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
     const sz = size || 24;
@@ -153,287 +138,67 @@
     return `${m}m`;
   }
 
+  // --- PLANTAS: estado resumido, miniatura y cuál pide atención antes ---
+  function getPlantStatus(b) {
+    if (!b) return { rank: 0, icon: '🌱', text: 'Libre', color: '#94a3b8' };
+    if (b.diseaseId) return { rank: 9, icon: IC.Catalog.GROW_DISEASES[b.diseaseId].icon, text: '¡Plaga!', color: '#ef4444' };
+    if (b.status === 'ready_harvest') return { rank: 8, icon: '✂️', text: IC.Actions.getRipeness(b).name, color: '#facc15' };
+    if (b.status === 'ready_bag') return { rank: 6, icon: '📦', text: 'Recoger', color: '#4ade80' };
+    if (b.status === 'drying') return { rank: 1, icon: '💨', text: 'Secando', color: '#f59e0b' };
+    if ((b.hydration || 0) <= 32) return { rank: 7, icon: '💧', text: 'Regar', color: '#38bdf8' };
+    if ((b.deadLeaves || []).length >= 2) return { rank: 5, icon: '🍂', text: 'Hojas secas', color: '#d6a52c' };
+    return { rank: 2, icon: '🌿', text: `${Math.round(IC.Actions.getGrowPct(b))}%`, color: '#86efac' };
+  }
+
+  function getUrgentPlot(plots) {
+    return plots.reduce((best, p) => (getPlantStatus(p.batch).rank > getPlantStatus(best.batch).rank ? p : best), plots[0]);
+  }
+
+  function renderPlotTile(plot, envId, active) {
+    if (!plot.unlocked) {
+      return `<div class="plot-tile locked" title="Se abre al mejorar ${envId === 'indoor' ? 'las luces' : 'el sustrato'} en el Grow Shop"><span class="plot-art">🔒</span><span class="plot-label">Mejora ${envId === 'indoor' ? 'luces' : 'sustrato'}</span></div>`;
+    }
+    const b = plot.batch;
+    const s = getPlantStatus(b);
+    const art = !b
+      ? '<span class="plot-empty">+</span>'
+      : b.status === 'drying' || b.status === 'ready_bag'
+      ? renderWeedIconSvg(b.strainId, 'buena', 44)
+      : `<svg viewBox="85 40 210 220" width="58" height="60" aria-hidden="true">${IC.Plants.renderPlant(b, IC.Actions.getGrowPct(b), 190, 252, { detail: 0, still: true, thirsty: (b.hydration || 0) < 30 && b.status === 'growing' }).svg}</svg>`;
+    return `
+      <button class="plot-tile ${active ? 'active' : ''}" style="--plot-color:${s.color}" data-action="open-grow-room" data-id="${plot.id}" title="${b ? esc(IC.Catalog.WEED_STRAINS[b.strainId].name) : 'Hueco libre'}">
+        <span class="plot-art">${art}</span>
+        <span class="plot-label" style="color:${s.color}">${s.icon} ${esc(s.text)}</span>
+      </button>
+    `;
+  }
+
   function renderGrowCardHtml(state, ts) {
     if (state.era === 0 && (state.tutorialStep || 0) < 3) return '';
-    const vCurr = Math.floor(state.worldMinutes || 570);
     const grow = state.grow || { indoor: null, outdoor: null, seeds: {}, supplies: {}, upgrades: {} };
     const seedsMap = grow.seeds || {};
-    const suppliesMap = grow.supplies || {};
-    const stages = IC.Catalog.GROW_STAGES || [];
     const totalSeeds = Object.values(seedsMap).reduce((s, n) => s + (n || 0), 0);
 
     const envPanels = ['indoor', 'outdoor']
       .map((envId) => {
         const env = IC.Catalog.GROW_ENVIRONMENTS[envId];
-        const batch = grow[envId];
+        const plots = IC.Actions.getGrowPlots(state, envId);
         const locked = state.era === 0 && state.respect < (env.minRespect || 0);
-        const selId = envId === 'indoor' ? selectedGrowIndoorStrain : selectedGrowOutdoorStrain;
-        const validSel = IC.Catalog.WEED_STRAINS[selId] ? selId : envId === 'indoor' ? 'northern_lights' : 'colombian_gold';
-        const selFert = envId === 'indoor' ? selectedGrowIndoorFert : selectedGrowOutdoorFert;
-        const validFert = selFert && IC.Catalog.GROW_FERTILIZERS[selFert] && (suppliesMap[selFert] || 0) > 0 ? selFert : '';
-        const dryInfo = IC.Actions.getGrowDryingUpgrade(state, envId);
-
-        const isAtGrowShop = state.era >= 1 || state.street.location === 'growshop';
-        const travelGrowCost = IC.Actions.getTravelCostMins(state);
-        const travelGrowEnergy = IC.Actions.getTravelEnergyCost(state, 'growshop');
-        const dryUpgradeBar = `
-          <div class="grow-dry-upgrade-row">
-            <span style="font-size:0.67rem;color:var(--text-muted)">
-              Secado: <strong style="color:#fde68a">${dryInfo.current.icon} ${esc(dryInfo.current.name)}</strong>
-            </span>
-            ${
-              dryInfo.next
-                ? isAtGrowShop
-                  ? `<button class="btn btn-secondary btn-sm" style="padding:2px 7px;font-size:0.66rem" data-action="upgrade-grow-drying" data-id="${envId}" ${state.cash < dryInfo.next.cost ? 'disabled' : ''} title="${esc(dryInfo.next.desc)}">
-                       🛠 ${dryInfo.next.icon} ${esc(dryInfo.next.name.split(' ')[0])} (${dryInfo.next.cost}€)
-                     </button>`
-                  : `<button class="btn btn-ghost btn-sm" style="padding:2px 7px;font-size:0.64rem" data-action="travel-loc" data-id="growshop" title="Ve al Grow Shop para comprar mejoras de secado">🏪 Grow Shop</button>`
-                : '<span class="tag tag-green" style="font-size:0.6rem">MAX</span>'
-            }
-          </div>
-        `;
-
-        if (locked) {
-          return `
-            <div class="grow-env-box locked">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <strong style="color:${env.color}">${env.icon} ${esc(env.name)}</strong>
-                <span class="tag tag-red">🔒 ${env.minRespect} Respeto</span>
-              </div>
-              <p class="muted-sm" style="margin:4px 0 0">${esc(env.desc)}</p>
-            </div>
-          `;
-        }
-
-        if (batch) {
-          const bSt = IC.Catalog.WEED_STRAINS[batch.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-          const bLin = IC.Catalog.WEED_LINEAGES[bSt.lineage] || IC.Catalog.WEED_LINEAGES.hibrida;
-          const evalQ = IC.Actions.computeGrowExpectedQuality(state, batch, false);
-          const qPrev = IC.Catalog.WEED_QUALITIES[evalQ.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-
-          if (batch.status === 'ready_harvest') {
-            const wetQ = IC.Actions.computeGrowExpectedQuality(state, batch, true);
-            const qWet = IC.Catalog.WEED_QUALITIES[wetQ.qualityId] || IC.Catalog.WEED_QUALITIES.mala;
-            const dryHrs = Math.round((dryInfo.current.dryVMins || 720) / 60);
-            const cutVerb = envId === 'outdoor' ? 'Colgar en' : 'Secar en';
-            return `
-              <div class="grow-env-box active ready" style="border-color:#facc15">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                  <strong style="color:${env.color}">${esc(env.short)}</strong>
-                  <span class="tag" style="color:${bLin.color};border-color:${bLin.color}">${bLin.icon} ${esc(bSt.name)}</span>
-                </div>
-                <div style="font-size:0.75rem;color:#fde047;font-weight:800;margin-top:6px">✂️ ¡Planta madura! Lista para cortar</div>
-                <div style="font-size:0.68rem;color:var(--text-muted);margin:3px 0 7px">
-                  Cuidado: <strong>${Math.round(batch.careScore || 70)}%</strong> · Calidad tras secar: <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong>
-                </div>
-                <div class="btn-row">
-                  <button class="btn btn-amber btn-sm" style="flex:1" data-action="cut-dry-plant" data-id="${envId}">
-                    ✂️ Cortar y ${cutVerb} ${dryInfo.current.icon} (${dryHrs}h)
-                  </button>
-                  <button class="btn btn-ghost btn-sm" data-action="cut-wet-plant" data-id="${envId}" title="Sin secar baja la calidad a ${qWet.name}">
-                    Húmeda (${qWet.short})
-                  </button>
-                </div>
-                ${dryUpgradeBar}
-              </div>
-            `;
-          }
-
-          if (batch.status === 'drying') {
-            const dStart = batch.dryStartV || vCurr;
-            const dEnd = batch.dryEndV || vCurr + 600;
-            const dPct = IC.State.clamp(Math.round(((vCurr - dStart) / Math.max(1, dEnd - dStart)) * 100), 0, 100);
-            const dryLabel = envId === 'outdoor' ? 'Colgada secando' : 'Secando y curando';
-            return `
-              <div class="grow-env-box active" style="border-color:#f59e0b">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                  <strong style="color:${env.color}">${esc(env.short)}</strong>
-                  <span class="tag" style="color:${bLin.color};border-color:${bLin.color}">${bLin.icon} ${esc(bSt.name)}</span>
-                </div>
-                <div class="progress-wrap" style="margin-top:6px">
-                  <div class="progress-labels">
-                    <span>${evalQ.dryDef.icon} ${dryLabel} (${dPct}%)</span>
-                    <span data-vcountdown="${dEnd}">${formatVirtualDuration(dEnd - vCurr)}</span>
-                  </div>
-                  <div class="progress-bar"><div class="progress-fill" data-vprogress-start="${dStart}" data-vprogress-end="${dEnd}" style="width:${dPct}%"></div></div>
-                </div>
-                <div style="font-size:0.67rem;color:var(--text-muted);margin-top:5px">
-                  Cuidado ${Math.round(batch.careScore || 70)}% + ${evalQ.dryDef.icon} ${esc(evalQ.dryDef.name)} → <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong>
-                </div>
-              </div>
-            `;
-          }
-
-          if (batch.status === 'ready_bag') {
-            return `
-              <div class="grow-env-box active ready" style="border-color:#4ade80">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                  <strong style="color:${env.color}">${esc(env.short)}</strong>
-                  <span class="tag" style="color:${bLin.color};border-color:${bLin.color}">${bLin.icon} ${esc(bSt.name)}</span>
-                </div>
-                <div style="font-size:0.75rem;color:#4ade80;font-weight:800;margin-top:6px">📦 ¡Seca y curada! Lista para embolsar</div>
-                <div style="font-size:0.68rem;color:var(--text-muted);margin:3px 0 7px">
-                  Calidad esperada: <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong> · ~${batch.grams}g
-                </div>
-                <button class="btn btn-green btn-sm" style="width:100%" data-action="collect-grow" data-id="${envId}">
-                  📦 Recoger cosecha a la Mochila
-                </button>
-              </div>
-            `;
-          }
-
-          // Estado: growing (5 fases + enfermedad si tiene + fertilizante + hidratación + riego)
-          const durV = Math.max(1, batch.durationVMins || 2880);
-          const progV = IC.State.clamp(batch.progressV || 0, 0, durV);
-          const pct = IC.State.clamp(Math.round((progV / durV) * 100), 0, 100);
-          const remV = Math.max(0, (batch.endsAtV || vCurr + (durV - progV)) - vCurr);
-          const stage = getGrowStageInfo(pct);
-          const hyd = IC.State.clamp(Math.round(batch.hydration || 0), 0, 100);
-          const care = IC.State.clamp(Math.round(batch.careScore || 70), 0, 100);
-          const hydColor = hyd <= 22 ? '#ef4444' : hyd <= 45 ? '#f59e0b' : '#38bdf8';
-          const needsWater = hyd < 82;
-          const urgentWater = hyd <= 32;
-
-          const disDef = batch.diseaseId ? IC.Catalog.GROW_DISEASES[batch.diseaseId] : null;
-          const remDef = disDef ? IC.Catalog.GROW_REMEDIES[disDef.remedyId] : null;
-          const hasRemedy = remDef && (suppliesMap[remDef.id] || 0) > 0;
-          const diseaseHtml = disDef
-            ? `<div class="grow-disease-alert">
-                 <div style="font-size:0.68rem;color:#fecaca">
-                   <strong>${disDef.icon} ¡${esc(disDef.name)}!</strong> ${esc(disDef.desc)}
-                 </div>
-                 ${
-                   hasRemedy
-                     ? `<button class="btn btn-green btn-sm" style="width:100%;margin-top:4px" data-action="treat-plant" data-id="${envId}">🩺 Curar con ${remDef.icon} ${esc(remDef.name)} (${suppliesMap[remDef.id]} disp.)</button>`
-                     : `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:4px" data-action="open-growshop" data-tab="supplies">🏪 Comprar ${remDef.icon} ${esc(remDef.name)} (${remDef.cost}€) en Grow Shop</button>`
-                 }
-               </div>`
-            : '';
-
-          const appliedFert = batch.fertilizerId ? IC.Catalog.GROW_FERTILIZERS[batch.fertilizerId] : null;
-          const availFerts = Object.values(IC.Catalog.GROW_FERTILIZERS).filter((f) => (suppliesMap[f.id] || 0) > 0);
-          const fertHtml = appliedFert
-            ? `<div style="font-size:0.65rem;color:${appliedFert.color};margin-top:4px">Fertilizante aplicado: <strong>${esc(appliedFert.short)}</strong></div>`
-            : availFerts.length > 0
-            ? `<div class="inline-pair" style="gap:4px;margin-top:5px">
-                 <span style="font-size:0.64rem;color:var(--text-muted)">Fertilizar:</span>
-                 ${availFerts
-                   .map(
-                     (f) =>
-                       `<button class="gta-pill-btn" style="border-color:${f.color};color:${f.color};font-size:0.64rem" data-action="apply-fert" data-id="${envId}" data-fert="${f.id}">${f.icon} ${f.id === 'fert_red' ? 'Rojo' : f.id === 'fert_blue' ? 'Azul' : 'Verde'} (${suppliesMap[f.id]})</button>`
-                   )
-                   .join('')}
-               </div>`
-            : '';
-
-          const phaseDots = stages
-            .map((sg) => {
-              const reached = pct >= sg.minPct;
-              const isCur = sg.id === stage.id;
-              return `<span class="grow-stage-pip ${isCur ? 'current' : reached ? 'done' : ''}" title="${esc(sg.name)}">${sg.icon}</span>`;
-            })
-            .join('');
-
-          return `
-            <div class="grow-env-box active ${urgentWater || disDef ? 'thirsty' : ''}" style="border-color:${disDef || urgentWater ? '#ef4444' : env.color}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                <strong style="color:${env.color}">${esc(env.short)}</strong>
-                <span class="tag" style="color:${bLin.color};border-color:${bLin.color}">${bLin.icon} ${esc(bSt.name)}</span>
-              </div>
-              <div class="grow-stages-row">
-                <div class="grow-stage-pips">${phaseDots}</div>
-                <span style="font-size:0.66rem;color:#e7dfd1;font-weight:700">${stage.icon} ${esc(stage.name)}</span>
-              </div>
-              <div class="progress-wrap" style="margin-top:4px">
-                <div class="progress-labels">
-                  <span>Progreso (~${batch.grams}g · ${pct}%)</span>
-                  <span data-vcountdown="${vCurr + remV}">${formatVirtualDuration(remV)}</span>
-                </div>
-                <div class="progress-bar"><div class="progress-fill green" data-vgrow-fill="${envId}" style="width:${pct}%"></div></div>
-              </div>
-              ${diseaseHtml}
-              ${fertHtml}
-              <div class="grow-care-row">
-                <div style="flex:1">
-                  <div style="display:flex;justify-content:space-between;font-size:0.64rem;margin-bottom:2px">
-                    <span style="color:${hydColor};font-weight:700">💧 Humedad ${hyd}%${urgentWater ? ' ¡REGAR!' : ''}</span>
-                    <span style="color:var(--text-muted)">⭐ Cuidado ${care}% → <strong style="color:${qPrev.color}">${qPrev.short}</strong></span>
-                  </div>
-                  <div class="progress-bar" style="height:4px"><div class="progress-fill" style="width:${hyd}%;background:${hydColor}"></div></div>
-                </div>
-                <button class="btn ${urgentWater ? 'btn-amber' : needsWater ? 'btn-secondary' : 'btn-ghost'} btn-sm" style="padding:4px 9px;font-size:0.7rem" data-action="water-plant" data-id="${envId}" ${needsWater ? '' : 'disabled'}>
-                  💧 ${needsWater ? 'Regar' : 'Bien'}
-                </button>
-              </div>
-              ${dryUpgradeBar}
-            </div>
-          `;
-        }
-
-        const missingGear = IC.Actions.getMissingGrowGear(state, envId);
-        if (missingGear.length > 0) {
-          const reqIds = envId === 'indoor' ? ['lights', 'pots', 'wateringCan'] : ['soil', 'wateringCan'];
-          const checklistHtml = reqIds
-            .map((eqId) => {
-              const eqInfo = IC.Actions.getGrowEquipTier(state, eqId);
-              const hasIt = eqInfo.lvl >= 1;
-              const t1 = eqInfo.def.tiers[1];
-              return `<div style="font-size:0.7rem;color:${hasIt ? '#4ade80' : '#fca5a5'}">${hasIt ? '✅' : '❌'} ${eqInfo.def.icon} ${esc(t1.name)} ${hasIt ? '' : `(${t1.cost}€)`}</div>`;
-            })
-            .join('');
-          return `
-            <div class="grow-env-box locked" style="opacity:0.95">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-                <strong style="color:${env.color};font-size:0.82rem">${env.icon} ${esc(env.name)}</strong>
-                <span class="tag tag-red">Falta equipo</span>
-              </div>
-              <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:8px">${checklistHtml}</div>
-              ${
-                isAtGrowShop
-                  ? `<button class="btn btn-amber btn-sm" style="width:100%" data-action="open-growshop" data-tab="equip">🏪 Comprar equipo aquí en el mostrador</button>`
-                  : `<button class="btn btn-amber btn-sm" style="width:100%" data-action="travel-loc" data-id="growshop">🚶 Ir al 🏪 Grow Shop (+${travelGrowCost}m${travelGrowEnergy > 0 ? ` · -${travelGrowEnergy}⚡` : ''})</button>`
-              }
-            </div>
-          `;
-        }
-
-        const prev = IC.Actions.computeGrowPreview(state, envId, validSel, validFert);
-        const fertOptions = Object.values(IC.Catalog.GROW_FERTILIZERS)
-          .map((f) => {
-            const cnt = suppliesMap[f.id] || 0;
-            return `<option value="${f.id}" ${validFert === f.id ? 'selected' : ''} ${cnt <= 0 ? 'disabled' : ''}>${f.short} (${cnt} disp.)</option>`;
-          })
-          .join('');
+        const missing = IC.Actions.getMissingGrowGear(state, envId);
+        const body = locked
+          ? `<p class="muted-sm">🔒 Necesitas ${env.minRespect} de Respeto.</p>`
+          : missing.length > 0 && !plots.some((p) => p.batch)
+          ? `<p class="muted-sm">Te falta: ${missing.map((m) => `${m.icon} ${esc(m.name)} (${m.cost}€)`).join(', ')}.</p>`
+          : `<div class="plot-row">${plots.map((p) => renderPlotTile(p, envId, false)).join('')}</div>
+             <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" data-action="open-grow-room" data-id="${getUrgentPlot(plots).id}">Entrar a cuidarlas</button>`;
         return `
           <div class="grow-env-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">
-              <strong style="color:${env.color};font-size:0.82rem">${env.icon} ${esc(env.name)}</strong>
-              <span class="mono-tag">+${prev.heatGain}% 🚨</span>
-            </div>
-            <select class="select-dark" id="select-grow-${envId}" style="width:100%;margin-bottom:5px;font-size:0.74rem">
-              ${renderStrainOptgroups(validSel, null, seedsMap)}
-            </select>
-            <select class="select-dark" id="select-grow-fert-${envId}" style="width:100%;margin-bottom:5px;font-size:0.71rem">
-              <option value="">Sin fertilizante (normal)</option>
-              ${fertOptions}
-            </select>
-            <div style="font-size:0.68rem;color:${prev.match.color};margin-bottom:6px;line-height:1.3">${esc(prev.match.label)}</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-              <span class="mono-tag">~${prev.grams}g · 🗓 ${formatVirtualDuration(prev.durationVMins)}</span>
-              ${
-                prev.seedsOwned > 0
-                  ? `<button class="btn btn-green btn-sm" data-action="start-grow" data-id="${envId}">🌱 Plantar (1 sem. · tienes ${prev.seedsOwned})</button>`
-                  : isAtGrowShop
-                  ? `<button class="btn btn-amber btn-sm" data-action="buy-grow-seed" data-id="${validSel}" data-qty="1" ${state.cash < prev.seedPrice ? 'disabled' : ''}>🏪 Comprar semilla (${prev.seedPrice}€)</button>`
-                  : `<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="growshop">🚶 Ir al Grow Shop</button>`
-              }
-            </div>
-            ${dryUpgradeBar}
+            <strong style="color:${env.color};font-size:0.86rem">${env.icon} ${esc(env.name)}</strong>
+            ${body}
           </div>
         `;
       })
       .join('');
-
     const atShopNow = state.era >= 1 || state.street.location === 'growshop';
     const goShopMins = IC.Actions.getTravelCostMins(state);
     const goShopEn = IC.Actions.getTravelEnergyCost(state, 'growshop');
@@ -698,13 +463,11 @@
     document.getElementById('player-rank-badge').textContent = IC.State.getPlayerRank(state.respect);
     document.getElementById('res-cash').textContent = `${Math.floor(state.cash).toLocaleString('es-ES')}€`;
 
-    const stockLabelEl = document.getElementById('res-stock-label');
     const stockValEl = document.getElementById('res-stock');
     const bpSlotsEl = document.getElementById('res-backpack-slots');
     const bpBtn = document.getElementById('btn-open-backpack');
     const totalG = IC.State.getTotalBackpackUnits(state);
     const usedSlots = IC.State.getOccupiedSlotCount(state);
-    if (stockLabelEl) stockLabelEl.textContent = '🎒';
     if (stockValEl) stockValEl.textContent = IC.State.formatWeight(totalG);
     if (bpSlotsEl) bpSlotsEl.textContent = `${usedSlots}/9 slots`;
     if (bpBtn) {
@@ -724,7 +487,7 @@
     const heatVal = Math.round(state.heat);
     const heatEl = document.getElementById('res-heat');
     heatEl.textContent = `${heatVal}%`;
-    heatEl.classList.toggle('critical', heatVal >= 75);
+    document.getElementById('hud-heat').classList.toggle('critical', heatVal >= 75);
     document.getElementById('bar-heat').style.width = `${heatVal}%`;
     document.getElementById('res-heat-rate').textContent = `-${IC.State.getHourlyHeatReduction(state, ts)}%/h`;
 
@@ -733,9 +496,17 @@
     const vDay = IC.State.getVirtualDay(vCurr);
     const vPhase = IC.State.getDayPhase(vCurr);
 
-    document.getElementById('hud-phase-ico').textContent = vPhase.icon;
+    const isNight = vCurr % 1440 < 390 || vCurr % 1440 >= 1230;
+    document.getElementById('hud-phase-ico').classList.toggle('night', isNight);
+    document.getElementById('hud-daybar-fill').style.width = `${((vCurr % 1440) / 14.4).toFixed(1)}%`;
+    const scale = typeof state.timeScale === 'number' ? state.timeScale : 1;
+    document.body.classList.toggle('time-paused', scale === 0);
+    document.querySelectorAll('#time-controls button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === scale));
+      b.disabled = IC.Coop.isGuest(); // En cooperativo el tiempo lo lleva el anfitrión
+    });
     document.getElementById('hud-virtual-clock').textContent = vHM;
-    document.getElementById('hud-virtual-day').textContent = `Día ${vDay} · ${vPhase.name}`;
+    document.getElementById('hud-virtual-day').textContent = `Día ${vDay} · ${scale === 0 ? 'En pausa' : vPhase.name}`;
     document.getElementById('hud-clock-pill').title = `${vPhase.name}: ${vPhase.desc}`;
 
     document.getElementById('res-respect').textContent = state.respect.toLocaleString('es-ES');
@@ -761,9 +532,9 @@
       const curLocId = (state.street && state.street.location) || 'piso';
       const curLocMeta = IC.Catalog.STREET_LOCATIONS[curLocId] || IC.Catalog.STREET_LOCATIONS.piso;
       const inGrow = openGrowRoomEnv;
-      document.getElementById('tab-icon-sede').textContent = inGrow ? (inGrow === 'outdoor' ? '☀️' : '🌿') : curLocMeta.icon;
+      document.getElementById('tab-icon-sede').textContent = inGrow ? (IC.Actions.getPlotEnv(inGrow) === 'outdoor' ? '☀️' : '🌿') : curLocMeta.icon;
       document.getElementById('tab-label-sede').textContent = inGrow
-        ? inGrow === 'outdoor'
+        ? IC.Actions.getPlotEnv(inGrow) === 'outdoor'
           ? 'Parcela'
           : 'Armario'
         : curLocMeta.name.split(' /')[0];
@@ -1798,7 +1569,7 @@
                 (st) => `
                   <div class="phone-price-card" style="padding:5px 7px">
                     <div style="display:flex;justify-content:space-between;align-items:center">
-                      <span style="font-weight:800;font-size:0.72rem;color:${st.leafColor}">${esc(st.name)}</span>
+                      <span style="font-weight:800;font-size:0.72rem;color:${st.leafColor};display:flex;align-items:center;gap:5px">${renderWeedIconSvg(st.id, 'buena', 26)} ${esc(st.name)}</span>
                       <span class="mono-tag" style="font-size:0.62rem">${st.prices.mala}/${st.prices.neutra}/${st.prices.buena}/${st.prices.excelente}€</span>
                     </div>
                   </div>
@@ -1876,227 +1647,70 @@
   // =========================================================================
   // PESTAÑA 1 (ERA 0): PIZARRA-MAPA EN TU PISO + PROVEEDORES CON SPRITES + ENCUENTROS
   // =========================================================================
-  function renderPlantChamberVisual(state, envId, batch, vCurr) {
+  function renderPlantChamberVisual(state, plotId, batch, vCurr, qualityId) {
+    const envId = IC.Actions.getPlotEnv(plotId);
     const isIndoor = envId === 'indoor';
     const potsLvl = IC.Actions.getGrowEquipTier(state, 'pots').lvl;
     const lightsLvl = IC.Actions.getGrowEquipTier(state, 'lights').lvl;
     const soilLvl = IC.Actions.getGrowEquipTier(state, 'soil').lvl;
     const canLvl = IC.Actions.getGrowEquipTier(state, 'wateringCan').lvl;
     const dryInfo = IC.Actions.getGrowDryingUpgrade(state, envId);
-    const st = batch ? IC.Catalog.WEED_STRAINS[batch.strainId] || IC.Catalog.WEED_STRAINS.og_kush : null;
-    const budColor = st ? st.leafColor : '#4ade80';
-    const lineage = st ? st.lineage : 'hibrida';
-
-    const durV = batch ? Math.max(1, batch.durationVMins || 2880) : 1;
-    const pct = batch
-      ? batch.status === 'growing'
-        ? IC.State.clamp(Math.round(((batch.progressV || 0) / durV) * 100), 0, 100)
-        : 100
-      : 0;
+    const pct = batch ? IC.Actions.getGrowPct(batch) : 0;
     const hyd = batch ? IC.State.clamp(Math.round(batch.hydration || 0), 0, 100) : 100;
     const isDry = batch && batch.status === 'growing' && hyd < 30;
-    const disId = batch ? batch.diseaseId : null;
 
     const phase = IC.State.getDayPhase(vCurr);
-    const lightGlow = lightsLvl >= 3 ? '#c084fc' : lightsLvl === 2 ? '#a855f7' : '#f59e0b';
-    const backdropSvg = isIndoor
-      ? `
-        <rect width="380" height="310" fill="#131216"/>
-        <polygon points="0,0 56,36 56,262 0,310" fill="#1f1e26" stroke="#2f2e3a" stroke-width="1.5"/>
-        <polygon points="380,0 324,36 324,262 380,310" fill="#1f1e26" stroke="#2f2e3a" stroke-width="1.5"/>
-        <rect x="56" y="36" width="268" height="226" fill="#18171f" stroke="#2c2b36" stroke-width="1.5"/>
-        <polygon points="0,310 56,262 324,262 380,310" fill="#100f14"/>
-        <polygon points="118,46 262,46 318,262 62,262" fill="${lightGlow}" opacity="${lightsLvl >= 2 ? '0.14' : '0.09'}"/>
-        <line x1="138" y1="0" x2="138" y2="36" stroke="#52525b" stroke-width="2"/>
-        <line x1="242" y1="0" x2="242" y2="36" stroke="#52525b" stroke-width="2"/>
-        <rect x="112" y="34" width="156" height="14" rx="4" fill="#27272a" stroke="#09090b" stroke-width="2"/>
-        <rect x="122" y="44" width="136" height="5" rx="2" fill="${lightGlow}"/>
-        <circle cx="88" cy="68" r="14" fill="#0f0f13" stroke="#3f3f46" stroke-width="2"/>
-        <circle cx="88" cy="68" r="6" fill="#27272a"/>
-        ${
-          dryInfo.lvl >= 1
-            ? `<rect x="272" y="198" width="46" height="60" rx="5" fill="#23232b" stroke="${dryInfo.lvl >= 2 ? '#facc15' : '#60a5fa'}" stroke-width="1.8"/>
-               <rect x="278" y="206" width="34" height="20" rx="2" fill="#0f172a"/>
-               <circle cx="295" cy="242" r="9" fill="#18181b" stroke="#52525b" stroke-width="1.5"/>
-               <text x="295" y="219" text-anchor="middle" font-size="9" fill="#93c5fd">${dryInfo.lvl >= 2 ? 'CURA' : 'SECA'}</text>`
-            : ''
-        }
-      `
-      : `
-        <rect width="380" height="310" fill="${phase.id === 'noche' || phase.id === 'madrugada' ? '#0e1726' : '#1b2b26'}"/>
-        <circle cx="310" cy="54" r="22" fill="${phase.id === 'noche' || phase.id === 'madrugada' ? '#e2e8f0' : '#facc15'}" opacity="0.75"/>
-        <path d="M 0 218 Q 95 190 190 212 Q 290 192 380 215 L 380 310 L 0 310 Z" fill="#141e17"/>
-        <path d="M 0 245 Q 190 232 380 248 L 380 310 L 0 310 Z" fill="#1f1914"/>
-        ${
-          soilLvl >= 3
-            ? `<path d="M 28 248 L 48 64 L 190 26 L 332 64 L 352 248" fill="rgba(186,230,253,0.06)" stroke="rgba(186,230,253,0.35)" stroke-width="2.2"/>`
-            : soilLvl === 2
-            ? `<path d="M 16 32 Q 190 58 364 32" fill="none" stroke="#4d7c0f" stroke-width="5" stroke-dasharray="10 6" opacity="0.7"/>`
-            : ''
-        }
-        ${
-          dryInfo.lvl >= 1
-            ? `<line x1="42" y1="84" x2="42" y2="250" stroke="#5c4028" stroke-width="5"/>
-               <line x1="338" y1="84" x2="338" y2="250" stroke="#5c4028" stroke-width="5"/>
-               <path d="M 42 96 Q 190 118 338 96" fill="none" stroke="#d4a373" stroke-width="2.6"/>`
-            : ''
-        }
-      `;
-
-    const potFill = potsLvl >= 3 ? '#1e3a5f' : potsLvl === 2 ? '#27272a' : '#7c3f23';
-    const potStroke = potsLvl >= 3 ? '#38bdf8' : potsLvl === 2 ? '#52525b' : '#431f0f';
-    const soilColor = isDry ? '#6b533b' : '#2e2015';
-    const potSvg = isIndoor
-      ? `
-        <path d="M 136 226 L 244 226 L 232 288 L 148 288 Z" fill="${potFill}" stroke="${potStroke}" stroke-width="2.5"/>
-        <ellipse cx="190" cy="226" rx="54" ry="11" fill="${soilColor}" stroke="${potStroke}" stroke-width="2"/>
-        ${potsLvl >= 3 ? '<rect x="168" y="250" width="44" height="12" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/><text x="190" y="259" text-anchor="middle" font-size="7" fill="#38bdf8">HIDRO</text>' : ''}
-      `
-      : `
-        <ellipse cx="190" cy="252" rx="68" ry="16" fill="${soilColor}" stroke="#3b2a1a" stroke-width="2"/>
-        <ellipse cx="190" cy="250" rx="52" ry="10" fill="${isDry ? '#7c6248' : '#24180f'}"/>
-      `;
-
-    const baseY = isIndoor ? 226 : 248;
-    const leafMain = disId === 'carencia' ? '#ca8a04' : isDry ? '#65a30d' : '#22c55e';
-    const leafDark = disId === 'carencia' ? '#854d0e' : '#15803d';
-    const droop = isDry ? 10 : 0;
-
+    const baseY = isIndoor ? 234 : 250;
+    // Dentro, la planta va algo más pequeña para que quepa bajo la lámpara
+    const scale = isIndoor ? 0.88 : 1;
+    const backdropSvg = IC.GrowArt.backdrop(isIndoor, { lampsLvl: lightsLvl, soilLvl, dryLvl: dryInfo.lvl, phase: phase.id });
+    const potSvg = IC.GrowArt.ground(isIndoor, potsLvl, baseY, isDry);
+    const lightSvg = IC.GrowArt.lighting(isIndoor, lightsLvl, phase.id);
     let plantSvg = '';
+    let overlayHtml = '';
+    const at = (p) => `left:${(((190 + (p.x - 190) * scale) / 380) * 100).toFixed(1)}%;top:${(((baseY + (p.y - baseY) * scale) / 310) * 100).toFixed(1)}%`;
     if (!batch) {
-      plantSvg = `<text x="190" y="${baseY - 26}" text-anchor="middle" font-size="11" fill="#94a3b8" opacity="0.75">Maceta lista · Elige una semilla</text>`;
+      plantSvg = `<text x="190" y="${baseY - 26}" text-anchor="middle" class="grow-note" fill="#f3e3c3">Hueco listo · Elige una semilla</text>`;
     } else if (batch.status === 'drying' || batch.status === 'ready_bag') {
-      const hangY = isIndoor ? 104 : 108;
-      const readyGlow = batch.status === 'ready_bag' ? 'filter:drop-shadow(0 0 8px #4ade80)' : '';
+      const hangY = isIndoor ? 88 : 100;
+      const dry = batch.status === 'ready_bag' ? 1 : IC.State.clamp((vCurr - batch.dryStartV) / Math.max(1, batch.dryEndV - batch.dryStartV), 0, 1);
       plantSvg = `
-        <path d="M 78 ${hangY} Q 190 ${hangY + 14} 302 ${hangY}" fill="none" stroke="${isIndoor ? '#94a3b8' : '#d4a373'}" stroke-width="2.5"/>
-        ${[122, 168, 212, 258]
-          .map(
-            (bx, idx) => `
-            <g style="${readyGlow}">
-              <line x1="${bx}" y1="${hangY + (idx === 1 || idx === 2 ? 7 : 4)}" x2="${bx}" y2="${hangY + 58}" stroke="#5c4b2c" stroke-width="3"/>
-              <ellipse cx="${bx}" cy="${hangY + 42}" rx="12" ry="18" fill="${budColor}" stroke="#09090b" stroke-width="1.6"/>
-              <ellipse cx="${bx - 7}" cy="${hangY + 56}" rx="9" ry="12" fill="${leafDark}" stroke="#09090b" stroke-width="1.4"/>
-              <ellipse cx="${bx + 7}" cy="${hangY + 56}" rx="9" ry="12" fill="${budColor}" stroke="#09090b" stroke-width="1.4"/>
-            </g>`
-          )
-          .join('')}
-        <text x="190" y="210" text-anchor="middle" font-size="11" fill="${batch.status === 'ready_bag' ? '#4ade80' : '#fde68a'}" font-weight="700">
-          ${batch.status === 'ready_bag' ? '✨ ¡Cogollos curados y listos!' : `${dryInfo.current.icon} Secando boca abajo...`}
+        <path d="M 62 ${hangY} Q 190 ${hangY + 14} 318 ${hangY}" fill="none" stroke="${isIndoor ? '#94a3b8' : '#d4a373'}" stroke-width="2.5"/>
+        ${IC.Plants.renderHanging(batch, dry, hangY, qualityId, 2)}
+        <text x="190" y="${hangY + 148}" text-anchor="middle" class="grow-note" fill="${dry >= 1 ? '#4ade80' : '#fde68a'}">
+          ${dry >= 1 ? 'Cogollos curados y listos' : `${dryInfo.current.icon} Secando boca abajo`}
         </text>
       `;
     } else {
-      const stretch = lineage === 'sativa' ? 1.18 : lineage === 'indica' ? 0.88 : 1.0;
-      if (pct < 20) {
-        plantSvg = `
-          <path d="M 190 ${baseY} Q 189 ${baseY - 18} 190 ${baseY - 28}" fill="none" stroke="#4ade80" stroke-width="3.5" stroke-linecap="round"/>
-          <ellipse cx="180" cy="${baseY - 28 + droop * 0.3}" rx="10" ry="5" transform="rotate(-22 180 ${baseY - 28})" fill="${leafMain}" stroke="#09090b" stroke-width="1.3"/>
-          <ellipse cx="200" cy="${baseY - 28 + droop * 0.3}" rx="10" ry="5" transform="rotate(22 200 ${baseY - 28})" fill="${leafMain}" stroke="#09090b" stroke-width="1.3"/>
+      const harvesting = batch.status === 'ready_harvest';
+      const plant = IC.Plants.renderPlant(batch, pct, 190, baseY, {
+        detail: 2,
+        thirsty: isDry,
+        qualityId,
+        still: harvesting,
+        amber: IC.State.clamp((batch.ripeV || 0) / (IC.Catalog.GROW_RIPENESS.untilV * 2), 0, 1),
+      });
+      plantSvg = scale === 1 ? plant.svg : `<g transform="translate(${190 * (1 - scale)} ${baseY * (1 - scale)}) scale(${scale})">${plant.svg}</g>`;
+      if (harvesting && !batch.trimmed) {
+        const snipped = Array.isArray(batch.snippedBuds) ? batch.snippedBuds : [];
+        overlayHtml = `
+          <div class="grow-minigame-banner">✂️ Corta los cogollos (${snipped.length}/${plant.buds.length})</div>
+          ${plant.buds
+            .map((p, idx) =>
+              snipped.includes(idx)
+                ? ''
+                : `<button class="snip-bud-btn" style="${at(p)};width:${((p.r * 2.1 * scale) / 3.8).toFixed(1)}%" data-action="snip-bud" data-id="${plotId}" data-bud="${idx}" aria-label="Cortar cogollo ${idx + 1}"></button>`
+            )
+            .join('')}
         `;
-      } else if (pct < 40) {
-        const h = Math.round(62 * stretch);
-        plantSvg = `
-          <path d="M 190 ${baseY} Q 188 ${baseY - h * 0.5} 190 ${baseY - h}" fill="none" stroke="${leafDark}" stroke-width="4.5" stroke-linecap="round"/>
-          <path d="M 190 ${baseY - h * 0.55} Q 162 ${baseY - h * 0.7 + droop} 148 ${baseY - h * 0.5 + droop} Q 168 ${baseY - h * 0.45 + droop} 190 ${baseY - h * 0.55}" fill="${leafMain}" stroke="#09090b" stroke-width="1.4"/>
-          <path d="M 190 ${baseY - h * 0.55} Q 218 ${baseY - h * 0.7 + droop} 232 ${baseY - h * 0.5 + droop} Q 212 ${baseY - h * 0.45 + droop} 190 ${baseY - h * 0.55}" fill="${leafMain}" stroke="#09090b" stroke-width="1.4"/>
-          <path d="M 190 ${baseY - h} Q 172 ${baseY - h - 18} 164 ${baseY - h - 4} Q 178 ${baseY - h} 190 ${baseY - h}" fill="${leafMain}" stroke="#09090b" stroke-width="1.3"/>
-          <path d="M 190 ${baseY - h} Q 208 ${baseY - h - 18} 216 ${baseY - h - 4} Q 202 ${baseY - h} 190 ${baseY - h}" fill="${leafMain}" stroke="#09090b" stroke-width="1.3"/>
-          <ellipse cx="190" cy="${baseY - h - 10}" rx="5" ry="12" fill="${leafMain}" stroke="#09090b" stroke-width="1.3"/>
-        `;
-      } else {
-        const stageScale = pct < 65 ? 0.78 : pct < 88 ? 0.94 : 1.04;
-        const h = Math.round(128 * stretch * stageScale);
-        const topY = baseY - h;
-        const showBuds = pct >= 65;
-        const budSize = pct >= 88 ? 1.15 : 0.8;
-        const trimmed = !!batch.trimmed;
-
-        plantSvg = `
-          <path d="M 190 ${baseY} Q 188 ${baseY - h * 0.5} 190 ${topY}" fill="none" stroke="${leafDark}" stroke-width="6.5" stroke-linecap="round"/>
-          <path d="M 190 ${baseY - h * 0.35} Q 155 ${baseY - h * 0.46} 134 ${baseY - h * 0.52 + droop}" fill="none" stroke="${leafDark}" stroke-width="4" stroke-linecap="round"/>
-          <path d="M 190 ${baseY - h * 0.35} Q 225 ${baseY - h * 0.46} 246 ${baseY - h * 0.52 + droop}" fill="none" stroke="${leafDark}" stroke-width="4" stroke-linecap="round"/>
-          <path d="M 190 ${baseY - h * 0.65} Q 160 ${baseY - h * 0.78} 142 ${baseY - h * 0.82 + droop}" fill="none" stroke="${leafDark}" stroke-width="3.4" stroke-linecap="round"/>
-          <path d="M 190 ${baseY - h * 0.65} Q 220 ${baseY - h * 0.78} 238 ${baseY - h * 0.82 + droop}" fill="none" stroke="${leafDark}" stroke-width="3.4" stroke-linecap="round"/>
-          <g fill="${leafMain}" stroke="#09090b" stroke-width="1.5">
-            <path d="M 190 ${baseY - h * 0.25} Q 145 ${baseY - h * 0.35 + droop} 122 ${baseY - h * 0.2 + droop} Q 152 ${baseY - h * 0.14 + droop} 190 ${baseY - h * 0.25} Z"/>
-            <path d="M 190 ${baseY - h * 0.25} Q 235 ${baseY - h * 0.35 + droop} 258 ${baseY - h * 0.2 + droop} Q 228 ${baseY - h * 0.14 + droop} 190 ${baseY - h * 0.25} Z"/>
-            <path d="M 190 ${baseY - h * 0.5} Q 138 ${baseY - h * 0.65 + droop} 112 ${baseY - h * 0.52 + droop} Q 148 ${baseY - h * 0.4 + droop} 190 ${baseY - h * 0.5} Z"/>
-            <path d="M 190 ${baseY - h * 0.5} Q 242 ${baseY - h * 0.65 + droop} 268 ${baseY - h * 0.52 + droop} Q 232 ${baseY - h * 0.4 + droop} 190 ${baseY - h * 0.5} Z"/>
-            <path d="M 190 ${baseY - h * 0.75} Q 146 ${baseY - h * 0.92 + droop} 126 ${baseY - h * 0.8 + droop} Q 156 ${baseY - h * 0.68 + droop} 190 ${baseY - h * 0.75} Z"/>
-            <path d="M 190 ${baseY - h * 0.75} Q 234 ${baseY - h * 0.92 + droop} 254 ${baseY - h * 0.8 + droop} Q 224 ${baseY - h * 0.68 + droop} 190 ${baseY - h * 0.75} Z"/>
-            <path d="M 190 ${topY + 14} Q 170 ${topY - 12} 162 ${topY + 6} Q 176 ${topY + 14} 190 ${topY + 14} Z"/>
-            <path d="M 190 ${topY + 14} Q 210 ${topY - 12} 218 ${topY + 6} Q 204 ${topY + 14} 190 ${topY + 14} Z"/>
-          </g>
-          ${
-            showBuds && !trimmed && batch.status !== 'ready_harvest'
-              ? `
-                <g fill="${budColor}" stroke="#09090b" stroke-width="1.4">
-                  <ellipse cx="190" cy="${topY + 4}" rx="${11 * budSize}" ry="${18 * budSize}"/>
-                  <ellipse cx="144" cy="${baseY - h * 0.82}" rx="${9 * budSize}" ry="${13 * budSize}"/>
-                  <ellipse cx="236" cy="${baseY - h * 0.82}" rx="${9 * budSize}" ry="${13 * budSize}"/>
-                  <ellipse cx="136" cy="${baseY - h * 0.52}" rx="${9 * budSize}" ry="${12 * budSize}"/>
-                  <ellipse cx="244" cy="${baseY - h * 0.52}" rx="${9 * budSize}" ry="${12 * budSize}"/>
-                </g>
-              `
-              : ''
-          }
-          ${
-            disId === 'arana_roja'
-              ? `<g stroke="rgba(254,202,202,0.75)" stroke-width="1.2" fill="none">
-                   <path d="M 140 ${baseY - h * 0.55} Q 165 ${baseY - h * 0.45} 188 ${baseY - h * 0.6}"/>
-                   <path d="M 192 ${baseY - h * 0.75} Q 218 ${baseY - h * 0.65} 240 ${baseY - h * 0.8}"/>
-                   <circle cx="164" cy="${baseY - h * 0.52}" r="3" fill="#ef4444"/><circle cx="220" cy="${baseY - h * 0.72}" r="3" fill="#ef4444"/>
-                 </g>`
-              : disId === 'oidio'
-              ? `<g fill="rgba(241,245,249,0.75)">
-                   <circle cx="152" cy="${baseY - h * 0.52}" r="5"/><circle cx="228" cy="${baseY - h * 0.54}" r="6"/>
-                   <circle cx="190" cy="${topY + 12}" r="5"/><circle cx="164" cy="${baseY - h * 0.78}" r="4.5"/>
-                 </g>`
-              : ''
-          }
-        `;
+      } else if (!harvesting) {
+        overlayHtml = plant.dead
+          .map((p) => `<button class="dead-leaf-btn" style="${at(p)}" data-action="pluck-leaf" data-id="${plotId}" data-leaf="${p.id}" aria-label="Quitar hoja seca" title="Quitar hoja seca (+2% Cuidado)"></button>`)
+          .join('');
       }
     }
-
-    let snipOverlayHtml = '';
-    if (batch && batch.status === 'ready_harvest' && !batch.trimmed) {
-      const totalBuds = batch.totalBuds || 7;
-      const snipped = Array.isArray(batch.snippedBuds) ? batch.snippedBuds : [];
-      const budCoords = [
-        { left: '50%', top: '26%', label: 'Cola central' },
-        { left: '38%', top: '36%', label: 'Rama alta izq.' },
-        { left: '62%', top: '36%', label: 'Rama alta der.' },
-        { left: '33%', top: '50%', label: 'Rama media izq.' },
-        { left: '67%', top: '50%', label: 'Rama media der.' },
-        { left: '42%', top: '61%', label: 'Cogollo bajo izq.' },
-        { left: '58%', top: '61%', label: 'Cogollo bajo der.' },
-      ].slice(0, totalBuds);
-
-      snipOverlayHtml = `
-        <div class="grow-minigame-banner">✂️ Haz clic en cada cogollo para cortarlo (${snipped.length}/${totalBuds})</div>
-        ${budCoords
-          .map((pos, idx) => {
-            if (snipped.includes(idx)) return '';
-            return `
-              <button
-                class="snip-bud-btn"
-                style="left:${pos.left};top:${pos.top};--bud-col:${budColor}"
-                data-action="snip-bud"
-                data-id="${envId}"
-                data-bud="${idx}"
-                title="✂️ Cortar ${pos.label}"
-              >
-                <span class="snip-bud-core">🌸</span>
-              </button>
-            `;
-          })
-          .join('')}
-      `;
-    }
-
     let waterCanHtml = '';
     if (batch && batch.status === 'growing') {
-      const canColor = canLvl >= 3 ? '#38bdf8' : canLvl === 2 ? '#22c55e' : '#eab308';
       const needsW = hyd < 82;
       waterCanHtml = `
         <div class="grow-water-stream hidden" id="grow-water-stream">
@@ -2108,43 +1722,84 @@
         <div
           class="grow-watering-can ${needsW ? 'ready' : 'full'}"
           id="grow-watering-can"
-          data-grow-env="${envId}"
+          data-grow-env="${plotId}"
           data-needs-water="${needsW ? '1' : '0'}"
           title="${needsW ? 'Arrastra esta regadera sobre la planta para regarla' : 'La tierra ya está húmeda'}"
         >
-          <svg viewBox="0 0 64 48" width="58" height="44" aria-hidden="true">
-            <path d="M 18 18 L 6 10 L 4 15 L 18 26 Z" fill="${canColor}" stroke="#09090b" stroke-width="2"/>
-            <ellipse cx="4" cy="12" rx="3" ry="5" fill="#94a3b8" stroke="#09090b" stroke-width="1.5"/>
-            <rect x="18" y="16" width="28" height="24" rx="5" fill="${canColor}" stroke="#09090b" stroke-width="2.2"/>
-            <path d="M 46 20 Q 58 20 58 30 Q 58 38 46 38" fill="none" stroke="${canColor}" stroke-width="4" stroke-linecap="round"/>
-            <ellipse cx="32" cy="17" rx="10" ry="3.5" fill="#0f172a"/>
-          </svg>
+          ${IC.GrowArt.wateringCan(canLvl)}
           <span class="grow-can-hint">${needsW ? '💧 Arrastra sobre la planta' : '💧 Tierra húmeda'}</span>
         </div>
       `;
     }
 
     return `
-      <div class="grow-chamber" id="grow-chamber" data-grow-env="${envId}">
+      <div class="grow-chamber" id="grow-chamber" data-grow-env="${plotId}">
         <svg class="grow-chamber-svg" viewBox="0 0 380 310" preserveAspectRatio="xMidYMid meet">
           ${backdropSvg}
           ${batch && (batch.status === 'drying' || batch.status === 'ready_bag') ? '' : potSvg}
-          ${plantSvg}
+          ${batch ? plantSvg : ''}
+          ${lightSvg}
+          ${batch ? '' : plantSvg}
         </svg>
         <div class="grow-plant-dropzone" id="grow-plant-dropzone"></div>
-        ${snipOverlayHtml}
+        ${overlayHtml}
         ${waterCanHtml}
       </div>
     `;
   }
 
-  function renderGrowRoomStage(state, ts, envId) {
+  // Poda: se ofrece solo mientras se puede, y luego recuerda qué elegiste
+  function renderTrainingHtml(batch, plotId) {
+    const win = IC.Catalog.GROW_TRAINING_WINDOW;
+    const pct = IC.Actions.getGrowPct(batch);
+    if (batch.training) {
+      const tr = IC.Actions.getTraining(batch);
+      return batch.training === 'natural' ? '' : `<div class="muted-sm" style="margin:8px 0 0">${tr.icon} Forma: <strong>${esc(tr.name)}</strong></div>`;
+    }
+    if (pct > win.maxPct) return '';
+    if (pct < win.minPct) return `<div class="muted-sm" style="margin:8px 0 0">✂️ Al ${win.minPct}% podrás darle forma.</div>`;
+    return `
+      <div class="train-block">
+        <strong>Dale forma</strong> <span class="muted-sm">(una vez, hasta el ${win.maxPct}%)</span>
+        ${['topped', 'lst']
+          .map((id) => IC.Catalog.GROW_TRAINING[id])
+          .map((tr) => `<button class="train-btn" data-action="train-plant" data-id="${plotId}" data-training="${tr.id}"><b>${tr.icon} ${esc(tr.name)}</b><span>${esc(tr.desc)}</span></button>`)
+          .join('')}
+      </div>`;
+  }
+
+  // Lupa: el cogollo de cerca, tal como está ahora
+  function renderBudCloseup(batch, qualityId) {
+    const pct = IC.Actions.getGrowPct(batch);
+    const flower = IC.State.clamp((pct - 60) / 40, 0, 1);
+    const growing = batch.status === 'growing';
+    const ripe = growing ? IC.Catalog.GROW_RIPENESS.early : IC.Actions.getRipeness(batch);
+    const amber = Math.round(IC.State.clamp((batch.ripeV || 0) / (IC.Catalog.GROW_RIPENESS.untilV * 2), 0, 1) * 5) / 5;
+    const leftV = IC.Catalog.GROW_RIPENESS.untilV - (batch.ripeV || 0);
+    const note = growing
+      ? pct < 80 ? 'Los cogollos están engordando.' : 'Casi está. Si la cortas ya, pierdes gramos y calidad.'
+      : ripe.id === 'peak' ? `Buen momento para cortar: +${ripe.qualityPts} pts. Le quedan ${formatVirtualDuration(leftV)}.`
+      : ripe.id === 'late' ? `Se te ha pasado un poco: ${ripe.qualityPts} pts de calidad.` : `Cortada antes de tiempo: ${ripe.qualityPts} pts de calidad.`;
+    return `
+      <div class="bud-closeup">
+        <div class="bud-lens">${IC.Plants.renderBudIcon(batch.strainId, qualityId, 104, { dry: 0, mature: Math.round(IC.State.clamp((flower - 0.25) / 0.75, 0, 1) * 5) / 5, amber })}</div>
+        <div>
+          <strong style="color:${ripe.color}">${esc(growing && pct < 80 ? 'En flor' : ripe.resin)}</strong>
+          <p class="muted-sm" style="margin:3px 0 0">${esc(note)}</p>
+        </div>
+      </div>`;
+  }
+
+  function renderGrowRoomStage(state, ts, plotId) {
+    const envId = IC.Actions.getPlotEnv(plotId);
+    const plots = IC.Actions.getGrowPlots(state, envId);
+    if (!plots.find((p) => p.id === plotId).unlocked) return renderGrowRoomStage(state, ts, envId);
     const vCurr = Math.floor(state.worldMinutes || 570);
     const grow = state.grow || { indoor: null, outdoor: null, seeds: {}, supplies: {}, upgrades: {} };
     const seedsMap = grow.seeds || {};
     const suppliesMap = grow.supplies || {};
     const env = IC.Catalog.GROW_ENVIRONMENTS[envId] || IC.Catalog.GROW_ENVIRONMENTS.indoor;
-    const batch = grow[envId];
+    const batch = grow[plotId];
     const hasIndoor = IC.Actions.getGrowEquipTier(state, 'lights').lvl >= 1 || !!grow.indoor;
     const hasOutdoor = IC.Actions.getGrowEquipTier(state, 'soil').lvl >= 1 || !!grow.outdoor;
     const isAtShop = state.era >= 1 || state.street.location === 'growshop';
@@ -2210,7 +1865,7 @@
             </div>
             ${
               prev.seedsOwned > 0
-                ? `<button class="btn btn-green" style="width:100%" data-action="start-grow" data-id="${envId}">🌱 Plantar 1 semilla (tienes ${prev.seedsOwned})</button>`
+                ? `<button class="btn btn-green" style="width:100%" data-action="start-grow" data-id="${plotId}">🌱 Plantar 1 semilla (tienes ${prev.seedsOwned})</button>`
                 : isAtShop
                 ? `<button class="btn btn-amber" style="width:100%" data-action="buy-grow-seed" data-id="${validSel}" data-qty="1">🏪 Comprar semilla (${prev.seedPrice}€)</button>`
                 : `<button class="btn btn-amber" style="width:100%" data-action="travel-loc" data-id="growshop">🚶 Ir al 🏪 Grow Shop a comprar semillas</button>`
@@ -2263,7 +1918,7 @@
                 <span>Maduración (~${batch.grams}g · ${pct}%)</span>
                 <span data-vcountdown="${vCurr + remV}">${formatVirtualDuration(remV)}</span>
               </div>
-              <div class="progress-bar"><div class="progress-fill green" data-vgrow-fill="${envId}" style="width:${pct}%"></div></div>
+              <div class="progress-bar"><div class="progress-fill green" data-vgrow-fill="${plotId}" style="width:${pct}%"></div></div>
             </div>
             <div style="margin-top:10px">
               <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:3px">
@@ -2275,6 +1930,18 @@
                 ${hyd < 82 ? '💧 Arrastra la <strong>regadera</strong> sobre la planta a la izquierda para regarla.' : '✓ La tierra está bien húmeda por ahora.'}
               </div>
             </div>
+            ${renderTrainingHtml(batch, plotId)}
+            ${pct >= 65 ? renderBudCloseup(batch, evalQ.qualityId) : ''}
+            ${
+              (batch.deadLeaves || []).length > 0
+                ? `<div class="muted-sm" style="margin:8px 0 0;color:#e3bd4f">🍂 ${batch.deadLeaves.length === 1 ? 'Hay una hoja seca' : `Hay ${batch.deadLeaves.length} hojas secas`}: tócala${batch.deadLeaves.length === 1 ? '' : 's'} en la planta para quitarla${batch.deadLeaves.length === 1 ? '' : 's'}. Si se acumulan, atraen plagas.</div>`
+                : ''
+            }
+            ${
+              pct >= IC.Catalog.GROW_RIPENESS.earlyMinPct
+                ? `<button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px" data-action="harvest-early" data-id="${plotId}">✂️ Cortar ya, antes de tiempo</button>`
+                : ''
+            }
             <div style="margin-top:8px;font-size:0.74rem">
               Calidad estimada tras secar: <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong>
             </div>
@@ -2288,7 +1955,7 @@
                        ${availFerts
                          .map(
                            (f) =>
-                             `<button class="gta-pill-btn" style="border-color:${f.color};color:${f.color}" data-action="apply-fert" data-id="${envId}" data-fert="${f.id}">${f.icon} ${f.id === 'fert_red' ? 'Rojo' : f.id === 'fert_blue' ? 'Azul' : 'Verde'} (${suppliesMap[f.id]})</button>`
+                             `<button class="gta-pill-btn" style="border-color:${f.color};color:${f.color}" data-action="apply-fert" data-id="${plotId}" data-fert="${f.id}">${f.icon} ${f.id === 'fert_red' ? 'Rojo' : f.id === 'fert_blue' ? 'Azul' : 'Verde'} (${suppliesMap[f.id]})</button>`
                          )
                          .join('')}
                      </div>
@@ -2301,7 +1968,7 @@
                      <div style="font-size:0.73rem;color:#fecaca"><strong>${disDef.icon} ¡${esc(disDef.name)}!</strong> ${esc(disDef.desc)}</div>
                      ${
                        hasRem
-                         ? `<button class="btn btn-green btn-sm" style="width:100%;margin-top:6px" data-action="treat-plant" data-id="${envId}">🩺 Curar con ${remDef.icon} ${esc(remDef.name)} (${suppliesMap[remDef.id]})</button>`
+                         ? `<button class="btn btn-green btn-sm" style="width:100%;margin-top:6px" data-action="treat-plant" data-id="${plotId}">🩺 Curar con ${remDef.icon} ${esc(remDef.name)} (${suppliesMap[remDef.id]})</button>`
                          : isAtShop
                          ? `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:6px" data-action="open-growshop" data-tab="supplies">🏪 Comprar ${remDef.icon} ${esc(remDef.name)} (${remDef.cost}€)</button>`
                          : `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:6px" data-action="travel-loc" data-id="growshop">🚶 Ir al Grow Shop a por ${remDef.icon} ${esc(remDef.name)}</button>`
@@ -2322,10 +1989,11 @@
 
         controlsHtml = `
           <div class="grow-ctrl-block">
-            <h4 class="card-title" style="color:#facc15;margin-bottom:6px">✂️ ${esc(bSt.name)} — ¡Lista para cortar!</h4>
+            <h4 class="card-title" style="color:#facc15;margin-bottom:6px">✂️ ${esc(bSt.name)}: lista para cortar</h4>
+            ${renderBudCloseup(batch, evalQ.qualityId)}
             ${
               !trimmed
-                ? `<p class="card-desc">Usa las tijeras haciendo <strong>clic en los ${totalB} cogollos</strong> de la planta a la izquierda para recortarlos a mano (<strong>+5% Cuidado</strong> extra).</p>
+                ? `<p class="card-desc">Toca los <strong>${totalB} cogollos</strong> de la planta para cortarlos (<strong>+5% Cuidado</strong>).</p>
                    <div class="progress-wrap" style="margin-bottom:8px">
                      <div class="progress-labels">
                        <span>Cogollos recortados</span>
@@ -2335,10 +2003,10 @@
                    </div>`
                 : `<p class="card-desc" style="color:#86efac">✓ ¡Todos los cogollos cortados! Ahora sécalos para potenciar la calidad hasta <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong>.</p>
                    <div class="btn-row" style="flex-direction:column;gap:7px">
-                     <button class="btn btn-amber" style="width:100%" data-action="cut-dry-plant" data-id="${envId}">
+                     <button class="btn btn-amber" style="width:100%" data-action="cut-dry-plant" data-id="${plotId}">
                        ${dryInfo.current.icon} ${cutVerb} ${esc(dryInfo.current.name)} (${dryHrs}h)
                      </button>
-                     <button class="btn btn-ghost btn-sm" style="width:100%" data-action="cut-wet-plant" data-id="${envId}">
+                     <button class="btn btn-ghost btn-sm" style="width:100%" data-action="cut-wet-plant" data-id="${plotId}">
                        ⚡ Embolsar húmeda ya (baja a ${qWet.stars} ${esc(qWet.name)})
                      </button>
                    </div>`
@@ -2367,7 +2035,7 @@
           <div class="grow-ctrl-block">
             <h4 class="card-title" style="color:#4ade80;margin-bottom:6px">📦 ¡${esc(bSt.name)} curada y lista!</h4>
             <p class="card-desc">Cuidado final: <strong>${Math.round(batch.careScore || 70)}%</strong> · Calidad estimada: <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(qPrev.name)}</strong> (~${batch.grams}g).</p>
-            <button class="btn btn-green" style="width:100%" data-action="collect-grow" data-id="${envId}">📦 Recoger cosecha a la Mochila</button>
+            <button class="btn btn-green" style="width:100%" data-action="collect-grow" data-id="${plotId}">📦 Recoger cosecha a la Mochila</button>
           </div>
         `;
       }
@@ -2400,7 +2068,13 @@
 
         <div class="grow-room-grid">
           <div class="grow-room-left">
-            ${renderPlantChamberVisual(state, envId, batch, vCurr)}
+            <div class="plot-row" style="margin-bottom:8px">${plots.map((p) => renderPlotTile(p, envId, p.id === plotId)).join('')}</div>
+            ${renderPlantChamberVisual(state, plotId, batch, vCurr, batch ? IC.Actions.computeGrowExpectedQuality(state, batch, false).qualityId : 'neutra')}
+            ${
+              IC.Actions.getGrowEquipTier(state, 'wateringCan').lvl >= 2 && plots.filter((p) => p.batch && p.batch.status === 'growing').length > 1
+                ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" data-action="water-all" data-id="${envId}">💧 Regar todas</button>`
+                : ''
+            }
             <div class="inline-pair" style="gap:5px;margin-top:8px">
               ${eqSummary}
               <span class="tag" style="font-size:0.64rem">${dryInfo.current.icon} ${esc(dryInfo.current.name)}</span>
@@ -2460,8 +2134,10 @@
 
     let hotspotsHtml = '';
     if (locId === 'piso') {
-      const inBadge = getPlantPinBadge(growObj.indoor, 'Armario Interior');
-      const outBadge = getPlantPinBadge(growObj.outdoor, 'Parcela Exterior');
+      const inPlot = getUrgentPlot(IC.Actions.getGrowPlots(state, 'indoor'));
+      const outPlot = getUrgentPlot(IC.Actions.getGrowPlots(state, 'outdoor'));
+      const inBadge = getPlantPinBadge(inPlot.batch, 'Armario Interior');
+      const outBadge = getPlantPinBadge(outPlot.batch, 'Parcela Exterior');
       hotspotsHtml = `
         <button class="bldg-hotspot" style="left:19%;top:64%" data-action="rest-piso" title="Descansar 45 min virtuales (+25 Energía)">
           <div class="bldg-pin-card">
@@ -2483,7 +2159,7 @@
         </button>
         ${
           hasIndoorTent
-            ? `<button class="bldg-hotspot" style="left:70%;top:54%" data-action="open-grow-room" data-id="indoor" title="Entrar dentro del Armario de Cultivo">
+            ? `<button class="bldg-hotspot" style="left:70%;top:54%" data-action="open-grow-room" data-id="${inPlot.id}" title="Entrar dentro del Armario de Cultivo">
                  <div class="bldg-pin-card" style="border-color:${inBadge.color}">
                    <span class="bldg-lvl-shield" style="background:${inBadge.color};color:#0b0b0c">${inBadge.icon}</span>
                    <span class="bldg-pin-name">${esc(inBadge.text)}</span>
@@ -2493,7 +2169,7 @@
         }
         ${
           hasOutdoorPlot
-            ? `<button class="bldg-hotspot" style="left:87%;top:34%" data-action="open-grow-room" data-id="outdoor" title="Ir a tu Parcela de Cultivo Exterior">
+            ? `<button class="bldg-hotspot" style="left:87%;top:34%" data-action="open-grow-room" data-id="${outPlot.id}" title="Ir a tu Parcela de Cultivo Exterior">
                  <div class="bldg-pin-card" style="border-color:${outBadge.color}">
                    <span class="bldg-lvl-shield" style="background:${outBadge.color};color:#0b0b0c">☀️</span>
                    <span class="bldg-pin-name">${esc(outBadge.text)}</span>
@@ -4071,8 +3747,7 @@
       });
       if (state.grow) {
         document.querySelectorAll('[data-vgrow-fill]').forEach((el) => {
-          const envId = el.getAttribute('data-vgrow-fill');
-          const b = state.grow[envId];
+          const b = state.grow[el.getAttribute('data-vgrow-fill')];
           if (!b || b.status !== 'growing') return;
           const pct = Math.max(0, Math.min(100, Math.round(((b.progressV || 0) / Math.max(1, b.durationVMins || 1)) * 100)));
           el.style.width = `${pct}%`;
@@ -4810,7 +4485,8 @@
                   const owned = seeds[st.id] || 0;
                   return `
                     <div class="growshop-seed-row">
-                      <div>
+                      ${renderWeedIconSvg(st.id, 'buena', 38)}
+                      <div style="flex:1;min-width:0">
                         <strong style="font-size:0.76rem;color:${st.leafColor}">${esc(st.name)}</strong>
                         <div class="mono-tag" style="font-size:0.63rem">${st.prices.neutra}–${st.prices.excelente}€/g · Tienes: <strong style="color:#4ade80">${owned}</strong></div>
                       </div>
@@ -5076,6 +4752,8 @@
       renderActiveTab(state, IC.State.nowSec());
     },
     getOpenGrowRoom: () => openGrowRoomEnv,
+    getUrgentPlotId: (state) =>
+      getUrgentPlot([...IC.Actions.getGrowPlots(state, 'indoor'), ...IC.Actions.getGrowPlots(state, 'outdoor')]).id,
     selectDealerSlot,
     setDealerOrderGrams,
     getActiveDealerId: () => activeDealerId,
@@ -5090,16 +4768,16 @@
     setLabQuality: (q) => { selectedLabQualityId = q; },
     setLabContra: (c) => { selectedLabContraId = c; },
     getLabSelection: () => ({ strainId: selectedLabStrainId, qualityId: selectedLabQualityId, contraId: selectedLabContraId }),
-    setGrowStrain: (envId, s) => {
-      if (envId === 'indoor') selectedGrowIndoorStrain = s;
+    setGrowStrain: (plotId, s) => {
+      if (IC.Actions.getPlotEnv(plotId) === 'indoor') selectedGrowIndoorStrain = s;
       else selectedGrowOutdoorStrain = s;
     },
-    getGrowStrain: (envId) => (envId === 'indoor' ? selectedGrowIndoorStrain : selectedGrowOutdoorStrain),
-    setGrowFert: (envId, f) => {
-      if (envId === 'indoor') selectedGrowIndoorFert = f;
+    getGrowStrain: (plotId) => (IC.Actions.getPlotEnv(plotId) === 'indoor' ? selectedGrowIndoorStrain : selectedGrowOutdoorStrain),
+    setGrowFert: (plotId, f) => {
+      if (IC.Actions.getPlotEnv(plotId) === 'indoor') selectedGrowIndoorFert = f;
       else selectedGrowOutdoorFert = f;
     },
-    getGrowFert: (envId) => (envId === 'indoor' ? selectedGrowIndoorFert : selectedGrowOutdoorFert),
+    getGrowFert: (plotId) => (IC.Actions.getPlotEnv(plotId) === 'indoor' ? selectedGrowIndoorFert : selectedGrowOutdoorFert),
     setDealerAskStrain: (s) => { selectedDealerAskStrain = s; },
     getDealerAskStrain: () => selectedDealerAskStrain,
     setCamoSlot: (idx) => { selectedCamoSlotIdx = Number(idx); },

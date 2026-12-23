@@ -123,11 +123,12 @@
 
     // 0a-ter-bis. Evolución de Cultivos Interior y Exterior (hidratación, cuidado, fases, corte manual y secado)
     if (state.grow) {
-      ['indoor', 'outdoor'].forEach((envId) => {
-        const b = state.grow[envId];
+      Object.values(IC.Catalog.GROW_PLOTS).flat().forEach((plotId) => {
+        const b = state.grow[plotId];
         if (!b) return;
+        const envId = IC.Actions.getPlotEnv(plotId);
+        const plotLabel = IC.Actions.getPlotLabel(plotId);
         const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-        const env = IC.Catalog.GROW_ENVIRONMENTS[envId] || IC.Catalog.GROW_ENVIRONMENTS.indoor;
         const prevV = typeof b.lastUpdateV === 'number' ? b.lastUpdateV : vCurr;
         const deltaV = Math.max(0, vCurr - prevV);
         b.lastUpdateV = vCurr;
@@ -162,9 +163,16 @@
 
               // Posibilidad realista de plaga o enfermedad durante el cultivo (reducida con macetas/suelo del Grow Shop)
               const progPct = (b.progressV || 0) / Math.max(1, b.durationVMins || 1);
+
+              // Hojas viejas que se secan: si no las quitas, atraen plagas
+              b.deadLeaves = b.deadLeaves || [];
+              if (progPct >= 0.45 && progPct <= 0.97 && b.deadLeaves.length < 4 && Math.random() < deltaV * 0.002) {
+                const free = [0, 1, 2, 3, 4, 5].filter((n) => !b.deadLeaves.includes(n));
+                b.deadLeaves.push(free[Math.floor(Math.random() * free.length)]);
+              }
               if (!b.diseaseId && progPct >= 0.16 && progPct <= 0.86) {
                 const basePerMin = envId === 'outdoor' ? 0.00042 : 0.00028;
-                const dryStress = b.hydration < 28 ? 1.85 : 1.0;
+                const dryStress = (b.hydration < 28 ? 1.85 : 1.0) * ((b.deadLeaves || []).length >= 2 ? 1.5 : 1.0);
                 const envProt = envId === 'outdoor' ? soilTier.diseaseMult || 1.0 : 1.0;
                 const chance = Math.min(0.25, deltaV * basePerMin * (potsTier.diseaseMult || 1.0) * envProt * dryStress);
                 if (Math.random() < chance) {
@@ -177,12 +185,12 @@
                     b.diseaseNotified = true;
                     summary.plantAlert = {
                       icon: pickedDis.icon,
-                      title: `¡${pickedDis.name}! (${env.short})`,
+                      title: `¡${pickedDis.name}! (${plotLabel})`,
                       text: `Tu ${st.name} enfermó. Aplica ${rem ? `${rem.icon} ${rem.name}` : 'remedio'} del Grow Shop.`,
                     };
                     IC.State.addLog(
                       state,
-                      `${pickedDis.icon} ¡Alerta de cultivo! Tu ${st.name} (${env.short}) tiene ${pickedDis.name}. Cúrala con ${rem ? rem.name : 'remedio'} del Grow Shop.`,
+                      `${pickedDis.icon} ¡Alerta de cultivo! Tu ${st.name} (${plotLabel}) tiene ${pickedDis.name}. Cúrala con ${rem ? rem.name : 'remedio'} del Grow Shop.`,
                       'danger',
                       now
                     );
@@ -198,12 +206,12 @@
             b.waterNotified = true;
             summary.plantAlert = {
               icon: '💧',
-              title: `Recordatorio · ${env.short}`,
+              title: `Recordatorio · ${plotLabel}`,
               text: `Tu ${st.name} tiene la tierra seca (${Math.round(b.hydration)}%). ¡Riégala para mantener la calidad!`,
             };
             IC.State.addLog(
               state,
-              `💧 Recordatorio: tu ${st.name} (${env.short}) necesita riego (${Math.round(b.hydration)}% humedad).`,
+              `💧 Recordatorio: tu ${st.name} (${plotLabel}) necesita riego (${Math.round(b.hydration)}% humedad).`,
               'warning',
               now
             );
@@ -217,17 +225,20 @@
               b.harvestNotified = true;
               summary.plantAlert = {
                 icon: '✂️',
-                title: `¡Lista para cortar! (${env.short})`,
-                text: `Tu ${st.name} ha madurado. Córtala y ponla a secar para subir su calidad.`,
+                title: `¡Lista para cortar! (${plotLabel})`,
+                text: `Tu ${st.name} está en su punto. No la dejes pasar: córtala y ponla a secar.`,
               };
               IC.State.addLog(
                 state,
-                `✂️ ¡Tu ${st.name} (${env.short}) está madura! Ve a cortarla y ponerla a secar.`,
+                `✂️ ¡Tu ${st.name} (${plotLabel}) está madura! Ve a cortarla y ponerla a secar.`,
                 'success',
                 now
               );
             }
           }
+        } else if (b.status === 'ready_harvest' && !b.trimmed && !b.early) {
+          // Dormir o volver tras horas fuera no la estropea: los saltos largos cuentan como mucho 1 h
+          b.ripeV = (b.ripeV || 0) + Math.min(60, deltaV);
         } else if (b.status === 'drying') {
           if (vCurr >= (b.dryEndV || 0)) {
             b.status = 'ready_bag';
@@ -235,12 +246,12 @@
               b.dryNotified = true;
               summary.plantAlert = {
                 icon: '📦',
-                title: `¡Secado listo! (${env.short})`,
+                title: `¡Secado listo! (${plotLabel})`,
                 text: `Tu ${st.name} ya está seca y curada. Recógela para guardarla en tu mochila.`,
               };
               IC.State.addLog(
                 state,
-                `📦 ¡Tu ${st.name} (${env.short}) terminó de secarse y curarse! Ya puedes recogerla.`,
+                `📦 ¡Tu ${st.name} (${plotLabel}) terminó de secarse y curarse! Ya puedes recogerla.`,
                 'success',
                 now
               );

@@ -242,7 +242,7 @@
       onSummary: app.onGuestSummary,
       onEnd: (reason) => {
         IC.Coop.setMode('menu');
-        IC.clockOffset = 0;
+        IC.State.resetClock();
         app.closeAllModals();
         guestRoom = null;
         error = reason;

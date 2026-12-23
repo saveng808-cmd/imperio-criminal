@@ -349,12 +349,14 @@
   function hostTick(now, worldSummary) {
     if (!host || host.guests.size === 0) return;
     const state = host.cb.getState();
-    const results = IC.Coop.tickGuests(state, now);
+    // Con el tiempo parado nadie avanza, pero los invitados siguen viendo lo que se haga
+    const results = worldSummary ? IC.Coop.tickGuests(state, now) : Array.from(host.guests.keys()).map((pid) => ({ pid, summary: {} }));
     results.forEach(({ pid, summary }) => {
       const link = host.guests.get(pid);
       if (!link || !link.inGame) return;
       link.budget = 20;
-      if (!summary.plantAlert && worldSummary.plantAlert) summary.plantAlert = worldSummary.plantAlert;
+      link.send({ t: 'clock', now, scale: state.timeScale });
+      if (worldSummary && !summary.plantAlert && worldSummary.plantAlert) summary.plantAlert = worldSummary.plantAlert;
       sendSnapshot(link, state);
       const s = {
         arrivedLocation: summary.arrivedLocation,
@@ -477,8 +479,7 @@
   function onHostMessage(g, msg) {
     if (guest !== g) return;
     if (msg.t === 'welcome') {
-      IC.clockOffset = 0;
-      IC.clockOffset = Number(msg.now) - IC.State.nowSec() || 0;
+      IC.State.setClock(Number(msg.now) || Date.now() / 1000, 1);
       g.joined = true;
       g.tries = 0;
     } else if (msg.t === 'room') {
@@ -489,7 +490,8 @@
         parts[k] = JSON.parse(msg.k[k]);
       });
       g.cb.onSnapshot(parts);
-    } else if (msg.t === 'sum') g.cb.onSummary(msg.s);
+    } else if (msg.t === 'clock') IC.State.setClock(Number(msg.now) || 0, msg.scale);
+    else if (msg.t === 'sum') g.cb.onSummary(msg.s);
     else if (msg.t === 'res') {
       const p = g.pending.get(msg.id);
       g.pending.delete(msg.id);

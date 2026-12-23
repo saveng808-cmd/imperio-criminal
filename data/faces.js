@@ -1,0 +1,170 @@
+// Imperio Criminal — data/faces.js
+// Retrato robot. PIECES dice qué hay dibujado en cada lámina de assets/caras (de izquierda a derecha y de
+// arriba abajo) y FACE_RECIPES describe a cada personaje con esas mismas palabras. Lo que una receta no
+// dice, lo elige el juego siempre igual para esa persona. Para cambiar una cara, cambia sus palabras.
+// Las láminas se preparan con tools/hornear-caras.ps1.
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+
+  // [lámina, columnas, filas, nombres]. Los nombres con guion bajo final son de mujer; con guion bajo
+  // inicial, de hombre; sin guion, valen para cualquiera. El punto (.) marca los que solo salen por receta.
+  const SHEETS = {
+    cabeza: [
+      ['cabezas', 2, 2, '_ovalada _cuadrada fina_ _huesuda'],
+      ['cabezas_2', 2, 2, '_gordo .viejo fuerte_ rellena_'],
+    ],
+    ojos: [
+      ['ojos', 2, 4, '_cansados _afilados grandes_ .rasgados .arrugados _fieros .asustados serenos_'],
+      ['ojos_2', 2, 4, 'risueños aburridos redondos_ .ojerosos maquillados_ .cejudos _desconfiados normales'],
+    ],
+    nariz: [
+      ['narices', 4, 2, '_recta .rota _ancha estrecha _ganchuda corta _gorda _larga'],
+      ['narices_2', 4, 2, 'menuda_ chata _aguileña _plana .torcida puntiaguda .vieja delicada_'],
+    ],
+    boca: [
+      ['bocas', 4, 2, '_finos carnosa_ _ladeada _seria _amplia pequeña .cortada media'],
+      ['bocas_2', 4, 2, 'dulce_ tensa _picara _belfa .hundida morritos_ firme gordita_'],
+    ],
+    pelo: [
+      ['pelos', 2, 2, '_engominado _revuelto ondulado_ bob_'],
+      ['pelos_2', 2, 2, '_rapado _rizado .entradas _undercut'],
+      ['pelos_3', 2, 2, 'coleta_ pixie_ flequillo_ moño_'],
+      ['pelos_4', 2, 2, '.afro .rastas .melena rizos_'],
+    ],
+    barba: [['barbas', 2, 2, '_barbudo _perilla _bigote _barbita']],
+    gorro: [['gorros', 2, 2, 'gorro gorra .fedora .capucha']],
+    gafas: [['gafas', 2, 2, 'redondas .aviador pasta .parche']],
+    ropa: [
+      ['ropa', 2, 2, 'cuero sudadera .traje chandal'],
+      ['ropa_2', 2, 2, 'vaquera .gabardina plumas cuello'],
+    ],
+    marca: [['marcas', 2, 2, '.cicatriz pecas .arrugas _demacrado']],
+  };
+
+  // Láminas ya pintadas y preparadas: solo se usan estas
+  const READY = ['cabezas', 'cabezas_2', 'ojos', 'ojos_2', 'narices', 'bocas', 'pelos'];
+
+  const PIECES = {};
+  Object.keys(SHEETS).forEach((slot) => {
+    PIECES[slot] = [];
+    SHEETS[slot].filter((s) => READY.includes(s[0])).forEach(([sheet, cols, rows, names]) =>
+      names.split(' ').forEach((raw, index) => {
+        PIECES[slot].push({
+          name: raw.replace(/^[._]+|_+$/g, ''),
+          sheet,
+          cols,
+          rows,
+          index,
+          rare: raw.startsWith('.'),
+          sex: raw.startsWith('_') ? 'm' : raw.endsWith('_') ? 'f' : '',
+        });
+      })
+    );
+  });
+
+  // Colores: filtros sobre la pintura
+  const SKINS = {
+    palido: 'brightness(1.08) saturate(0.72)',
+    claro: 'none',
+    tostado: 'brightness(0.9) saturate(1.2)',
+    moreno: 'brightness(0.74) saturate(1.45)',
+    negro: 'brightness(0.52) saturate(1.5) contrast(1.05)',
+  };
+  const HAIRS = {
+    castaño: 'none',
+    oscuro: 'brightness(0.55)',
+    rubio: 'brightness(1.75) saturate(1.15)',
+    pelirrojo: 'hue-rotate(-14deg) saturate(1.9) brightness(1.1)',
+    canoso: 'grayscale(1) brightness(1.75)',
+    platino: 'grayscale(0.75) brightness(2.5)',
+    rosa: 'hue-rotate(-60deg) saturate(1.8) brightness(1.4)',
+    azul: 'hue-rotate(190deg) saturate(1.5) brightness(1.2)',
+  };
+
+  const FACE_RECIPES = {
+    // Peces gordos
+    tuerto: 'viejo canoso entradas fedora parche barbita traje arrugas seria claro',
+    puerto: 'fuerte bob oscuro gorro cicatriz gabardina afilados palido',
+    perros: 'cuadrada rapado oscuro perilla aviador cuero rota seria tostado',
+    beto_desguace: 'gordo canoso rapado barbudo gorra vaquera gorda tostado',
+    miki_cerrajero: 'huesuda engominado oscuro perilla redondas cuello afilados palido',
+    vero_quimica: 'fina bob pelirrojo redondas sudadera serenos palido',
+    nico_growshop: 'ovalada revuelto castaño gorro perilla redondas sudadera risueños claro',
+    sandro_guante: 'huesuda engominado oscuro bigote aviador traje ladeada claro',
+    // Primeros contactos
+    javi_bmx: 'ovalada revuelto castaño gorro sudadera normales picara claro',
+    dani_flaco: 'huesuda undercut rubio aviador chandal claro',
+    carla_bar: 'fina ondulado castaño cuero grandes carnosa claro',
+    ruben_taller: 'cuadrada revuelto oscuro barbita vaquera cicatriz tostado',
+    marga_barrio: 'rellena moño pelirrojo vaquera dulce claro',
+    sofia_uni: 'fina flequillo castaño redondas gabardina redondos claro',
+    el_chino: 'ovalada engominado oscuro rasgados cuero recta claro',
+    nacho_poligono: 'cuadrada calvo barbudo castaño sudadera tostado',
+    sergio_pub: 'cuadrada calvo cuero fieros rota moreno',
+    kiko_after: 'huesuda rizado platino vaquera ojerosos demacrado palido',
+    // Barrio
+    toni_panadero: 'gordo rapado castaño gorro risueños gorda claro cuello',
+    lucia_patin: 'fina coleta oscuro gorra plumas redondos claro',
+    abuelo_paco: 'viejo entradas canoso bigote arrugados arrugas cuello claro',
+    ines_peluquera: 'rellena pixie pelirrojo maquillados carnosa claro cuello',
+    chema_basket: 'ovalada rapado oscuro barbita chandal ancha negro',
+    noe_tattoo: 'fina pixie oscuro cuero maquillados morritos palido',
+    willy_skate: 'ovalada melena rubio gorra sudadera pecas claro',
+    pili_kiosco: 'rellena rizos canoso redondas arrugas cuello hundida claro',
+    oscar_gym: 'cuadrada rapado castaño chandal amplia tostado',
+    yoli_super: 'rellena coleta rubio vaquera aburridos claro',
+    tito_moto: 'huesuda undercut oscuro bigote cuero picara tostado',
+    bea_vecina: 'fina moño castaño sudadera cansados claro',
+    rafa_guitarra: 'ovalada melena oscuro barbudo vaquera cansados tostado',
+    samu_insti: 'huesuda revuelto castaño larga cuello normales claro',
+    gema_yoga: 'fina flequillo castaño serenos dulce cuello tostado',
+    lolo_fruta: 'gordo entradas castaño bigote vaquera risueños tostado',
+    dario_pizza: 'ovalada rizado oscuro gorra plumas pecas claro',
+    vane_bingo: 'rellena ondulado pelirrojo maquillados carnosa traje claro',
+    jon_becario: 'ovalada revuelto castaño pasta traje ojerosos tensa palido',
+    // Recomendados
+    alba_uni: 'fina bob azul vaquera grandes pecas palido',
+    hugo_dron: 'gordo revuelto castaño pasta barbita plumas claro',
+    maite_flores: 'rellena moño canoso risueños dulce arrugas cuello claro',
+    pablo_taxi: 'viejo rapado canoso gorra barbita cuero cansados tostado',
+    raquel_enf: 'fuerte coleta oscuro ojerosos gabardina moreno',
+    charly_dj: 'cuadrada undercut oscuro redondas perilla chandal tostado',
+    nuria_foto: 'fina bob castaño traje serenos claro',
+    manu_obra: 'cuadrada rapado oscuro gorra barbita vaquera arrugas tostado',
+    iker_surf: 'ovalada melena rubio barbudo sudadera risueños tostado',
+    silvia_teatro: 'fuerte rizos oscuro maquillados carnosa cuello palido',
+    fran_barbas: 'ovalada undercut castaño barbudo traje claro',
+    eli_camping: 'fuerte coleta rubio gorro plumas pecas claro',
+    santi_poker: 'huesuda engominado canoso ladeada desconfiados traje claro',
+    adri_streamer: 'ovalada undercut azul sudadera ojerosos palido',
+    monica_abogada: 'fuerte bob oscuro traje serenos claro',
+    curro_ganadero: 'viejo rapado canoso gorro arrugas arrugados vieja tostado cuello',
+    tamara_club: 'fina coleta oscuro maquillados morritos cuero moreno',
+    beltran_pijo: 'ovalada engominado rubio plumas ladeada claro',
+    rosa_rastro: 'rellena ondulado canoso arrugas arrugados gabardina tostado',
+    kevin_rap: 'ovalada rastas oscuro plumas ancha moreno',
+    lorena_airbnb: 'fuerte ondulado rubio gabardina maquillados tostado',
+    guille_chef: 'cuadrada undercut oscuro barbita cuello afilados claro',
+    irene_gestora: 'fina pixie canoso redondas arrugas traje claro',
+    mauro_barco: 'viejo canoso barbudo rapado gorro cuello tostado',
+    diana_rave: 'fina pixie rosa cuero maquillados palido',
+    nico_futbol: 'ovalada undercut oscuro chandal normales moreno',
+    ruth_galeria: 'fuerte bob platino pasta cuello seria palido',
+    peque_poligono: 'gordo rapado oscuro rota plumas pequeña claro',
+    victor_hotel: 'viejo engominado canoso bigote traje claro',
+    aina_festival: 'fina ondulado rubio vaquera pecas risueños claro',
+    marcelo_moda: 'huesuda rizado platino pasta cuello tostado',
+    rebeca_casino: 'fina moño oscuro traje serenos claro',
+    ivan_concesion: 'cuadrada engominado oscuro traje amplia tostado',
+    celia_podcast: 'rellena rizos castaño pasta morritos sudadera claro',
+    el_noruego: 'huesuda engominado platino afilados gabardina finos palido',
+    patri_socia: 'fuerte rizos oscuro maquillados carnosa gabardina tostado',
+    ramon_cazador: 'viejo entradas canoso fedora bigote gabardina claro',
+    olga_yate: 'fina ondulado rubio aviador traje tostado',
+    los_mellizos: 'cuadrada rapado oscuro chandal desconfiados claro',
+  };
+
+  IC.Faces = { PIECES, SKINS, HAIRS, RECIPES: FACE_RECIPES };
+})(window);

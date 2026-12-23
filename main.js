@@ -27,8 +27,24 @@
       empSig: JSON.stringify(s.street.employers),
       labEnd: s.lab && s.lab.activeBatch ? s.lab.activeBatch.endsAt : 0,
       growSig: JSON.stringify({
-        inS: s.grow && s.grow.indoor ? [s.grow.indoor.status, s.grow.indoor.diseaseId || '', s.grow.indoor.fertilizerId || '', s.grow.indoor.trimmed ? 1 : 0, (s.grow.indoor.snippedBuds || []).length, Math.floor((s.grow.indoor.hydration || 0) / 10), Math.floor((s.grow.indoor.careScore || 0) / 5)] : 0,
-        outS: s.grow && s.grow.outdoor ? [s.grow.outdoor.status, s.grow.outdoor.diseaseId || '', s.grow.outdoor.fertilizerId || '', s.grow.outdoor.trimmed ? 1 : 0, (s.grow.outdoor.snippedBuds || []).length, Math.floor((s.grow.outdoor.hydration || 0) / 10), Math.floor((s.grow.outdoor.careScore || 0) / 5)] : 0,
+        plants: Object.values(IC.Catalog.GROW_PLOTS).flat().map((id) => {
+          const b = s.grow && s.grow[id];
+          if (!b) return 0;
+          return [
+            b.status,
+            b.diseaseId || '',
+            b.fertilizerId || '',
+            b.trimmed ? 1 : 0,
+            b.training || '',
+            (b.snippedBuds || []).length,
+            (b.deadLeaves || []).join(''),
+            Math.floor((b.hydration || 0) / 10),
+            Math.floor((b.careScore || 0) / 5),
+            Math.floor(IC.Actions.getGrowPct(b) / 2),
+            Math.floor((b.ripeV || 0) / 60),
+            b.status === 'drying' ? Math.floor((s.worldMinutes - b.dryStartV) / Math.max(1, (b.dryEndV - b.dryStartV) / 8)) : 0,
+          ];
+        }),
         up: s.grow && s.grow.upgrades ? s.grow.upgrades : 0,
         sup: s.grow && s.grow.supplies ? s.grow.supplies : 0,
         seeds: s.grow && s.grow.seeds ? Object.keys(s.grow.seeds).length : 0,
@@ -84,6 +100,8 @@
     if (res.raid) {
       IC.View.showToast(`¡REDADA! Pierdes ${res.raid.lostCash.toLocaleString('es-ES')}€ y quedas herido.`, 'error');
     }
+    // Para llegar a algún sitio tiene que pasar el tiempo
+    if (state.timeScale === 0 && state.street && state.street.travelingTo) togglePause();
     const now = IC.State.nowSec();
     IC.View.renderAll(state, now);
     IC.View.renderEventModal(state, now);
@@ -161,7 +179,44 @@
     lastStructuralRenderSig = computeStructuralSignature(state);
   }
 
+  // --- VELOCIDAD DEL TIEMPO ---
+  let lastSpeed = 1;
+
+  function setSpeed(scale) {
+    if (!playing || !IC.State.TIME_SCALES.includes(scale)) return;
+    if (scale > 0) lastSpeed = scale;
+    state.timeScale = scale;
+    IC.State.setClockScale(scale);
+    if (IC.FX) IC.FX.playSfx('click');
+    IC.State.saveState(state);
+    IC.View.renderHeader(state, IC.State.nowSec());
+  }
+
+  const togglePause = () => setSpeed(state.timeScale === 0 ? lastSpeed : 0);
+
+  function bindTimeControls() {
+    document.getElementById('time-controls').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-speed]');
+      if (!btn) return;
+      const scale = Number(btn.dataset.speed);
+      if (scale === 0) togglePause();
+      else setSpeed(scale);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (!playing || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+      if (e.code === 'Space') {
+        if (e.target.matches('button:focus-visible')) return; // Quien navega con teclado sigue pulsando botones
+        e.preventDefault();
+        togglePause();
+      } else if (e.key === '1') setSpeed(0.5);
+      else if (e.key === '2') setSpeed(1);
+      else if (e.key === '3') setSpeed(2);
+    });
+  }
+
   function bindEvents() {
+    bindTimeControls();
     document.getElementById('tabs-nav').addEventListener('click', (e) => {
       const btn = e.target.closest('.tab-btn');
       if (!btn) return;
@@ -236,7 +291,7 @@
     document.getElementById('btn-toggle-mute').addEventListener('click', (e) => {
       if (!IC.FX) return;
       const muted = IC.FX.toggleMute();
-      e.currentTarget.textContent = muted ? '🔇' : '🔊';
+      e.currentTarget.classList.toggle('is-off', muted);
       if (!muted) IC.FX.playSfx('click');
     });
 
@@ -481,6 +536,18 @@
         case 'water-plant':
           handleActionResult(IC.Actions.waterPlant(state, id, now), 'water', btn, '💧 REGADA', 'green');
           break;
+        case 'water-all':
+          handleActionResult(IC.Actions.waterAllPlants(state, id, now), 'water', btn, '💧 REGADAS', 'green');
+          break;
+        case 'train-plant':
+          handleActionResult(IC.Actions.trainPlant(state, id, btn.dataset.training, now), 'snip', btn, '✂️ HECHO', 'green');
+          break;
+        case 'pluck-leaf':
+          handleActionResult(IC.Actions.pluckDeadLeaf(state, id, Number(btn.dataset.leaf)), 'snip', btn, '🍂 +2% Cuidado', 'amber');
+          break;
+        case 'harvest-early':
+          handleActionResult(IC.Actions.harvestEarly(state, id, now), 'snip', btn, '✂️ CORTADA', 'amber');
+          break;
         case 'cut-dry-plant':
           handleActionResult(IC.Actions.cutAndDryPlant(state, id, false, now), 'stamp', btn, '✂️ SECANDO', 'amber');
           break;
@@ -497,11 +564,7 @@
           if (IC.FX) IC.FX.playSfx('click');
           btn.remove();
           IC.View.setTab('sede', state);
-          const hasIn = state.grow && state.grow.indoor;
-          const hasOut = state.grow && state.grow.outdoor;
-          if (hasIn || hasOut) {
-            IC.View.openGrowRoom(state, hasIn ? 'indoor' : 'outdoor');
-          }
+          IC.View.openGrowRoom(state, IC.View.getUrgentPlotId(state));
           break;
         }
         case 'neg-preset':
@@ -1092,6 +1155,8 @@
 
   // Pone en marcha la partida cargada (en cooperativo, cuando todos están listos)
   function play() {
+    if (!IC.State.TIME_SCALES.includes(state.timeScale)) state.timeScale = 1;
+    IC.State.startClock(state);
     const now = IC.State.nowSec();
     playing = true;
     IC.Coop.setMode('solo');
@@ -1150,16 +1215,32 @@
       onGuestSnapshot,
       onGuestSummary: announcePersonal,
     });
+    let lastBeat = 0;
     setInterval(() => {
       if (!playing && !IC.Coop.isGuest()) return;
-      const tickNow = IC.State.nowSec();
+      const now = IC.State.nowSec();
+      const beat = Math.floor(Date.now() / 1000) !== lastBeat;
+      if (beat) lastBeat = Math.floor(Date.now() / 1000);
       if (IC.Coop.isGuest()) {
+        if (!beat) return;
+        const tickNow = now;
         // El invitado solo dibuja: la partida avanza en el navegador del anfitrión
         IC.View.renderHeader(state, tickNow);
         IC.View.updateCountdownsInPlace(tickNow, state);
         renderIfChanged(tickNow);
         return;
       }
+      const gap = now - (state.lastTickTs || now);
+      if (gap === 0) {
+        if (beat && state.timeScale === 0) IC.Net.hostTick(now, null);
+        return;
+      }
+      // Un paso por cada segundo de juego, para que a x2 pasen las mismas cosas por minuto que a x1
+      if (gap > 0 && gap <= 4) for (let t = now - gap + 1; t <= now && playing; t++) advance(t);
+      else advance(now);
+    }, 500);
+
+    function advance(tickNow) {
       const hadPending = !!state.pendingEvent;
       const summary = IC.Tick.processTick(state, tickNow, false);
 
@@ -1204,7 +1285,7 @@
         if (IC.FX) IC.FX.playSfx('alert');
         IC.View.renderEventModal(state, tickNow);
       }
-    }, 1000);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', boot);

@@ -419,7 +419,7 @@
       tiers: [
         { level: 0, name: 'Sin regadera', cost: 0, careBonus: 0, dryRateMult: 1.0, minHydFloor: 0, desc: 'Necesitas comprar al menos una regadera básica en el Grow Shop para poder cultivar.' },
         { level: 1, name: 'Regadera Básica', cost: 18, careBonus: 0, dryRateMult: 1.0, minHydFloor: 0, desc: 'Desbloquea el riego de plantas (Interior y Exterior).' },
-        { level: 2, name: 'Regadera de Ducha Fina', cost: 55, careBonus: 3, dryRateMult: 0.85, minHydFloor: 0, desc: '+3% cuidado extra por riego y la humedad dura un 15% más.' },
+        { level: 2, name: 'Regadera de Ducha Fina', cost: 55, careBonus: 3, dryRateMult: 0.85, minHydFloor: 0, desc: '+3% cuidado extra por riego, la humedad dura un 15% más y puedes regar todas las plantas a la vez.' },
         { level: 3, name: 'Riego por Goteo Programado', cost: 145, careBonus: 6, dryRateMult: 0.65, minHydFloor: 18, desc: '+6% cuidado, humedad dura un 35% más y nunca baja del 18%.' },
       ],
     },
@@ -441,8 +441,8 @@
       tiers: [
         { level: 0, name: 'Sin armario ni focos', cost: 0, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Aún no tienes armario de cultivo en Tu Piso. Cómpralo en el Grow Shop para instalarlo.' },
         { level: 1, name: 'Armario + Lámpara LED', cost: 45, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Instala el armario de cultivo en Tu Piso y desbloquea el cultivo Interior.' },
-        { level: 2, name: 'Panel LED Full Spectrum', cost: 120, timeMult: 0.86, qualityPts: 10, heatMod: 0, desc: 'Interior: -14% tiempo de floración y +10 pts calidad.' },
-        { level: 3, name: 'Focos LED Pro + Filtro Carbón', cost: 280, timeMult: 0.76, qualityPts: 18, heatMod: -1, desc: 'Interior: -24% tiempo, +18 pts calidad y -1% Calor al plantar.' },
+        { level: 2, name: 'Panel LED Full Spectrum', cost: 120, timeMult: 0.86, qualityPts: 10, heatMod: 0, desc: 'Caben 2 plantas en Interior. -14% tiempo de floración y +10 pts calidad.' },
+        { level: 3, name: 'Focos LED Pro + Filtro Carbón', cost: 280, timeMult: 0.76, qualityPts: 18, heatMod: -1, desc: 'Caben 3 plantas en Interior. -24% tiempo, +18 pts calidad y -1% Calor al plantar.' },
       ],
     },
     soil: {
@@ -452,8 +452,8 @@
       tiers: [
         { level: 0, name: 'Sin preparación exterior', cost: 0, yieldMult: 1.0, qualityPts: 0, heatMod: 0, diseaseMult: 1.0, desc: 'Necesitas sustrato y pala del Grow Shop para preparar tu parcela Exterior.' },
         { level: 1, name: 'Pala y Sustrato Exterior', cost: 35, yieldMult: 1.0, qualityPts: 0, heatMod: 0, diseaseMult: 1.0, desc: 'Desbloquea el cultivo en Exterior (ideal para Sativas Puras).' },
-        { level: 2, name: 'Sustrato Coco + Malla Camuflaje', cost: 95, yieldMult: 1.18, qualityPts: 6, heatMod: -2, diseaseMult: 0.8, desc: 'Exterior: +18% cosecha, +6 pts calidad, -2% Calor y -20% plagas.' },
-        { level: 3, name: 'Invernadero Oculto Solar', cost: 240, yieldMult: 1.32, qualityPts: 14, heatMod: -3, diseaseMult: 0.55, desc: 'Exterior: +32% cosecha, +14 pts calidad, -3% Calor y -45% plagas.' },
+        { level: 2, name: 'Sustrato Coco + Malla Camuflaje', cost: 95, yieldMult: 1.18, qualityPts: 6, heatMod: -2, diseaseMult: 0.8, desc: 'Caben 2 plantas en Exterior. +18% cosecha, +6 pts calidad, -2% Calor y -20% plagas.' },
+        { level: 3, name: 'Invernadero Oculto Solar', cost: 240, yieldMult: 1.32, qualityPts: 14, heatMod: -3, diseaseMult: 0.55, desc: 'Caben 3 plantas en Exterior. +32% cosecha, +14 pts calidad, -3% Calor y -45% plagas.' },
       ],
     },
   };
@@ -471,6 +471,29 @@
     { minPct: 65, id: 'floracion', icon: '🌸', name: 'Floración' },
     { minPct: 88, id: 'maduracion', icon: '✨', name: 'Maduración de Tricomas' },
   ];
+
+  // Huecos de cultivo: el primero es el de siempre; el 2 y el 3 llegan mejorando luces o sustrato
+  const GROW_PLOTS = {
+    indoor: ['indoor', 'indoor2', 'indoor3'],
+    outdoor: ['outdoor', 'outdoor2', 'outdoor3'],
+  };
+
+  // Poda durante el crecimiento: una sola decisión por planta, y le cambia la forma
+  const GROW_TRAINING = {
+    natural: { id: 'natural', icon: '🌲', name: 'Natural', yieldMult: 1, timeMult: 1, qualityPts: 0, careCost: 0, desc: 'Sin podar' },
+    topped: { id: 'topped', icon: '✂️', name: 'Podar la punta', yieldMult: 1.25, timeMult: 1.1, qualityPts: 0, careCost: 8, desc: 'Dos colas grandes: +25% gramos, tarda algo más y se estresa (-8% Cuidado)' },
+    lst: { id: 'lst', icon: '🪢', name: 'Guiar las ramas', yieldMult: 1.08, timeMult: 1.05, qualityPts: 8, careCost: 0, desc: 'Más luz para todos los cogollos: +8 pts de calidad y +8% gramos' },
+  };
+  const GROW_TRAINING_WINDOW = { minPct: 25, maxPct: 60 };
+
+  // Momento del corte. Una vez madura, está en su punto durante untilV minutos virtuales
+  const GROW_RIPENESS = {
+    early: { id: 'early', name: 'Temprana', color: '#bae6fd', qualityPts: -10, yieldMult: 0.85, resin: 'Resina todavía transparente' },
+    peak: { id: 'peak', name: 'En su punto', color: '#fde68a', qualityPts: 6, yieldMult: 1, resin: 'Resina lechosa' },
+    late: { id: 'late', name: 'Pasada', color: '#f59e0b', qualityPts: -6, yieldMult: 1, resin: 'Resina ámbar' },
+    untilV: 30 * 60,
+    earlyMinPct: 88,
+  };
 
   // --- 25 VARIEDADES DE MARIHUANA (10 Índicas Puras, 10 Sativas Puras, 5 Híbridas) ---
   // Precios por gramo respetando: Mala 2-3€, Neutra 3-6€, Buena 7-10€, Excelente 10-30€
@@ -2233,6 +2256,10 @@
     GROW_EQUIPMENT,
     getSeedPrice,
     GROW_STAGES,
+    GROW_PLOTS,
+    GROW_TRAINING,
+    GROW_TRAINING_WINDOW,
+    GROW_RIPENESS,
     WEED_STRAINS,
     evaluateGrowMatch,
     CONTRABAND_CATALOG,

@@ -383,9 +383,30 @@
     return IC.Catalog.DAY_PHASES[0]; // Madrugada (03:00-05:59)
   }
 
-  function nowSec() {
-    // Los invitados de una partida cooperativa usan el reloj del anfitrión
-    return Math.floor(Date.now() / 1000) + (IC.clockOffset || 0);
+  // --- RELOJ DE LA PARTIDA ---
+  // Todo el juego mide el tiempo con nowSec(). Puede ir parado, a la mitad, normal o al doble,
+  // así que se va separando de la hora real: la diferencia se guarda en state.clockOffset.
+  const TIME_SCALES = [0, 0.5, 1, 2];
+  let clockScale = 1;
+  let clockReal = Date.now() / 1000;
+  let clockGame = clockReal;
+
+  const gameTime = () => clockGame + (Date.now() / 1000 - clockReal) * clockScale;
+  const nowSec = () => Math.floor(gameTime());
+
+  function setClock(gameSecs, scale) {
+    clockGame = gameSecs;
+    clockReal = Date.now() / 1000;
+    clockScale = TIME_SCALES.includes(scale) ? scale : 1;
+  }
+
+  const setClockScale = (scale) => setClock(gameTime(), scale);
+  const resetClock = () => setClock(Date.now() / 1000, 1);
+
+  // Al abrir una partida: si se cerró en pausa sigue en el mismo instante; si no, cuenta el tiempo fuera
+  function startClock(state) {
+    if (state.timeScale === 0) setClock(state.lastTickTs || Date.now() / 1000, 0);
+    else setClock(Date.now() / 1000 + (Number(state.clockOffset) || 0), state.timeScale);
   }
 
   function clamp(val, min, max) {
@@ -800,6 +821,7 @@
   function writeSave(state) {
     try {
       state.meta.savedAt = Math.floor(Date.now() / 1000);
+      state.clockOffset = Math.round((gameTime() - Date.now() / 1000) * 100) / 100;
       localStorage.setItem(SAVE_PREFIX + state.meta.id, JSON.stringify(state));
       return true;
     } catch (err) {
@@ -1084,6 +1106,11 @@
   IC.State = {
     BACKPACK_SLOTS,
     nowSec,
+    setClock,
+    setClockScale,
+    resetClock,
+    startClock,
+    TIME_SCALES,
     clamp,
     formatWeight,
     isContrabandSlot,
