@@ -30,6 +30,8 @@
     coin: '<circle cx="12" cy="12" r="8.300"/><path d="M14.800 9.300a3.600 3.600 0 1 0 0 5.400M7.800 11h4.500M7.800 13h4.500"/>',
     calendar: '<path d="M4.500 6h15v14h-15zM4.500 10.500h15M8.500 3.500V7M15.500 3.500V7"/>',
     pin: '<path d="M12 21c4.500-4.800 6.500-8.200 6.500-11a6.500 6.500 0 0 0-13 0c0 2.800 2 6.200 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>',
+    camera: '<path d="M3.500 8h4L9 5.500h6L16.500 8h4v11h-17z"/><circle cx="12" cy="13" r="3.500"/>',
+    grid: '<path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/>',
     lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
     heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11z"/>',
   };
@@ -91,6 +93,8 @@
   // --- LA OFERTA QUE PREPARAS ---
   const unitPrice = (d) => IC.Catalog.getStreetPricePerGram(d.strainId, d.qualityId);
   const tierOf = (qualityId) => (IC.Catalog.WEED_QUALITIES[qualityId] || { tier: 0 }).tier;
+  // Lo bueno se enseña; lo flojo, solo si tú quieres
+  const withPhoto = (msg, lot) => tierOf(lot.qualityId) >= 2 && !IC.Chat.hasSeen(msg, lot);
   const toneFor = (qualityId) => (tierOf(qualityId) >= 2 ? 'premium' : 'normal');
 
   function getOrInitDraft(state, msg) {
@@ -108,13 +112,14 @@
       return d;
     }
     const asked = msg.requestedStrainId || 'og_kush';
-    const best = inv.slice().sort((a, b) => tierOf(b.qualityId) - tierOf(a.qualityId))[0];
+    // De entrada, la que más te compensa con esta persona: la que pide si la llevas y, si no, la que mejor le encaja
     const tried = (msg.offered || []).concat(msg.denied ? asked : []);
-    const fresh = inv.filter((l) => !tried.includes(l.strainId)).sort((a, b) => tierOf(b.qualityId) - tierOf(a.qualityId))[0];
+    const wanted = inv.filter((l) => l.strainId === asked);
+    const fresh = inv.filter((l) => !tried.includes(l.strainId));
     const last = IC.Chat.lastOffer(msg);
     const same = (co || (q && msg.ask.kind === 'price')) && last && inv.find((l) => l.strainId === last.strainId && l.qualityId === last.qualityId);
-    const match = same || (q && fresh) ? same || fresh : msg.isOutgoing || asked === 'any' ? best : inv.find((l) => l.strainId === asked) || inv[0];
-    d = { turn, strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie' };
+    const match = same || IC.Chat.bestLot(state, msg, q && fresh.length ? fresh : !msg.isOutgoing && wanted.length ? wanted : inv) || inv[0];
+    d = { turn, strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie', photo: withPhoto(msg, match) };
     if (same) d.grams = Math.min(same.grams, co ? co.grams : last.grams);
     d.price = !same
       ? Math.max(2, d.grams * unitPrice(d))
@@ -141,7 +146,7 @@
       const next = state.street.inventory.find((l) => l.strainId === strainId && l.qualityId === qualityId);
       const msg = state.phone.messages.find((m) => m.id === msgId);
       if (!next) return;
-      Object.assign(d, { strainId, qualityId, grams: Math.max(1, Math.min(msg.requestedGrams || d.grams, next.grams)), pitchTone: toneFor(qualityId) });
+      Object.assign(d, { strainId, qualityId, grams: Math.max(1, Math.min(msg.requestedGrams || d.grams, next.grams)), pitchTone: toneFor(qualityId), photo: withPhoto(msg, next), pick: false });
       d.price = Math.max(2, d.grams * unitPrice(d));
     }
     if (typeof patch.deltaGrams === 'number') {
@@ -163,6 +168,8 @@
     }
     if (patch.shortMode) d.shortMode = patch.shortMode;
     if (patch.full) d.full = true;
+    if (patch.pick) d.pick = !d.pick;
+    if (patch.photo) d.photo = !d.photo;
     render(state);
   }
 
@@ -286,7 +293,11 @@
         log.forEach((line) => {
           if (typeof line.vMin === 'number') v = line.vMin;
           if (line.text.startsWith('🚫')) return;
-          items.push({ from: line.from, text: line.text, v, q: line.qualityId || (line.from === 'me' ? offered : '') });
+          items.push({ from: line.from, text: line.text, v, q: line.qualityId || (line.from === 'me' ? offered : ''), pic: line.pic });
+          // Al quedar, hay quien te pasa además la ubicación
+          if (m.agreed && line.from === 'client' && !items.slice(from).some((it) => it.place) && line.text.includes(` en ${(IC.Catalog.STREET_LOCATIONS[m.locationId] || {}).name}`) && IC.State.hashString(`${m.id}|sitio`) % 100 < 45) {
+            items.push({ from: 'client', text: '', place: m.locationId, v });
+          }
         });
         const a = m.agreed;
         const note =
@@ -351,8 +362,11 @@
     },
   };
 
+  const isVoice = (state, it) => it.from === 'client' && !it.pic && !it.place && (state.tutorialStep || 0) >= 3 && (state.phone.contacts || []).some((c) => c.id === openThread) && IC.Media.isVoice(openThread, it.text, it.v);
+
   function renderItems(state, items, now) {
     const vCurr = vNow(state);
+    const name = ((state.phone.contacts || []).find((c) => c.id === openThread) || {}).name || '';
     let lastV = -Infinity;
     return items
       .map((it, i) => {
@@ -367,6 +381,10 @@
         if (it.card) return sep + EXTRA[it.card.kind](state, it.card, now);
         const next = items[i + 1];
         const tail = !next || next.from !== it.from;
+        const side = `${it.from === 'me' ? 'me' : 'them'} ${tail ? 'tail' : ''}`;
+        if (it.place) return `${sep}<div class="ph-msg rich ${side}">${IC.Media.place(it.place)}</div>`;
+        if (it.pic) return `${sep}<div class="ph-msg rich ${side}">${IC.Media.photo(it.pic, it.from === 'me')}<span class="ph-script">${formatRichChatText(it.text, it.q)}</span></div>`;
+        if (isVoice(state, it)) return `${sep}<div class="ph-msg voice ${side}">${IC.Media.voice(openThread, name, it.text, formatRichChatText(it.text, it.q))}</div>`;
         return `${sep}<div class="ph-msg ${it.from === 'me' ? 'me' : 'them'} ${tail ? 'tail' : ''}">${formatRichChatText(it.text, it.q)}</div>`;
       })
       .join('');
@@ -427,23 +445,25 @@
         </div>`;
     }
 
-    const det = IC.Actions.computeNegotiationDetails(state, m, d.strainId, d.qualityId, d.grams, d.price, d.pitchTone, d.shortMode);
+    const det = IC.Actions.computeNegotiationDetails(state, m, d.strainId, d.qualityId, d.grams, d.price, d.pitchTone, d.shortMode, d.photo);
     const [oddsText, oddsColor] = readOdds(det.chance, det.life && det.life.block);
     const asked = m.isOutgoing || m.requestedStrainId === 'any' ? null : m.requestedStrainId || 'og_kush';
     const fair = Math.max(2, d.grams * unitPrice(d));
     const step = d.price >= 80 ? 5 : d.price >= 30 ? 2 : 1;
-    const lots = inv
-      .map((l) => {
-        const q = IC.Catalog.WEED_QUALITIES[l.qualityId];
-        const on = l.strainId === d.strainId && l.qualityId === d.qualityId;
-        return `
-          <button class="ph-lot ${on ? 'on' : ''}" style="--q:${q.color}" data-action="neg-lot" data-id="${id}" data-lot="${l.strainId}|${l.qualityId}" aria-pressed="${on}">
-            ${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 30)}
-            <span><strong>${esc(strainName(l.strainId))}</strong><small>${esc(q.name)}, ${IC.State.formatWeight(l.grams)}</small></span>
-            ${asked === l.strainId ? `<i>${m.denied ? 'Le has dicho que no' : 'La que pide'}</i>` : ''}
-          </button>`;
-      })
-      .join('');
+    const mine = IC.Catalog.WEED_QUALITIES[d.qualityId];
+    const others = inv.length - 1;
+    const lotBar = `
+      <div class="ph-lotbar">
+        <button class="ph-lot on" style="--q:${mine.color}" data-action="neg-pick" data-id="${id}" ${others ? '' : 'disabled'}>
+          ${IC.Plants.renderBudIcon(d.strainId, d.qualityId, 38)}
+          <span><strong>${esc(strainName(d.strainId))}</strong><small>${asked === d.strainId ? `${m.denied ? 'Le has dicho que no' : 'La que pide'}, ` : ''}${esc(mine.name)}, ${IC.State.formatWeight((inv.find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId) || d).grams)}</small></span>
+          ${others ? `<u>${others} más ${ico('back')}</u>` : ''}
+        </button>
+        ${IC.Chat.canShowMenu(state, m) ? `<button class="ph-all" data-action="show-menu" data-id="${id}" title="Le mandas una foto de todo lo que llevas y elige">${ico('grid')}<small>Que elija</small></button>` : ''}
+      </div>`;
+    const cam = IC.Chat.hasSeen(m, d)
+      ? ''
+      : `<button class="ph-snap ${d.photo ? 'on' : ''}" data-action="neg-photo" data-id="${id}" aria-pressed="${!!d.photo}" title="${d.photo ? 'Va con foto. Toca para quitarla' : 'Mandarle una foto'}">${d.photo ? `<img src="${IC.Media.budUrl(d.strainId, d.qualityId, 58)}" alt="" />` : ''}${ico('camera')}</button>`;
     const tone = (key, label, on, title) => `<button class="${on ? 'on' : ''}" data-action="neg-tone" data-id="${id}" data-tone="${key}" aria-pressed="${on}" title="${title}">${label}</button>`;
     const top = d.pitchTone === 'premium';
     const partial = det.isHoldingBack
@@ -460,7 +480,7 @@
       <div class="ph-comp">
         ${vet}
         ${co ? `<button class="ph-main go" data-action="accept-counter" data-id="${id}">Aceptar ${co.grams}g por ${co.price}€</button>` : ''}
-        <div class="ph-lots" data-keep="lots">${lots}</div>
+        ${lotBar}
         <div class="ph-steps">
           <div class="ph-step"><button data-action="neg-grams" data-id="${id}" data-delta="-1" aria-label="Un gramo menos" ${d.grams <= 1 ? 'disabled' : ''}>−</button><span><strong>${d.grams} g</strong><small>${m.isOutgoing ? 'le ofreces' : `pide ${m.requestedGrams || 2} g`}</small></span><button data-action="neg-grams" data-id="${id}" data-delta="1" aria-label="Un gramo más">+</button></div>
           <div class="ph-step"><button data-action="neg-price" data-id="${id}" data-delta="-${step}" aria-label="Bajar el precio">−</button><span><strong>${d.price} €</strong><small>${(d.price / d.grams).toFixed(1).replace('.0', '').replace('.', ',')} €/g</small></span><button data-action="neg-price" data-id="${id}" data-delta="${step}" aria-label="Subir el precio">+</button></div>
@@ -473,9 +493,36 @@
         </div>
         ${partial}
         <div class="ph-odds" style="--c:${oddsColor};--p:${det.chance}%"><strong>${oddsText}</strong><span>${det.chance}%</span><i></i><small>${esc(why.join(' · '))}</small></div>
-        <div class="ph-send"><p>${formatRichChatText(line, d.qualityId)}</p><button data-action="send-offer" data-id="${id}" aria-label="Enviar la oferta">${ico('send')}</button></div>
+        <div class="ph-send">${cam}<p>${formatRichChatText(line, d.qualityId)}</p><button data-action="send-offer" data-id="${id}" aria-label="Enviar la oferta">${ico('send')}</button></div>
         ${quick || `<div class="ph-mini"><button data-action="phone-decline" data-id="${id}">${m.isOutgoing && !m.rounds ? 'No escribirle' : m.rounds ? 'Dejarlo para otro día' : m.promised ? 'Decirle que al final no' : 'Decirle que no tienes'}</button>${block}</div>`}
       </div>`;
+  }
+
+  // Todo lo que llevas, lo que más le encaja primero
+  function pickScreen(state, m) {
+    const id = m.id;
+    const d = getOrInitDraft(state, m);
+    const asked = m.isOutgoing || m.requestedStrainId === 'any' ? null : m.requestedStrainId;
+    const rows = IC.Chat.rankLots(state, m)
+      .map(({ lot, unit, chance, block }) => {
+        const q = IC.Catalog.WEED_QUALITIES[lot.qualityId];
+        const [text, color] = readOdds(chance, block);
+        const on = lot.strainId === d.strainId && lot.qualityId === d.qualityId;
+        return `
+          <button class="ph-pick ${on ? 'on' : ''}" style="--q:${q.color}" data-action="neg-lot" data-id="${id}" data-lot="${lot.strainId}|${lot.qualityId}" aria-pressed="${on}">
+            ${IC.Plants.renderBudIcon(lot.strainId, lot.qualityId, 44)}
+            <span><strong>${esc(strainName(lot.strainId))}</strong><small>${asked === lot.strainId ? '<i>La que pide</i> ' : ''}<em>${esc(q.name)}</em>, ${IC.State.formatWeight(lot.grams)}</small></span>
+            <span class="r"><strong>${unit} €/g</strong><small style="color:${color}">${text}</small></span>
+          </button>`;
+      })
+      .join('');
+    const wants = m.isOutgoing ? `Suele gastarse unos ${m.clientBudget || 10}€` : `Pide ${m.requestedGrams || 2}g${asked ? ` de ${esc(strainName(asked))}` : ' de lo que sea'}${m.clientBudget ? ` y lleva unos ${m.clientBudget}€` : ''}`;
+    return {
+      cls: 'is-pick',
+      view: 'pick',
+      head: `<header class="ph-head thread"><button class="ph-back" data-action="neg-pick" data-id="${id}" aria-label="Volver al chat">${ico('back')}</button><div class="ph-pick-head"><strong>¿Qué le ofreces a ${esc(firstName(m.sender))}?</strong><small>${wants}</small></div></header>`,
+      body: `${IC.Chat.canShowMenu(state, m) ? `<button class="ph-pick all" data-action="show-menu" data-id="${id}"><span class="ico">${ico('camera')}</span><span><strong>Mandarle foto de todo</strong><small>Ve lo que llevas con sus precios y elige</small></span></button>` : ''}${rows}`,
+    };
   }
 
   function meetBar(state, m) {
@@ -514,13 +561,18 @@
     const msgs = state.phone.messages.filter((m) => threadKey(m) === openThread);
     const who = whoIs(state, openThread, msgs[0]);
     const order = msgs.find((m) => m.kind === 'client_order' && isOpen(m));
+    if (order && order.status === 'unread' && !hold && (drafts[order.id] || {}).pick && (getOrInitDraft(state, order) || {}).pick) return pickScreen(state, order);
     let items = threadItems(msgs);
     let typing = '';
+    let doing = 'escribiendo...';
     const waiting = hold && hold.key === openThread;
     if (waiting) {
       // Tu frase ya se ve; la suya se guarda hasta que "termina de escribir"
       const reply = items.findIndex((it, i) => i >= hold.shown && it.from !== 'me');
-      if (reply >= 0) items = items.slice(0, reply);
+      if (reply >= 0) {
+        doing = items[reply].pic ? 'enviando una foto...' : isVoice(state, items[reply]) ? 'grabando un audio...' : doing;
+        items = items.slice(0, reply);
+      }
       typing = '<div class="ph-msg them tail ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></div>';
     }
     const t = who.trust === null ? null : trustTone(who.trust);
@@ -529,7 +581,7 @@
         <button class="ph-back" data-action="close-chat" aria-label="Volver a mensajes">${ico('back')}</button>
         <button class="ph-who" ${who.client ? `data-action="ph-person" data-id="${esc(openThread)}"` : 'disabled'}>
           ${avatar(openThread, who.name, 38)}
-          <span><strong>${esc(who.name)}</strong><small class="${waiting ? 'typing' : `tone-${who.tone}`}">${waiting ? 'escribiendo...' : esc(who.sub)}</small></span>
+          <span><strong>${esc(who.name)}</strong><small class="${waiting ? 'typing' : `tone-${who.tone}`}">${waiting ? doing : esc(who.sub)}</small></span>
         </button>
         ${t ? `<span class="ph-trust" style="--c:${t.color};--p:${who.trust}%" title="${t.label}"><b>${who.trust}</b><small>confianza</small></span>` : ''}
       </header>`;
@@ -771,7 +823,7 @@
       ? screenLog(state)
       : screenHome(state, counts);
     const html = `${s.head || ''}<div class="ph-scroll" data-keep="main">${s.body}</div>${s.foot || ''}${s.dock ? dock(s.dock, counts) : ''}`;
-    const view = `${openPerson || ''}/${app}/${app === 'chats' ? openThread || '' : ''}`;
+    const view = `${openPerson || ''}/${app}/${app === 'chats' ? openThread || '' : ''}/${s.view || ''}`;
     const sameView = view === lastView;
     if (html === lastHtml && sameView) return;
 
@@ -890,5 +942,9 @@
     if (alert) pushBanner('go-to-grow', '', `<span class="ph-banner-ico">${ico('leaf')}</span>`, alert.title || 'Tu cultivo', alert.text || '', 6400);
   }
 
-  IC.Phone = { render, openChat, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant };
+  function closePick(msgId) {
+    if (drafts[msgId]) drafts[msgId].pick = false;
+  }
+
+  IC.Phone = { closePick, render, openChat, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant };
 })(window);

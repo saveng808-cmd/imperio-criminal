@@ -376,7 +376,7 @@
     return meta;
   }
 
-  function computeNegotiationDetails(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode) {
+  function computeNegotiationDetails(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo) {
     const eff = IC.State.getEffectiveStats(state);
     const reqStrainId = msg.requestedStrainId || 'og_kush';
     const wantsAny = reqStrainId === 'any' || !!msg.isOutgoing;
@@ -619,6 +619,15 @@
       reasons.push('Se está cansando de darle vueltas');
     }
 
+    // Con foto delante la calidad se juzga sola
+    if (photo || IC.Chat.hasSeen(msg, { strainId, qualityId })) {
+      const seen = IC.Chat.photoOdds({ strainId, qualityId }, clientTrust, isPremiumAsk);
+      if (seen) {
+        score += seen.score;
+        reasons.push(seen.reason);
+      }
+    }
+
     score += (eff.labia - 3) * 3;
     let maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : msg.askedOther ? 90 : 82;
     // La confianza convence, pero no pone dinero en el bolsillo ni gasta lo que tiene en casa
@@ -702,7 +711,7 @@
       ? `Tengo ${g}g de ${st} por ${p}€. Confía en mí, vale cada euro porque es crema de la buena. ¿Cerramos a las ${hora}?`
       : `Tengo ${g}g de ${st} por ${p}€. ¿Cerramos a las ${hora}?`;
   }
-  function submitChatOffer(state, msgId, strainId, qualityId, grams, price, now, pitchTone, shortMode) {
+  function submitChatOffer(state, msgId, strainId, qualityId, grams, price, now, pitchTone, shortMode, photo) {
     const ts = now || IC.State.nowSec();
     const vCurr = Math.floor(state.worldMinutes || 570);
     const msg = state.phone.messages.find((m) => m.id === msgId);
@@ -724,7 +733,7 @@
     }
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
 
-    const details = computeNegotiationDetails(state, msg, strainId, qualityId, g, p, pitchTone, shortMode);
+    const details = computeNegotiationDetails(state, msg, strainId, qualityId, g, p, pitchTone, shortMode, !!photo);
     const sameStrain = details.sameStrain;
     const isPremium = details.isPremiumAsk;
     const isPartial = details.isPartialGrams;
@@ -738,11 +747,17 @@
     // si le ofreces menos gramos de los que pidió, le explicas por qué (verdad o excusa)
     const myLine = buildOfferLine(msg, strainId, g, p, details, vCurr);
     msg.lastOfferedQualityId = qualityId;
-    msg.pitchedAsPremium = isPremium;
-    msg.chatLog.push({ from: 'me', text: myLine, vMin: vCurr, qualityId });
+    const line = { from: 'me', text: myLine, vMin: vCurr, qualityId };
+    if (photo && !IC.Chat.hasSeen(msg, { strainId, qualityId })) {
+      line.pic = IC.Chat.budPic({ strainId, qualityId, grams: g });
+      IC.Chat.markSeen(msg, { strainId, qualityId });
+    }
+    msg.chatLog.push(line);
+    // Si la ha visto y la quiere igual, luego no puede decir que le vendiste humo
+    msg.pitchedAsPremium = isPremium && !(qDef.tier < 2 && IC.Chat.hasSeen(msg, { strainId, qualityId }));
 
     const chance = details.chance;
-    const offer = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: isPremium, shortMode: sMode === 'reserved' ? 'reserved' : 'white_lie' };
+    const offer = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: msg.pitchedAsPremium, shortMode: sMode === 'reserved' ? 'reserved' : 'white_lie' };
     const prevCo = msg.counterOffer;
     const prevOffer = IC.Chat.lastOffer(msg);
     msg.counterOffer = null;
@@ -3671,6 +3686,7 @@
     restInApartment,
     acceptPhoneMessage,
     declinePhoneMessage,
+    showMenu: (state, msgId, now) => IC.Chat.showMenu(state, msgId, now),
     answerClient: (state, msgId, choice, now) => IC.Chat.answer(state, msgId, choice, now),
     blockPhoneContact,
     vetReferralMessage,

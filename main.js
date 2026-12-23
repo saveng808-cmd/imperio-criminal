@@ -610,6 +610,21 @@
           if (IC.FX) IC.FX.playSfx('click');
           IC.Phone.updateDraft(state, id, { deltaPrice: Number(btn.dataset.delta) });
           break;
+        case 'neg-pick':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.updateDraft(state, id, { pick: true });
+          break;
+        case 'neg-photo':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.updateDraft(state, id, { photo: true });
+          break;
+        case 'show-menu':
+          IC.Phone.closePick(id);
+          replyLater(id, IC.Actions.showMenu, [id, now], 'buzz');
+          break;
+        case 'ph-voice':
+          IC.Media.playVoice(btn);
+          break;
         case 'neg-more':
           if (IC.FX) IC.FX.playSfx('click');
           IC.Phone.updateDraft(state, id, { full: true });
@@ -622,7 +637,7 @@
         }
         case 'send-offer': {
           const d = IC.Phone.getDraft(state, id);
-          if (d) replyLater(id, IC.Actions.submitChatOffer, [id, d.strainId, d.qualityId, d.grams, d.price, now, d.pitchTone, d.shortMode], (res) => (res.accepted ? 'cash' : 'buzz'));
+          if (d) replyLater(id, IC.Actions.submitChatOffer, [id, d.strainId, d.qualityId, d.grams, d.price, now, d.pitchTone, d.shortMode, !!d.photo], (res) => (res.accepted ? 'cash' : 'buzz'));
           break;
         }
         case 'start-outgoing-pitch': {

@@ -452,6 +452,9 @@
               vMin: vCurr,
               expiresAtV: 0,
             };
+            if (Math.random() < 0.55) {
+              praiseMsg.chatLog = [{ from: 'client', text: praiseMsg.text, vMin: vCurr, qualityId: fb.qualityId, pic: { k: 'joint', s: fb.strainId, q: fb.qualityId, g: 1 } }];
+            }
             IC.Actions.pushPhoneMessage(state, praiseMsg);
             IC.State.addLog(state, `⭐ ${c.name} alucinó con tu ${stName} (${qDef.name}) (+${extraTrust} Confianza).`, 'success', now);
             summary.newPhoneMsg = praiseMsg;
@@ -499,7 +502,13 @@
               wasRealScam: isReal,
               missing: fb.missing || 0,
               text: dispText,
-              chatLog: [{ from: 'client', text: dispText, vMin: vCurr }],
+              // Quien se queja con razón te manda la prueba
+              chatLog: [
+                Object.assign(
+                  { from: 'client', text: dispText, vMin: vCurr },
+                  isReal ? { pic: { k: fb.missing ? 'scale' : 'bud', s: fb.strainId, q: fb.qualityId, g: Math.max(1, fb.grams || 1) } } : null
+                ),
+              ],
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -915,6 +924,10 @@
                   ts: now,
                   vMin: vCurr,
                 };
+                // Si repite la que le gustó, a veces te manda la foto que le hizo
+                if (liked && Math.random() < 0.35) {
+                  newMsg.chatLog = [{ from: 'client', text: newMsg.text, vMin: vCurr, pic: { k: 'bud', s: liked.strainId, q: liked.qualityId || 'buena', g: 1 } }];
+                }
               } else {
                 // Nadie necesita nada ahora mismo: se vuelve a mirar en un rato
                 state.phone.nextMsgAtV = vCurr + 15 + Math.floor(Math.random() * 15);

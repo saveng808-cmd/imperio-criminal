@@ -3,6 +3,7 @@
 // Mientras hay una pregunta suya en el aire, msg.ask = { kind, n } y el móvil enseña las respuestas posibles.
 //   Antes de cerrar trato: other (¿no tienes otra cosa?), later (¿y más tarde?), price (¿me lo bajas?), credit (¿me fías?)
 //   Con la cita ya hecha:  hour (¿puede ser más tarde?), extra (¿me echas uno más?), good (¿está buena?), life (¿qué tal?)
+// Una línea del chat puede llevar foto: line.pic = { k: bud | scale | joint | menu, ... } (la pinta ui/media.js)
 
 (function (global) {
   'use strict';
@@ -30,7 +31,11 @@
     if (!msg.chatLog) msg.chatLog = msg.isOutgoing ? [] : [{ from: 'client', text: msg.text, vMin: msg.vMin || v }];
     return msg.chatLog;
   }
-  const say = (msg, from, text, v, qualityId) => log(msg, v).push(Object.assign({ from, text, vMin: v }, qualityId ? { qualityId } : null));
+  function say(msg, from, text, v, pic) {
+    const line = Object.assign({ from, text, vMin: v }, pic ? { pic } : null);
+    log(msg, v).push(line);
+    return line;
+  }
 
   function ask(msg, kind, text, v) {
     msg.asks = (msg.asks || 0) + 1;
@@ -293,7 +298,7 @@
           { id: 'no', label: 'No puedo, voy justo' },
         ];
       case 'good':
-        return top
+        return (top
           ? [
               { id: 'hype', label: 'De lo mejor que hay', hint: '+1 de confianza' },
               { id: 'meh', label: 'Está bien, sin más' },
@@ -301,7 +306,8 @@
           : [
               { id: 'hype', label: 'De lo mejor que hay', hint: 'Si no lo es, se enfadará' },
               { id: 'honest', label: 'Normalita, no te engaño', hint: '+2 de confianza' },
-            ];
+            ]
+        ).concat(hasSeen(msg, a) ? [] : { id: 'pic', label: 'Mandarle foto', hint: top ? '+2 de confianza' : 'Verá lo que hay' });
       case 'life':
         return [
           { id: 'chat', label: 'Bien, ¿y tú?', hint: '+1 de confianza' },
@@ -401,6 +407,12 @@
         say(msg, 'client', pick(['Uff, qué ganas. Ahora nos vemos.', 'Así me gusta. Bajo volando.']), v);
         if (top) addTrust(c, 1);
         else a.pitchedAsPremium = msg.pitchedAsPremium = true;
+      } else if (choice === 'pic') {
+        say(msg, 'me', 'Mírala tú mismo.', v, budPic(a));
+        markSeen(msg, a);
+        addTrust(c, top ? 2 : 1);
+        if (!top) a.pitchedAsPremium = msg.pitchedAsPremium = false;
+        say(msg, 'client', top ? pick(['Buah, qué pinta. Bajo volando.', 'Madre mía 😍 Ahora nos vemos.']) : pick(['Normalita, pero se agradece verla antes.', 'Bueno, me vale. Gracias por enseñármela.']), v);
       } else {
         say(msg, 'me', choice === 'honest' ? 'Es normalita, no te voy a engañar. Cumple.' : 'Está bien, sin más. Te va a gustar.', v);
         if (choice === 'honest') {
@@ -486,6 +498,111 @@
     return pick([`Vale, eso sí me encaja: ${o.grams}g de ${st} por ${o.price}€. ${where}`, `Venga, me quedo ${o.grams}g de ${st} por ${o.price}€. ${where}`]);
   }
 
+  // --- FOTOS: lo que ha visto no se lo puedes contar de otra manera ---
+  const lotKey = (o) => `${o.strainId}|${o.qualityId}`;
+  const tierOf = (qualityId) => (IC.Catalog.WEED_QUALITIES[qualityId] || { tier: 1 }).tier;
+  const budPic = (o) => ({ k: 'bud', s: o.strainId, q: o.qualityId, g: o.grams || 1 });
+  const hasSeen = (msg, o) => (msg.shown || []).includes(lotKey(o));
+  function markSeen(msg, o) {
+    if (!hasSeen(msg, o)) msg.shown = (msg.shown || []).concat(lotKey(o));
+  }
+
+  function photoOdds(o, trust, asPremium) {
+    const tier = tierOf(o.qualityId);
+    if (tier >= 2) return trust < 50 ? { score: 9, reason: 'Ve la foto y se fía más (+9%)' } : { score: 5, reason: 'La foto entra por los ojos (+5%)' };
+    if (asPremium) return { score: -16, reason: 'Dices que es crema y la foto no lo parece (-16%)' };
+    if (tier === 1) return trust < 50 ? { score: 3, reason: 'Al menos ve lo que hay (+3%)' } : null;
+    return { score: -8, reason: 'En la foto se ve floja (-8%)' };
+  }
+
+  // --- QUÉ LE ENCAJA A CADA UNO ---
+  // Tus lotes ordenados de más a menos probable a precio justo, para enseñarlos y para proponer uno de entrada
+  function rankLots(state, msg, lots) {
+    return (lots || state.street.inventory || [])
+      .filter((l) => l.grams > 0)
+      .map((l) => {
+        const unit = IC.Catalog.getStreetPricePerGram(l.strainId, l.qualityId);
+        const grams = Math.max(1, Math.min(l.grams, msg.requestedGrams || 2));
+        const price = Math.max(2, grams * unit);
+        const det = IC.Actions.computeNegotiationDetails(state, msg, l.strainId, l.qualityId, grams, price, tierOf(l.qualityId) >= 2 ? 'premium' : 'normal', 'white_lie');
+        return { lot: l, unit, grams, price, chance: det.chance, block: det.life ? det.life.block : null };
+      })
+      .sort((a, b) => b.chance - a.chance || b.price - a.price);
+  }
+
+  // La que más te compensa ofrecer: ni regalar la barata ni soñar con la cara
+  function bestLot(state, msg, lots) {
+    const ranked = rankLots(state, msg, lots);
+    return ranked.length ? ranked.reduce((a, b) => (b.chance * b.price > a.chance * a.price ? b : a)).lot : null;
+  }
+
+  // --- LA CARTA: le mandas una foto con todo lo que llevas y elige él ---
+  const canShowMenu = (state, msg) =>
+    !inTutorial(state) && msg.kind === 'client_order' && msg.status === 'unread' && !msg.menu && !msg.counterOffer && !(msg.ask && msg.ask.kind === 'credit') && (state.street.inventory || []).filter((l) => l.grams > 0).length >= 2;
+
+  function showMenu(state, msgId, now) {
+    const v = vNow(state);
+    const msg = state.phone.messages.find((m) => m.id === msgId);
+    if (!msg || !canShowMenu(state, msg)) return { ok: false, message: 'Ahora no puedes enseñarle lo que llevas.' };
+    const ranked = rankLots(state, msg);
+    const first = String(msg.sender || '').split(' ')[0];
+    const lacks = wantsSpecific(msg) && !msg.denied && !msg.rounds && !ranked.some((r) => r.lot.strainId === msg.requestedStrainId);
+    const text = msg.isOutgoing && !msg.rounds
+      ? `Ey ${first}, mira lo que llevo hoy. ¿Te apunto algo?`
+      : lacks
+      ? `${strain(msg.requestedStrainId).name} no me queda, pero mira todo lo que llevo. ¿Cuál te mola?`
+      : 'Mira, esto es lo que llevo hoy. ¿Cuál te mola?';
+    if (msg.promised) {
+      msg.meetAtV = meetAt(msg, v);
+      msg.expiresAtV = msg.meetAtV + 75;
+    }
+    say(msg, 'me', text, v, { k: 'menu', lots: ranked.slice(0, 9).map((r) => [r.lot.strainId, r.lot.qualityId, r.unit]) });
+    ranked.forEach((r) => markSeen(msg, r.lot));
+    msg.menu = true;
+    msg.ask = null;
+    msg.rounds = (msg.rounds || 0) + 1;
+    const done = (message, extra) => {
+      IC.State.saveState(state);
+      return Object.assign({ ok: true, message }, extra);
+    };
+
+    const life = IC.People.judge(state, msg, 1, 1);
+    if (life && life.block) {
+      say(msg, 'client', IC.People.refusal(life, 1), v);
+      drop(state, msg, v, 180);
+      return done(`${msg.sender} hoy no compra.`);
+    }
+    const wallet = life ? life.wallet : msg.clientBudget || 20;
+    const c = contactOf(state, msg);
+    const likes = (r) => r.chance + tierOf(r.lot.qualityId) * 6 + (c && c.liked && c.liked.strainId === r.lot.strainId ? 20 : 0) + (r.lot.strainId === msg.requestedStrainId ? 25 : 0);
+    const propose = (lot, grams, price, asked, line) => {
+      const o = { strainId: lot.strainId, qualityId: lot.qualityId, pitchedAsPremium: tierOf(lot.qualityId) >= 2 };
+      msg.counterOffer = Object.assign({ grams, price }, o);
+      msg.lastOffer = Object.assign({ grams: asked.grams, price: asked.price, shortMode: 'white_lie' }, o);
+      msg.offered = (msg.offered || []).concat(lot.strainId);
+      say(msg, 'client', line, v);
+      return done(`${msg.sender} quiere ${grams}g de ${strain(lot.strainId).name} por ${price}€.`, { countered: true });
+    };
+
+    const fit = msg.isTrap ? ranked.slice().sort((a, b) => b.price - a.price)[0] : ranked.filter((r) => r.chance >= 20 && !r.block).sort((a, b) => likes(b) - likes(a))[0];
+    if (fit) {
+      const st = strain(fit.lot.strainId).name;
+      const fair = msg.isTrap || (fit.price <= wallet && Math.random() * 100 <= fit.chance);
+      const price = fair ? fit.price : Math.max(1, Math.min(wallet, Math.round(fit.price * (0.78 + Math.random() * 0.14))));
+      return propose(fit.lot, fit.grams, price, fit, fair
+        ? pick([`La ${st} me ha entrado por los ojos. ¿${fit.grams}g por ${price}€? Si me dices que sí, bajo.`, `¡Buah, qué surtido! Apúntame ${fit.grams}g de ${st}, ${price}€, ¿no?`])
+        : pick([`Me quedo con la ${st}. ¿Me dejas ${fit.grams}g en ${price}€?`, `Qué bien vas hoy 😍 La ${st}, sin duda. ${fit.grams}g por ${price}€ y me la llevo.`]));
+    }
+    // Todo se le va de precio: pide lo que le llega de lo más barato
+    const cheap = ranked.slice().sort((a, b) => a.unit - b.unit)[0];
+    const pay = Math.min(wallet, Math.round((msg.clientBudget || wallet) * 1.1));
+    const g = Math.min(cheap.lot.grams, cheap.grams, Math.floor(pay / cheap.unit));
+    if (g >= 1) return propose(cheap.lot, g, g * cheap.unit, cheap, `Qué nivel, pero casi todo se me va de precio. ¿Me pones ${g}g de ${strain(cheap.lot.strainId).name} por ${g * cheap.unit}€?`);
+    say(msg, 'client', 'Buah, qué nivel. Pero hoy todo eso se me va de precio, otro día que vaya más suelto.', v);
+    drop(state, msg, v);
+    return done(`A ${msg.sender} se le va todo de precio.`);
+  }
+
   // --- LO QUE ESCRIBES AL SEGUIR LA CONVERSACIÓN (la primera oferta la redacta actions.buildOfferLine) ---
   function offerLine(msg, strainId, g, p, details, v) {
     const line = nextLine(msg, { strainId, qualityId: details.qualityId, grams: g, price: p }, details, v);
@@ -523,5 +640,5 @@
     return '';
   }
 
-  IC.Chat = { seal, drop, decline, afterReject, askCredit, planFollowUp, followUp, options, answer, offerLine, meetAt, lastOffer, haggle, haggleOdds, holdFirm, dealLine };
+  IC.Chat = { seal, drop, decline, afterReject, askCredit, planFollowUp, followUp, options, answer, offerLine, meetAt, lastOffer, haggle, haggleOdds, holdFirm, dealLine, budPic, hasSeen, markSeen, photoOdds, rankLots, bestLot, canShowMenu, showMenu };
 })(window);
