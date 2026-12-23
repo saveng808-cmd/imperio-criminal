@@ -458,7 +458,7 @@
             const kId = c.weedKnowledge || 'habitual';
             const realScamTexts = fb.missing
               ? [
-                  `Acabo de pesar lo tuyo en casa y faltan ${fb.missing}g. ¿Me ves cara de tonto o qué?`,
+                  `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${fb.missing}g. ¿Me ves cara de tonto o qué?`,
                   `Oye, que tengo báscula. Pagué por ${fb.grams + fb.missing}g y aquí hay ${fb.grams}. ¿Dónde está el resto?`,
                 ]
               : kId === 'entendido'
