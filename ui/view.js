@@ -859,7 +859,7 @@
               </div>
               <div class="progress-bar" style="height:6px"><div class="progress-fill" style="width:${hyd}%;background:${hydColor}"></div></div>
               <div class="muted-sm" style="margin:5px 0 0;font-size:0.69rem">
-                ${hyd < 82 ? '💧 Arrastra la <strong>regadera</strong> sobre la planta a la izquierda para regarla.' : '✓ La tierra está bien húmeda por ahora.'}
+                ${hyd < 82 ? '💧 Arrastra la <strong>regadera</strong> sobre la planta para regarla.' : '✓ La tierra está bien húmeda por ahora.'}
               </div>
             </div>
             ${renderTrainingHtml(batch, plotId)}
@@ -1200,7 +1200,7 @@
     }
     // Los botones van en su propia capa: en el ordenador sobre la escena y en el móvil en una rejilla debajo
     let pinsHtml = '';
-    if (locId === 'piso') {
+    if (locId === 'piso' || locId === 'trastero' || locId === 'growshop') {
       pinsHtml = hotspotsHtml;
       hotspotsHtml = '';
     }
@@ -1218,7 +1218,7 @@
     const occupiedSlots = slots.map((s, idx) => ({ s, idx })).filter((x) => x.s && x.s.grams > 0);
     const backpackHtml =
       occupiedSlots.length === 0
-        ? '<span class="muted-sm" style="margin:0">Tu mochila está vacía (0/9 slots). Haz clic en 📦 Proveedores en tu mapa para hablar con los contactos.</span>'
+        ? '<span class="muted-sm" style="margin:0">Tu mochila está vacía (0/9 slots). Ve a 📦 Proveedores desde el mapa de tu móvil para comprar.</span>'
         : `<div class="backpack-strip">${occupiedSlots.map((x) => renderSlotChip(x.s)).join('')}</div>`;
 
     const tutPillHtml =
@@ -1471,19 +1471,19 @@
         <img class="scene-stage-img" src="assets/scene_sede.jpg" alt="Diorama de La Sede" />
         <div class="scene-vignette"></div>
         <canvas class="rain-canvas" data-rain="1"></canvas>
-        <div class="stage-hud-overlay">
+        <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
             <h2>${esc(state.cartelName.toUpperCase())} — SEDE</h2>
-            <span>Compra y sube tus 4 instalaciones haciendo clic sobre ellas · Producción: +${tonsRate} t/h</span>
+            <span>Compra y sube tus 4 instalaciones tocándolas · Producción: +${tonsRate} t/h</span>
           </div>
           <div class="stage-actions-pill">
             <button class="btn btn-green btn-sm" data-action="open-grow-room" data-id="indoor">🌿 Armario / Parcela</button>
             <span class="tag">Banda: ${state.henchmen.length}/${state.buildings.garito}</span>
           </div>
         </div>
-        ${lootBubbleHtml}
-        ${hotspotsHtml}
       </div>
+      <div class="scene-pins">${lootBubbleHtml}${hotspotsHtml}</div>
+      <p class="stage-note">Toca un edificio para comprarlo o mejorarlo. Producción: +${tonsRate} t/h</p>
       ${IC.SkillsUI.panel(state)}
       </div>
 
@@ -1851,11 +1851,11 @@
       .join('');
 
     return `
-      <div class="scene-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
+      <div class="scene-stage city-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
         <img class="scene-stage-img" src="assets/scene_mapa.jpg" alt="Mapa de la ciudad" />
         <div class="scene-vignette"></div>
         <canvas class="rain-canvas" data-rain="1"></canvas>
-        <div class="stage-hud-overlay">
+        <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
             <h2>MAPA DE DOMINIO CRIMINAL</h2>
             <span>Impuesto diario: ${dailyTaxSum.toLocaleString('es-ES')}€/día · Cobro en <strong data-countdown="${ts + nextTaxIn}">${formatDuration(nextTaxIn)}</strong></span>
@@ -1868,6 +1868,7 @@
         </div>
         ${mapPinsHtml}
       </div>
+      <p class="stage-note">Impuesto diario: ${dailyTaxSum.toLocaleString('es-ES')}€/día. Cobro en <strong data-countdown="${ts + nextTaxIn}">${formatDuration(nextTaxIn)}</strong></p>
 
       <div class="card highlight-amber">
         <div class="card-top">
@@ -2014,6 +2015,7 @@
     }).join('');
 
     return `
+      <div class="stage-wrap">
       <div class="radar-stage">
         <div class="radar-grid-lines"></div>
         <div class="radar-sweep"></div>
@@ -2027,7 +2029,7 @@
           <path class="world-continent" d="M 800 335 L 905 340 L 920 420 L 820 425 Z" />
           ${arcsSvg}
         </svg>
-        <div class="stage-hud-overlay">
+        <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
             <h2>✈ RADAR DE EXPORTACIÓN INTERNACIONAL</h2>
             <span>Almacén: <strong>${state.exports.tonsStock.toFixed(2)} t</strong> (+${IC.State.getHourlyTonsProduction(state)} t/h) · Envíos en curso: ${state.exports.activeShipments.length}/3</span>
@@ -2038,8 +2040,11 @@
           </div>
         </div>
         <div class="origin-beacon" style="left:${(orig.x / 1000) * 100}%;top:${(orig.y / 500) * 100}%" title="Tu Cártel"></div>
-        ${destPinsHtml}
+        ${IC.Catalog.EXPORT_DESTINATIONS.map((d) => `<i class="dest-dot ${selectedExportDestId === d.id ? 'on' : ''}" style="left:${(d.x / 1000) * 100}%;top:${(d.y / 500) * 100}%">${esc(d.name.split(' (')[0])}</i>`).join('')}
         ${movingBlipsHtml}
+      </div>
+      <div class="scene-pins radar-pins">${destPinsHtml}</div>
+      <p class="stage-note">Almacén: <strong>${state.exports.tonsStock.toFixed(2)} t</strong> (+${IC.State.getHourlyTonsProduction(state)} t/h). Envíos en curso: ${state.exports.activeShipments.length}/3</p>
       </div>
 
       <div class="fleet-scene-banner">
@@ -2149,8 +2154,8 @@
       if (opt.effects.exportOutcome === 'partial') fxParts.push('80% del cargamento');
       if (opt.effects.exportOutcome === 'half') fxParts.push('50% del cargamento');
       if (opt.effects.moral) fxParts.push(`${opt.effects.moral > 0 ? '+' : ''}${opt.effects.moral} Moral`);
-      if (opt.effects.respect) fxParts.push(`+${opt.effects.respect} Resp`);
-      if (opt.effects.heat) fxParts.push(`+${opt.effects.heat}% Calor`);
+      if (opt.effects.respect) fxParts.push(`${opt.effects.respect > 0 ? '+' : ''}${opt.effects.respect} Resp`);
+      if (opt.effects.heat) fxParts.push(`${opt.effects.heat > 0 ? '+' : ''}${opt.effects.heat}% Calor`);
       if (opt.effects.factions) {
         Object.entries(opt.effects.factions).forEach(([fid, delta]) => {
           fxParts.push(`${delta > 0 ? '+' : ''}${delta} ${IC.Catalog.FACTIONS[fid].name}`);
@@ -2615,7 +2620,7 @@
            </div>`;
 
     const isTut0 = state.tutorialStep === 0 && def.id === 'tuerto';
-    let tradeBoxHtml = '<div class="muted-sm" style="margin:0">Selecciona un lote con stock a la izquierda para negociar.</div>';
+    let tradeBoxHtml = '<div class="muted-sm" style="margin:0">Elige un lote con stock para negociar.</div>';
 
     if (selSlot && selSlot.stockGrams > 0) {
       const g = Math.max(1, Math.min(selSlot.stockGrams, dealerOrderGrams || 5));
