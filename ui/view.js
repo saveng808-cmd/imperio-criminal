@@ -18,7 +18,6 @@
   let selectedGrowOutdoorStrain = 'colombian_gold';
   let selectedGrowIndoorFert = '';
   let selectedGrowOutdoorFert = '';
-  let activeGrowShopTab = 'supplies';
   let openGrowRoomEnv = null; // null | hueco de cultivo ('indoor', 'indoor2', 'outdoor'...)
   let selectedDealerAskStrain = '';
   let selectedCamoSlotIdx = -1;
@@ -92,7 +91,7 @@
     return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  function renderStrainOptgroups(selectedId, filterFn, seedsMap) {
+  function renderStrainOptgroups(selectedId, filterFn) {
     const all = Object.values(IC.Catalog.WEED_STRAINS).filter((s) => (!filterFn ? true : filterFn(s)));
     const groups = [
       { key: 'indica', label: '🟣 Índicas Puras (🏠 Interior)' },
@@ -104,11 +103,7 @@
         const items = all.filter((s) => s.lineage === g.key);
         if (items.length === 0) return '';
         return `<optgroup label="${g.label}">${items
-          .map((s) => {
-            const sc = seedsMap ? seedsMap[s.id] || 0 : null;
-            const seedTxt = sc !== null ? (sc > 0 ? ` · 🌱${sc}` : ' · 0 sem.') : '';
-            return `<option value="${s.id}" ${selectedId === s.id ? 'selected' : ''}>${esc(s.name)} (${s.prices.neutra}–${s.prices.excelente}€/g)${seedTxt}</option>`;
-          })
+          .map((s) => `<option value="${s.id}" ${selectedId === s.id ? 'selected' : ''}>${esc(s.name)} (${s.prices.neutra}–${s.prices.excelente}€/g)</option>`)
           .join('')}</optgroup>`;
       })
       .join('');
@@ -709,7 +704,6 @@
     if (!plots.find((p) => p.id === plotId).unlocked) return renderGrowRoomStage(state, ts, envId);
     const vCurr = Math.floor(state.worldMinutes || 570);
     const grow = state.grow || { indoor: null, outdoor: null, seeds: {}, supplies: {}, upgrades: {} };
-    const seedsMap = grow.seeds || {};
     const suppliesMap = grow.supplies || {};
     const env = IC.Catalog.GROW_ENVIRONMENTS[envId] || IC.Catalog.GROW_ENVIRONMENTS.indoor;
     const batch = grow[plotId];
@@ -722,9 +716,7 @@
     const stages = IC.Catalog.GROW_STAGES || [];
 
     const selId = envId === 'indoor' ? selectedGrowIndoorStrain : selectedGrowOutdoorStrain;
-    const validSel = IC.Catalog.WEED_STRAINS[selId] ? selId : envId === 'indoor' ? 'northern_lights' : 'colombian_gold';
     const selFert = envId === 'indoor' ? selectedGrowIndoorFert : selectedGrowOutdoorFert;
-    const validFert = selFert && IC.Catalog.GROW_FERTILIZERS[selFert] && (suppliesMap[selFert] || 0) > 0 ? selFert : '';
 
     let controlsHtml = '';
     if (!batch) {
@@ -751,40 +743,15 @@
           </div>
         `;
       } else {
-        const prev = IC.Actions.computeGrowPreview(state, envId, validSel, validFert);
-        const fertOptions = Object.values(IC.Catalog.GROW_FERTILIZERS)
-          .map((f) => {
-            const cnt = suppliesMap[f.id] || 0;
-            return `<option value="${f.id}" ${validFert === f.id ? 'selected' : ''} ${cnt <= 0 ? 'disabled' : ''}>${f.short} (${cnt} disp.)</option>`;
-          })
-          .join('');
-        controlsHtml = `
-          <div class="grow-ctrl-block">
-            <h4 class="card-title" style="margin-bottom:8px">🌱 Plantar nueva semilla</h4>
-            <label class="muted-sm" style="display:block;margin-bottom:3px">Variedad (25 tipos · 3 linajes):</label>
-            <select class="select-dark" id="select-grow-${envId}" style="width:100%;margin-bottom:8px">
-              ${renderStrainOptgroups(validSel, null, seedsMap)}
-            </select>
-            <label class="muted-sm" style="display:block;margin-bottom:3px">Fertilizante opcional (🔴/🔵/🟢):</label>
-            <select class="select-dark" id="select-grow-fert-${envId}" style="width:100%;margin-bottom:8px">
-              <option value="">Sin fertilizante (normal)</option>
-              ${fertOptions}
-            </select>
-            <div style="font-size:0.74rem;color:${prev.match.color};margin-bottom:8px;line-height:1.35">${esc(prev.match.label)}</div>
-            <div class="inline-pair" style="justify-content:space-between;margin-bottom:10px">
-              <span class="mono-tag">Cosecha ~${prev.grams}g</span>
-              <span class="mono-tag">🗓 ${formatVirtualDuration(prev.durationVMins)}</span>
-              <span class="mono-tag">+${prev.heatGain}% 🚨</span>
-            </div>
-            ${
-              prev.seedsOwned > 0
-                ? `<button class="btn btn-green" style="width:100%" data-action="start-grow" data-id="${plotId}">🌱 Plantar 1 semilla (tienes ${prev.seedsOwned})</button>`
-                : isAtShop
-                ? `<button class="btn btn-amber" style="width:100%" data-action="buy-grow-seed" data-id="${validSel}" data-qty="1">🏪 Comprar semilla (${prev.seedPrice}€)</button>`
-                : `<button class="btn btn-amber" style="width:100%" data-action="travel-loc" data-id="growshop">🚶 Ir al 🏪 Grow Shop a comprar semillas</button>`
-            }
-          </div>
-        `;
+        controlsHtml = IC.GrowShop.planter(state, {
+          plotId,
+          env: envId,
+          strainId: selId,
+          fertId: selFert,
+          getSeeds: isAtShop
+            ? `<button class="btn btn-amber" style="width:100%" data-action="open-growshop" data-tab="seeds">Ver qué tiene Nico</button>`
+            : `<button class="btn btn-amber" style="width:100%" data-action="travel-loc" data-id="growshop">Ir al Grow Shop (+${goShopMins} min${goShopEn > 0 ? `, -${goShopEn} de energía` : ''})</button>`,
+        });
       }
     } else {
       const bSt = IC.Catalog.WEED_STRAINS[batch.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
@@ -2641,190 +2608,6 @@
     }
   }
 
-  function renderGrowShopModal(state) {
-    const modal = document.getElementById('modal-growshop');
-    const body = document.getElementById('growshop-modal-body');
-    if (!modal || !body) return;
-
-    const grow = state.grow || { seeds: {}, supplies: {}, upgrades: {} };
-    const seeds = grow.seeds || {};
-    const supplies = grow.supplies || {};
-    const tab = activeGrowShopTab || 'supplies';
-
-    const tabsHtml = `
-      <div class="growshop-tabs">
-        <button class="gta-pill-btn ${tab === 'supplies' ? 'active' : ''}" data-action="growshop-tab" data-id="supplies">🧪 Fertilizantes y Remedios</button>
-        <button class="gta-pill-btn ${tab === 'seeds' ? 'active' : ''}" data-action="growshop-tab" data-id="seeds">🌱 Semillas (25)</button>
-        <button class="gta-pill-btn ${tab === 'equip' ? 'active' : ''}" data-action="growshop-tab" data-id="equip">🛠 Equipo y Secado</button>
-        <span class="tag tag-green" style="margin-left:auto">💵 ${Math.floor(state.cash).toLocaleString('es-ES')}€</span>
-      </div>
-    `;
-
-    let contentHtml = '';
-    if (tab === 'supplies') {
-      const fertCards = ['fert_red', 'fert_blue', 'fert_green']
-        .map((fid) => {
-          const f = IC.Catalog.GROW_FERTILIZERS[fid];
-          const owned = supplies[fid] || 0;
-          return `
-            <div class="growshop-card" style="border-top:3px solid ${f.color}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                <strong style="color:${f.color};font-size:0.82rem">${esc(f.name)}</strong>
-                <span class="mono-tag">Tienes: ${owned}</span>
-              </div>
-              <p class="muted-sm" style="margin:5px 0 8px;font-size:0.71rem">${esc(f.desc)}</p>
-              <button class="btn btn-amber btn-sm" style="width:100%" data-action="buy-grow-supply" data-id="${f.id}" ${state.cash < f.cost ? 'disabled' : ''}>
-                ${f.icon} Comprar bote (${f.cost}€)
-              </button>
-            </div>
-          `;
-        })
-        .join('');
-
-      const remCards = Object.values(IC.Catalog.GROW_REMEDIES)
-        .map((r) => {
-          const owned = supplies[r.id] || 0;
-          return `
-            <div class="growshop-card" style="border-left:3px solid ${r.color}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                <strong style="color:${r.color};font-size:0.8rem">${r.icon} ${esc(r.name)}</strong>
-                <span class="mono-tag">Tienes: ${owned}</span>
-              </div>
-              <p class="muted-sm" style="margin:4px 0 7px;font-size:0.7rem">${esc(r.desc)}</p>
-              <button class="btn btn-secondary btn-sm" style="width:100%" data-action="buy-grow-supply" data-id="${r.id}" ${state.cash < r.cost ? 'disabled' : ''}>
-                Comprar (${r.cost}€)
-              </button>
-            </div>
-          `;
-        })
-        .join('');
-
-      contentHtml = `
-        <div class="growshop-section-title">🧪 3 Fertilizantes (Rojo = barato/+cantidad · Azul = rápido · Verde = caro/+calidad)</div>
-        <div class="growshop-grid-3">${fertCards}</div>
-        <div class="growshop-section-title" style="margin-top:12px">🩺 Productos contra Plagas y Enfermedades</div>
-        <div class="growshop-grid-3">${remCards}</div>
-      `;
-    } else if (tab === 'seeds') {
-      const groupsHtml = ['indica', 'sativa', 'hibrida']
-        .map((linId) => {
-          const lin = IC.Catalog.WEED_LINEAGES[linId];
-          const envTag = lin.preferredEnv === 'indoor' ? '🏠 Interior' : lin.preferredEnv === 'outdoor' ? '☀️ Exterior' : '⚖️ Interior / Exterior';
-          const list = Object.values(IC.Catalog.WEED_STRAINS).filter((s) => s.lineage === linId);
-          return `
-            <div class="growshop-section-title" style="color:${lin.color};margin-top:8px">
-              ${lin.icon} ${esc(lin.name)} (${list.length}) — ${envTag}
-            </div>
-            <div class="growshop-seed-grid">
-              ${list
-                .map((st) => {
-                  const p1 = IC.Catalog.getSeedPrice(st.id);
-                  const p3 = Math.round(p1 * 3 * 0.9);
-                  const owned = seeds[st.id] || 0;
-                  return `
-                    <div class="growshop-seed-row">
-                      ${renderWeedIconSvg(st.id, 'buena', 38)}
-                      <div style="flex:1;min-width:0">
-                        <strong style="font-size:0.76rem;color:${st.leafColor}">${esc(st.name)}</strong>
-                        <div class="mono-tag" style="font-size:0.63rem">${st.prices.neutra}–${st.prices.excelente}€/g · Tienes: <strong style="color:#4ade80">${owned}</strong></div>
-                      </div>
-                      <div class="inline-pair" style="gap:4px">
-                        <button class="btn btn-green btn-sm" style="padding:3px 7px;font-size:0.68rem" data-action="buy-grow-seed" data-id="${st.id}" data-qty="1" ${state.cash < p1 ? 'disabled' : ''}>+1 (${p1}€)</button>
-                        <button class="btn btn-amber btn-sm" style="padding:3px 7px;font-size:0.68rem" data-action="buy-grow-seed" data-id="${st.id}" data-qty="3" ${state.cash < p3 ? 'disabled' : ''}>+3 (${p3}€)</button>
-                      </div>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>
-          `;
-        })
-        .join('');
-      contentHtml = `<div class="growshop-scroll-area">${groupsHtml}</div>`;
-    } else {
-      const eqCards = Object.keys(IC.Catalog.GROW_EQUIPMENT)
-        .map((eqId) => {
-          const info = IC.Actions.getGrowEquipTier(state, eqId);
-          return `
-            <div class="growshop-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                <strong style="font-size:0.8rem">${info.def.icon} ${esc(info.def.category)}</strong>
-                <span class="tag ${info.next ? '' : 'tag-green'}">Nv.${info.lvl}/${info.def.tiers.length - 1}</span>
-              </div>
-              <div style="font-size:0.74rem;color:#fde68a;margin-top:4px">${esc(info.current.name)}</div>
-              <p class="muted-sm" style="margin:3px 0 8px;font-size:0.68rem">${esc(info.current.desc)}</p>
-              ${
-                info.next
-                  ? `<button class="btn btn-amber btn-sm" style="width:100%" data-action="buy-grow-equip" data-id="${eqId}" ${state.cash < info.next.cost ? 'disabled' : ''}>
-                       ⬆ ${esc(info.next.name)} (${info.next.cost}€)
-                     </button>
-                     <div style="font-size:0.64rem;color:#86efac;margin-top:3px">${esc(info.next.desc)}</div>`
-                  : '<span class="tag tag-green" style="width:100%;justify-content:center">✓ Equipo al máximo</span>'
-              }
-            </div>
-          `;
-        })
-        .join('');
-
-      const dryCards = ['indoor', 'outdoor']
-        .map((envId) => {
-          const dInfo = IC.Actions.getGrowDryingUpgrade(state, envId);
-          const env = IC.Catalog.GROW_ENVIRONMENTS[envId];
-          return `
-            <div class="growshop-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                <strong style="font-size:0.8rem;color:${env.color}">${env.icon} Secado ${envId === 'indoor' ? 'Interior' : 'Exterior'}</strong>
-                <span class="tag ${dInfo.next ? '' : 'tag-green'}">Nv.${dInfo.lvl}/2</span>
-              </div>
-              <div style="font-size:0.74rem;color:#fde68a;margin-top:4px">${dInfo.current.icon} ${esc(dInfo.current.name)}</div>
-              <p class="muted-sm" style="margin:3px 0 8px;font-size:0.68rem">${esc(dInfo.current.desc)}</p>
-              ${
-                dInfo.next
-                  ? `<button class="btn btn-amber btn-sm" style="width:100%" data-action="upgrade-grow-drying" data-id="${envId}" ${state.cash < dInfo.next.cost ? 'disabled' : ''}>
-                       ⬆ ${dInfo.next.icon} ${esc(dInfo.next.name)} (${dInfo.next.cost}€)
-                     </button>
-                     <div style="font-size:0.64rem;color:#86efac;margin-top:3px">${esc(dInfo.next.desc)}</div>`
-                  : '<span class="tag tag-green" style="width:100%;justify-content:center">✓ Secado al máximo</span>'
-              }
-            </div>
-          `;
-        })
-        .join('');
-
-      contentHtml = `
-        <div class="growshop-scroll-area">
-          <div class="growshop-section-title">🛠 Regaderas, Macetas, Luces e Instalaciones</div>
-          <div class="growshop-grid-2">${eqCards}${dryCards}</div>
-        </div>
-      `;
-    }
-
-    body.innerHTML = `${tabsHtml}${contentHtml}`;
-    modal.classList.remove('hidden');
-  }
-
-  function openGrowShopModal(state, tab) {
-    if (state.era === 0 && state.street.location !== 'growshop') {
-      showToast('Ve primero al 🏪 Grow Shop en tu mapa del móvil para comprar.', 'error');
-      return;
-    }
-    if (tab) activeGrowShopTab = tab;
-    renderGrowShopModal(state);
-    if (IC.FX && IC.FX.playVoiceSpeech) {
-      IC.FX.playVoiceSpeech('nico_growshop', 'Buenas crack, ¿qué necesitas para las plantas hoy?', 'Nico');
-    }
-  }
-
-  function closeGrowShopModal() {
-    const modal = document.getElementById('modal-growshop');
-    if (modal) modal.classList.add('hidden');
-  }
-
-  function setGrowShopTab(state, tab) {
-    activeGrowShopTab = tab || 'supplies';
-    renderGrowShopModal(state);
-  }
-
   function openDealerModal(state, empId) {
     const { def } = IC.Actions.getDealerState(state, empId);
     if (state.respect < def.minRespect) {
@@ -2867,10 +2650,6 @@
     renderDealerModal,
     openDealerModal,
     closeDealerModal,
-    renderGrowShopModal,
-    openGrowShopModal,
-    closeGrowShopModal,
-    setGrowShopTab,
     openGrowRoom: (state, envId) => {
       openGrowRoomEnv = envId || 'indoor';
       renderHeader(state, IC.State.nowSec());
@@ -2898,12 +2677,10 @@
       if (IC.Actions.getPlotEnv(plotId) === 'indoor') selectedGrowIndoorStrain = s;
       else selectedGrowOutdoorStrain = s;
     },
-    getGrowStrain: (plotId) => (IC.Actions.getPlotEnv(plotId) === 'indoor' ? selectedGrowIndoorStrain : selectedGrowOutdoorStrain),
     setGrowFert: (plotId, f) => {
       if (IC.Actions.getPlotEnv(plotId) === 'indoor') selectedGrowIndoorFert = f;
       else selectedGrowOutdoorFert = f;
     },
-    getGrowFert: (plotId) => (IC.Actions.getPlotEnv(plotId) === 'indoor' ? selectedGrowIndoorFert : selectedGrowOutdoorFert),
     setDealerAskStrain: (s) => { selectedDealerAskStrain = s; },
     getDealerAskStrain: () => selectedDealerAskStrain,
     setCamoSlot: (idx) => { selectedCamoSlotIdx = Number(idx); },

@@ -366,7 +366,7 @@
       IC.Deal.close();
       IC.Phone.toggle(false);
       IC.View.closeDealerModal();
-      IC.View.closeGrowShopModal();
+      IC.GrowShop.close();
       open(state, onDone);
     } else if (d && !d.showing && !d.busy) {
       if (!state.op) close();

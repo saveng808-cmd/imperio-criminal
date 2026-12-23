@@ -1638,15 +1638,19 @@
     const st = IC.Catalog.WEED_STRAINS[strainId];
     if (!st) return fail('Variedad inválida.');
     const count = Math.max(1, Math.floor(Number(qty) || 1));
+    const left = IC.Shop.seedsLeft(state, st.id);
+    if (left < 1) return fail(`A Nico no le queda ${st.name}. Trae género ${IC.Shop.nextText(state)}.`);
+    if (left < count) return fail(`A Nico solo le ${left === 1 ? 'queda 1 semilla' : `quedan ${left} semillas`} de ${st.name}.`);
     const unitPrice = IC.Catalog.getSeedPrice(st.id);
     const totalCost = count >= 3 ? Math.round(unitPrice * count * 0.9) : unitPrice * count;
     if (state.cash < totalCost) return fail(`Necesitas ${totalCost}€ para comprar ${count} semilla(s) de ${st.name}.`);
 
     state.cash -= totalCost;
+    IC.Shop.take(state, 'seeds', st.id, count);
     g.seeds[st.id] = (g.seeds[st.id] || 0) + count;
-    IC.State.addLog(state, `🏪 Grow Shop: compras ${count} semilla(s) de ${st.name} (-${totalCost}€).`, 'info', ts);
+    IC.State.addLog(state, `🏪 Grow Shop: compras ${count} ${count === 1 ? 'semilla' : 'semillas'} de ${st.name} (-${totalCost}€).`, 'info', ts);
     IC.State.saveState(state);
-    return ok(`🌱 +${count} semilla(s) de ${st.name} (tienes ${g.seeds[st.id]}).`);
+    return ok(`${count === 1 ? 'Una semilla' : `${count} semillas`} de ${st.name}. Ya tienes ${g.seeds[st.id]}.`);
   }
 
   function buyGrowSupply(state, itemId, now) {
@@ -1657,9 +1661,11 @@
     const g = ensureGrowState(state);
     const item = IC.Catalog.GROW_FERTILIZERS[itemId] || IC.Catalog.GROW_REMEDIES[itemId];
     if (!item) return fail('Producto no encontrado en el Grow Shop.');
+    if (IC.Shop.suppliesLeft(state, item.id) < 1) return fail(`A Nico no le queda ${item.name}. Trae género ${IC.Shop.nextText(state)}.`);
     if (state.cash < item.cost) return fail(`Necesitas ${item.cost}€ para comprar ${item.name}.`);
 
     state.cash -= item.cost;
+    IC.Shop.take(state, 'supplies', item.id, 1);
     g.supplies[item.id] = (g.supplies[item.id] || 0) + 1;
     IC.State.addLog(state, `🏪 Grow Shop: compras ${item.icon} ${item.name} (-${item.cost}€).`, 'info', ts);
     IC.State.saveState(state);
@@ -1710,7 +1716,7 @@
       return fail(`No puedes plantar sin equipo básico. Ve al 🏪 Grow Shop y compra: ${listTxt}.`);
     }
     if ((g.seeds[st.id] || 0) < 1) {
-      return fail(`No tienes semillas de ${st.name}. Cómpralas en el 🏪 Grow Shop.`);
+      return fail(`No tienes semillas de ${st.name}. Mira si le quedan a Nico en el Grow Shop.`);
     }
 
     const useFert = fertId && IC.Catalog.GROW_FERTILIZERS[fertId] ? fertId : null;

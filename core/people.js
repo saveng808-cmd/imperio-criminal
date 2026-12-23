@@ -359,11 +359,15 @@
     if (deals >= 2) facts.push({ icon: 'coin', text: MONEY[n.p.money].label });
     if (deals >= 3 || (contact.toldPay && n.p.payEvery > 1)) facts.push({ icon: 'calendar', text: n.p.payEvery === 1 ? 'Saca algo de dinero cada día' : `Cobra cada ${n.p.payEvery} días. La próxima, ${payText(n.next)}` });
     const away = awayToday(state, contact, v);
-    const waiting = (state.phone.messages || []).find((m) => m.contactId === contact.id && m.promised && m.status === 'unread');
+    const open = (state.phone.messages || []).filter((m) => m.contactId === contact.id && m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'));
+    const waiting = open.find((m) => m.promised && m.status === 'unread');
+    const meet = open.find((m) => m.status === 'accepted');
     let now = null;
     if (contact.blockedByPlayer || contact.ghosted) now = null;
     else if (waiting) now = { text: `Te espera hasta las ${IC.State.formatVirtualHM(waiting.meetAtV)}`, tone: 'hot' };
-    else if ((state.phone.messages || []).some((m) => m.contactId === contact.id && m.kind === 'client_order' && ['unread', 'accepted'].includes(m.status))) now = { text: 'Quiere pillar', tone: 'hot' };
+    else if (meet) now = { text: `Cita a las ${IC.State.formatVirtualHM(meet.meetAtV)}`, tone: 'hot' };
+    // Solo si te ha escrito él. Si le ofreces tú, lo que manda es cómo anda de hierba
+    else if (open.some((m) => !m.isOutgoing)) now = { text: 'Quiere pillar', tone: 'hot' };
     else if (away && deals >= 1) now = { text: away.label, tone: 'off' };
     else if (deals < 1) now = { text: isAwake(n.p, v) ? 'Por el barrio' : 'No son sus horas', tone: isAwake(n.p, v) ? 'ok' : 'off' };
     else if (n.daysLeft < LOW_DAYS) now = { text: n.wallet < n.p.minG * 3 ? 'Seco y sin dinero' : 'Se le acaba', tone: n.wallet < n.p.minG * 3 ? 'off' : 'hot' };

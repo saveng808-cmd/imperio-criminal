@@ -45,6 +45,8 @@
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
   const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note';
   const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
+  // Has abierto el chat para ofrecerle algo y aún no le has mandado nada
+  const isDraft = (m) => m.isOutgoing && m.status === 'unread' && !m.rounds;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const firstName = (name) => String(name || '').split(' ')[0];
   const strainName = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' }).name;
@@ -264,7 +266,7 @@
         const m = t.last;
         const log = m.chatLog && m.chatLog.length ? m.chatLog : [{ from: 'client', text: m.text || '', vMin: m.vMin }];
         const line = log[log.length - 1];
-        const fresh = t.msgs.some((x) => (x.status === 'unread' && !x.promised) || IC.Chat.options(state, x).length > 0);
+        const fresh = t.msgs.some((x) => (x.status === 'unread' && !x.promised && !isDraft(x)) || IC.Chat.options(state, x).length > 0);
         const held = t.msgs.find((x) => x.status === 'unread' && x.promised);
         const meet = t.msgs.find((x) => x.status === 'accepted' && x.kind === 'client_order');
         const state2 = meet
@@ -279,7 +281,7 @@
             ${avatar(t.key, m.sender, 46)}
             <span class="ph-row-main">
               <span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${whenLabel(typeof line.vMin === 'number' ? line.vMin : m.vMin || v, v)}</time></span>
-              <span class="ph-row-sub"><span>${line.from === 'me' ? 'Tú: ' : ''}${esc(line.text)}</span>${state2}</span>
+              <span class="ph-row-sub"><span>${isDraft(m) ? 'Aún no le has mandado nada' : `${line.from === 'me' ? 'Tú: ' : ''}${esc(line.text)}`}</span>${state2}</span>
             </span>
           </button>`;
       })
@@ -909,7 +911,7 @@
     if (!phone || !root) return;
     const now = nowTs || IC.State.nowSec();
     const counts = {
-      open: phone.messages.filter((m) => (isNote(m) ? m.status === 'unread' : isOpen(m))).length,
+      open: phone.messages.filter((m) => (isNote(m) ? m.status === 'unread' : isOpen(m) && !isDraft(m))).length,
       meet: phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted').length,
     };
     const fab = document.getElementById('phone-fab-badge');
@@ -1078,6 +1080,10 @@
     pushBanner('open-jobs', '', `<span class="ph-banner-ico">${ico('clip')}</span>`, 'Encargos', n === 1 ? 'Hay uno nuevo para hoy.' : `Hay ${n} nuevos para hoy.`, 5600);
   }
 
+  function notifyShop(names) {
+    pushBanner('gs-news', '', avatar('nico_growshop', 'Nico', 42), 'Nico, del Grow Shop', `Me ha llegado género: ${names}.`, 6500);
+  }
+
   // Ha llegado quien esperabas y estás mirando otra cosa
   function notifyArrival(msg) {
     pushBanner('travel-loc', msg.locationId, avatar(msg.contactId || msg.sender, msg.sender, 42), msg.sender, pick(['Ya estoy aquí. ¿Dónde andas?', 'Acabo de llegar, te espero.', 'Estoy aquí mismo, asómate.']), 7000);
@@ -1087,5 +1093,5 @@
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival };
+  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyShop };
 })(window);

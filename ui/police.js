@@ -263,7 +263,7 @@
       IC.Deal.close();
       IC.Phone.toggle(false);
       IC.View.closeDealerModal();
-      IC.View.closeGrowShopModal();
+      IC.GrowShop.close();
       open(state, onDone);
     } else if (d && !d.over && !d.busy && !state.policeStop) close();
     fill('.pl-scene', layerHtml(state));

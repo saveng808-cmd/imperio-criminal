@@ -47,7 +47,8 @@
         }),
         up: s.grow && s.grow.upgrades ? s.grow.upgrades : 0,
         sup: s.grow && s.grow.supplies ? s.grow.supplies : 0,
-        seeds: s.grow && s.grow.seeds ? Object.keys(s.grow.seeds).length : 0,
+        seeds: s.grow && s.grow.seeds ? s.grow.seeds : 0,
+        shop: s.grow && s.grow.shop ? [s.grow.shop.seeds, s.grow.shop.supplies, s.grow.shop.nextV] : 0,
       }),
       phoneSig: s.phone.messages.map((m) => `${m.id}:${m.status}:${m.vetResult || ''}:${(m.chatLog || []).length}:${m.counterOffer ? m.counterOffer.price : 0}`).join(','),
       phoneContacts: (s.phone.contacts || []).map((c) => `${c.id}:${c.trust}:${c.ghosted ? 1 : 0}:${c.cooldownUntilV || 0}`).join(','),
@@ -135,10 +136,7 @@
     if (dealerModal && !dealerModal.classList.contains('hidden')) {
       IC.View.renderDealerModal(state, IC.View.getActiveDealerId(), true);
     }
-    const growShopModal = document.getElementById('modal-growshop');
-    if (growShopModal && !growShopModal.classList.contains('hidden')) {
-      IC.View.renderGrowShopModal(state);
-    }
+    IC.GrowShop.refresh(state);
     IC.SkillsUI.refresh(state);
     lastStructuralRenderSig = computeStructuralSignature(state);
     refreshPolice();
@@ -278,12 +276,8 @@
     document.getElementById('modal-dealer').addEventListener('click', (e) => {
       if (e.target.id === 'modal-dealer') IC.View.closeDealerModal();
     });
-    document.getElementById('btn-close-growshop').addEventListener('click', () => {
-      if (IC.FX) IC.FX.playSfx('click');
-      IC.View.closeGrowShopModal();
-    });
     document.getElementById('modal-growshop').addEventListener('click', (e) => {
-      if (e.target.id === 'modal-growshop') IC.View.closeGrowShopModal();
+      if (e.target.id === 'modal-growshop') IC.GrowShop.close();
     });
 
     document.getElementById('btn-toggle-phone').addEventListener('click', () => {
@@ -301,7 +295,7 @@
         IC.Deal.close();
         IC.View.closeBackpackModal();
         IC.View.closeDealerModal();
-        IC.View.closeGrowShopModal();
+        IC.GrowShop.close();
         IC.SkillsUI.close();
         IC.View.hideWeedTooltip();
       }
@@ -564,30 +558,63 @@
           break;
         }
         case 'start-grow': {
-          const strainId = IC.View.getGrowStrain(id);
-          const fertId = IC.View.getGrowFert(id);
-          handleActionResult(IC.Actions.startWeedGrow(state, id, strainId, fertId, now), 'upgrade', btn, '🌱 PLANTADO', 'green');
+          handleActionResult(IC.Actions.startWeedGrow(state, id, btn.dataset.strain, btn.dataset.fert, now), 'upgrade', btn, '🌱 PLANTADO', 'green');
           break;
         }
         case 'open-growshop':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.openGrowShopModal(state, btn.dataset.tab || 'supplies');
+          IC.GrowShop.open(state, btn.dataset.tab);
           break;
         case 'growshop-tab':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.setGrowShopTab(state, id);
+          IC.GrowShop.setTab(state, id);
+          break;
+        case 'gs-look':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.GrowShop.look(state, id);
+          break;
+        case 'gs-close':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.GrowShop.close();
+          break;
+        case 'gs-seed':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.setGrowStrain(btn.dataset.env, id);
+          IC.View.renderActiveTab(state, now);
+          break;
+        case 'gs-fert':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.setGrowFert(btn.dataset.env, id);
+          IC.View.renderActiveTab(state, now);
+          break;
+        case 'gs-all':
+          IC.GrowShop.toggleAll();
+          IC.View.renderActiveTab(state, now);
+          break;
+        // Nico avisa de que tiene género: en la Era I hay que ir hasta allí
+        case 'gs-news':
+          if (IC.FX) IC.FX.playSfx('click');
+          btn.remove();
+          if (state.era >= 1 || state.street.location === 'growshop') {
+            IC.Phone.toggle(false);
+            IC.GrowShop.open(state, 'seeds');
+          } else {
+            state.phone.activeApp = 'maps';
+            IC.Phone.closeChat(state);
+            IC.Phone.toggle(true);
+          }
           break;
         case 'buy-grow-seed':
           handleActionResult(
             IC.Actions.buyGrowSeed(state, id, Number(btn.dataset.qty || 1), now),
             'cash',
             btn,
-            `+${btn.dataset.qty || 1} 🌱`,
+            `+${btn.dataset.qty || 1}`,
             'green'
           );
           break;
         case 'buy-grow-supply':
-          handleActionResult(IC.Actions.buyGrowSupply(state, id, now), 'cash', btn, '+1 🧪', 'amber');
+          handleActionResult(IC.Actions.buyGrowSupply(state, id, now), 'cash', btn, '+1', 'amber');
           break;
         case 'buy-grow-equip':
           handleActionResult(IC.Actions.upgradeGrowEquipment(state, id, now), 'upgrade', btn, '🛠 EQUIPO', 'amber');
@@ -1023,18 +1050,6 @@
       } else if (sel.id === 'select-lab-contra') {
         IC.View.setLabContra(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-grow-indoor') {
-        IC.View.setGrowStrain('indoor', sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-grow-outdoor') {
-        IC.View.setGrowStrain('outdoor', sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-grow-fert-indoor') {
-        IC.View.setGrowFert('indoor', sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-grow-fert-outdoor') {
-        IC.View.setGrowFert('outdoor', sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
       } else if (sel.id === 'dealer-ask-select') {
         IC.View.setDealerAskStrain(sel.value);
       } else if (sel.id === 'select-camo-slot') {
@@ -1237,6 +1252,7 @@
 
   // Avisos que dependen de lo que tengas delante: quien llega a la cita y los encargos del día
   let jobsDay = null;
+  let shopCame = null;
   let jobsGame = null; // De qué partida es ese día: al cargar otra no hay nada que avisar
   const greeted = new Set();
   function announceAround() {
@@ -1248,10 +1264,15 @@
       if (!watching) IC.Phone.notifyArrival(m);
     });
     const day = state.jobs ? state.jobs.day : null;
+    const cameV = state.grow && state.grow.shop ? state.grow.shop.cameV : null;
     if (jobsGame !== state) {
       jobsGame = state;
       jobsDay = null;
+      shopCame = null;
     }
+    // Solo si ya cultivas: si no, te da igual lo que traiga
+    if (shopCame !== null && cameV !== null && cameV !== shopCame && state.grow.upgrades.wateringCan >= 1) IC.Phone.notifyShop(IC.Shop.namesOf(state.grow.shop.fresh));
+    shopCame = cameV;
     if (jobsDay !== null && day !== null && day !== jobsDay && (state.tutorialStep || 0) >= 3) IC.Phone.notifyJobs(state.jobs.list.length);
     jobsDay = day;
   }
@@ -1304,6 +1325,7 @@
     if (sig !== lastStructuralRenderSig && !userBusyInput && !draggingCan) {
       IC.View.renderActiveTab(state, tickNow);
       IC.SkillsUI.refresh(state);
+      IC.GrowShop.refresh(state);
       const card = document.getElementById('weed-hover-card');
       if (!card || card.classList.contains('hidden')) IC.Phone.render(state, tickNow);
       lastStructuralRenderSig = sig;

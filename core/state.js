@@ -486,6 +486,7 @@
       s.world.seed = seed;
       s.meta = newMeta(name, mode);
       if (IC.Coop) IC.Coop.ensureCoop(s);
+      IC.Shop.ensure(s); // Lo último, para que las seeds de antes sigan dando lo mismo
       return s;
     } finally {
       Math.random = originalRandom;
