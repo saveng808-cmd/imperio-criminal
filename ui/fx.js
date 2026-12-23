@@ -137,6 +137,19 @@
         pg.connect(ctx.destination);
         ping.start(now);
         ping.stop(now + 0.05);
+      } else if (kind === 'drop') {
+        // Un cogollo cayendo en el plato de la báscula
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190 + Math.random() * 60, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.06);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.075);
       } else if (kind === 'water') {
         // Gotas y chorrito suave de regadera
         [0, 0.055, 0.11].forEach((off, idx) => {

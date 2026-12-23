@@ -102,5 +102,83 @@
   C.REFERRAL_POOL.forEach((c) => {
     byId[c.id] = c;
   });
+  // Cómo vive cada uno: [dinero 1-4, cobra cada X días, días que le dura una compra, hora a la que suele pillar, rutina]
+  const LIFE = {
+    javi_bmx: [1, 1, 0.8, 17, 'Hace recados con la bici y vive al día'],
+    dani_flaco: [1, 7, 1.1, 12, 'Cobra el paro y sale poco de casa'],
+    carla_bar: [2, 1, 1.2, 23, 'Vive de las propinas del bar'],
+    ruben_taller: [2, 5, 1.1, 13.5, 'Cierra el taller a mediodía'],
+    marga_barrio: [1, 5, 1.6, 20, 'Solo fuma al acabar el día'],
+    sofia_uni: [1, 7, 2.2, 15, 'Pilla para medio piso de estudiantes'],
+    el_chino: [3, 3, 1.4, 19, 'Mueve negocios que no cuenta'],
+    nacho_poligono: [3, 5, 1.6, 21, 'Reparte entre los del polígono'],
+    sergio_pub: [2, 5, 1.8, 22, 'Pilla antes de abrir la sala'],
+    kiko_after: [4, 3, 1.7, 25, 'Abastece su propio after'],
+    toni_panadero: [2, 5, 1.3, 13, 'Se levanta a las cuatro a hornear'],
+    lucia_patin: [1, 1, 0.8, 16, 'Reparte por turnos y cobra al día'],
+    abuelo_paco: [2, 7, 1.8, 11, 'Fuma en el banco tras el paseo'],
+    ines_peluquera: [2, 5, 1.7, 14.5, 'Libra un rato al cerrar la peluquería'],
+    chema_basket: [1, 3, 0.9, 19, 'Entrena todas las tardes'],
+    noe_tattoo: [2, 3, 1, 20.5, 'Cobra por tatuaje'],
+    willy_skate: [1, 7, 0.9, 18, 'Vive con sus padres y tira de paga'],
+    pili_kiosco: [2, 1, 1.6, 13.5, 'Hace caja al mediodía'],
+    oscar_gym: [2, 5, 2, 15, 'Se cuida entre semana'],
+    yoli_super: [1, 7, 1.2, 21.5, 'Sale tarde del súper'],
+    tito_moto: [2, 3, 1, 18.5, 'Hace chapuzas con motos'],
+    bea_vecina: [2, 7, 2, 21, 'Fuma en la terraza por la noche'],
+    rafa_guitarra: [1, 1, 0.8, 21, 'Gasta lo que saca tocando'],
+    samu_insti: [1, 3, 1, 19, 'Enlaza trabajos de dos días'],
+    gema_yoga: [3, 5, 2.2, 12, 'Fuma poco, pero bueno'],
+    lolo_fruta: [2, 1, 1.3, 13, 'Recoge el puesto a la una'],
+    dario_pizza: [1, 1, 0.9, 24, 'Pilla al terminar el reparto'],
+    vane_bingo: [2, 5, 1.4, 22, 'Turno de tarde en el bingo'],
+    jon_becario: [1, 7, 1.8, 20, 'Cobra tarde y mal'],
+    alba_uni: [1, 7, 1.5, 16, 'Pinta por las tardes'],
+    hugo_dron: [3, 3, 1.4, 19.5, 'Graba con drones por encargo'],
+    maite_flores: [3, 5, 1.8, 14, 'Cierra la floristería a las dos'],
+    pablo_taxi: [2, 1, 1.2, 23, 'Hace noches en el taxi'],
+    raquel_enf: [3, 7, 2, 10, 'Pilla al salir de la guardia'],
+    charly_dj: [2, 3, 1.1, 22, 'Cobra por bolo'],
+    nuria_foto: [3, 7, 2.4, 18, 'Trabaja sobre todo los findes'],
+    manu_obra: [2, 5, 1.1, 18.5, 'Sale de la obra a las seis'],
+    iker_surf: [1, 3, 1, 12, 'Aparece y desaparece con la furgoneta'],
+    silvia_teatro: [1, 3, 1.3, 23, 'Pilla después de la función'],
+    fran_barbas: [3, 3, 1.3, 15, 'Come a las tres en la barbería'],
+    eli_camping: [2, 5, 2.3, 13, 'Se lleva para los fines de semana'],
+    santi_poker: [3, 3, 1.5, 22, 'Reparte en la timba'],
+    adri_streamer: [3, 7, 1.3, 25, 'En directo hasta las tantas'],
+    monica_abogada: [4, 7, 2.3, 20, 'Solo tras cerrar el bufete'],
+    curro_ganadero: [3, 7, 3, 13, 'Baja del pueblo de vez en cuando'],
+    tamara_club: [2, 3, 1.3, 26, 'Pilla en su descanso de la sala'],
+    beltran_pijo: [4, 7, 1.8, 19, 'Vive del dinero de su familia'],
+    rosa_rastro: [2, 3, 2, 12, 'Depende de lo que venda en el puesto'],
+    kevin_rap: [2, 3, 1.2, 21, 'Graba con toda la cuadrilla'],
+    lorena_airbnb: [3, 5, 2, 13, 'Se lo sube a sus huéspedes'],
+    guille_chef: [3, 5, 1.4, 20.5, 'Pilla antes del servicio de cena'],
+    irene_gestora: [3, 7, 1.8, 15, 'Sale de la gestoría a las tres'],
+    mauro_barco: [3, 5, 1.9, 24, 'En tierra solo unos días'],
+    diana_rave: [3, 3, 1.6, 25, 'Compra para sus fiestas'],
+    nico_futbol: [3, 7, 2.2, 19, 'Pilla después de entrenar'],
+    ruth_galeria: [4, 5, 2, 20, 'Invita en las inauguraciones'],
+    peque_poligono: [3, 3, 1.5, 24, 'Lo reparte entre su gente'],
+    victor_hotel: [3, 5, 1.7, 25, 'Consigue de todo a los clientes del hotel'],
+    aina_festival: [3, 7, 2.4, 21, 'Pilla para todo el equipo'],
+    marcelo_moda: [4, 3, 1.9, 20, 'Siempre entre desfiles'],
+    rebeca_casino: [4, 3, 1.7, 26, 'Sale del casino de madrugada'],
+    ivan_concesion: [4, 5, 2, 14, 'Aprovecha la hora de comer'],
+    celia_podcast: [3, 5, 1.8, 19, 'Pilla antes de grabar'],
+    el_noruego: [4, 7, 2, 25, 'Paga y no habla'],
+    patri_socia: [4, 5, 1.7, 21, 'Lleva género a su club'],
+    ramon_cazador: [4, 7, 3, 11, 'Sube a la finca con amigos'],
+    olga_yate: [4, 7, 2.2, 20, 'Prepara sus fiestas en el barco'],
+    los_mellizos: [4, 3, 1.6, 24, 'Compran a medias para revender'],
+  };
+  const life = {};
+  Object.keys(LIFE).forEach((id) => {
+    const [money, payEvery, lasts, hour, routine] = LIFE[id];
+    life[id] = { money, payEvery, lasts, hour, routine };
+  });
+  C.getClientLife = (id) => (Object.prototype.hasOwnProperty.call(life, id) ? life[id] : null);
+
   C.getClientDef = (id) => (Object.prototype.hasOwnProperty.call(byId, id) ? byId[id] : null);
 })(window);

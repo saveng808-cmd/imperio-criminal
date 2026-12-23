@@ -81,6 +81,25 @@
     else fn(res);
   }
 
+  // Escribes en un chat: tu frase sale al momento y la respuesta tarda un poco, como en cualquier móvil
+  function replyLater(msgId, action, args, sfx) {
+    IC.Phone.beginReply(state, msgId);
+    whenDone(action(state, ...args), (res) => {
+      if (!res.ok) {
+        IC.Phone.endReply();
+        handleActionResult(res);
+        return;
+      }
+      if (IC.FX) IC.FX.playSfx('click');
+      IC.Phone.render(state);
+      setTimeout(() => {
+        IC.Phone.endReply();
+        // El propio chat ya cuenta lo que ha pasado
+        handleActionResult(Object.assign({}, res, { message: '' }), typeof sfx === 'function' ? sfx(res) : sfx);
+      }, 900 + Math.random() * 500);
+    });
+  }
+
   function handleActionResult(res, sfxKind, anchorEl, floatLabel, floatColor) {
     if (!res) return;
     if (res.pending) {
@@ -222,10 +241,7 @@
       if (!btn) return;
       if (IC.FX) IC.FX.playSfx('click');
       IC.View.setTab(btn.dataset.tab, state);
-      const phoneDrawer = document.getElementById('burner-phone');
-      if (phoneDrawer && !phoneDrawer.classList.contains('hidden')) {
-        IC.View.renderPhone(state, IC.State.nowSec());
-      }
+      IC.Phone.render(state);
     });
 
     document.getElementById('btn-open-backpack').addEventListener('click', () => {
@@ -252,16 +268,17 @@
 
     document.getElementById('btn-toggle-phone').addEventListener('click', () => {
       if (IC.FX) IC.FX.playSfx('click');
-      IC.View.togglePhoneDrawer();
-      IC.View.renderPhone(state, IC.State.nowSec());
+      IC.Phone.toggle();
+      IC.Phone.render(state);
     });
     document.getElementById('btn-close-phone').addEventListener('click', () => {
       if (IC.FX) IC.FX.playSfx('click');
-      IC.View.togglePhoneDrawer(false);
+      IC.Phone.toggle(false);
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        IC.View.togglePhoneDrawer(false);
+        IC.Phone.toggle(false);
+        IC.Deal.close();
         IC.View.closeBackpackModal();
         IC.View.closeDealerModal();
         IC.View.closeGrowShopModal();
@@ -307,23 +324,34 @@
         case 'phone-tab':
           if (IC.FX) IC.FX.playSfx('click');
           state.phone.activeApp = id;
-          IC.View.closePhoneChat(state);
+          IC.Phone.closeChat(state);
           IC.State.saveState(state);
-          IC.View.renderPhone(state, now);
+          break;
+        case 'ph-close':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false);
+          break;
+        case 'ph-person':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.showPerson(state, id);
+          break;
+        case 'ph-person-back':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.showPerson(state, null);
           break;
         case 'open-chat':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.openPhoneChat(state, id);
+          IC.Phone.openChat(state, id);
           break;
         case 'open-notif-chat':
           if (IC.FX) IC.FX.playSfx('click');
           btn.remove();
-          IC.View.togglePhoneDrawer(true);
-          IC.View.openPhoneChat(state, id);
+          IC.Phone.toggle(true);
+          IC.Phone.openChat(state, id);
           break;
         case 'close-chat':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.closePhoneChat(state);
+          IC.Phone.closeChat(state);
           break;
         case 'phone-vet':
           handleActionResult(IC.Actions.vetReferralMessage(state, id, now), 'buzz', btn, '🔍 CONTRASTADO', 'amber');
@@ -335,13 +363,13 @@
           handleActionResult(IC.Actions.blockPhoneContact(state, id, now), 'stamp', btn, '🚫 BLOQUEADO', 'red');
           break;
         case 'phone-decline':
-          handleActionResult(IC.Actions.declinePhoneMessage(state, id), 'click', btn);
+          replyLater(id, IC.Actions.declinePhoneMessage, [id], 'click');
           break;
         case 'travel-loc': {
           IC.View.closeGrowRoom(state);
           const res = IC.Actions.travelToLocation(state, id, now);
           IC.View.setTab('sede', state);
-          IC.View.togglePhoneDrawer(false); // Guarda el móvil al desplazarte para ver la escena entera
+          IC.Phone.toggle(false); // Guarda el móvil al desplazarte para ver la escena entera
           handleActionResult(res, 'click', btn);
           break;
         }
@@ -368,22 +396,14 @@
           });
           break;
         }
-        case 'do-meetup': {
-          const msgRef = state.phone.messages.find((m) => m.id === id);
-          whenDone(IC.Actions.completePhoneMeetup(state, id, btn.dataset.credit === '1', now), (res) => {
-            if (IC.FX && IC.FX.playVoiceSpeech && msgRef) {
-              IC.FX.playVoiceSpeech(msgRef.contactId || msgRef.sender, res.message || 'Gracias bro!', msgRef.sender);
-            }
-            handleActionResult(
-              res,
-              res.betrayalTriggered ? 'alert' : res.netCash > 0 ? 'cash' : 'click',
-              btn,
-              res.ok && res.netCash > 0 ? `+${res.netCash}€` : '',
-              'green'
-            );
-          });
+        case 'open-deal':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false);
+          IC.Deal.open(state, id, (res) =>
+            // La propia ventana cuenta cómo ha ido; el aviso solo hace falta si algo se tuerce
+            handleActionResult(Object.assign({}, res, res.outcome ? { message: '' } : null), res.betrayalTriggered ? 'alert' : res.netCash > 0 ? 'cash' : 'click')
+          );
           break;
-        }
         case 'collect-client-debt': {
           whenDone(IC.Actions.collectClientDebt(state, id, now), (res) =>
             handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash}€` : '', 'green')
@@ -567,43 +587,47 @@
           IC.View.openGrowRoom(state, IC.View.getUrgentPlotId(state));
           break;
         }
-        case 'neg-preset':
+        case 'neg-lot':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.updateNegotiationDraft(state, id, { preset: btn.dataset.preset });
+          IC.Phone.updateDraft(state, id, { lot: btn.dataset.lot });
+          break;
+        case 'neg-tone':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.updateDraft(state, id, { tone: btn.dataset.tone });
+          break;
+        case 'neg-short':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.updateDraft(state, id, { shortMode: btn.dataset.mode });
           break;
         case 'neg-grams':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.updateNegotiationDraft(state, id, { deltaGrams: Number(btn.dataset.delta) });
+          IC.Phone.updateDraft(state, id, { deltaGrams: Number(btn.dataset.delta) });
           break;
         case 'neg-price':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.updateNegotiationDraft(state, id, { deltaPrice: Number(btn.dataset.delta) });
+          IC.Phone.updateDraft(state, id, { deltaPrice: Number(btn.dataset.delta) });
           break;
         case 'send-offer': {
-          const d = IC.View.getNegotiationDraft(state, id);
-          if (!d) break;
-          whenDone(IC.Actions.submitChatOffer(state, id, d.strainId, d.qualityId, d.grams, d.price, now, d.pitchTone, d.shortMode), (res) =>
-            handleActionResult(res, res.accepted ? 'cash' : 'buzz', btn, res.accepted ? '🤝 TRATO CERRADO' : '', 'green')
-          );
+          const d = IC.Phone.getDraft(state, id);
+          if (d) replyLater(id, IC.Actions.submitChatOffer, [id, d.strainId, d.qualityId, d.grams, d.price, now, d.pitchTone, d.shortMode], (res) => (res.accepted ? 'cash' : 'buzz'));
           break;
         }
         case 'start-outgoing-pitch': {
           whenDone(IC.Actions.startOutgoingPitch(state, id, now), (res) => {
             handleActionResult(res, 'click', btn);
             if (res.ok && res.threadKey) {
-              IC.View.openPhoneChat(state, res.threadKey);
+              IC.Phone.openChat(state, res.threadKey);
             }
           });
           break;
         }
         case 'resolve-dispute': {
           const choice = btn.dataset.choice || 'calm';
-          const res = IC.Actions.resolveClientDispute(state, id, choice, now);
-          handleActionResult(res, choice === 'tough' ? 'stamp' : 'click', btn);
+          replyLater(id, IC.Actions.resolveClientDispute, [id, choice, now], choice === 'tough' ? 'stamp' : 'click');
           break;
         }
         case 'accept-counter':
-          handleActionResult(IC.Actions.acceptCounterOffer(state, id, now), 'cash', btn, '🤝 CERRADO', 'green');
+          replyLater(id, IC.Actions.acceptCounterOffer, [id, now], 'cash');
           break;
         case 'buy-slot':
           handleActionResult(IC.Actions.buyEmployerSlot(state, id, Number(btn.dataset.grams)), 'cash', btn, `+${btn.dataset.grams}g`, 'green');
@@ -853,9 +877,7 @@
 
     document.addEventListener('change', (e) => {
       const sel = e.target;
-      if (sel.dataset && sel.dataset.action === 'neg-lot') {
-        IC.View.updateNegotiationDraft(state, sel.dataset.id, { lotVal: sel.value });
-      } else if (sel.dataset && sel.dataset.action === 'hustle-lot') {
+      if (sel.dataset && sel.dataset.action === 'hustle-lot') {
         IC.View.setHustleLotSelection(sel.dataset.id, sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
       } else if (sel.id === 'select-lab-strain') {
@@ -1087,13 +1109,13 @@
     }
     if (summary.newPhoneMsg) {
       if (IC.FX) IC.FX.playSfx('buzz');
-      IC.View.triggerPhoneBuzz();
-      IC.View.showIphoneNotification(summary.newPhoneMsg);
+      IC.Phone.buzz();
+      IC.Phone.notifyMessage(summary.newPhoneMsg);
     }
     if (summary.plantAlert) {
       if (IC.FX) IC.FX.playSfx('buzz');
-      IC.View.triggerPhoneBuzz();
-      IC.View.showIphonePlantReminder(summary.plantAlert);
+      IC.Phone.buzz();
+      IC.Phone.notifyPlant(summary.plantAlert);
     }
     if (summary.streetPayout > 0) {
       if (IC.FX) IC.FX.playSfx('cash');
@@ -1109,13 +1131,8 @@
 
     if (sig !== lastStructuralRenderSig && !userBusyInput && !draggingCan) {
       IC.View.renderActiveTab(state, tickNow);
-      const phoneDrawer = document.getElementById('burner-phone');
-      const userBusyPhone =
-        (document.activeElement && document.activeElement.tagName === 'SELECT') ||
-        (document.getElementById('weed-hover-card') && !document.getElementById('weed-hover-card').classList.contains('hidden'));
-      if (phoneDrawer && !phoneDrawer.classList.contains('hidden') && !userBusyPhone) {
-        IC.View.renderPhone(state, tickNow);
-      }
+      const card = document.getElementById('weed-hover-card');
+      if (!card || card.classList.contains('hidden')) IC.Phone.render(state, tickNow);
       lastStructuralRenderSig = sig;
     }
   }
@@ -1150,7 +1167,8 @@
 
   function closeAllModals() {
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
-    IC.View.togglePhoneDrawer(false);
+    IC.Deal.close();
+    IC.Phone.toggle(false);
   }
 
   // Pone en marcha la partida cargada (en cooperativo, cuando todos están listos)

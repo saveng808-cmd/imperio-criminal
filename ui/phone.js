@@ -1,0 +1,839 @@
+// Imperio Criminal — ui/phone.js
+// Tu móvil: inicio, mensajes (con el hilo y la oferta que escribes), contactos con su ficha, mapa, proveedores, precios y expediente.
+// Todo lo que pinta sale del estado; aquí solo se recuerda qué hay abierto y la oferta que estás preparando.
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+  const { esc, formatRichChatText, formatDuration, formatClock } = IC.View.util;
+
+  let openThread = null; // Conversación abierta
+  let openPerson = null; // Ficha abierta (se puede llegar desde la agenda o desde un chat)
+  let hold = null; // { key, shown }: has escrito y la respuesta aún no se enseña ("escribiendo...")
+  let lastHtml = '';
+  let lastView = '';
+  const drafts = {}; // Oferta que preparas en cada conversación, por id de mensaje
+
+  // --- ICONOS ---
+  const PATHS = {
+    chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
+    people: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.4-3.6 2.8-5.5 6.2-5.5s5.8 1.9 6.2 5.5M15.6 5a3.2 3.2 0 0 1 0 6.1M17.8 14.4c2 .8 3.2 2.5 3.5 5.1"/>',
+    map: '<path d="M3.5 6.5 9 4l6 2.5L20.500 4v13.500L15 20l-6-2.500L3.500 20zM9 4v13.500M15 6.500V20"/>',
+    box: '<path d="M3.500 8 12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8 12 12.500 20.500 8M12 12.500V21"/>',
+    tag: '<path d="M4 4h8l8.500 8.500-8 8L4 12z"/><circle cx="8.300" cy="8.300" r="1.300"/>',
+    book: '<path d="M5 4h12.500a1.500 1.500 0 0 1 1.500 1.500V20H6.500A1.500 1.500 0 0 1 5 18.500zM5 18.500A1.500 1.500 0 0 1 6.500 17H19M9 8h6"/>',
+    home: '<path d="M4 11.500 12 4.500l8 7M6 10v9.500h12V10"/>',
+    back: '<path d="M14.500 5 8 12l6.500 7"/>',
+    send: '<path d="M4 12 20 4.500 15 20l-3.500-6.500z"/>',
+    clock: '<circle cx="12" cy="12" r="8.300"/><path d="M12 7.500V12l3 2"/>',
+    leaf: '<path d="M12 21v-7M12 14c-4-1-6-4-6.500-8C9 6.500 11 9 12 14zM12 14c4-1 6-4 6.500-8C15 6.500 13 9 12 14z"/>',
+    coin: '<circle cx="12" cy="12" r="8.300"/><path d="M14.800 9.300a3.600 3.600 0 1 0 0 5.400M7.800 11h4.500M7.800 13h4.500"/>',
+    calendar: '<path d="M4.500 6h15v14h-15zM4.500 10.500h15M8.500 3.500V7M15.500 3.500V7"/>',
+    pin: '<path d="M12 21c4.500-4.800 6.500-8.200 6.500-11a6.500 6.500 0 0 0-13 0c0 2.800 2 6.200 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>',
+    lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
+    heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11z"/>',
+  };
+  const ico = (name) => `<svg class="ph-ico" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
+
+  // --- PIEZAS COMUNES ---
+  const avatar = (seed, name, size, tone) =>
+    `<span class="ph-av ${tone ? `tone-${tone}` : ''}">${IC.Portraits.renderPortrait(seed, { size, name })}</span>`;
+
+  const vNow = (state) => Math.floor(state.worldMinutes || 570);
+  const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
+  const firstName = (name) => String(name || '').split(' ')[0];
+  const strainName = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' }).name;
+  const placeName = (id) => ((IC.Catalog.STREET_LOCATIONS[id] || {}).name || '').split(' /')[0];
+
+  function threadKey(m) {
+    if (!m) return '';
+    if (m.contactId) return String(m.contactId).toLowerCase();
+    const s = String(m.sender || '').trim().toLowerCase();
+    if (s.includes('tuerto')) return 'tuerto';
+    if (s.includes('sonia') || s.includes('puerto')) return 'puerto';
+    if (s.includes('rafa') || s.includes('perro')) return 'perros';
+    return s;
+  }
+
+  function whenLabel(v, vCurr) {
+    const day = IC.State.getVirtualDay(v);
+    const today = IC.State.getVirtualDay(vCurr);
+    if (day === today) return IC.State.formatVirtualHM(v);
+    return day === today - 1 ? 'Ayer' : `Día ${day}`;
+  }
+
+  function trustTone(t) {
+    if (t >= 70) return { color: '#e9b949', label: 'Se fía de ti a ciegas' };
+    if (t >= 48) return { color: '#7fc79a', label: 'Se fía de ti' };
+    if (t >= 30) return { color: '#8fb3c9', label: 'Te conoce de vista' };
+    return { color: '#d9776a', label: 'No se fía' };
+  }
+
+  // Quién está al otro lado: cliente, submundo o proveedor
+  function whoIs(state, key, msg) {
+    const phone = state.phone;
+    const client = (phone.contacts || []).find((c) => c.id === key);
+    if (client) {
+      const d = IC.People.describe(state, client);
+      const dead = client.blockedByPlayer ? 'Bloqueado' : client.ghosted ? 'Ya no quiere saber de ti' : '';
+      return { kind: 'client', name: client.name, trust: Math.round(client.trust || 0), client, life: d, sub: dead || (d.now ? d.now.text : client.relation), tone: dead ? 'off' : d.now ? d.now.tone : '' };
+    }
+    const uw = (phone.underworldContacts || []).find((u) => u.id === key);
+    if (uw) return { kind: 'underworld', name: uw.name, trust: Math.round(uw.trust || 40), uw, sub: uw.specialty || 'Submundo', tone: 'off' };
+    const dealer = IC.Catalog.STREET_EMPLOYERS[key];
+    if (dealer) {
+      const rel = (state.street.employers || {})[key] || { trust: 0, debt: 0 };
+      return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), sub: rel.debt > 0 ? `Le debes ${rel.debt}€` : dealer.name.split(' (')[0], tone: rel.debt > 0 ? 'hot' : '' };
+    }
+    return { kind: 'new', name: msg ? msg.sender : key, trust: null, sub: msg ? msg.roleTag || 'Número desconocido' : '', tone: '' };
+  }
+
+  // --- LA OFERTA QUE PREPARAS ---
+  const unitPrice = (d) => IC.Catalog.getStreetPricePerGram(d.strainId, d.qualityId);
+  const tierOf = (qualityId) => (IC.Catalog.WEED_QUALITIES[qualityId] || { tier: 0 }).tier;
+  const toneFor = (qualityId) => (tierOf(qualityId) >= 2 ? 'premium' : 'normal');
+
+  function getOrInitDraft(state, msg) {
+    const inv = state.street.inventory || [];
+    if (inv.length === 0) return null;
+    let d = drafts[msg.id];
+    const lot = d && inv.find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId);
+    if (lot) {
+      if (d.grams > lot.grams) d.grams = Math.max(1, lot.grams);
+      return d;
+    }
+    const asked = msg.requestedStrainId || 'og_kush';
+    const best = inv.slice().sort((a, b) => tierOf(b.qualityId) - tierOf(a.qualityId))[0];
+    const match = msg.isOutgoing || asked === 'any' ? best : inv.find((l) => l.strainId === asked) || inv[0];
+    d = { strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie' };
+    d.price = Math.max(2, d.grams * unitPrice(d));
+    drafts[msg.id] = d;
+    return d;
+  }
+
+  function getDraft(state, msgId) {
+    const msg = state.phone.messages.find((m) => m.id === msgId);
+    return msg ? getOrInitDraft(state, msg) : null;
+  }
+
+  function updateDraft(state, msgId, patch) {
+    const d = getDraft(state, msgId);
+    if (!d) return;
+    const lot = (state.street.inventory || []).find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId);
+    if (patch.lot) {
+      const [strainId, qualityId] = patch.lot.split('|');
+      const next = state.street.inventory.find((l) => l.strainId === strainId && l.qualityId === qualityId);
+      const msg = state.phone.messages.find((m) => m.id === msgId);
+      if (!next) return;
+      Object.assign(d, { strainId, qualityId, grams: Math.max(1, Math.min(msg.requestedGrams || d.grams, next.grams)), pitchTone: toneFor(qualityId) });
+      d.price = Math.max(2, d.grams * unitPrice(d));
+    }
+    if (typeof patch.deltaGrams === 'number') {
+      const g = IC.State.clamp(d.grams + patch.deltaGrams, 1, lot ? lot.grams : 1);
+      // El precio acompaña: se mantiene lo que pides por gramo
+      if (g !== d.grams) d.price = Math.max(1, Math.round((d.price / d.grams) * g));
+      d.grams = g;
+    }
+    if (typeof patch.deltaPrice === 'number') d.price = Math.max(1, d.price + patch.deltaPrice);
+    if (patch.tone) {
+      const fair = d.grams * unitPrice(d);
+      if (patch.tone === 'top') {
+        d.pitchTone = d.pitchTone === 'premium' ? 'normal' : 'premium';
+        const q = d.pitchTone === 'premium' ? (tierOf(d.qualityId) >= 2 ? d.qualityId : 'buena') : tierOf(d.qualityId) >= 2 ? 'neutra' : d.qualityId;
+        d.price = Math.max(2, d.grams * IC.Catalog.getStreetPricePerGram(d.strainId, q));
+      } else {
+        d.price = Math.max(2, patch.tone === 'push' ? Math.max(fair + 1, Math.round(fair * 1.2)) : patch.tone === 'deal' ? Math.round(fair * 0.85) : fair);
+      }
+    }
+    if (patch.shortMode) d.shortMode = patch.shortMode;
+    render(state);
+  }
+
+  // --- PANTALLAS ---
+  function header(title, opts) {
+    const o = opts || {};
+    return `<header class="ph-head">${o.back || ''}<h2>${title}</h2>${o.right || ''}</header>`;
+  }
+
+  function dock(app, counts) {
+    const btn = (id, icon, label, n) =>
+      `<button class="ph-dock-btn ${app === id ? 'on' : ''}" data-action="phone-tab" data-id="${id}" ${app === id ? 'aria-current="page"' : ''}>${ico(icon)}<span>${label}</span>${n > 0 ? `<b>${n}</b>` : ''}</button>`;
+    return `<nav class="ph-dock">${btn('home', 'home', 'Inicio')}${btn('chats', 'chat', 'Mensajes', counts.open)}${btn('contacts', 'people', 'Contactos')}${btn('maps', 'map', 'Mapa', counts.meet)}</nav>`;
+  }
+
+  function screenHome(state, counts) {
+    const v = vNow(state);
+    const phase = IC.State.getDayPhase(v);
+    const meets = state.phone.messages
+      .filter((m) => m.kind === 'client_order' && m.status === 'accepted')
+      .sort((a, b) => (a.meetAtV || 0) - (b.meetAtV || 0));
+    const debt = Object.values(state.street.employers || {}).reduce((s, r) => s + (r.debt || 0), 0);
+    const low = (state.phone.contacts || [])
+      .filter((c) => (c.deals || 0) >= 1 && !c.ghosted && !c.blockedByPlayer)
+      .filter((c) => (IC.People.describe(state, c).now || {}).tone === 'hot')
+      .filter((c) => !state.phone.messages.some((m) => m.contactId === c.id && m.kind === 'client_order' && isOpen(m)))
+      .slice(0, 5);
+    const app = (id, icon, label, n) =>
+      `<button class="ph-app-btn" data-action="phone-tab" data-id="${id}"><span class="ph-tile t-${id}">${ico(icon)}${n ? `<b>${n}</b>` : ''}</span>${label}</button>`;
+    return {
+      cls: 'is-home',
+      body: `
+        <div class="ph-clock"><strong class="js-clock">${IC.State.formatVirtualHM(v)}</strong><span>Día ${IC.State.getVirtualDay(v)}, ${phase.name.toLowerCase()}</span></div>
+        ${meets
+          .slice(0, 2)
+          .map((m) => {
+            const mins = Math.max(0, (m.meetAtV || v) - v);
+            return `<button class="ph-widget" data-action="open-chat" data-id="${esc(threadKey(m))}">
+              ${avatar(m.contactId || m.sender, m.sender, 40)}
+              <span class="ph-widget-main"><strong>${esc(m.sender)}</strong><small>${esc(placeName(m.locationId))}</small></span>
+              <span class="ph-widget-side ${mins === 0 ? 'now' : ''}"><strong>${IC.State.formatVirtualHM(m.meetAtV || v)}</strong><small>${mins === 0 ? 'te espera ya' : `en ${mins} min`}</small></span>
+            </button>`;
+          })
+          .join('')}
+        ${
+          low.length > 0
+            ? `<div class="ph-low"><span>Se les acaba</span><div>${low
+                .map((c) => `<button data-action="ph-person" data-id="${esc(c.id)}" title="${esc(c.name)}">${avatar(c.id, c.name, 38)}<small>${esc(firstName(c.name))}</small></button>`)
+                .join('')}</div></div>`
+            : ''
+        }
+        <div class="ph-apps">
+          ${app('chats', 'chat', 'Mensajes', counts.open)}
+          ${app('contacts', 'people', 'Contactos')}
+          ${app('maps', 'map', 'Mapa', counts.meet)}
+          ${app('dealers', 'box', 'Proveedores', debt > 0 ? '!' : '')}
+          ${app('market', 'tag', 'Precios')}
+          ${app('log', 'book', 'Expediente')}
+        </div>`,
+    };
+  }
+
+  function screenInbox(state) {
+    const v = vNow(state);
+    const threads = [];
+    const seen = {};
+    state.phone.messages.forEach((m) => {
+      const key = threadKey(m);
+      if (!seen[key]) threads.push((seen[key] = { key, last: m, msgs: [] }));
+      seen[key].msgs.push(m);
+    });
+    const rows = threads
+      .map((t) => {
+        const m = t.last;
+        const log = m.chatLog && m.chatLog.length ? m.chatLog : [{ from: 'client', text: m.text || '', vMin: m.vMin }];
+        const line = log[log.length - 1];
+        const fresh = t.msgs.some((x) => x.status === 'unread');
+        const meet = t.msgs.find((x) => x.status === 'accepted' && x.kind === 'client_order');
+        const state2 = meet
+          ? `<em class="meet">Cita ${IC.State.formatVirtualHM(meet.meetAtV || v)}</em>`
+          : fresh
+          ? '<em class="new"></em>'
+          : '';
+        return `
+          <button class="ph-row ${fresh ? 'fresh' : ''}" data-action="open-chat" data-id="${esc(t.key)}">
+            ${avatar(t.key, m.sender, 46)}
+            <span class="ph-row-main">
+              <span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${whenLabel(typeof line.vMin === 'number' ? line.vMin : m.vMin || v, v)}</time></span>
+              <span class="ph-row-sub"><span>${line.from === 'me' ? 'Tú: ' : ''}${esc(line.text)}</span>${state2}</span>
+            </span>
+          </button>`;
+      })
+      .join('');
+    const { def } = IC.Actions.getActiveEmployer(state);
+    const ask =
+      state.era === 0 && (state.tutorialStep || 0) >= 3
+        ? `<button class="ph-ghost" data-action="ask-supplier">${ico('box')}Preguntar a ${esc(def.dealerName || def.name.split(' (')[0])} si tiene algo</button>`
+        : '';
+    return {
+      head: header('Mensajes'),
+      body: rows ? `<div class="ph-list">${rows}</div>` : '<p class="ph-empty">Aún no te ha escrito nadie. Cuando a alguien se le acabe, sonará.</p>',
+      foot: ask,
+      dock: 'chats',
+    };
+  }
+
+  // Lo que ha pasado en una conversación, en orden: frases y avisos
+  function threadItems(msgs) {
+    const items = [];
+    msgs
+      .slice()
+      .reverse()
+      .forEach((m) => {
+        const offered = m.agreed ? m.agreed.qualityId : m.qualityId || m.lastOfferedQualityId || '';
+        const log = m.chatLog && m.chatLog.length ? m.chatLog : m.isOutgoing ? [] : [{ from: 'client', text: m.text || '', vMin: m.vMin }];
+        let v = m.vMin;
+        log.forEach((line) => {
+          if (typeof line.vMin === 'number') v = line.vMin;
+          if (line.text.startsWith('🚫')) return;
+          items.push({ from: line.from, text: line.text, v, q: line.qualityId || (line.from === 'me' ? offered : '') });
+        });
+        const a = m.agreed;
+        const note =
+          m.kind === 'client_order'
+            ? {
+                done: a ? `Entregado: ${a.grams}g de ${strainName(a.strainId)} por ${a.price}€` : 'Entregado',
+                expired: a ? 'No llegaste a la cita' : m.isOutgoing ? 'No contestó' : 'Se le acabó la paciencia',
+                declined: 'No hubo trato',
+              }[m.status]
+            : { debt_repay: { done: `Te pagó ${m.payout || 0}€` }, side_errand: { done: 'Golpe terminado', declined: 'Pasaste del golpe' } }[m.kind]?.[m.status];
+        if (note) items.push({ note, good: m.status === 'done', v });
+        if (m.status === 'blocked') items.push({ note: 'Lo bloqueaste', v });
+        if (m.status === 'unread' && EXTRA[m.kind]) items.push({ card: m, v });
+        if (m.kind === 'side_errand' && m.status === 'accepted') items.push({ card: m, v });
+      });
+    // Una respuesta de ahora va al final aunque su conversación empezara antes que otras
+    let last = 0;
+    items.forEach((it) => {
+      if (typeof it.v !== 'number') it.v = last;
+      last = it.v;
+    });
+    return items.sort((a, b) => a.v - b.v);
+  }
+
+  // Mensajes que se contestan con botones en vez de con una oferta
+  const EXTRA = {
+    client_dispute(state, m) {
+      const refund = m.refundAmt || 3;
+      return `
+        <div class="ph-card">
+          <p>${m.missing ? `Tiene razón: le diste ${m.missing} g de menos.` : m.wasRealScam ? 'Tiene razón: la calidad era floja.' : 'El trato fue justo, pero está paranoico.'}</p>
+          <button data-action="resolve-dispute" data-id="${m.id}" data-choice="calm">Tranquilizarlo<small>Depende de tu Labia y su confianza</small></button>
+          <button data-action="resolve-dispute" data-id="${m.id}" data-choice="compensate" ${state.cash >= refund ? '' : 'disabled'}>Devolverle ${refund}€<small>Sube su confianza seguro</small></button>
+          <button class="danger" data-action="resolve-dispute" data-id="${m.id}" data-choice="tough">Ponerte serio<small>Puede que no vuelva a escribirte</small></button>
+        </div>`;
+    },
+    debt_repay: (state, m) => `<div class="ph-card"><button class="go" data-action="collect-client-debt" data-id="${m.id}">Cobrar los ${m.payout}€ que te debía</button></div>`,
+    broker_flash: (state, m) => `
+      <div class="ph-card">
+        <p>+${m.bonusPct}% en envíos a ${esc(m.destName)}</p>
+        <button class="go" data-action="phone-accept" data-id="${m.id}">Aceptar el encargo</button>
+        <button data-action="phone-decline" data-id="${m.id}">Paso</button>
+      </div>`,
+    side_errand(state, m, now) {
+      const running = state.street && state.street.activeErrand;
+      if (m.status === 'accepted') {
+        const mine = running && running.msgId === m.id ? running : null;
+        return `<div class="ph-card"><p>${mine ? `En marcha, ${Math.round((mine.danger || 0.34) * 100)}% de riesgo. Queda <strong data-countdown="${mine.endsAt}">${formatDuration(mine.endsAt - now)}</strong>` : 'En ello...'}</p></div>`;
+      }
+      const item = IC.Catalog.CONTRABAND_CATALOG[m.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
+      const amount = item.unit === 'u' ? `${m.amount} uds` : IC.State.formatWeight(m.amount);
+      const danger = Math.round(IC.Actions.computeErrandDanger(state, m.baseDanger || 0.34) * 100);
+      const able = !running && state.energy >= (m.energyCost || 18) && state.injuredUntil <= now;
+      return `
+        <div class="ph-card">
+          <strong>${esc(m.title || 'Golpe peligroso')}</strong>
+          <p>Botín: ${amount} de ${esc(item.name)}<br>Riesgo ${danger}%, dura ${m.durationSecs || 55}s, gasta ${m.energyCost} de energía y sube el calor un ${m.heatGain}%</p>
+          <button class="danger" data-action="do-side-errand" data-id="${m.id}" ${able ? '' : 'disabled'}>${running ? 'Ya tienes un golpe en curso' : 'Aceptar el golpe'}</button>
+          <button data-action="phone-decline" data-id="${m.id}">Paso</button>
+        </div>`;
+    },
+  };
+
+  function renderItems(state, items, now) {
+    const vCurr = vNow(state);
+    let lastV = -Infinity;
+    return items
+      .map((it, i) => {
+        let sep = '';
+        // v a 0: mensajes de partidas antiguas, que no guardaban la hora
+        if (it.v > 0 && (it.v - lastV > 50 || IC.State.getVirtualDay(it.v) !== IC.State.getVirtualDay(lastV))) {
+          const day = IC.State.getVirtualDay(it.v);
+          sep = `<time class="ph-sep">${day === IC.State.getVirtualDay(vCurr) ? 'Hoy' : `Día ${day}`}, ${IC.State.formatVirtualHM(it.v)}</time>`;
+        }
+        if (typeof it.v === 'number') lastV = it.v;
+        if (it.note) return `${sep}<div class="ph-note ${it.good ? 'good' : ''}">${esc(it.note)}</div>`;
+        if (it.card) return sep + EXTRA[it.card.kind](state, it.card, now);
+        const next = items[i + 1];
+        const tail = !next || next.from !== it.from;
+        return `${sep}<div class="ph-msg ${it.from === 'me' ? 'me' : 'them'} ${tail ? 'tail' : ''}">${formatRichChatText(it.text, it.q)}</div>`;
+      })
+      .join('');
+  }
+
+  // Cómo ves la cosa antes de enviar
+  function readOdds(chance, block) {
+    if (block === 'dinero') return ['No le llega el dinero', '#d9776a'];
+    if (block) return ['Hoy no te va a comprar', '#d9776a'];
+    if (chance >= 85) return ['Lo coge seguro', '#7fc79a'];
+    if (chance >= 65) return ['Pinta bien', '#7fc79a'];
+    if (chance >= 40) return ['Se lo va a pensar', '#e9b949'];
+    if (chance >= 15) return ['Lo veo difícil', '#e08b5a'];
+    return ['Ni de broma', '#d9776a'];
+  }
+
+  function composer(state, m) {
+    const id = m.id;
+    const inv = state.street.inventory || [];
+    const block = `<button data-action="phone-block" data-id="${id}">Bloquear</button>`;
+    if (m.vetResult === 'trap') {
+      return `<div class="ph-comp"><p class="ph-warn">Es una trampa: o es un secreta o te quieren dar el palo.</p><button class="ph-main danger" data-action="phone-block" data-id="${id}">Bloquear a ${esc(m.sender)}</button></div>`;
+    }
+    const vet =
+      m.isReferral && !m.vetResult
+        ? `<button class="ph-vet" data-action="phone-vet" data-id="${id}">No lo conoces. Preguntar a ${esc(firstName(m.referredByName || 'tu contacto'))} si es de fiar</button>`
+        : m.vetResult === 'safe'
+        ? `<p class="ph-safe">${esc(firstName(m.referredByName || 'Tu contacto'))} responde por esta persona</p>`
+        : '';
+    const d = getOrInitDraft(state, m);
+    if (!d) {
+      return `<div class="ph-comp">${vet}<p class="ph-warn">No llevas hierba encima para ofrecerle.</p><button class="ph-main" data-action="phone-decline" data-id="${id}">Decirle que no tienes</button><div class="ph-mini">${block}</div></div>`;
+    }
+
+    const det = IC.Actions.computeNegotiationDetails(state, m, d.strainId, d.qualityId, d.grams, d.price, d.pitchTone, d.shortMode);
+    const [oddsText, oddsColor] = readOdds(det.chance, det.life && det.life.block);
+    const asked = m.isOutgoing || m.requestedStrainId === 'any' ? null : m.requestedStrainId || 'og_kush';
+    const fair = Math.max(2, d.grams * unitPrice(d));
+    const step = d.price >= 80 ? 5 : d.price >= 30 ? 2 : 1;
+    const lots = inv
+      .map((l) => {
+        const q = IC.Catalog.WEED_QUALITIES[l.qualityId];
+        const on = l.strainId === d.strainId && l.qualityId === d.qualityId;
+        return `
+          <button class="ph-lot ${on ? 'on' : ''}" style="--q:${q.color}" data-action="neg-lot" data-id="${id}" data-lot="${l.strainId}|${l.qualityId}" aria-pressed="${on}">
+            ${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 30)}
+            <span><strong>${esc(strainName(l.strainId))}</strong><small>${esc(q.name)}, ${IC.State.formatWeight(l.grams)}</small></span>
+            ${asked === l.strainId ? '<i>La que pide</i>' : ''}
+          </button>`;
+      })
+      .join('');
+    const tone = (key, label, on, title) => `<button class="${on ? 'on' : ''}" data-action="neg-tone" data-id="${id}" data-tone="${key}" aria-pressed="${on}" title="${title}">${label}</button>`;
+    const top = d.pitchTone === 'premium';
+    const partial = det.isHoldingBack
+      ? `<div class="ph-tones two">
+           <button class="${det.effectiveShortMode === 'white_lie' ? 'on' : ''}" data-action="neg-short" data-id="${id}" data-mode="white_lie">«No me queda más»</button>
+           <button class="${det.effectiveShortMode === 'reserved' ? 'on' : ''}" data-action="neg-short" data-id="${id}" data-mode="reserved">«El resto es para otro»</button>
+         </div>`
+      : '';
+    const co = m.counterOffer;
+    const line = IC.Actions.buildOfferLine(m, d.strainId, d.grams, d.price, det, vNow(state));
+    return `
+      <div class="ph-comp">
+        ${vet}
+        ${co ? `<button class="ph-main go" data-action="accept-counter" data-id="${id}">Aceptar ${co.grams}g por ${co.price}€</button>` : ''}
+        <div class="ph-lots" data-keep="lots">${lots}</div>
+        <div class="ph-steps">
+          <div class="ph-step"><button data-action="neg-grams" data-id="${id}" data-delta="-1" aria-label="Un gramo menos" ${d.grams <= 1 ? 'disabled' : ''}>−</button><span><strong>${d.grams} g</strong><small>${m.isOutgoing ? 'le ofreces' : `pide ${m.requestedGrams || 2} g`}</small></span><button data-action="neg-grams" data-id="${id}" data-delta="1" aria-label="Un gramo más">+</button></div>
+          <div class="ph-step"><button data-action="neg-price" data-id="${id}" data-delta="-${step}" aria-label="Bajar el precio">−</button><span><strong>${d.price} €</strong><small>${(d.price / d.grams).toFixed(1).replace('.0', '').replace('.', ',')} €/g</small></span><button data-action="neg-price" data-id="${id}" data-delta="${step}" aria-label="Subir el precio">+</button></div>
+        </div>
+        <div class="ph-tones with-top">
+          ${tone('deal', 'Rebaja', d.price < fair, 'Un 15% menos de lo que vale')}
+          ${tone('fair', 'Justo', d.price === fair, 'Lo que vale en la calle')}
+          ${tone('push', 'Apretar', d.price > fair && !top, 'Un 20% más de lo que vale')}
+          ${tone('top', 'Es crema', top, 'Véndela como calidad superior: depende de lo que se fíe de ti')}
+        </div>
+        ${partial}
+        <div class="ph-odds" style="--c:${oddsColor};--p:${det.chance}%"><strong>${oddsText}</strong><span>${det.chance}%</span><i></i><small>${esc(det.reasons.slice(0, 2).join(' · '))}</small></div>
+        <div class="ph-send"><p>${formatRichChatText(line, d.qualityId)}</p><button data-action="send-offer" data-id="${id}" aria-label="Enviar la oferta">${ico('send')}</button></div>
+        <div class="ph-mini"><button data-action="phone-decline" data-id="${id}">${m.isOutgoing && !m.rounds ? 'No escribirle' : 'Decirle que no tienes'}</button>${block}</div>
+      </div>`;
+  }
+
+  function meetBar(state, m) {
+    const v = vNow(state);
+    const a = m.agreed || { strainId: m.requestedStrainId, grams: m.grams, price: m.payout };
+    const mins = Math.max(0, (m.meetAtV || v) - v);
+    const here = state.street.location === m.locationId && !state.street.travelingTo;
+    const cost = IC.Actions.getTravelEnergyCost(state, m.locationId);
+    const loc = IC.Catalog.STREET_LOCATIONS[m.locationId] || {};
+    return `
+      <div class="ph-meet">
+        ${loc.art ? `<img src="${loc.art}" alt="" />` : ''}
+        <div class="ph-meet-info">
+          <strong>${IC.State.formatVirtualHM(m.meetAtV || v)}, ${esc(placeName(m.locationId))}</strong>
+          <span>${a.grams}g de ${esc(strainName(a.strainId))} por ${a.price}€</span>
+          <small>${mins > 0 ? `Faltan ${mins} min` : 'Te está esperando'}</small>
+        </div>
+        ${
+          here
+            ? '<button class="ph-main" data-action="ph-close">Estás aquí</button>'
+            : `<button class="ph-main" data-action="travel-loc" data-id="${m.locationId}">Ir para allá<small>+${IC.Actions.getTravelCostMins(state)} min${cost > 0 ? `, -${cost} energía` : ''}</small></button>`
+        }
+      </div>`;
+  }
+
+  function writeBar(state, c) {
+    if (c.blockedByPlayer) return '<p class="ph-closed">Bloqueaste este contacto.</p>';
+    if (c.ghosted) return '<p class="ph-closed">Ya no contesta a tus mensajes.</p>';
+    const wait = Math.max(0, (c.cooldownUntilV || 0) - vNow(state));
+    const empty = IC.State.getTotalGrams(state) <= 0;
+    const why = empty ? 'No llevas hierba encima' : wait > 0 ? `Acabáis de hablar. Dale ${wait >= 60 ? `${Math.ceil(wait / 60)}h` : `${wait} min`}` : '';
+    return `<div class="ph-comp slim"><button class="ph-main" data-action="start-outgoing-pitch" data-id="${esc(c.id)}" ${why ? 'disabled' : ''}>${why || `Ofrecerle algo a ${esc(firstName(c.name))}`}</button></div>`;
+  }
+
+  function screenThread(state, now) {
+    const msgs = state.phone.messages.filter((m) => threadKey(m) === openThread);
+    const who = whoIs(state, openThread, msgs[0]);
+    const order = msgs.find((m) => m.kind === 'client_order' && isOpen(m));
+    let items = threadItems(msgs);
+    let typing = '';
+    const waiting = hold && hold.key === openThread;
+    if (waiting) {
+      // Tu frase ya se ve; la suya se guarda hasta que "termina de escribir"
+      const reply = items.findIndex((it, i) => i >= hold.shown && it.from !== 'me');
+      if (reply >= 0) items = items.slice(0, reply);
+      typing = '<div class="ph-msg them tail ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></div>';
+    }
+    const t = who.trust === null ? null : trustTone(who.trust);
+    const head = `
+      <header class="ph-head thread">
+        <button class="ph-back" data-action="close-chat" aria-label="Volver a mensajes">${ico('back')}</button>
+        <button class="ph-who" ${who.client ? `data-action="ph-person" data-id="${esc(openThread)}"` : 'disabled'}>
+          ${avatar(openThread, who.name, 38)}
+          <span><strong>${esc(who.name)}</strong><small class="${waiting ? 'typing' : `tone-${who.tone}`}">${waiting ? 'escribiendo...' : esc(who.sub)}</small></span>
+        </button>
+        ${t ? `<span class="ph-trust" style="--c:${t.color};--p:${who.trust}%" title="${t.label}"><b>${who.trust}</b><small>confianza</small></span>` : ''}
+      </header>`;
+    const foot = waiting
+      ? '<p class="ph-closed">Mensaje enviado</p>'
+      : order
+      ? order.status === 'unread'
+        ? composer(state, order)
+        : meetBar(state, order)
+      : who.client && !msgs.some((m) => m.kind === 'client_dispute' && m.status === 'unread')
+      ? writeBar(state, who.client)
+      : '';
+    return { cls: 'is-thread', head, body: `<div class="ph-thread">${renderItems(state, items, now)}${typing}</div>`, foot, count: items.length + (typing ? 1 : 0) };
+  }
+
+  function screenPerson(state) {
+    const c = state.phone.contacts.find((x) => x.id === openPerson);
+    const info = IC.People.describe(state, c);
+    const t = trustTone(c.trust || 0);
+    const know = IC.Actions.getContactKnowledge(state, c.id, null);
+    const deals = c.deals || 0;
+    const facts = info.facts
+      .concat([
+        { icon: 'pin', text: `Queda contigo en ${placeName(c.locationId)}` },
+        c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId] ? { icon: 'heart', text: `Le gustó tu ${strainName(c.liked.strainId)}` } : null,
+      ])
+      .filter(Boolean);
+    const busy = state.phone.messages.some((m) => threadKey(m) === c.id && m.kind === 'client_order' && isOpen(m));
+    return {
+      cls: 'is-person',
+      head: header('', { back: `<button class="ph-back" data-action="ph-person-back" aria-label="Volver">${ico('back')}</button>` }),
+      body: `
+        <div class="ph-person">
+          ${avatar(c.id, c.name, 104)}
+          <h3>${esc(c.name)}</h3>
+          <p>${esc(c.relation)}</p>
+          ${info.now ? `<span class="ph-state tone-${info.now.tone}">${esc(info.now.text)}</span>` : ''}
+        </div>
+        <div class="ph-meter" style="--c:${t.color};--p:${Math.round(c.trust || 0)}%"><span>${t.label}</span><b>${Math.round(c.trust || 0)}</b><i></i></div>
+        <div class="ph-trio">
+          <div><strong>${deals}</strong><small>${deals === 1 ? 'pase' : 'pases'}</small></div>
+          <div><strong style="color:${know.color}">${esc(know.label.replace(/^[^\wÁÉÍÓÚáéíóú]+/, ''))}</strong><small>de hierba</small></div>
+          <div class="${c.owedToYou > 0 ? 'owes' : ''}"><strong>${c.owedToYou || 0}€</strong><small>te debe</small></div>
+        </div>
+        <ul class="ph-facts">
+          ${facts.map((f) => `<li>${ico(f.icon)}<span>${esc(f.text)}</span></li>`).join('')}
+          ${info.hidden > 0 ? `<li class="unknown">${ico('lock')}<span>Véndele ${info.hidden === 1 ? 'otra vez' : `${info.hidden} veces más`} para saber cuánto maneja y cuándo cobra</span></li>` : ''}
+        </ul>`,
+      foot: busy ? `<div class="ph-comp slim"><button class="ph-main" data-action="open-chat" data-id="${esc(c.id)}">Abrir la conversación</button></div>` : writeBar(state, c),
+    };
+  }
+
+  function screenContacts(state) {
+    const v = vNow(state);
+    const rank = { hot: 0, ok: 1, off: 2 };
+    const list = (state.phone.contacts || [])
+      .map((c) => ({ c, now: c.blockedByPlayer ? { text: 'Bloqueado', tone: 'dead' } : c.ghosted ? { text: 'No contesta', tone: 'dead' } : IC.People.describe(state, c).now }))
+      .sort((a, b) => (a.now.tone in rank ? rank[a.now.tone] : 3) - (b.now.tone in rank ? rank[b.now.tone] : 3) || (b.c.trust || 0) - (a.c.trust || 0));
+    const uw = state.phone.underworldContacts || [];
+    return {
+      head: header('Contactos', { right: `<span class="ph-count">${list.length}</span>` }),
+      body: `
+        <div class="ph-list">
+          ${list
+            .map(
+              ({ c, now }) => `
+            <button class="ph-row ${now.tone === 'dead' ? 'dead' : ''}" data-action="ph-person" data-id="${esc(c.id)}">
+              ${avatar(c.id, c.name, 46)}
+              <span class="ph-row-main">
+                <span class="ph-row-top"><strong>${esc(c.name)}</strong><time style="color:${trustTone(c.trust || 0).color}">${Math.round(c.trust || 0)}</time></span>
+                <span class="ph-row-sub"><span>${esc(c.relation)}</span><em class="tone-${now.tone}">${esc(c.owedToYou > 0 ? `Te debe ${c.owedToYou}€` : now.text)}</em></span>
+              </span>
+            </button>`
+            )
+            .join('')}
+        </div>
+        <h3 class="ph-group">Submundo</h3>
+        ${
+          uw.length === 0
+            ? '<p class="ph-empty small">Cuando un cliente se fíe de ti a ciegas (70 de confianza) te presentará a gente que paga por trabajos peligrosos.</p>'
+            : `<div class="ph-list">${uw
+                .map((u) => {
+                  const rem = Math.max(0, (u.cooldownUntilV || 0) - v);
+                  return `
+                  <button class="ph-row" data-action="open-chat" data-id="${esc(u.id)}">
+                    ${avatar(u.id, u.name, 46)}
+                    <span class="ph-row-main">
+                      <span class="ph-row-top"><strong>${esc(u.name)}</strong><time>${u.trust || 40}</time></span>
+                      <span class="ph-row-sub"><span>${esc(u.specialty || '')}</span><em class="tone-${rem > 0 ? 'off' : 'hot'}">${rem >= 1440 ? `En ${Math.ceil(rem / 1440)} días` : rem > 0 ? `En ${Math.ceil(rem / 60)}h` : 'Puede llamar'}</em></span>
+                    </span>
+                  </button>`;
+                })
+                .join('')}</div>`
+        }`,
+      dock: 'contacts',
+    };
+  }
+
+  const PIN_AT = {
+    piso: [21, 20],
+    callejon: [75, 18],
+    growshop: [19, 52],
+    esquina: [79, 48],
+    parque: [49, 64],
+    trastero: [25, 85],
+  };
+
+  function screenMap(state) {
+    const cost = IC.Actions.getTravelCostMins(state);
+    const cur = state.street.location || 'piso';
+    const debt = Object.values(state.street.employers || {}).reduce((s, r) => s + (r.debt || 0), 0);
+    const meets = state.phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted');
+    const locs = Object.values(IC.Catalog.STREET_LOCATIONS);
+    const pins = locs
+      .map((loc) => {
+        const [x, y] = PIN_AT[loc.id] || [50, 50];
+        const n = meets.filter((m) => m.locationId === loc.id).length;
+        const here = cur === loc.id;
+        const mark = here ? 'Tú' : n > 0 ? n : loc.id === 'trastero' && (state.tutorialStep === 0 || debt > 0) ? (debt > 0 ? '€' : '!') : '';
+        const name = state.era > 0 && loc.id === 'piso' ? 'La Sede' : placeName(loc.id);
+        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}</span><small>${esc(name)}</small></button>`;
+      })
+      .join('');
+    const v = vNow(state);
+    const go = meets
+      .map((m) => {
+        const here = m.locationId === cur;
+        return `<button class="ph-row" data-action="travel-loc" data-id="${m.locationId}">${avatar(m.contactId || m.sender, m.sender, 40)}<span class="ph-row-main"><span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${IC.State.formatVirtualHM(m.meetAtV || v)}</time></span><span class="ph-row-sub"><span>${esc(placeName(m.locationId))}</span><em class="meet">${here ? 'Estás aquí' : `Ir, +${cost} min`}</em></span></span></button>`;
+      })
+      .join('');
+    const tutorial =
+      state.tutorialStep === 0 && cur !== 'trastero'
+        ? `<button class="ph-vet" data-action="travel-loc" data-id="trastero">El Tuerto te espera en ${esc(placeName('trastero'))}. Ir para allá</button>`
+        : '';
+    const energy = cur === 'piso' ? 4 : 2;
+    return {
+      cls: 'is-map',
+      head: header('Mapa', { right: `<span class="ph-count">+${cost} min, -${energy} energía</span>` }),
+      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : '<p class="ph-empty small">Toca un sitio para ir. A Tu Piso siempre se vuelve gratis.</p>'}`,
+      dock: 'maps',
+    };
+  }
+
+  const backHome = `<button class="ph-back" data-action="phone-tab" data-id="home" aria-label="Volver al inicio">${ico('back')}</button>`;
+
+  function screenDealers(state) {
+    const here = state.street.location === 'trastero';
+    const cards = Object.values(IC.Catalog.STREET_EMPLOYERS)
+      .map((emp) => {
+        const rel = (state.street.employers || {})[emp.id] || { trust: 0, debt: 0 };
+        const open = state.respect >= emp.minRespect;
+        const tier = IC.Catalog.getTrustTierInfo(rel.trust);
+        return `
+          <div class="ph-dealer ${open ? '' : 'dead'}">
+            ${avatar(emp.id, emp.dealerName, 54)}
+            <div><strong style="color:${emp.color}">${esc(emp.dealerName)}</strong>${emp.name.startsWith(emp.dealerName) ? '' : `<small>${esc(emp.name.split(' (')[0])}</small>`}
+            <small>${open ? `${esc(tier.label)}. ${esc(tier.priceModLabel)}` : `Necesitas ${emp.minRespect} de respeto`}</small>
+            ${rel.debt > 0 ? `<em>Le debes ${rel.debt}€</em>` : ''}</div>
+            ${open ? (here ? `<button class="ph-main" data-action="open-dealer" data-id="${emp.id}">Hablar</button>` : `<button class="ph-main" data-action="travel-loc" data-id="trastero">Ir</button>`) : ''}
+          </div>`;
+      })
+      .join('');
+    return { head: header('Proveedores', { back: backHome }), body: cards };
+  }
+
+  function screenMarket(state) {
+    const inv = state.street.inventory || [];
+    const total = inv.reduce((s, l) => s + l.grams * unitPrice(l), 0);
+    const mine = inv
+      .map((l) => {
+        const q = IC.Catalog.WEED_QUALITIES[l.qualityId];
+        return `<li style="--q:${q.color}">${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 30)}<span><strong>${esc(strainName(l.strainId))}</strong><small>${esc(q.name)}, ${IC.State.formatWeight(l.grams)}</small></span><b>${(l.grams * unitPrice(l)).toLocaleString('es-ES')}€</b></li>`;
+      })
+      .join('');
+    const quals = ['mala', 'neutra', 'buena', 'excelente'];
+    const guide = ['indica', 'sativa', 'hibrida']
+      .map((lin) => {
+        const def = IC.Catalog.WEED_LINEAGES[lin];
+        const rows = Object.values(IC.Catalog.WEED_STRAINS)
+          .filter((s) => s.lineage === lin)
+          .map((s) => `<tr><th>${esc(s.name)}</th>${quals.map((q) => `<td>${s.prices[q]}</td>`).join('')}</tr>`)
+          .join('');
+        return `<tbody><tr class="lin"><th colspan="5" style="color:${def.color}">${esc(def.name)}</th></tr>${rows}</tbody>`;
+      })
+      .join('');
+    return {
+      head: header('Precios', { back: backHome }),
+      body: `
+        <h3 class="ph-group">Llevas encima <b>${total.toLocaleString('es-ES')}€</b></h3>
+        ${mine ? `<ul class="ph-stock">${mine}</ul>` : '<p class="ph-empty small">Ahora mismo, nada.</p>'}
+        <h3 class="ph-group">Lo que se paga en la calle (€/g)</h3>
+        <table class="ph-prices"><thead><tr><th></th>${quals.map((q) => `<td style="color:${IC.Catalog.WEED_QUALITIES[q].color}">${esc(IC.Catalog.WEED_QUALITIES[q].name)}</td>`).join('')}</tr></thead>${guide}</table>`,
+    };
+  }
+
+  function screenLog(state) {
+    return {
+      head: header('Expediente', { back: backHome }),
+      body: `<ol class="ph-log">${state.log
+        .map((e) => `<li class="${esc(e.type || 'info')}"><time>${typeof e.vMin === 'number' ? `Día ${IC.State.getVirtualDay(e.vMin)}, ${IC.State.formatVirtualHM(e.vMin)}` : formatClock(e.ts)}</time>${esc(e.text)}</li>`)
+        .join('')}</ol>`,
+    };
+  }
+
+  // --- PINTAR ---
+  function render(state, nowTs) {
+    const phone = state.phone;
+    const root = document.getElementById('phone-screen-body');
+    if (!phone || !root) return;
+    const now = nowTs || IC.State.nowSec();
+    const counts = {
+      open: phone.messages.filter((m) => m.kind !== 'boss_note' ? isOpen(m) : m.status === 'unread').length,
+      meet: phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted').length,
+    };
+    const fab = document.getElementById('phone-fab-badge');
+    if (fab) {
+      fab.textContent = counts.open;
+      fab.classList.toggle('hidden', counts.open === 0);
+    }
+
+    const app = phone.activeApp === 'gps' ? 'maps' : phone.activeApp || 'home';
+    if (openPerson && !phone.contacts.some((c) => c.id === openPerson)) openPerson = null;
+    if (openThread && !phone.messages.some((m) => threadKey(m) === openThread)) openThread = null;
+    const s = openPerson
+      ? screenPerson(state)
+      : app === 'chats'
+      ? openThread
+        ? screenThread(state, now)
+        : screenInbox(state)
+      : app === 'contacts'
+      ? screenContacts(state)
+      : app === 'maps'
+      ? screenMap(state)
+      : app === 'dealers'
+      ? screenDealers(state)
+      : app === 'market'
+      ? screenMarket(state)
+      : app === 'log'
+      ? screenLog(state)
+      : screenHome(state, counts);
+    const html = `${s.head || ''}<div class="ph-scroll" data-keep="main">${s.body}</div>${s.foot || ''}${s.dock ? dock(s.dock, counts) : ''}`;
+    const view = `${openPerson || ''}/${app}/${app === 'chats' ? openThread || '' : ''}`;
+    const sameView = view === lastView;
+    if (html === lastHtml && sameView) return;
+
+    // Al repintar se queda por donde ibas; un chat sigue pegado al último mensaje si ya estabas abajo
+    const keep = {};
+    if (sameView) root.querySelectorAll('[data-keep]').forEach((el) => (keep[el.dataset.keep] = { top: el.scrollTop, left: el.scrollLeft, end: el.scrollHeight - el.scrollTop - el.clientHeight < 40 }));
+    const grew = s.count !== undefined && s.count !== render.count;
+    render.count = s.count;
+    lastHtml = html;
+    lastView = view;
+    root.className = `ph-app ${s.cls || ''}`;
+    root.innerHTML = html;
+    root.querySelectorAll('[data-keep]').forEach((el) => {
+      const was = keep[el.dataset.keep];
+      if (was) {
+        el.scrollTop = was.top;
+        el.scrollLeft = was.left;
+      }
+      if (s.count !== undefined && el.dataset.keep === 'main' && (!was || was.end || grew)) el.scrollTop = el.scrollHeight;
+    });
+    if (sameView && grew) root.querySelectorAll('.ph-thread > :last-child').forEach((el) => el.classList.add('fresh'));
+  }
+
+  // --- NAVEGAR ---
+  function openChat(state, key) {
+    openThread = key;
+    openPerson = null;
+    document.querySelectorAll('#phone-notifs .ph-banner').forEach((n) => n.dataset.id === key && n.remove());
+    // Los avisos sin respuesta quedan leídos al abrir la conversación
+    (state.phone.messages || [])
+      .filter((m) => threadKey(m) === key && m.kind === 'boss_note' && m.status === 'unread')
+      .forEach((m) => {
+        IC.Actions.markMessageRead(state, m.id);
+        m.status = 'read';
+      });
+    state.phone.activeApp = 'chats';
+    render(state);
+  }
+
+  function closeChat(state) {
+    openThread = null;
+    openPerson = null;
+    render(state);
+  }
+
+  function showPerson(state, id) {
+    openPerson = id;
+    render(state);
+  }
+
+  // Has escrito: su respuesta tarda un momento en verse, como si la estuviera escribiendo
+  function beginReply(state, msgId) {
+    const msg = state.phone.messages.find((m) => m.id === msgId);
+    if (!msg) return;
+    const key = threadKey(msg);
+    hold = { key, shown: threadItems(state.phone.messages.filter((m) => threadKey(m) === key)).length };
+  }
+  function endReply() {
+    hold = null;
+  }
+
+  function toggle(force) {
+    const el = document.getElementById('burner-phone');
+    if (!el) return;
+    el.classList.toggle('hidden', typeof force === 'boolean' ? !force : undefined);
+    if (el.classList.contains('hidden')) IC.View.hideWeedTooltip();
+    // Con el móvil en la mano sobran los avisos de fuera: tapaban el botón de enviar
+    else document.getElementById('phone-banner-host').innerHTML = '';
+  }
+
+  function buzz() {
+    ['burner-phone', 'btn-toggle-phone'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('buzzing');
+      void el.offsetWidth;
+      el.classList.add('buzzing');
+      setTimeout(() => el.classList.remove('buzzing'), 550);
+    });
+  }
+
+  // --- AVISOS ---
+  function pushBanner(action, id, art, title, text, ms) {
+    const drawer = document.getElementById('burner-phone');
+    const inside = drawer && !drawer.classList.contains('hidden');
+    const host = document.getElementById(inside ? 'phone-notifs' : 'phone-banner-host');
+    if (!host) return;
+    const el = document.createElement('button');
+    el.className = 'ph-banner';
+    el.dataset.action = action;
+    if (id) el.dataset.id = id;
+    el.innerHTML = `${art}<span><strong>${esc(title)}</strong><span>${esc(text)}</span></span><time>ahora</time>`;
+    host.prepend(el);
+    while (host.children.length > 2) host.lastElementChild.remove();
+    setTimeout(() => {
+      el.classList.add('closing');
+      setTimeout(() => el.remove(), 260);
+    }, ms);
+  }
+
+  function notifyMessage(msg) {
+    if (!msg) return;
+    const key = threadKey(msg);
+    const drawer = document.getElementById('burner-phone');
+    // Con esa misma conversación delante no hace falta avisar
+    if (key === openThread && !openPerson && drawer && !drawer.classList.contains('hidden')) return;
+    pushBanner('open-notif-chat', key, avatar(key, msg.sender, 42), msg.sender, msg.text || '', 5600);
+  }
+
+  function notifyPlant(alert) {
+    if (alert) pushBanner('go-to-grow', '', `<span class="ph-banner-ico">${ico('leaf')}</span>`, alert.title || 'Tu cultivo', alert.text || '', 6400);
+  }
+
+  IC.Phone = { render, openChat, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant };
+})(window);

@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IMPERIO CRIMINAL — De la Esquina al Imperio Global</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="phone.css" />
+  <link rel="stylesheet" href="deal.css" />
 </head>
 <body class="in-menu">
   <!-- Menú principal (partidas, unirse y sala cooperativa) -->
@@ -121,53 +123,29 @@
       <main id="tab-content" class="main-panel" aria-live="polite"></main>
     </div>
 
-    <!-- Botón flotante para sacar / guardar el Móvil Desechable -->
-    <button class="phone-fab" id="btn-toggle-phone" title="Sacar / guardar tu móvil desechable">
-      <span class="phone-fab-ico">📱</span>
+    <button class="phone-fab" id="btn-toggle-phone" title="Sacar o guardar tu móvil">
+      <svg class="ph-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>
       <span>Móvil</span>
       <span class="phone-fab-badge hidden" id="phone-fab-badge">0</span>
     </button>
 
-    <!-- iPhone Flotante (oculto por defecto hasta que pulses el botón o una notificación) -->
-    <aside class="phone-shell phone-drawer hidden" id="burner-phone" aria-label="iPhone Clandestino">
-      <div class="iphone-top-status">
-        <span class="iphone-time" id="clock-display">09:30</span>
-        <div class="iphone-dynamic-island" id="iphone-dynamic-island">
-          <span class="island-cam"></span>
-          <span class="island-dot"></span>
+    <!-- Tu móvil (ui/phone.js pinta las pantallas) -->
+    <aside class="ph hidden" id="burner-phone" aria-label="Tu móvil">
+      <div class="ph-screen">
+        <div class="ph-status">
+          <span class="js-clock">09:30</span>
+          <i class="ph-cam"></i>
+          <button class="ph-off" id="btn-close-phone" title="Guardar el móvil" aria-label="Guardar el móvil"><svg class="ph-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </div>
-        <div class="iphone-sys-right">
-          <span class="iphone-net">5G</span>
-          <span class="iphone-bat"><span class="iphone-bat-fill"></span></span>
-          <button class="phone-close-btn" id="btn-close-phone" title="Guardar móvil">✕</button>
-        </div>
-      </div>
-      <div id="iphone-inscreen-notif" class="iphone-inscreen-notif"></div>
-      <div class="phone-app-header" id="phone-app-header">
-        <span class="phone-app-title" id="phone-app-title">Inicio</span>
-      </div>
-      <div id="phone-screen-body" class="phone-screen-body"></div>
-      <div class="phone-dock-bar" id="phone-app-tabs">
-        <button class="phone-dock-btn" data-action="phone-tab" data-id="home" title="Pantalla de Inicio">
-          <span>⌂</span><small>Inicio</small>
-        </button>
-        <button class="phone-dock-btn" data-action="phone-tab" data-id="chats" title="Mensajes">
-          <span>💬</span><small>Mensajes</small>
-          <span class="phone-unread hidden" id="phone-unread-badge">0</span>
-        </button>
-        <button class="phone-dock-btn" data-action="phone-tab" data-id="maps" title="Mapas">
-          <span>🗺</span><small>Mapas</small>
-          <span class="phone-unread amber hidden" id="phone-maps-badge">0</span>
-        </button>
-      </div>
-      <div class="iphone-home-indicator-wrap">
-        <button class="iphone-home-indicator" data-action="phone-tab" data-id="home" title="Inicio"></button>
+        <div id="phone-notifs" class="ph-notifs"></div>
+        <div id="phone-screen-body" class="ph-app"></div>
+        <button class="ph-homebar" data-action="phone-tab" data-id="home" aria-label="Ir al inicio del móvil"></button>
       </div>
     </aside>
   </div>
 
-  <!-- Notificaciones flotantes estilo iPhone -->
-  <div id="iphone-banner-host" class="iphone-banner-host"></div>
+  <!-- Avisos cuando el móvil está guardado -->
+  <div id="phone-banner-host" class="ph-banner-host"></div>
 
   <!-- Tooltip flotante rico para variedades y calidades de hierba -->
   <div id="weed-hover-card" class="weed-hover-card hidden" role="tooltip"></div>
@@ -190,6 +168,9 @@
   </div>
 
   <!-- Modal: Mostrador y Conversación con Proveedor (GTA CW x Papers, Please) -->
+  <!-- El pase en la calle (ui/deal.js) -->
+  <div id="modal-deal" class="deal hidden" role="dialog" aria-modal="true" aria-labelledby="deal-title"></div>
+
   <div id="modal-dealer" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card dossier-modal dealer-modal-card">
       <div id="dealer-modal-body"></div>
@@ -304,6 +285,7 @@
   <script src="data/clients.js"></script>
   <script src="data/faces.js"></script>
   <script src="core/state.js"></script>
+  <script src="core/people.js"></script>
   <script src="core/actions.js"></script>
   <script src="core/tick.js"></script>
   <script src="core/coop.js"></script>
@@ -314,6 +296,8 @@
   <script src="ui/plants.js"></script>
   <script src="ui/growart.js"></script>
   <script src="ui/view.js"></script>
+  <script src="ui/phone.js"></script>
+  <script src="ui/deal.js"></script>
   <script src="ui/coopui.js"></script>
   <script src="ui/menu.js"></script>
   <script src="main.js"></script>

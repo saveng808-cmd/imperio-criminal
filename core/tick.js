@@ -317,10 +317,18 @@
         state.phone.flashExportBonus = null;
       }
 
+      IC.People.ensure(state);
       state.phone.messages.forEach((m) => {
         if ((m.status === 'unread' || m.status === 'accepted') && (m.expiresAtV || 0) > 0 && vCurr >= m.expiresAtV) {
+          const wasMeetup = m.status === 'accepted';
           m.status = 'expired';
           if (m.kind === 'client_order') {
+            const waiting = (state.phone.contacts || []).find((c) => c.id === m.contactId);
+            if (waiting && !m.isOutgoing) IC.People.onMissed(waiting, vCurr);
+            m.chatLog = m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }];
+            if (!m.isOutgoing || wasMeetup) {
+              m.chatLog.push({ from: 'client', text: wasMeetup ? 'Llevo un buen rato aquí plantado. Me voy, ya pillo por otro lado.' : 'Nada, ya me he buscado la vida. Otra vez será.', vMin: vCurr });
+            }
             IC.State.addLog(state, `📱 ${m.sender} se cansó de esperar tras la hora acordada y se fue.`, 'info', now);
           }
         }
@@ -333,6 +341,7 @@
         if ((c.owedToYou || 0) > 0 && (c.debtDueAtV || 0) > 0 && vCurr >= c.debtDueAtV) {
           const owed = c.owedToYou;
           c.debtDueAtV = 0;
+          IC.People.onDebtPaid(c, owed, vCurr);
           const trustFactor = (c.trust || 40) / 100;
           const stakesRisk = owed >= 15 ? 0.38 : owed >= 8 ? 0.22 : 0.08;
           const ghostChance = Math.max(0.05, Math.min(0.75, stakesRisk + (1 - trustFactor) * 0.45));
@@ -447,8 +456,12 @@
               `Tío, me he rayado un poco... me han dicho que por ${fb.paidNow}€ debería haber llevado mucho más. ¿Me has timado o qué pasa?`,
             ];
             const kId = c.weedKnowledge || 'habitual';
-            const realScamTexts =
-              kId === 'entendido'
+            const realScamTexts = fb.missing
+              ? [
+                  `Acabo de pesar lo tuyo en casa y faltan ${fb.missing}g. ¿Me ves cara de tonto o qué?`,
+                  `Oye, que tengo báscula. Pagué por ${fb.grams + fb.missing}g y aquí hay ${fb.grams}. ¿Dónde está el resto?`,
+                ]
+              : kId === 'entendido'
                 ? [
                     `¿A mí me intentas colar esta paja seca por ${fb.paidNow}€?! Llevo años fumando, distingo basura al primer calado. Me has tomado por tonto.`,
                     `Oye, vaya timo me metiste con esa ${stName} por ${fb.paidNow}€... eso no es crema ni de lejos, puro prensado malo.`,
@@ -476,6 +489,7 @@
               paidNow: fb.paidNow,
               refundAmt,
               wasRealScam: isReal,
+              missing: fb.missing || 0,
               text: dispText,
               chatLog: [{ from: 'client', text: dispText, vMin: vCurr }],
               status: 'unread',
@@ -487,7 +501,7 @@
             IC.State.addLog(
               state,
               isReal
-                ? `😡 ${c.name} te reclama en el móvil: se dio cuenta de la mala calidad.`
+                ? `😡 ${c.name} te reclama en el móvil: ${fb.missing ? 'ha pesado la bolsa en casa' : 'se dio cuenta de la mala calidad'}.`
                 : `🤨 ${c.name} se ha rayado y cree que le has estafado (aunque fue buen trato). Responde en el móvil.`,
               'warning',
               now
@@ -644,21 +658,26 @@
           }
           state.phone.nextMsgAtV = 0;
         } else {
-          // Frecuencia realista y tranquila (cada 1.5–2.5 horas virtuales, sin spam)
+          // Los clientes escriben cuando les hace falta (core/people.js), dejando siempre un respiro entre uno y otro.
+          // Recados, trampas y recomendados llevan su propio ritmo: cada 1.5–2.5 horas virtuales.
           const phase = IC.State.getDayPhase(vCurr);
-          const intervalV = phase.id === 'madrugada' ? 180 : phase.id === 'manana' ? 95 : 75;
-          state.phone.nextMsgAtV = vCurr + intervalV + Math.floor(Math.random() * 40);
+          state.phone.nextMsgAtV = vCurr + 40 + Math.floor(Math.random() * 35);
+          const specialTurn = vCurr >= (state.phone.nextSpecialAtV || 0);
+          if (specialTurn) {
+            state.phone.nextSpecialAtV = vCurr + (phase.id === 'madrugada' ? 180 : phase.id === 'manana' ? 95 : 75) + Math.floor(Math.random() * 40);
+          }
 
           const activeClientMsgs = state.phone.messages.filter(
             (m) => m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted')
           ).length;
 
-          // Máximo 2 conversaciones activas; de vez en cuando escriben aunque lleves 0g (max 1 sin leer)
+          // Máximo 2 conversaciones a la vez (3 con una agenda grande); de vez en cuando escriben aunque lleves 0g
+          const maxTalks = state.phone.contacts.length >= 14 ? 3 : 2;
           const hasGrams = IC.State.getTotalGrams(state) > 0;
           const canSendWhileDry = !hasGrams && activeClientMsgs === 0 && Math.random() < 0.42;
           // En la Era IV la mitad de los avisos son de brokers internacionales
-          const brokerTurn = state.era === 3 && !state.phone.flashExportBonus && Math.random() < 0.5;
-          if (!brokerTurn && ((hasGrams && activeClientMsgs < 2) || canSendWhileDry)) {
+          const brokerTurn = specialTurn && state.era === 3 && !state.phone.flashExportBonus && Math.random() < 0.5;
+          if (!brokerTurn && ((hasGrams && activeClientMsgs < maxTalks) || canSendWhileDry)) {
             const activeIds = new Set(
               state.phone.messages
                 .filter((m) => m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'))
@@ -690,7 +709,7 @@
                 state.respect >= r.minRespect
             );
 
-            const roll = Math.random();
+            const roll = specialTurn ? Math.random() : 1;
             let newMsg = null;
 
             const hasActiveErrand =
@@ -703,7 +722,7 @@
               return uw && vCurr >= (uw.cooldownUntilV || 0) && state.respect >= e.minRespect;
             });
 
-            if (!hasActiveErrand && vCurr >= errandReadyV && eligibleErrands.length > 0 && Math.random() < 0.08) {
+            if (specialTurn && !hasActiveErrand && vCurr >= errandReadyV && eligibleErrands.length > 0 && Math.random() < 0.08) {
               const tpl = eligibleErrands[Math.floor(Math.random() * eligibleErrands.length)];
               const uw = unlockedUw.find((x) => x.id === tpl.fixerId);
               const amt = tpl.minAmt + Math.floor(Math.random() * (tpl.maxAmt - tpl.minAmt + 1));
@@ -779,11 +798,13 @@
               const friend =
                 referrers.find((c) => c.id === refDef.referredById) || referrers[Math.floor(Math.random() * referrers.length)];
               const ref = Object.assign({}, refDef, { referredById: friend.id, referredByName: friend.name });
-              const g = ref.minGrams + Math.floor(Math.random() * (ref.maxGrams - ref.minGrams + 1));
               // Pide justo lo que su amigo le recomendó, y sabe lo que le costó
               const reqStrainId = friend.liked.strainId;
               const reqStrain = IC.Catalog.WEED_STRAINS[reqStrainId];
-              const estBudget = Math.round(g * Math.max(reqStrain.prices.neutra + 2, friend.liked.unitPrice || 0));
+              const life = IC.People.birth(ref, vCurr);
+              const plan = IC.People.planOrder(Object.assign({ life }, ref), vCurr, reqStrain.prices.neutra + 2, friend.liked.unitPrice);
+              const g = plan.grams;
+              const estBudget = plan.budget;
               const friendName = friend.name.split(' ')[0];
               const uRoll = Math.random();
               const urgency = uRoll < 0.25 ? 'urgent' : uRoll < 0.7 ? 'neutral' : 'patient';
@@ -799,6 +820,7 @@
                 id: `msg_ref_${now}_${Math.floor(Math.random() * 9999)}`,
                 contactId: ref.id,
                 referralDefId: ref.id,
+                life,
                 sender: ref.name,
                 roleTag: `De parte de ${ref.referredByName.split(' ')[0]}`,
                 kind: 'client_order',
@@ -822,15 +844,9 @@
                 vMin: vCurr,
               };
             } else {
-              const notCooling = state.phone.contacts.filter(
-                (c) => !c.ghosted && c.id !== state.phone.lastClientId && !activeIds.has(c.id) && (c.cooldownUntilV || 0) <= vCurr
-              );
-              const phaseMatched = notCooling.filter((c) => !c.preferredPhases || c.preferredPhases.includes(phase.id));
-              const pool = phaseMatched.length > 0 ? phaseMatched : phase.id === 'madrugada' ? [] : notCooling;
-
-              if (pool.length > 0) {
-                const cli = pool[Math.floor(Math.random() * pool.length)];
-                const g = cli.minGrams + Math.floor(Math.random() * (cli.maxGrams - cli.minGrams + 1));
+              // Escribe quien lo necesita: se le acaba, tiene dinero y es su hora
+              const cli = IC.People.pickBuyer(state, vCurr, (x) => !activeIds.has(x.id));
+              if (cli) {
                 const cliK = (IC.Catalog.WEED_KNOWLEDGE_META && IC.Catalog.WEED_KNOWLEDGE_META[cli.weedKnowledge]) || { anyChance: 0.45 };
                 // Si quedó contento, casi siempre vuelve a por lo mismo
                 const liked = cli.liked && IC.Catalog.WEED_STRAINS[cli.liked.strainId] && Math.random() < 0.8 ? cli.liked : null;
@@ -856,29 +872,9 @@
                 const budgetPerG = isCasualAny
                   ? 4 + (state.respect >= 15 ? 2 : 1)
                   : reqStrain.prices.neutra + (state.respect >= 15 ? 3 : 1);
-                const estBudget = Math.round(g * Math.max(budgetPerG, liked ? liked.unitPrice || 0 : 0));
-
-                let shortOffer = 0;
-                if (g >= 2 && Math.random() < 0.25) {
-                  shortOffer = Math.max(3, estBudget - Math.max(2, Math.round(estBudget * 0.22)));
-                }
-                const uRoll = Math.random();
-                const urgency = uRoll < 0.32 ? 'urgent' : uRoll < 0.76 ? 'neutral' : 'patient';
-                const cliText = liked
-                  ? urgency === 'urgent'
-                    ? `Ey, se me acabó la ${reqStrain.name} que me pasaste y necesito más ya. ¿Tienes ${g}g para las ${horaStr}? Llevo unos ${estBudget}€.`
-                    : urgency === 'patient'
-                    ? `Buenas, sin prisa. Me gustó mucho la ${reqStrain.name} de la otra vez, ¿me guardas ${g}g (~${estBudget}€) para las ${horaStr}?`
-                    : `Hola, ¿te queda ${reqStrain.name} como la de la última vez? Quería ${g}g (~${estBudget}€) a las ${horaStr}.`
-                  : isCasualAny
-                  ? urgency === 'urgent'
-                    ? `Ey, necesito fumar ya y me da igual cuál sea. ¿Me pasas ${g}g de lo que tengas (~${estBudget}€) a las ${horaStr}?`
-                    : `Hola, quiero pillar ${g}g para fumar a las ${horaStr} (~${estBudget}€). Me da igual la variedad, ponme lo que tengas.`
-                  : urgency === 'urgent'
-                  ? `Ey, necesito fumar ya. ¿Tienes ${g}g de ${reqStrain.name} para las ${horaStr}? Llevo unos ${estBudget}€.`
-                  : urgency === 'patient'
-                  ? `Buenas, sin prisa pero hoy me apetece justo ${reqStrain.name} (${g}g · ~${estBudget}€) a las ${horaStr}.`
-                  : `Hola, ¿tienes ${reqStrain.name}? Quería pillar unos ${g}g (tengo pensado gastar ~${estBudget}€) a las ${horaStr}.`;
+                const plan = IC.People.planOrder(cli, vCurr, budgetPerG, liked && liked.unitPrice);
+                // Alguno con dinero de sobra te dirá en persona que no lo lleva todo, a ver si cuela
+                const shortOffer = plan.grams >= 2 && !plan.tight && Math.random() < 0.08 ? Math.max(3, Math.round(plan.budget * 0.78)) : 0;
                 state.phone.lastClientId = cli.id;
                 newMsg = {
                   id: `msg_cli_${now}_${Math.floor(Math.random() * 9999)}`,
@@ -888,25 +884,27 @@
                   kind: 'client_order',
                   locationId: cli.locationId,
                   requestedStrainId: reqStrainId,
-                  requestedGrams: g,
-                  clientBudget: estBudget,
-                  urgency,
-                  grams: g,
-                  payout: estBudget,
+                  requestedGrams: plan.grams,
+                  clientBudget: plan.budget,
+                  urgency: plan.urgent ? 'urgent' : Math.random() < 0.6 ? 'neutral' : 'patient',
+                  grams: plan.grams,
+                  payout: plan.budget,
                   shortOffer,
                   heat: cli.heat,
                   isReferral: false,
                   isTrap: false,
                   meetAtV,
                   expiresAtV: meetAtV + 75,
-                  text: cliText,
+                  text: IC.People.orderText(cli, plan, reqStrain && reqStrain.name, !!liked, horaStr, vCurr),
                   status: 'unread',
                   ts: now,
                   vMin: vCurr,
                 };
+              } else {
+                // Nadie necesita nada ahora mismo: se vuelve a mirar en un rato
+                state.phone.nextMsgAtV = vCurr + 15 + Math.floor(Math.random() * 15);
               }
             }
-
             if (newMsg) {
               IC.Actions.pushPhoneMessage(state, newMsg);
               summary.newPhoneMsg = newMsg;
