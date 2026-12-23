@@ -1,6 +1,7 @@
 // Imperio Criminal — net/coopnet.js
 // Conexión directa entre navegadores (WebRTC). Un servidor público de PeerJS solo sirve para que se
 // encuentren mediante el código; después los datos de la partida van de navegador a navegador.
+// Si sus redes no se dejan ver directamente, pasan cifrados por el camino de reserva (net/bridge.js).
 
 (function (global) {
   'use strict';
@@ -8,9 +9,10 @@
 
   const SIGNAL_URL = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4';
   const ICE_SERVERS = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
   ];
+  const DIRECT_MS = 4000; // Lo que se espera a la conexión directa antes de probar el camino de reserva
+  const JOIN_MS = 32000;
   const ID_PREFIX = 'imperio-criminal-';
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const MAX_GUESTS = 4;
@@ -67,6 +69,7 @@
   function wrapChannel(pc, dc, handlers) {
     let ended = false;
     let nextId = 1;
+    const chunk = dc.chunk || CHUNK;
     const partial = new Map();
     const link = { lastSeen: Date.now(), send, close };
 
@@ -85,12 +88,12 @@
       if (ended || dc.readyState !== 'open') return false;
       const text = JSON.stringify(obj);
       try {
-        if (text.length <= CHUNK) dc.send(text);
+        if (text.length <= chunk) dc.send(text);
         else {
           const id = nextId++;
-          const total = Math.ceil(text.length / CHUNK);
+          const total = Math.ceil(text.length / chunk);
           for (let i = 0; i < total; i++) {
-            dc.send(JSON.stringify({ c: id, i, n: total, d: text.slice(i * CHUNK, (i + 1) * CHUNK) }));
+            dc.send(JSON.stringify({ c: id, i, n: total, d: text.slice(i * chunk, (i + 1) * chunk) }));
           }
         }
         return true;
@@ -106,7 +109,7 @@
 
     dc.onmessage = (e) => {
       link.lastSeen = Date.now();
-      if (typeof e.data !== 'string' || e.data.length > CHUNK * 8) return;
+      if (typeof e.data !== 'string' || e.data.length > chunk * 8) return;
       let msg;
       try {
         msg = JSON.parse(e.data);
@@ -131,6 +134,9 @@
     const watch = setInterval(() => Date.now() - link.lastSeen > SILENCE_MS && end(), 3000);
     return link;
   }
+
+  // El camino de reserva no tiene conexión WebRTC debajo
+  const NO_PC = { connectionState: 'connected', close() {}, addEventListener() {} };
 
   function createPeer(signal, remoteId, connId) {
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -173,6 +179,7 @@
     stopHost();
     const h = { code, cb, guests: new Map(), peers: new Map(), status: 'connecting', retry: null, ready: cb.isPlaying() };
     host = h;
+    h.sleep = IC.Bridge.stayAwake();
     // Mantiene viva la conexión de quien espera en la sala (dentro de la partida ya lo hace hostTick)
     h.beat = setInterval(() => h.guests.forEach((link) => !link.inGame && link.send({ t: 'beat' })), 4000);
     const setStatus = (status, text) => {
@@ -211,8 +218,10 @@
     peer.pc.addEventListener('connectionstatechange', () => {
       if (['failed', 'closed'].includes(peer.pc.connectionState)) h.peers.delete(key);
     });
-    peer.pc.ondatachannel = (e) => {
-      const link = wrapChannel(peer.pc, e.channel, {
+    let met = false;
+    const attach = (pc, dc) => {
+      met = true;
+      const link = wrapChannel(pc, dc, {
         onMessage: (l, m) => onGuestMessage(h, l, m),
         onClose: (l) => {
           h.peers.delete(key);
@@ -222,10 +231,20 @@
       // Si no se presenta en 10 s, fuera
       setTimeout(() => !link.pid && link.close(), 10000);
     };
+    peer.pc.ondatachannel = (e) => attach(peer.pc, e.channel);
     try {
+      const card = msg.payload.bridge;
+      const keys = IC.Bridge.supported() && IC.Bridge.validCard(card) ? await IC.Bridge.newKeys(card.t) : null;
       await peer.setRemote(msg.payload.sdp);
       await peer.pc.setLocalDescription(await peer.pc.createAnswer());
-      h.signal.send('ANSWER', msg.src, { sdp: peer.pc.localDescription, type: 'data', connectionId: msg.payload.connectionId });
+      const reply = { sdp: peer.pc.localDescription, type: 'data', connectionId: msg.payload.connectionId };
+      if (keys) reply.bridge = keys.card;
+      h.signal.send('ANSWER', msg.src, reply);
+      if (!keys) return;
+      const secret = await IC.Bridge.agree(keys, card);
+      setTimeout(() => {
+        if (host === h && !met) IC.Bridge.open('h', card.t, secret, !!card.z && IC.Bridge.canZip(), { onOpen: (dc) => (host === h ? attach(NO_PC, dc) : dc.close()) });
+      }, card.now ? 0 : DIRECT_MS);
     } catch (err) {
       console.warn('No se pudo aceptar a un invitado', err);
       h.peers.delete(key);
@@ -386,6 +405,7 @@
     host = null; // Al cerrar no se pausa ni se reorganiza la sala
     clearTimeout(h.retry);
     clearInterval(h.beat);
+    h.sleep();
     h.guests.forEach((link) => {
       link.send({ t: 'bye', reason: 'El anfitrión ha cerrado la partida.' });
       dropGuest(h, link);
@@ -422,7 +442,36 @@
     const connId = 'dc_' + randomToken(10).toLowerCase();
     let peer = null;
     let settled = false;
+    let keys = null;
+    let bridge = null;
+    let answered = false;
     g.tries += 1;
+
+    // La primera de las dos vías que se abra es la que vale
+    const enter = (pc, dc, viaBridge) => {
+      if (settled || guest !== g) return dc.close();
+      settled = true;
+      clearTimeout(timer);
+      signal.close();
+      if (viaBridge) peer.pc.close();
+      else if (bridge) bridge.close();
+      g.viaBridge = !!viaBridge;
+      if (g.sleep) g.sleep();
+      g.sleep = viaBridge ? IC.Bridge.stayAwake() : null;
+      g.link = wrapChannel(pc, dc, {
+        allowChunks: true,
+        onMessage: (_, m) => onHostMessage(g, m),
+        onClose: () => onLinkLost(g),
+      });
+      g.link.send({ t: 'hello', pid: playerId(), name: g.name, ready: g.ready });
+      g.ping = setInterval(() => g.link && g.link.send({ t: 'ping' }), 5000);
+    };
+
+    const tryBridge = (secret, zip) => {
+      if (settled || guest !== g || bridge) return;
+      if (!g.joined) g.cb.onStatus('Vuestras redes no se ven directamente. Probando por otro camino...');
+      bridge = IC.Bridge.open('g', keys.card.t, secret, zip, { onOpen: (dc) => enter(NO_PC, dc, true) });
+    };
 
     const failTry = (reason) => {
       if (settled || guest !== g) return;
@@ -430,6 +479,7 @@
       clearTimeout(timer);
       signal.close();
       if (peer) peer.pc.close();
+      if (bridge) bridge.close();
       // Si ya estaba dentro, el anfitrión puede estar recargando: se insiste un rato
       if (g.joined && g.tries < 25) {
         g.cb.onStatus('Conexión perdida. Reintentando...');
@@ -439,7 +489,17 @@
         g.cb.onEnd(reason);
       }
     };
-    const timer = setTimeout(() => failTry('No se pudo conectar. Comprueba que el anfitrión tiene la partida abierta.'), 25000);
+    const timer = setTimeout(
+      () =>
+        failTry(
+          !answered
+            ? 'La sala no contesta. Comprueba que tu amigo tiene la partida abierta.'
+            : !bridge
+            ? 'La sala está abierta, pero tu amigo tiene una versión antigua del juego. Que recargue la página, vuelva a abrir la partida y prueba otra vez.'
+            : 'La sala está abierta, pero vuestras redes no se dejan conectar. Probad otra vez o cambiad uno de los dos a otra red (por ejemplo, los datos del móvil).'
+        ),
+      JOIN_MS
+    );
 
     const signal = openSignal(ID_PREFIX + 'guest-' + randomToken(12), randomToken(12), {
       onMessage: async (msg) => {
@@ -447,31 +507,21 @@
         if (msg.type === 'OPEN') {
           peer = createPeer(signal, hostId, connId);
           const dc = peer.pc.createDataChannel('game', { ordered: true });
-          dc.onopen = () => {
-            if (settled || guest !== g) return;
-            settled = true;
-            clearTimeout(timer);
-            signal.close();
-            g.link = wrapChannel(peer.pc, dc, {
-              allowChunks: true,
-              onMessage: (_, m) => onHostMessage(g, m),
-              onClose: () => onLinkLost(g),
-            });
-            g.link.send({ t: 'hello', pid: playerId(), name: g.name, ready: g.ready });
-            g.ping = setInterval(() => g.link && g.link.send({ t: 'ping' }), 5000);
-          };
+          dc.onopen = () => enter(peer.pc, dc, false);
+          keys = IC.Bridge.supported() ? await IC.Bridge.newKeys() : null;
           await peer.pc.setLocalDescription(await peer.pc.createOffer());
           // El servidor corta la conexión si falta alguno de estos campos del protocolo PeerJS
-          signal.send('OFFER', hostId, {
-            sdp: peer.pc.localDescription,
-            type: 'data',
-            connectionId: connId,
-            label: connId,
-            reliable: true,
-            serialization: 'json',
-          });
+          const offer = { sdp: peer.pc.localDescription, type: 'data', connectionId: connId, label: connId, reliable: true, serialization: 'json' };
+          // Si la última vez hizo falta el camino de reserva, se va directo a él
+          if (keys) offer.bridge = Object.assign({ now: !!g.viaBridge }, keys.card);
+          signal.send('OFFER', hostId, offer);
         } else if (msg.type === 'ANSWER' && peer && msg.payload) {
+          answered = true;
           peer.setRemote(msg.payload.sdp).catch(() => failTry('No se pudo conectar con el anfitrión.'));
+          const card = msg.payload.bridge;
+          if (!keys || !IC.Bridge.validCard(card)) return;
+          const secret = await IC.Bridge.agree(keys, card);
+          setTimeout(() => tryBridge(secret, !!card.z && IC.Bridge.canZip()), g.viaBridge ? 0 : DIRECT_MS);
         } else if (msg.type === 'CANDIDATE' && peer && msg.payload) peer.addCandidate(msg.payload.candidate);
         else if (msg.type === 'EXPIRE') failTry('No hay ninguna partida abierta con ese código.');
       },
@@ -515,6 +565,8 @@
 
   function endGuest(g) {
     clearInterval(g.ping);
+    if (g.sleep) g.sleep();
+    g.sleep = null;
     if (guest === g) guest = null;
   }
 
