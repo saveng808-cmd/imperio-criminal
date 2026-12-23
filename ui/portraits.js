@@ -49,6 +49,8 @@
   function isLikelyFemale(key, nameHint) {
     const def = IC.Catalog.getClientDef ? IC.Catalog.getClientDef(key) : null;
     if (def && typeof def.female === 'boolean') return def.female;
+    const mate = IC.CrewData.PEOPLE.find((p) => p.id === key);
+    if (mate) return !!mate.female;
     return /(carla|marga|sof[ií]a|sonia|vero|valeria|nadia|elena|luc[ií]a|laura|ana|mar[ií]a|clara|paula)/i.test(
       `${key} ${nameHint || ''}`
     );

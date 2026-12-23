@@ -1100,8 +1100,6 @@
         }
         state.heat = IC.State.clamp(state.heat + finishedRoute.heat, 0, 100);
         h.completedJobs += 1;
-        const decay = h.trait === 'leal' ? 1 : 3;
-        h.loyalty = IC.State.clamp(h.loyalty - decay, 0, 100);
         summary.routesCompleted += 1;
         summary.routesCash += finishedRoute.reward;
 
@@ -1114,6 +1112,7 @@
         }
 
         h.activeRoute = h.isLieutenant ? IC.Actions.buildSecondaryRouteFor(state, h, finishedRoute.endsAt) : null;
+        IC.Crew.onRoute(state, h, summary);
       }
     });
 
@@ -1121,17 +1120,18 @@
     const lastWSV = typeof state.lastWorkerSalesV === 'number' ? state.lastWorkerSalesV : vCurr;
     const deltaVWorkers = Math.max(0, vCurr - lastWSV);
     if (deltaVWorkers > 0 && Array.isArray(state.henchmen) && state.henchmen.length > 0) {
+      const streetMins = IC.Crew.workMins(lastWSV, vCurr);
       state.henchmen.forEach((h) => {
-        if (!h.stash || h.stash.grams <= 0) return;
+        if (!h.stash || h.stash.grams <= 0 || !IC.Crew.isFree(h) || streetMins <= 0) return;
         const prof = IC.State.getHenchmanSalesProfile(h);
-        const soldFloat = (prof.gramsPerVHour / 60) * deltaVWorkers + (h.sellProgress || 0);
+        const soldFloat = (prof.gramsPerVHour / 60) * streetMins + (h.sellProgress || 0);
         const soldGrams = Math.min(h.stash.grams, Math.floor(soldFloat));
         h.sellProgress = soldFloat - soldGrams;
 
         if (soldGrams > 0) {
           const basePpg = IC.Catalog.getStreetPricePerGram(h.stash.strainId, h.stash.qualityId);
           const gross = soldGrams * basePpg * prof.priceMult;
-          const net = Math.max(1, Math.round(gross * (1 - prof.skimRate)));
+          const net = Math.round(gross * (1 - prof.skimRate - ((h.life && h.life.cut) || 0) / 100) * 100) / 100;
           const prevHundreds = Math.floor((h.totalSoldGrams || 0) / 100);
 
           h.stash.grams -= soldGrams;
@@ -1159,49 +1159,19 @@
             h.sellProgress = 0;
             IC.State.addLog(
               state,
-              `💶 ${h.name} (IQ ${h.iq}) terminó de vender todo su alijo de ${stN}. Tiene ${Math.floor(h.pendingCash).toLocaleString('es-ES')}€ listos para cobrar.`,
+              `${h.name} ha vendido todo lo que tenía de ${stN}. Te guarda ${Math.floor(h.pendingCash).toLocaleString('es-ES')} €.`,
               'success',
               now
             );
           }
         }
+        IC.Crew.onSales(state, h, streetMins / 60, summary);
       });
     }
     state.lastWorkerSalesV = vCurr;
 
-    // 8. Deriva de lealtad y traición (< 25)
-    if (now > state.lastLoyaltyTs) {
-      const loyaltyHours = Math.floor((now - state.lastLoyaltyTs) / 3600);
-      if (loyaltyHours > 0) {
-        const eff = IC.State.getEffectiveStats(state);
-        state.henchmen.forEach((h) => {
-          const hourlyDrop = h.trait === 'leal' ? 1 : 2;
-          h.loyalty = IC.State.clamp(h.loyalty - hourlyDrop * loyaltyHours, 0, 100);
-          if (h.loyalty < 25) {
-            const detectChance = Math.min(0.65, Math.max(0, eff.astucia - 5) * 0.08);
-            if (Math.random() < Math.min(0.85, 0.3 * loyaltyHours)) {
-              if (Math.random() < detectChance) {
-                IC.State.addLog(state, `Detectaste a ${h.name} planeando traición. Págale sobresueldo.`, 'warning', now);
-              } else if (h.trait === 'codicioso') {
-                const stolen = Math.min(state.cash, Math.max(150, Math.floor(state.cash * 0.15)));
-                state.cash -= stolen;
-                h.loyalty = 35;
-                const msg = `¡TRAICIÓN! ${h.name} te robó ${stolen.toLocaleString('es-ES')}€.`;
-                summary.betrayals.push(msg);
-                IC.State.addLog(state, msg, 'danger', now);
-              } else {
-                state.heat = IC.State.clamp(state.heat + 15, 0, 100);
-                h.loyalty = 35;
-                const msg = `¡TRAICIÓN! ${h.name} filtró tu ubicación (+15% Calor).`;
-                summary.betrayals.push(msg);
-                IC.State.addLog(state, msg, 'danger', now);
-              }
-            }
-          }
-        });
-        state.lastLoyaltyTs += loyaltyHours * 3600;
-      }
-    }
+    // 8. La vida de tu gente: lo que piden, sus líos y sus traiciones
+    IC.Crew.tick(state, isOffline, summary);
 
     // 9. Impuestos diarios de distritos (Era 2+)
     if (now > state.lastTaxTs) {

@@ -27,6 +27,7 @@
     state.heat = 30;
     const injurySecs = calcInjuryDuration(state, 900, now);
     state.injuredUntil = Math.max(state.injuredUntil, now + injurySecs);
+    IC.Crew.onRaid(state);
     IC.State.addLog(
       state,
       `¡REDADA AUTOMÁTICA! Pierdes ${lostCash.toLocaleString('es-ES')}€ (40%), el Calor baja a 30% y quedas herido ${Math.ceil(injurySecs / 60)} min.`,
@@ -80,7 +81,7 @@
     if (typeof msg.vMin !== 'number') msg.vMin = Math.floor(state.worldMinutes || 570);
     state.phone.messages.unshift(msg);
     // Se olvidan las conversaciones cerradas más viejas, nunca una abierta
-    for (let i = state.phone.messages.length - 1; i > 0 && state.phone.messages.length > 36; i--) {
+    for (let i = state.phone.messages.length - 1; i > 0 && state.phone.messages.length > 46; i--) {
       if (!['unread', 'accepted'].includes(state.phone.messages[i].status)) state.phone.messages.splice(i, 1);
     }
     if (msg.status === 'unread') {
@@ -334,7 +335,7 @@
 
   function markMessageRead(state, msgId) {
     const msg = state.phone.messages.find((m) => m.id === msgId);
-    if (msg && msg.kind === 'boss_note' && msg.status === 'unread') msg.status = 'read';
+    if (msg && (msg.kind === 'boss_note' || msg.kind === 'crew_note') && msg.status === 'unread') msg.status = 'read';
     IC.State.saveState(state);
     return ok('');
   }
@@ -2923,7 +2924,7 @@
       outcomeText = opt.outcomeText;
     }
 
-    const hasImpulsive = state.henchmen.some((h) => h.trait === 'impulsivo' && !h.activeRoute);
+    const hasImpulsive = state.henchmen.some((h) => h.trait === 'impulsivo' && !h.activeRoute && IC.Crew.isFree(h));
     if (hasImpulsive && Math.random() < 0.25) heatDelta += 5;
 
     state.cash = Math.max(0, state.cash + cashDelta);
@@ -3090,14 +3091,14 @@
 
   function recruitHenchman(state, candidateId) {
     const maxSlots = state.buildings.garito;
-    if (state.henchmen.length >= maxSlots) return fail(`Cupo lleno (${maxSlots}/${maxSlots}). Mejora El Garito.`);
+    if (state.henchmen.length >= maxSlots) return fail('No te cabe nadie más. Mejora El Garito.');
     const idx = state.recruitPool.findIndex((c) => c.id === candidateId);
     if (idx === -1) return fail('Candidato no disponible.');
     const cand = state.recruitPool[idx];
     if (state.cash < cand.cost) return fail(`Necesitas ${cand.cost.toLocaleString('es-ES')}€.`);
 
     state.cash -= cand.cost;
-    state.henchmen.push({
+    const h = {
       id: `hench_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
       name: cand.name,
       role: cand.role,
@@ -3113,16 +3114,19 @@
       totalSoldGrams: 0,
       totalEarned: 0,
       sellProgress: 0,
-    });
-    state.recruitPool = IC.State.generateCandidates(IC.Catalog, state.henchmen.map((h) => h.name));
-    IC.State.addLog(state, `Reclutado: ${cand.name} (${IC.Catalog.HENCHMAN_ROLES[cand.role].name} · IQ ${cand.iq || 95}).`, 'success');
+    };
+    state.henchmen.push(h);
+    IC.Crew.onRecruit(state, h);
+    state.recruitPool = IC.State.generateCandidates(IC.Catalog, IC.Crew.takenNames(state));
+    IC.State.addLog(state, `${cand.name} entra en la banda.`, 'success');
     IC.State.saveState(state);
-    return ok(`${cand.name} se une a tu cártel (IQ ${cand.iq || 95}).`);
+    return ok(`${cand.name} ya trabaja para ti.`);
   }
 
   function giveDrugToHenchman(state, henchmanId, slotIdx, amountGrams) {
     const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Trabajador no encontrado.');
+    if (!h) return fail('Ya no está en la banda.');
+    if (!IC.Crew.isFree(h)) return fail(`${h.name} no está ahora.`);
     const slots = IC.State.getSlots(state);
     const idx = Number(slotIdx);
     const slot = slots[idx];
@@ -3156,16 +3160,16 @@
     const qN = IC.Catalog.WEED_QUALITIES[h.stash.qualityId]?.name || '';
     IC.State.addLog(
       state,
-      `📦 Entregas ${IC.State.formatWeight(amt)} de ${stN} (${qN}) a ${h.name} (IQ ${h.iq}). Ya está vendiendo por su cuenta.`,
+      `Entregas ${IC.State.formatWeight(amt)} de ${stN} (${qN}) a ${h.name} para que lo venda.`,
       'success'
     );
     IC.State.saveState(state);
-    return ok(`Entregado ${IC.State.formatWeight(amt)} a ${h.name}. Puedes despreocuparte y cobrar cuando quieras.`);
+    return ok(`${h.name} sale a venderlo.`);
   }
 
   function collectHenchmanCash(state, henchmanId) {
     const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Trabajador no encontrado.');
+    if (!h) return fail('Ya no está en la banda.');
     const amt = Math.floor(h.pendingCash || 0);
     if (amt <= 0) return fail(`${h.name} aún no ha acumulado efectivo.`);
     state.cash += amt;
@@ -3193,7 +3197,8 @@
 
   function reclaimHenchmanStash(state, henchmanId) {
     const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h || !h.stash || h.stash.grams <= 0) return fail('Este trabajador no tiene mercancía sin vender.');
+    if (!h || !h.stash || h.stash.grams <= 0) return fail('No le queda nada sin vender.');
+    if (h.life && h.life.off && h.life.off.why === 'jail') return fail(`${h.name} está en el calabozo.`);
     if (!IC.State.canFitInventoryLot(state, h.stash.strainId, h.stash.qualityId)) {
       return fail('Tus 9 slots de la mochila están llenos. Libera un slot antes de recoger la mercancía.');
     }
@@ -3210,14 +3215,14 @@
   function refreshRecruitPool(state) {
     if (state.cash < 100) return fail('Necesitas 100€.');
     state.cash -= 100;
-    state.recruitPool = IC.State.generateCandidates(IC.Catalog, state.henchmen.map((h) => h.name));
+    state.recruitPool = IC.State.generateCandidates(IC.Catalog, IC.Crew.takenNames(state));
     IC.State.saveState(state);
     return ok('Nuevos candidatos disponibles.');
   }
 
   function assignHenchmanToBuilding(state, henchmanId, buildingId) {
     const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Sicario no encontrado.');
+    if (!h) return fail('Ya no está en la banda.');
     if (h.activeRoute) return fail(`${h.name} está en una ruta.`);
     if (buildingId && state.buildings[buildingId] <= 0) return fail('Aún no has comprado ese edificio.');
     h.assignedBuilding = buildingId || null;
@@ -3246,8 +3251,9 @@
   function sendHenchmanOnRoute(state, henchmanId, now) {
     const ts = now || IC.State.nowSec();
     const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Sicario no encontrado.');
-    if (h.activeRoute) return fail('Ya está en ruta.');
+    if (!h) return fail('Ya no está en la banda.');
+    if (h.activeRoute) return fail('Ya está repartiendo.');
+    if (!IC.Crew.isFree(h)) return fail(`${h.name} no está ahora.`);
     h.assignedBuilding = null;
     h.activeRoute = buildSecondaryRouteFor(state, h, ts);
     IC.State.addLog(state, `${h.name} sale en ruta secundaria (${h.activeRoute.durationSecs}s).`, 'info', ts);
@@ -3255,29 +3261,18 @@
     return ok(`${h.name} en marcha.`);
   }
 
-  function payHenchmanBonus(state, henchmanId) {
-    const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('No encontrado.');
-    if (state.cash < 200) return fail('Necesitas 200€.');
-    state.cash -= 200;
-    h.loyalty = IC.State.clamp(h.loyalty + 25, 0, 100);
-    IC.State.saveState(state);
-    return ok(`Lealtad de ${h.name}: ${h.loyalty}/100.`);
-  }
-
-  function dismissHenchman(state, henchmanId) {
-    const idx = state.henchmen.findIndex((x) => x.id === henchmanId);
-    if (idx === -1) return fail('No encontrado.');
-    const removed = state.henchmen.splice(idx, 1)[0];
-    const cashLeft = Math.floor(removed.pendingCash || 0);
-    if (cashLeft > 0) state.cash += cashLeft;
-    if (removed.stash && removed.stash.grams > 0) {
-      IC.State.addInventoryLot(state, removed.stash.strainId, removed.stash.qualityId, removed.stash.grams);
-    }
-    IC.State.addLog(state, `${removed.name} expulsado de la banda.${cashLeft > 0 ? ` (+${cashLeft}€ recuperados)` : ''}`, 'warning');
-    IC.State.saveState(state);
-    return ok(`${removed.name} fuera.`);
-  }
+  // Las reglas de tu gente están en core/crew.js
+  const crewAction = (name) => (state, ...args) => {
+    const res = IC.Crew[name](state, ...args);
+    if (res.ok) IC.State.saveState(state);
+    return res;
+  };
+  const payHenchmanBonus = crewAction('bonus');
+  const dismissHenchman = crewAction('dismiss');
+  const answerCrew = crewAction('answer');
+  const talkCrew = crewAction('talk');
+  const faceCrew = crewAction('face');
+  const dayOffCrew = crewAction('dayOff');
 
   // =========================================================================
   // ERA 3: EXPORTACIÓN GLOBAL DE TONELADAS (AVIONETAS, LANCHAS, SUBMARINOS)
@@ -3497,6 +3492,10 @@
     sendHenchmanOnRoute,
     payHenchmanBonus,
     dismissHenchman,
+    answerCrew,
+    talkCrew,
+    faceCrew,
+    dayOffCrew,
     buyWholesaleTons,
     unlockExportVehicle,
     computeExportRisk,

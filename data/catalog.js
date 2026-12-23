@@ -1571,24 +1571,18 @@
   ];
 
   const HENCHMAN_ROLES = {
-    maton: { id: 'maton', name: 'Matón', icon: '🥊', bonusDesc: '+2 Fuerza efectiva y protección de alijos.', hireBaseCost: 550 },
-    conductor: { id: 'conductor', name: 'Conductor', icon: '🏎', bonusDesc: '-10% duración en rutas de coche y lanchas.', hireBaseCost: 500 },
-    contable: { id: 'contable', name: 'Contable', icon: '📒', bonusDesc: '+25% ingresos en Negocio Tapadera asignado.', hireBaseCost: 680 },
-    hacker: { id: 'hacker', name: 'Hacker', icon: '💻', bonusDesc: '-3% Calor/h y -5% detección en aduanas.', hireBaseCost: 750 },
+    maton: { id: 'maton', name: 'Matón', nameF: 'Matona', bonusDesc: 'Suma 2 de Fuerza mientras está contigo.', hireBaseCost: 550 },
+    conductor: { id: 'conductor', name: 'Conductor', nameF: 'Conductora', bonusDesc: 'Hace los repartos un 25 % más rápido y acorta un 10 % los envíos.', hireBaseCost: 500 },
+    contable: { id: 'contable', name: 'Contable', bonusDesc: 'La tapadera gana un 25 % más si trabaja en ella.', hireBaseCost: 680 },
+    hacker: { id: 'hacker', name: 'Hacker', bonusDesc: 'En un edificio, baja el Calor un 3 % más por hora y ayuda en las aduanas.', hireBaseCost: 750 },
   };
 
   const HENCHMAN_TRAITS = {
-    leal: { id: 'leal', name: 'Leal', desc: 'Lealtad decae un 50% más lento; resiste sobornos rivales.' },
-    codicioso: { id: 'codicioso', name: 'Codicioso', desc: '+15% botín en rutas secundarias; roba si su lealtad baja de 25.' },
-    impulsivo: { id: 'impulsivo', name: 'Impulsivo', desc: '+1 Fuerza extra, pero añade riesgo de +5% Calor.' },
-    ex_policia: { id: 'ex_policia', name: 'Ex-policía', desc: 'Baja el Calor de sus rutas; pierde lealtad con crueldad extrema.' },
+    leal: { id: 'leal', name: 'Leal', desc: 'Aguanta mucho y no se vende fácil.' },
+    codicioso: { id: 'codicioso', name: 'Codicioso', nameF: 'Codiciosa', desc: 'Saca un 15 % más en los repartos, pero siempre quiere un poco más.' },
+    impulsivo: { id: 'impulsivo', name: 'Impulsivo', nameF: 'Impulsiva', desc: 'Suma 1 de Fuerza. Se mete en peleas y llama la atención de la policía.' },
+    ex_policia: { id: 'ex_policia', name: 'Ex-policía', desc: 'Se sabe los trucos y casi nunca cae. Lleva mal la crueldad.' },
   };
-
-  const HENCHMAN_NAMES = [
-    'Mateo "El Buitre"', 'Valeria "Sombra"', 'Héctor "Tuercas"', 'Nadia "Cifra"',
-    'Bruno "Maza"', 'Sofía "Faro"', 'Kiko "Navaja"', 'Elena "Pluma"',
-    'Dante "Válvula"', 'Ramiro "Sargento"', 'Lucía "Código"', 'Tito "Asfalto"',
-  ];
 
   // --- ERA 3: FLOTA DE EXPORTACIÓN DE TONELADAS (MODO ESCOBAR) ---
   const EXPORT_VEHICLES = [
@@ -1861,7 +1855,6 @@
     DISTRICTS,
     HENCHMAN_ROLES,
     HENCHMAN_TRAITS,
-    HENCHMAN_NAMES,
     EXPORT_VEHICLES,
     EXPORT_ORIGIN,
     EXPORT_DESTINATIONS,

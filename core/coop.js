@@ -304,7 +304,7 @@
     'collectTapaderaVault', 'startOp', 'chooseOp', 'leaveOp', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
     'useFantasmasHeatClear', 'expandDistrict', 'collectDistrictTax', 'recruitHenchman', 'giveDrugToHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'reclaimHenchmanStash', 'refreshRecruitPool', 'assignHenchmanToBuilding',
-    'sendHenchmanOnRoute', 'payHenchmanBonus', 'dismissHenchman', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
+    'sendHenchmanOnRoute', 'payHenchmanBonus', 'dismissHenchman', 'answerCrew', 'talkCrew', 'faceCrew', 'dayOffCrew', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
   ];
 
   const deny = (message) => ({ ok: false, message });
@@ -414,6 +414,7 @@
     handleRemoteAction,
     getActorId,
     getActorName,
+    hostPhoneOf,
     getPresence,
     whoIsDealingWith,
     getBusyElsewhereIds,

@@ -324,13 +324,6 @@
     zona_industrial: { left: '81%', top: '68%' },
   };
 
-  const ROLE_PORTRAIT_MAP = {
-    maton: 'assets/role_maton.jpg',
-    conductor: 'assets/role_conductor.jpg',
-    contable: 'assets/role_contable.jpg',
-    hacker: 'assets/role_hacker.jpg',
-  };
-
   const POLICE_STARS = {
     patrullero: '★',
     sargento: '★★',
@@ -563,12 +556,8 @@
     const jobsReady = IC.JobsUI.ready(state);
     setBadge('badge-encargos', state.pendingEvent ? '!' : jobsReady ? String(jobsReady) : '', !state.pendingEvent);
     const workerCashReady = state.henchmen.reduce((s, h) => s + Math.floor(h.pendingCash || 0), 0);
-    const lowLoyaltyWorkers = state.henchmen.filter((h) => h.loyalty < 25).length;
-    setBadge(
-      'badge-banda',
-      !isTabUnlocked(state, 'banda') ? '🔒' : lowLoyaltyWorkers > 0 ? '!' : workerCashReady >= 1 ? '💶' : '',
-      lowLoyaltyWorkers === 0 && workerCashReady >= 1
-    );
+    const asks = state.crew ? state.crew.issues.length : 0;
+    setBadge('badge-banda', !isTabUnlocked(state, 'banda') ? '🔒' : asks ? String(asks) : workerCashReady >= 1 ? '€' : '', !asks);
 
     const expBribes = IC.Catalog.POLICE_CONTACTS.filter((c) => {
       const u = state.police[`${c.id}Until`];
@@ -1352,7 +1341,7 @@
               <span class="bldg-pin-name">${esc(b.name.split(' (')[0])}</span>
               ${
                 crew.length > 0
-                  ? `<span class="bldg-pin-crew">${crew.map((h) => `<img src="${ROLE_PORTRAIT_MAP[h.role]}" alt="${esc(h.name)}" />`).join('')}</span>`
+                  ? `<span class="bldg-pin-crew">${crew.map((h) => IC.Portraits.renderPortrait(h.face, { size: 26, name: h.name })).join('')}</span>`
                   : ''
               }
             </div>
@@ -1654,238 +1643,15 @@
       return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero rompe con El Tuerto (por traición o ahorrando 1.800€ + 45 Respeto) para fundar tu propio cártel y empezar a reclutar gente.</p></div>`;
     }
 
-    const maxSlots = state.buildings.garito;
-    const totalPendingCash = state.henchmen.reduce((s, h) => s + Math.floor(h.pendingCash || 0), 0);
-    const bpSlots = IC.State.getSlots(state);
-    const occupiedBpSlots = bpSlots
-      .map((sl, idx) => ({ sl, idx }))
-      .filter((x) => x.sl && x.sl.grams > 0);
-
-    const rosterHtml =
-      state.henchmen.length === 0
-        ? `<div class="card"><p class="card-desc">Todavía no has reclutado a nadie. Contrata abajo a tu primer trabajador (fíjate en su <strong>🧠 IQ</strong> y su fiabilidad) para entregarle gramos o kilos y que los venda por su cuenta.</p></div>`
-        : `<div class="cards-grid-2">${state.henchmen
-            .map((h) => {
-              const role = IC.Catalog.HENCHMAN_ROLES[h.role];
-              const trait = IC.Catalog.HENCHMAN_TRAITS[h.trait];
-              const prof = IC.State.getHenchmanSalesProfile(h);
-              const lowLoyalty = h.loyalty < 25;
-              const portrait = ROLE_PORTRAIT_MAP[h.role] || 'assets/role_maton.jpg';
-              const pendingCash = Math.floor(h.pendingCash || 0);
-
-              let routeHtml = '';
-              if (h.activeRoute) {
-                const total = Math.max(1, h.activeRoute.endsAt - h.activeRoute.startedAt);
-                const pct = Math.min(100, Math.round(((ts - h.activeRoute.startedAt) / total) * 100));
-                routeHtml = `
-                  <div class="progress-wrap">
-                    <div class="progress-labels">
-                      <span>${esc(h.activeRoute.title)} (+${h.activeRoute.reward}€)</span>
-                      <span data-countdown="${h.activeRoute.endsAt}">${formatDuration(h.activeRoute.endsAt - ts)}</span>
-                    </div>
-                    <div class="progress-bar"><div class="progress-fill blue" data-progress-start="${h.activeRoute.startedAt}" data-progress-end="${h.activeRoute.endsAt}" style="width:${pct}%"></div></div>
-                  </div>
-                `;
-              }
-
-              // Bloque de venta autónoma de droga (puedes darle 1 kg y despreocuparte, cobrando cuando quieras)
-              const compatibleSlots = occupiedBpSlots.filter(
-                (x) =>
-                  !h.stash ||
-                  h.stash.grams <= 0 ||
-                  (x.sl.strainId === h.stash.strainId && x.sl.qualityId === h.stash.qualityId)
-              );
-
-              let stashHtml = '<div class="muted-sm" style="margin:0">Sin mercancía asignada. Entrégale un lote (ej. 1 kg) de tu mochila y lo irá vendiendo solo.</div>';
-              if (h.stash && h.stash.grams > 0) {
-                const initG = Math.max(h.stash.grams, h.stash.initialGrams || h.stash.grams);
-                const soldPct = Math.min(100, Math.round(((initG - h.stash.grams) / initG) * 100));
-                stashHtml = `
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-                    ${renderWeedChip(h.stash.strainId, h.stash.qualityId, h.stash.grams)}
-                    <button class="btn btn-ghost btn-sm" data-action="reclaim-worker-stash" data-id="${h.id}" title="Devolver sobrante a tu mochila">↩ Recoger</button>
-                  </div>
-                  <div class="progress-wrap">
-                    <div class="progress-labels">
-                      <span>Vendiendo (~${prof.gramsPerVHour}g/h · ${Math.round(prof.priceMult * 100)}% €/g)</span>
-                      <span>${soldPct}% vendido</span>
-                    </div>
-                    <div class="progress-bar" style="height:6px"><div class="progress-fill green" style="width:${soldPct}%"></div></div>
-                  </div>
-                `;
-              }
-
-              const deliverControlsHtml =
-                compatibleSlots.length === 0
-                  ? `<div class="muted-sm" style="margin:0">${
-                      occupiedBpSlots.length === 0
-                        ? 'Tu mochila está vacía. Compra lotes abajo o procesa en Laboratorio.'
-                        : 'Tu mochila no tiene la misma variedad que está vendiendo ahora (recoge su sobrante primero).'
-                    }</div>`
-                  : `
-                    <div class="worker-deliver-row">
-                      <select class="select-dark" id="worker-slot-${h.id}">
-                        ${compatibleSlots
-                          .map((x) => {
-                            const sN = IC.Catalog.WEED_STRAINS[x.sl.strainId]?.name || 'Hierba';
-                            const qN = IC.Catalog.WEED_QUALITIES[x.sl.qualityId]?.short || '';
-                            return `<option value="${x.idx}">#${x.idx + 1} ${esc(sN)} [${esc(qN)}] (${IC.State.formatWeight(x.sl.grams)})</option>`;
-                          })
-                          .join('')}
-                      </select>
-                      <input type="number" class="bp-num-input" id="worker-amt-${h.id}" min="0.001" step="any" placeholder="Cant." />
-                      <select class="select-dark" id="worker-unit-${h.id}" style="flex:0;min-width:54px">
-                        <option value="g">g</option>
-                        <option value="kg">kg</option>
-                      </select>
-                      <button class="btn btn-amber btn-sm" data-action="give-worker-drug" data-id="${h.id}">📦 Dar</button>
-                      <button class="btn btn-secondary btn-sm" data-action="give-worker-all" data-id="${h.id}" title="Entregar todo el slot seleccionado">Todo</button>
-                    </div>
-                  `;
-
-              return `
-                <div class="card gang-card ${h.isLieutenant ? 'lieutenant' : ''} ${lowLoyalty ? 'highlight-red' : ''}">
-                  <div class="gang-card-top">
-                    <div class="gang-portrait">
-                      <img src="${portrait}" alt="${esc(h.name)}" />
-                      <div class="gang-role-strip">${esc(role.name)}</div>
-                    </div>
-                    <div style="display:flex;flex-direction:column;gap:6px">
-                      <div class="card-top">
-                        <h4 class="card-title">${esc(h.name)}</h4>
-                        <button class="btn btn-ghost btn-sm" data-action="dismiss-henchman" data-id="${h.id}">✕</button>
-                      </div>
-                      <div class="inline-pair">
-                        <span class="iq-badge" style="--iq-col:${prof.iqColor}">🧠 IQ ${prof.iq} · ${esc(prof.iqTierLabel)}</span>
-                        <span class="tag" style="color:${prof.reliabilityColor};border-color:${prof.reliabilityColor}">${esc(prof.reliabilityLabel)}</span>
-                        ${h.isLieutenant ? '<span class="tag tag-green">★ LUGARTENIENTE</span>' : `<span class="mono-tag">${h.completedJobs}/10</span>`}
-                      </div>
-                      <p class="card-desc"><strong>${esc(trait.name)}:</strong> ${Math.round(prof.priceMult * 100)}% precio/g · ${prof.gramsPerVHour}g/h · ${esc(role.bonusDesc)}</p>
-                    </div>
-                  </div>
-
-                  <div class="gang-card-body">
-                    <div class="worker-sales-box">
-                      <div class="worker-cash-strip">
-                        <div>
-                          <div style="font-size:0.72rem;color:#bbf7d0">💶 Recaudado listo para cobrar</div>
-                          <strong style="font-family:var(--font-mono);font-size:1rem;color:#4ade80">${pendingCash.toLocaleString('es-ES')}€</strong>
-                          <span class="mono-tag" style="margin-left:6px">(Movido: ${IC.State.formatWeight(h.totalSoldGrams || 0)})</span>
-                        </div>
-                        <button class="btn btn-green btn-sm" data-action="collect-worker-cash" data-id="${h.id}" ${pendingCash < 1 ? 'disabled' : ''}>
-                          💶 Cobrar
-                        </button>
-                      </div>
-                      ${stashHtml}
-                      ${deliverControlsHtml}
-                    </div>
-
-                    <div class="progress-wrap">
-                      <div class="progress-labels">
-                        <span>Lealtad ${lowLoyalty ? '⚠ ¡RIESGO TRAICIÓN!' : ''}</span>
-                        <span>${h.loyalty} / 100</span>
-                      </div>
-                      <div class="progress-bar">
-                        <div class="progress-fill ${lowLoyalty ? 'red' : h.loyalty >= 60 ? 'green' : ''}" style="width:${h.loyalty}%"></div>
-                      </div>
-                    </div>
-                    ${routeHtml}
-                    <div class="card-footer">
-                      <select class="select-dark" data-action="assign-building" data-id="${h.id}" ${h.activeRoute ? 'disabled' : ''}>
-                        <option value="" ${!h.assignedBuilding ? 'selected' : ''}>En reserva</option>
-                        ${Object.values(IC.Catalog.BUILDINGS)
-                          .filter((b) => state.buildings[b.id] > 0)
-                          .map(
-                            (b) =>
-                              `<option value="${b.id}" ${h.assignedBuilding === b.id ? 'selected' : ''}>${esc(b.name.split(' (')[0])}</option>`
-                          )
-                          .join('')}
-                      </select>
-                      <div class="btn-row">
-                        <button class="btn btn-amber btn-sm" data-action="send-route" data-id="${h.id}" ${h.activeRoute ? 'disabled' : ''}>
-                          ${h.isLieutenant ? 'Auto-Ruta' : 'Ruta'}
-                        </button>
-                        <button class="btn btn-secondary btn-sm" data-action="pay-bonus" data-id="${h.id}" ${state.cash < 200 || h.loyalty >= 100 ? 'disabled' : ''}>
-                          +200€
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `;
-            })
-            .join('')}</div>`;
-
-    const candidatesHtml = state.recruitPool
-      .map((c) => {
-        const role = IC.Catalog.HENCHMAN_ROLES[c.role];
-        const trait = IC.Catalog.HENCHMAN_TRAITS[c.trait];
-        const prof = IC.State.getHenchmanSalesProfile(c);
-        const portrait = ROLE_PORTRAIT_MAP[c.role] || 'assets/role_maton.jpg';
-        const canHire = state.henchmen.length < maxSlots && state.cash >= c.cost;
-
-        return `
-          <div class="card media-card">
-            <div class="media-card-art" style="height:170px">
-              <img src="${portrait}" alt="${esc(c.name)}" style="object-position:top center" />
-              <div class="media-art-overlay">
-                <div style="display:flex;justify-content:space-between;gap:4px">
-                  <span class="tag">${esc(role.name)}</span>
-                  <span class="iq-badge" style="--iq-col:${prof.iqColor}">🧠 IQ ${prof.iq}</span>
-                </div>
-                <h4 class="card-title">${esc(c.name)}</h4>
-              </div>
-            </div>
-            <div class="media-card-body">
-              <div class="inline-pair">
-                <span class="tag tag-blue">${esc(trait.name)}</span>
-                <span class="tag" style="color:${prof.reliabilityColor};border-color:${prof.reliabilityColor}">${esc(prof.reliabilityLabel)}</span>
-                <span class="mono-tag">${Math.round(prof.priceMult * 100)}% €/g · ${prof.gramsPerVHour}g/h</span>
-              </div>
-              <p class="card-desc">${esc(role.bonusDesc)}</p>
-              <p class="muted-sm" style="margin:0"><em>${esc(trait.desc)}</em></p>
-              <div class="card-footer">
-                <span class="stat-pill green">${c.cost.toLocaleString('es-ES')}€</span>
-                <button class="btn btn-amber btn-sm" data-action="recruit-henchman" data-id="${c.id}" ${canHire ? '' : 'disabled'}>
-                  ${state.henchmen.length >= maxSlots ? 'Cupo lleno' : 'Reclutar'}
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-
     const bulk100 = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 100) * 0.85));
     const bulk500 = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 500) * 0.78));
     const bulk1kg = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 1000) * 0.72));
 
     return `
-      <section>
-        <div class="section-header">
-          <div>
-            <h2 class="section-title">Tu Banda (${state.henchmen.length} / ${maxSlots} huecos)</h2>
-            <p class="section-sub">Reparte mercancía (gramos o kilos) a tus trabajadores: ellos la venden solos maximizando el precio según su <strong>🧠 IQ</strong> y tú cobras cuando quieras.</p>
-          </div>
-          <div class="btn-row">
-            <button class="btn btn-secondary btn-sm" data-action="open-backpack">🎒 Mochila (${IC.State.formatWeight(IC.State.getTotalGrams(state))})</button>
-            ${
-              totalPendingCash >= 1
-                ? `<button class="btn btn-green btn-sm" data-action="collect-all-worker-cash">💶 Cobrar Todo (+${totalPendingCash.toLocaleString('es-ES')}€)</button>`
-                : ''
-            }
-          </div>
-        </div>
-        ${rosterHtml}
-      </section>
+      ${IC.CrewUI.tab(state, ts)}
 
-      <div class="card highlight-amber">
-        <div class="card-top">
-          <div>
-            <h4 class="card-title">📦 Abastecimiento Mayorista para tu Banda (Kilos a tu Mochila)</h4>
-            <p class="card-desc">Compra lotes grandes directos a tu mochila (9 slots stackeables infinito) para dividirlos o entregarle 1 kg a un trabajador y despreocuparte.</p>
-          </div>
-        </div>
+      <header class="jb-head sub"><div><h2>Comprar para repartir</h2><p>Kilos a buen precio, directos a tu mochila. Luego se los das a tu gente para que los venda.</p></div><button class="btn btn-secondary" data-action="open-backpack">Mochila (${IC.State.formatWeight(IC.State.getTotalGrams(state))})</button></header>
+      <div class="card">
         <div class="inline-pair">
           <select class="select-dark" id="select-bulk-strain">
             ${renderStrainOptgroups(selectedBulkStrainId)}
@@ -1901,13 +1667,7 @@
         </div>
       </div>
 
-      <section>
-        <div class="section-header">
-          <div><h2 class="section-title">Reclutamiento Callejero</h2></div>
-          <button class="btn btn-secondary btn-sm" data-action="refresh-candidates" ${state.cash < 100 ? 'disabled' : ''}>↻ Renovar (100€)</button>
-        </div>
-        <div class="cards-grid-3">${candidatesHtml}</div>
-      </section>
+      ${IC.CrewUI.hire(state)}
     `;
   }
 
@@ -2436,7 +2196,7 @@
     if (summary.exportsCompleted > 0) items.push(`✈ ${summary.exportsCompleted} exportación(es) completadas: +${summary.exportsCash.toLocaleString('es-ES')}€`);
     if (summary.jobReady) items.push(`📋 Encuentro listo: "${summary.jobReady}"`);
     if (summary.routesCompleted > 0) items.push(`👥 Sicarios completaron ${summary.routesCompleted} ruta(s): +${summary.routesCash.toLocaleString('es-ES')}€`);
-    if (summary.workerSalesCash > 0) items.push(`📦 Tus trabajadores vendieron ${IC.State.formatWeight(summary.workerSalesGrams)} por +${summary.workerSalesCash.toLocaleString('es-ES')}€ (listos para cobrar en Tu Banda)`);
+    if (summary.workerSalesCash > 0) items.push(`📦 Tus trabajadores vendieron ${IC.State.formatWeight(summary.workerSalesGrams)} por +${Math.floor(summary.workerSalesCash).toLocaleString('es-ES')}€ (te lo guardan)`);
     if (summary.promotions.length > 0) items.push(`★ Lugartenientes ascendidos: ${summary.promotions.join(', ')}`);
     if (summary.taxAccrued > 0) items.push(`🗺 Impuestos territoriales: +${summary.taxAccrued.toLocaleString('es-ES')}€`);
     if (summary.bribesExpired.length > 0) items.push(`⚠ Sobornos caducados (+15% Calor): ${summary.bribesExpired.join(', ')}`);

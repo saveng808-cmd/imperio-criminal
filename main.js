@@ -62,9 +62,9 @@
       jobs: IC.JobsUI.signature(s),
       pending: s.pendingEvent ? s.pendingEvent.eventId : '',
       injured: s.injuredUntil > IC.State.nowSec(),
+      crew: IC.Crew.signature(s),
       hench: s.henchmen.map((h) => [
         h.id,
-        h.loyalty,
         h.completedJobs,
         h.assignedBuilding,
         h.activeRoute ? h.activeRoute.endsAt : 0,
@@ -83,8 +83,8 @@
   }
 
   // Escribes en un chat: tu frase sale al momento y la respuesta tarda un poco, como en cualquier móvil
-  function replyLater(msgId, action, args, sfx) {
-    IC.Phone.beginReply(state, msgId);
+  function replyLater(msgId, action, args, sfx, face) {
+    IC.Phone.beginReply(state, msgId, face);
     whenDone(action(state, ...args), (res) => {
       if (!res.ok) {
         IC.Phone.endReply();
@@ -374,6 +374,42 @@
           break;
         case 'phone-answer':
           replyLater(id, IC.Actions.answerClient, [id, btn.dataset.choice, now], (res) => (res.accepted ? 'cash' : 'click'));
+          break;
+        // Tu gente: se contesta desde el móvil o desde su ficha
+        case 'crew-answer': {
+          const msg = state.phone.messages.find((m) => m.issueId === id);
+          if (btn.closest('.ph') && msg) replyLater(msg.id, IC.Actions.answerCrew, [id, btn.dataset.choice], (res) => (res.gained > 0 ? 'cash' : 'click'));
+          else whenDone(IC.Actions.answerCrew(state, id, btn.dataset.choice), (res) => handleActionResult(res, res.gained > 0 || res.cost > 0 ? 'cash' : 'click'));
+          break;
+        }
+        case 'crew-talk': {
+          const mate = IC.Crew.byId(state, id);
+          if (btn.closest('.ph') && mate) replyLater('', IC.Actions.talkCrew, [id], 'click', mate.face);
+          else handleActionResult(IC.Actions.talkCrew(state, id), 'click');
+          break;
+        }
+        case 'crew-face':
+          IC.CrewUI.done();
+          whenDone(IC.Actions.faceCrew(state, id, btn.dataset.choice), (res) => handleActionResult(res, res.caught ? 'alert' : 'click'));
+          break;
+        case 'crew-dayoff':
+          handleActionResult(IC.Actions.dayOffCrew(state, id), 'click');
+          break;
+        case 'crew-panel':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.CrewUI.togglePanel(id, btn.dataset.choice);
+          IC.View.renderActiveTab(state, now);
+          break;
+        case 'crew-pick':
+        case 'crew-file':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.CrewUI.select(id);
+          if (action === 'crew-file') {
+            IC.Phone.toggle(false);
+            IC.View.setTab('banda', state);
+          }
+          IC.View.renderActiveTab(state, now);
+          IC.CrewUI.reveal();
           break;
         case 'travel-loc': {
           IC.View.closeGrowRoom(state);
@@ -791,7 +827,7 @@
           const unitSel = document.getElementById('bp-split-unit');
           const rawVal = parseFloat(inp ? inp.value : '0');
           const unit = unitSel ? unitSel.value : 'g';
-          const grams = Number.isFinite(rawVal) ? Math.round(unit === 'kg' ? rawVal * 1000 : rawVal) : 0;
+          const grams = Number.isFinite(rawVal) ? Math.round(rawVal) : 0;
           handleActionResult(IC.Actions.splitInventorySlot(state, Number(id), grams), 'click', btn, '✂ SEPARADO', 'amber');
           break;
         }
@@ -820,39 +856,19 @@
         case 'give-worker-drug': {
           const slotEl = document.getElementById(`worker-slot-${id}`);
           const amtEl = document.getElementById(`worker-amt-${id}`);
-          const unitEl = document.getElementById(`worker-unit-${id}`);
           if (!slotEl) break;
           const slotIdx = Number(slotEl.value);
           const rawVal = parseFloat(amtEl ? amtEl.value : '');
-          const unit = unitEl ? unitEl.value : 'g';
           const slotObj = IC.State.getSlots(state)[slotIdx];
           const grams =
             Number.isFinite(rawVal) && rawVal > 0
-              ? Math.round(unit === 'kg' ? rawVal * 1000 : rawVal)
+              ? Math.round(rawVal)
               : slotObj
               ? slotObj.grams
               : 0;
           handleActionResult(
             IC.Actions.giveDrugToHenchman(state, id, slotIdx, grams),
-            'stamp',
-            btn,
-            `📦 ${IC.State.formatWeight(grams)}`,
-            'amber'
-          );
-          break;
-        }
-        case 'give-worker-all': {
-          const slotEl = document.getElementById(`worker-slot-${id}`);
-          if (!slotEl) break;
-          const slotIdx = Number(slotEl.value);
-          const slotObj = IC.State.getSlots(state)[slotIdx];
-          const grams = slotObj ? slotObj.grams : 0;
-          handleActionResult(
-            IC.Actions.giveDrugToHenchman(state, id, slotIdx, grams),
-            'stamp',
-            btn,
-            `📦 ${IC.State.formatWeight(grams)}`,
-            'amber'
+            'stamp'
           );
           break;
         }
@@ -869,22 +885,23 @@
           break;
         }
         case 'reclaim-worker-stash':
-          handleActionResult(IC.Actions.reclaimHenchmanStash(state, id), 'click', btn, '↩ RECOGIDO', 'amber');
+          handleActionResult(IC.Actions.reclaimHenchmanStash(state, id), 'click');
           break;
         case 'recruit-henchman':
-          handleActionResult(IC.Actions.recruitHenchman(state, id), 'upgrade', btn, '+1 SICARIO', 'amber');
+          handleActionResult(IC.Actions.recruitHenchman(state, id), 'upgrade');
           break;
         case 'refresh-candidates':
           handleActionResult(IC.Actions.refreshRecruitPool(state), 'click', btn);
           break;
         case 'send-route':
-          handleActionResult(IC.Actions.sendHenchmanOnRoute(state, id, now), 'stamp', btn, 'EN RUTA', 'amber');
+          handleActionResult(IC.Actions.sendHenchmanOnRoute(state, id, now), 'stamp');
           break;
         case 'pay-bonus':
-          handleActionResult(IC.Actions.payHenchmanBonus(state, id), 'cash', btn, '+25 LEALTAD', 'green');
+          handleActionResult(IC.Actions.payHenchmanBonus(state, id), 'cash');
           break;
         case 'dismiss-henchman':
-          handleActionResult(IC.Actions.dismissHenchman(state, id), 'click', btn);
+          IC.CrewUI.done();
+          handleActionResult(IC.Actions.dismissHenchman(state, id), 'click');
           break;
 
         // Comisaría & Mapa
@@ -972,6 +989,8 @@
       } else if (sel.id === 'select-bulk-quality') {
         IC.View.setBulkQuality(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.dataset && sel.dataset.action === 'crew-give') {
+        IC.CrewUI.keep(sel.dataset.id, sel.dataset.key, sel.value);
       } else if (sel.dataset && sel.dataset.action === 'assign-building') {
         handleActionResult(IC.Actions.assignHenchmanToBuilding(state, sel.dataset.id, sel.value), 'click', sel);
       } else if (sel.id === 'select-police-target') {
@@ -1354,6 +1373,10 @@
       if (summary.raidTriggered) {
         if (IC.FX) IC.FX.playSfx('alert');
         IC.View.showToast(`¡REDADA AUTOMÁTICA! -40% dinero y herido.`, 'error');
+      }
+      if (summary.betrayals.length > 0) {
+        if (IC.FX) IC.FX.playSfx('alert');
+        summary.betrayals.forEach((t) => IC.View.showToast(t, 'error'));
       }
       if (summary.promotions.length > 0) {
         if (IC.FX) IC.FX.playSfx('upgrade');

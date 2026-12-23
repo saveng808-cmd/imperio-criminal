@@ -315,11 +315,12 @@
     const rawMult = 0.72 + ((iq - 65) / 70) * 0.58 + (isLt ? 0.08 : 0);
     const priceMult = Number(clamp(rawMult, 0.72, 1.42).toFixed(2));
 
-    // Velocidad de venta en gramos por hora virtual (permite mover 1kg en ~16-35h virtuales)
+    // Gramos por hora de calle (de 10:00 a 4:00). A gusto se trabaja más y quemado, menos
+    const mood = loyalty >= 80 ? 1.1 : loyalty < 30 ? 0.8 : 1;
     const roleSpeed = h.role === 'conductor' ? 14 : h.role === 'contable' ? 10 : h.role === 'hacker' ? 8 : 5;
     const gramsPerVHour = Math.max(
       14,
-      Math.round((16 + Math.max(0, iq - 65) * 0.45 + roleSpeed) * (isLt ? 1.35 : 1))
+      Math.round((16 + Math.max(0, iq - 65) * 0.45 + roleSpeed) * 1.33 * mood * (isLt ? 1.35 : 1))
     );
 
     let iqTierLabel = 'Normal';
@@ -720,6 +721,7 @@
     let hasTapaderaAccountant = false;
 
     for (const h of state.henchmen) {
+      if (h.life && h.life.off) continue; // Detenido, de baja o con el día libre no cuenta
       if (h.role === 'maton' && !h.activeRoute) fuerzaBonus += 2;
       if (h.trait === 'impulsivo' && !h.activeRoute) fuerzaBonus += 1;
       if (h.role === 'conductor' && !h.activeRoute) routeSpeedBonus += 0.1;
@@ -935,6 +937,7 @@
     IC.Skills.ensure(parsed);
     IC.Police.ensure(parsed);
     IC.Jobs.ensure(parsed);
+    IC.Crew.ensure(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
     if (!parsed.meta) parsed.meta = newMeta('', 'solo');

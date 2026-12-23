@@ -42,6 +42,7 @@
     `<span class="ph-av ${tone ? `tone-${tone}` : ''}">${IC.Portraits.renderPortrait(seed, { size, name })}</span>`;
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
+  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note';
   const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
   const firstName = (name) => String(name || '').split(' ')[0];
   const strainName = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' }).name;
@@ -82,6 +83,14 @@
     }
     const uw = (phone.underworldContacts || []).find((u) => u.id === key);
     if (uw) return { kind: 'underworld', name: uw.name, trust: Math.round(uw.trust || 40), uw, sub: uw.specialty || 'Submundo', tone: 'off' };
+    const mate = IC.Crew.byFace(state, key);
+    if (mate && mate.life) {
+      const now = IC.Crew.nowOf(state, mate);
+      return { kind: 'crew', name: mate.name, trust: null, mate, sub: now.text, tone: now.tone === 'bad' ? 'bad' : now.tone };
+    }
+    if (key === IC.CrewData.LAWYER.id) return { kind: 'lawyer', name: IC.CrewData.LAWYER.name, trust: null, sub: IC.CrewData.LAWYER.role, tone: 'off' };
+    const gone = state.crew && state.crew.gone.find((g) => g.face === key);
+    if (gone) return { kind: 'gone', name: gone.name, trust: null, sub: 'Ya no está en tu banda', tone: 'off' };
     const dealer = IC.Catalog.STREET_EMPLOYERS[key];
     if (dealer) {
       const rel = (state.street.employers || {})[key] || { trust: 0, debt: 0 };
@@ -405,6 +414,29 @@
       .join('')}</div>`;
   }
 
+  // Tu gente y el abogado: lo que puedes contestar, con lo que cuesta o lo probable que es
+  function crewReplies(state, msg) {
+    const issue = (state.crew ? state.crew.issues : []).find((i) => i.id === msg.issueId);
+    if (!issue) return '';
+    const left = issue.untilV - vNow(state);
+    return `
+      <div class="ph-replies ph-crew">
+        ${IC.Crew.options(state, issue)
+          .map((o) => {
+            const side = o.why ? '' : o.cost ? `<b>-${o.cost.toLocaleString('es-ES')} €</b>` : o.stat ? `<b>${Math.round(o.chance * 100)}%</b>` : '';
+            const sub = o.why || [o.stat ? `Depende de tu ${IC.Catalog.STATS_META[o.stat].name.split(' /')[0]}` : '', o.hint].filter(Boolean).join('. ');
+            return `<button data-action="crew-answer" data-id="${issue.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
+          })
+          .join('')}
+        ${left < 240 ? `<p>Espera tu respuesta hasta las ${IC.State.formatVirtualHM(issue.untilV)}</p>` : ''}
+      </div>`;
+  }
+
+  function crewBar(state, h) {
+    const can = IC.Crew.canTalk(state, h);
+    return `<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button><button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
+  }
+
   function composer(state, m) {
     const id = m.id;
     const inv = state.street.inventory || [];
@@ -555,6 +587,13 @@
   function screenThread(state, now) {
     const msgs = state.phone.messages.filter((m) => threadKey(m) === openThread);
     const who = whoIs(state, openThread, msgs[0]);
+    // Lo que llega con la conversación delante ya está leído
+    if (!document.getElementById('burner-phone').classList.contains('hidden')) {
+      msgs.filter((m) => isNote(m) && m.status === 'unread').forEach((m) => {
+        IC.Actions.markMessageRead(state, m.id);
+        m.status = 'read';
+      });
+    }
     const order = msgs.find((m) => m.kind === 'client_order' && isOpen(m));
     if (order && order.status === 'unread' && !hold && (drafts[order.id] || {}).pick && (getOrInitDraft(state, order) || {}).pick) return pickScreen(state, order);
     let items = threadItems(msgs);
@@ -570,11 +609,12 @@
       }
       typing = '<div class="ph-msg them tail ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></div>';
     }
+    const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
     const t = who.trust === null ? null : trustTone(who.trust);
     const head = `
       <header class="ph-head thread">
         <button class="ph-back" data-action="close-chat" aria-label="Volver a mensajes">${ico('back')}</button>
-        <button class="ph-who" ${who.client ? `data-action="ph-person" data-id="${esc(openThread)}"` : 'disabled'}>
+        <button class="ph-who" ${who.client ? `data-action="ph-person" data-id="${esc(openThread)}"` : who.mate ? `data-action="crew-file" data-id="${who.mate.id}"` : 'disabled'}>
           ${avatar(openThread, who.name, 38)}
           <span><strong>${esc(who.name)}</strong><small class="${waiting ? 'typing' : `tone-${who.tone}`}">${waiting ? doing : esc(who.sub)}</small></span>
         </button>
@@ -582,6 +622,12 @@
       </header>`;
     const foot = waiting
       ? '<p class="ph-closed">Mensaje enviado</p>'
+      : ask
+      ? crewReplies(state, ask)
+      : who.mate
+      ? crewBar(state, who.mate)
+      : who.kind === 'gone'
+      ? '<p class="ph-closed">Este número ya no contesta.</p>'
       : order
       ? order.status === 'unread'
         ? composer(state, order)
@@ -653,6 +699,7 @@
             )
             .join('')}
         </div>
+        ${crewList(state)}
         <h3 class="ph-group">Submundo</h3>
         ${
           uw.length === 0
@@ -673,6 +720,25 @@
         }`,
       dock: 'contacts',
     };
+  }
+
+  function crewList(state) {
+    if (!state.henchmen.length || !state.crew) return '';
+    return `
+      <h3 class="ph-group">Tu banda</h3>
+      <div class="ph-list">${state.henchmen
+        .map((h) => {
+          const now = IC.Crew.nowOf(state, h);
+          return `
+          <button class="ph-row" data-action="open-chat" data-id="${esc(h.face)}">
+            ${avatar(h.face, h.name, 46)}
+            <span class="ph-row-main">
+              <span class="ph-row-top"><strong>${esc(h.name)}</strong></span>
+              <span class="ph-row-sub"><span>${esc(IC.Crew.roleName(h))}</span><em class="tone-${now.tone}">${esc(now.text)}</em></span>
+            </span>
+          </button>`;
+        })
+        .join('')}</div>`;
   }
 
   const PIN_AT = {
@@ -789,7 +855,7 @@
     if (!phone || !root) return;
     const now = nowTs || IC.State.nowSec();
     const counts = {
-      open: phone.messages.filter((m) => m.kind !== 'boss_note' ? isOpen(m) : m.status === 'unread').length,
+      open: phone.messages.filter((m) => (isNote(m) ? m.status === 'unread' : isOpen(m))).length,
       meet: phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted').length,
     };
     const fab = document.getElementById('phone-fab-badge');
@@ -850,7 +916,7 @@
     document.querySelectorAll('#phone-notifs .ph-banner').forEach((n) => n.dataset.id === key && n.remove());
     // Los avisos sin respuesta quedan leídos al abrir la conversación
     (state.phone.messages || [])
-      .filter((m) => threadKey(m) === key && m.kind === 'boss_note' && m.status === 'unread')
+      .filter((m) => threadKey(m) === key && isNote(m) && m.status === 'unread')
       .forEach((m) => {
         IC.Actions.markMessageRead(state, m.id);
         m.status = 'read';
@@ -871,10 +937,10 @@
   }
 
   // Has escrito: su respuesta tarda un momento en verse, como si la estuviera escribiendo
-  function beginReply(state, msgId) {
+  function beginReply(state, msgId, face) {
     const msg = state.phone.messages.find((m) => m.id === msgId);
-    if (!msg) return;
-    const key = threadKey(msg);
+    if (!msg && !face) return;
+    const key = face || threadKey(msg);
     hold = { key, shown: threadItems(state.phone.messages.filter((m) => threadKey(m) === key)).length };
   }
   function endReply() {
