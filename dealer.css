@@ -1,0 +1,34 @@
+/* Imperio Criminal — los proveedores: el día que te los presentan (ui/dealer.js) */
+
+.dealer-ahead { margin: 0; color: #f0c46b; font-size: 0.88rem; line-height: 1.35; }
+
+/* --- EL PRIMER DÍA --- */
+.dl-meet { display: flex; flex-direction: column; gap: 14px; }
+.dl-scene { position: relative; display: flex; align-items: flex-end; gap: 18px; min-height: 236px; margin: -16px -16px 0; padding: 24px 20px 0; overflow: hidden; background: #14110f url('assets/art_muelles.jpg') 60% 42% / 150%; }
+.dl-scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 11, 9, 0.35), rgba(14, 11, 9, 0.72) 62%), linear-gradient(0deg, #1b1917 0, rgba(27, 25, 23, 0) 34%); }
+.dl-scene[data-who='barbero'] { background-image: url('assets/scene_esquina.jpg'); background-size: 230%; background-position: 34% 40%; }
+.dl-scene[data-who='loba'] { background-image: url('assets/scene_sede.jpg'); background-size: 250%; background-position: 94% 26%; }
+.dl-scene > * { position: relative; }
+.dl-scene .npc-sprite-frame { border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 20px rgba(0, 0, 0, 0.8)); }
+.dl-scene .npc-sprite-frame::after { display: none; }
+.dl-plate { padding-bottom: 24px; }
+.dl-plate h2 { margin: 0; font-family: var(--font-serif); font-size: 1.9rem; line-height: 1.1; color: #fff4e2; text-shadow: 0 2px 10px #000; }
+.dl-plate p { margin: 5px 0 0; padding-left: 10px; border-left: 4px solid var(--c); color: #e9dcc8; font-size: 1rem; line-height: 1.3; text-shadow: 0 1px 6px #000; }
+.dl-x { position: absolute; top: 12px; right: 12px; min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; background: rgba(12, 10, 9, 0.8); color: #f1eadf; font-size: 1.05rem; cursor: pointer; }
+.dl-x:hover { background: #3a2f25; }
+.dl-says { margin: 0; font-family: var(--font-serif); font-size: 1.22rem; line-height: 1.45; color: #fbf1de; }
+.dl-answers { display: grid; gap: 9px; }
+.dl-answers button { min-height: 52px; padding: 11px 16px; border: 2px solid #000; border-radius: 9px; background: #352d26; box-shadow: 0 0 0 1px #5a4d3f; color: #fbf1de; font: inherit; font-size: 1.05rem; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; touch-action: manipulation; }
+.dl-answers button:hover { background: #4a3d30; box-shadow: 0 0 0 1px var(--c); }
+.dl-answers button:focus-visible, .dl-x:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.dl-tip { margin: 0; color: #b8ab99; font-size: 0.94rem; line-height: 1.4; }
+
+@media (max-width: 700px) {
+  .dl-scene { min-height: 200px; margin: -16px -14px 0; padding: 18px 14px 0; gap: 12px; background-size: 260%; }
+  .dl-scene[data-who='barbero'] { background-size: 420%; }
+  .dl-scene[data-who='loba'] { background-size: 460%; }
+  .dl-scene .npc-sprite-frame { width: 138px !important; height: 138px !important; }
+  .dl-plate { padding-bottom: 18px; }
+  .dl-plate h2 { font-size: 1.45rem; }
+  .dl-says { font-size: 1.12rem; }
+}

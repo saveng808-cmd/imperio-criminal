@@ -1,6 +1,8 @@
 // Imperio Criminal — data/road.js
-// El camino de la Era I: las metas con sus premios, lo que dice El Tuerto según creces y los momentos del
-// encuentro final con él. Las reglas están en core/road.js y la pantalla en ui/road.js.
+// El camino de la Era I: las metas con sus premios, lo que dice quien manda en el barrio según creces y los
+// momentos del encuentro final. Las reglas están en core/road.js y la pantalla en ui/road.js.
+// Quien manda es El Tuerto; pero si se fía de ti del todo te presenta a su jefe, El Barbero, y desde entonces la
+// historia es con él: te trata de maravilla y el día que vas a montar lo tuyo te la juega.
 //
 // Los momentos usan las mismas piezas que data/jobs.js (o = con tirada, s = segura, r = resultado). Aquí la
 // "parte" es cuánto terreno le ganas: con ENOUGH (core/road.js) te quedas la esquina.
@@ -14,6 +16,7 @@
     tuerto: 'El Tuerto',
     op_mulo: 'El Mulo',
     op_nervios: 'Nervios',
+    barbero: 'El Barbero',
   });
 
   // =========================================================================
@@ -205,7 +208,7 @@
       opts: [
         o('labia', '«¡Señora, que me quieren robar!»', 0.6, r('«¡Sinvergüenzas! ¡Que os conozco a los dos!». El Mulo se tapa la cara con la capucha.', 0.28, 6), r('«¡A mí no me metas!». Y marca el número.', 0, 20)),
         o('astucia', 'Ponerte en la sombra y dejar que los vea a ellos', 0.6, r('A ellos les da la luz de lleno. Se ponen nerviosos y se separan.', 0.25, -2), r('La farola elige justo ese momento para encenderse encima de ti.', 0, 16)),
-        s('Quedarte quieto hasta que cierre', r('Cierra la persiana. Nadie ha ganado nada, pero todos respiráis.', 0.05, 0, { mins: 4 })),
+        s('No moverte hasta que cierre', r('Cierra la persiana. Nadie ha ganado nada, pero todos respiráis.', 0.05, 0, { mins: 4 })),
       ],
     },
     tuerto_cara: {
@@ -228,11 +231,147 @@
     left: { heading: 'Te vas a tiempo', quote: 'Corre, corre. La esquina no se mueve de aquí. Y yo tampoco.' },
     caught: { heading: 'Os pilla la policía', quote: 'Yo solo pasaba por aquí, agente. A ese no lo conozco de nada.' },
   };
+
+  // =========================================================================
+  // EL BARBERO. Siempre sonríe: lo que se ve no es cómo le caes, es lo que sabe de ti
+  // =========================================================================
+  const B_MOODS = [
+    { to: 25, id: 'bien', label: 'Te trata de maravilla', face: 'happy', text: 'Te guarda la silla y te invita a café. Todavía no te ha cobrado ninguno.' },
+    { to: 50, id: 'vigila', label: 'Pregunta mucho', face: 'happy', text: 'Quiere saber cuánto llevas ahorrado y dónde lo guardas. Con una sonrisa, eso sí.' },
+    { to: 72, id: 'mosca', label: 'Sonríe de más', face: 'happy', text: 'El Tuerto dice que no le mires la cara: mírale las manos.' },
+    { to: 101, id: 'jurada', label: 'Algo trama', face: 'suspicious', text: 'Ha cambiado la cerradura de la trastienda. Guarda el dinero en casa.' },
+  ];
+
+  const B_ASKS = {
+    planes: {
+      text: ['Oye, una pregunta sin mala intención, ahora que hay confianza: ¿tú qué piensas hacer con lo que vas ahorrando?'],
+      opts: [
+        { id: 'verdad', label: 'Montar algo mío', hint: 'Le dices la verdad. +3 de respeto' },
+        { id: 'mentira', label: 'Dárselo entero a mi casero', stat: 'labia', base: 0.55 },
+        { id: 'callar', label: 'Aún no lo sé. ¿Tú qué harías?', stat: 'astucia', base: 0.6 },
+      ],
+      mins: 600,
+    },
+    aviso: {
+      from: 'tuerto', fromName: 'El Tuerto', role: 'Proveedor',
+      text: ['Borra esto cuando lo leas. El Barbero me ha preguntado cuánto dinero tienes y a qué hora vuelves a casa. Ese no pregunta por preguntar.'],
+      opts: [
+        { id: 'ayuda', label: '¿Estás conmigo o con él?', stat: 'labia', base: 0.62 },
+        { id: 'avisa', label: 'Si se mueve, avísame', hint: 'Sabrás lo que prepara' },
+        { id: 'nada', label: 'No me da miedo', hint: '+2 de respeto' },
+      ],
+      mins: 720,
+    },
+    llaves: {
+      text: ['Me ha dicho un pajarito que andas buscando local. ¡Enhorabuena! Yo tengo uno vacío aquí detrás y te lo dejo casi regalado. Vente esta noche a las 22:00 por la puerta de atrás de la barbería y te doy las llaves.'],
+      opts: [
+        { id: 'ir', label: 'Voy a por las llaves', hint: 'Te espera hasta las 2:00' },
+        { id: 'no', label: 'Gracias, ya me busco uno', hint: 'Dejará de venderte. El Tuerto te ayudará a encontrar otro' },
+      ],
+      mins: 420,
+    },
+  };
+
+  const B_SAY = {
+    planesVerdad: ['Algo tuyo. Qué bonito. Cuando lo tengas me avisas, que te corto la cinta. Tijeras tengo.'],
+    planesMentiraSi: ['Los caseros. Esos sí que son una mafia. Pues nada, a seguir vendiendo.'],
+    planesMentiraNo: ['Mientes regular. No pasa nada, aquí miente todo el mundo. Yo también.'],
+    planesCallarSi: ['¿Yo? Una barbería. Pero ya está cogido. Tú tranquilidad, que hay tiempo.'],
+    planesCallarNo: ['Cuando alguien contesta con una pregunta, ya ha contestado.'],
+    planesNada: ['Me dejas con la pregunta en la boca. Vale. Ya me enteraré.'],
+    avisoAyudaSi: ['Le llevo treinta años riendo los chistes. Contigo. Pero si sale mal, yo no te conozco.'],
+    avisoAyudaNo: ['Yo estoy con mi cama y con mi manta. Lo siento, chaval.'],
+    avisoAvisa: ['Eso sí te lo puedo prometer. Estate pendiente del móvil.'],
+    avisoNadaDices: ['Pues debería. A mí me lo da, y le conozco desde que llevaba flequillo.'],
+    avisoNada: ['Bueno. Yo ya te lo he dicho.'],
+    ir: ['Estupendo. Ven sin prisa y sin compañía, que el local es pequeño.'],
+    no: ['Qué lástima. Con lo bien que nos llevábamos. Entonces ya nos veremos, pero no para cortarte el pelo.'],
+    encerrona: ['No hay ningún local. El Mulo está detrás de la puerta y Nervios detrás de la cortina. Si vas, no te sientes en la silla.'],
+    plantado: ['Una hora con las llaves en la mano. A mí no se me deja esperando. Ya nos cruzaremos.'],
+    cerrado: ['Está cerrado. Para ti, siempre.', 'Aquí ya no se te corta nada. Bueno, una cosa sí, pero otro día.'],
+    vencido: ['Muy bien. Tú mandas.'],
+  };
+
+  const B_FIGHT = {
+    cita: { title: 'Las llaves del local', start: 'barbero_cita', brief: 'Te espera por detrás de la barbería. Dice que tiene las llaves.' },
+    ida: { title: 'A por El Barbero', start: 'barbero_ida', brief: 'Cierra la barbería a las ocho. Esta vez llegas tú sin avisar.' },
+    steps: ['Llegar', 'Aguantar', 'Cara a cara'],
+    end: 'barbero_cara',
+    twists: ['tuerto_navaja', 'tuerto_furgo', 'barbero_luz'],
+    friend: 'barbero_amigo', // Si El Tuerto está contigo, aparece
+  };
+
+  Object.assign(IC.JobsData.MOMENTS, {
+    barbero_cita: {
+      who: 'barbero',
+      text: 'La persiana de atrás está a medio bajar y dentro solo hay una luz, encima de la silla. «Siéntate, que las llaves están ahí». En la silla no hay ninguna llave. Detrás de ti, El Mulo termina de bajar la persiana.',
+      opts: [
+        o('fuerza', 'Empujar la silla contra El Mulo', 0.55, r('Treinta kilos de hierro y cuero en las espinillas. El Mulo se dobla sin hacer ruido.', 0.38, 6), r('La silla está atornillada al suelo. Claro que lo está.', 0.05, 10, { hurt: true })),
+        o('labia', '«Antes enséñame el contrato»', 0.55, r('Se ríe, y al reírse mira a la cortina. Ya sabes por dónde va a salir el otro.', 0.35, -4), r('«El contrato». Lo repite despacio. A los demás les hace mucha gracia.', 0.05, 12)),
+        o('astucia', 'Mirar los espejos antes que a él', 0.6, r('En el espejo se ve a Nervios detrás de la cortina. Él no sabe que le ves.', 0.38, 2), r('Miras el espejo. En el espejo te están mirando todos.', 0.05, 14)),
+        s('Quedarte de pie, al lado de la puerta', r('No te sientas. Le estropeas el plan un rato, y poco más.', 0.12, 0)),
+      ],
+    },
+    barbero_ida: {
+      who: 'op_nervios',
+      text: 'La barbería ha cerrado. Por la puerta de atrás sale olor a colonia y la voz del Barbero, que cuenta en alto lo que piensa hacer con lo tuyo. Nervios vigila sentado en un cubo.',
+      opts: [
+        o('astucia', 'Entrar por el ventanuco del baño', 0.6, r('Caes encima de las toallas. No se entera nadie.', 0.38, 2, { mins: 6 }), r('Caes encima de los botes de laca. Se entera la calle entera.', 0.05, 16)),
+        o('labia', '«Nervios, ¿a ti cuánto te ha prometido?»', 0.55, r('Hace la cuenta con los dedos y no le sale. Se va a su casa a repasarla.', 0.38, -4), r('«Más que tú». Y silba hacia dentro.', 0.05, 14)),
+        o('fuerza', 'Entrar con Nervios por delante', 0.55, r('Nervios abre la puerta con la espalda. Sin querer, pero la abre.', 0.38, 10), r('Llevaba una navaja en el calcetín. Quién lleva una navaja en el calcetín.', 0.05, 12, { hurt: true })),
+        s('Dejarle un billete en el cubo', r('Mira el billete, mira al cielo y dice que qué noche más tonta. Algo es algo.', 0.12, 0, { cash: -40 })),
+      ],
+    },
+    barbero_luz: {
+      who: 'barbero',
+      text: 'Se va la luz. Solo se oye el clic de una navaja al abrirse, muy despacio, como quien tiene toda la noche.',
+      opts: [
+        o('astucia', 'No moverte y contar los pasos', 0.58, r('Dos a la izquierda, uno atrás. Cuando vuelve la luz, el que está de espaldas es él.', 0.28, 0), r('Tú cuentas bien. Él cuenta mejor.', 0, 12, { hurt: true })),
+        o('fuerza', 'Tirar la estantería de las colonias', 0.55, r('Cristales por todo el suelo. Ahora se oye dónde pisa cada uno.', 0.25, 8), r('La estantería cae hacia donde estás tú.', 0, 12, { hurt: true })),
+        s('Pegarte a la pared hasta que vuelva', r('Vuelve. Seguís los mismos, en otro sitio.', 0.05, 2)),
+      ],
+    },
+    barbero_amigo: {
+      who: 'tuerto',
+      text: 'La puerta de la calle se abre de una patada. Es El Tuerto, con el sombrero puesto y la llave inglesa más grande que has visto. «Treinta años cortándome el pelo y nunca me ha gustado cómo me lo deja».',
+      opts: [
+        o('labia', '«¿Alguien más quiere cambiar de barbero?»', 0.75, r('El Mulo levanta la mano. Nervios, también.', 0.32, -4), r('Nadie contesta. Pero nadie se acerca.', 0.12, 0)),
+        o('fuerza', 'Ir los dos a la vez', 0.72, r('Él por la derecha, tú por la izquierda. No hace falta ni hablarlo.', 0.32, 4), r('Vais los dos por el mismo lado. Queda fatal, pero algo asusta.', 0.1, 6)),
+        s('Dejar que hable él', r('Habla. Lleva treinta años guardándoselo.', 0.18, 0, { mins: 4 })),
+      ],
+    },
+    barbero_cara: {
+      who: 'barbero',
+      text: 'El Barbero se limpia las manos con una toalla blanca y la dobla antes de hablar. «Te abrí mi puerta y te enseñé el negocio. ¿Y tú qué haces? Ahorrar para irte. Eso, aquí, se corta de raíz».',
+      opts: [
+        o('labia', '«Contadles lo que cobró el último que os ayudó»', 0.52, r('El Mulo mira a Nervios. Nervios mira la puerta. El Barbero se queda con la toalla en la mano y nadie al lado.', 0.48, 0), r('«Cobró», dice él. «A mi manera». Y da un paso.', 0.1, 12)),
+        o('fuerza', 'Cogerle la muñeca de la navaja', 0.52, r('La navaja cae en el lavabo. Suena a que se ha acabado la conversación.', 0.5, 8), r('Es rápido. Cuarenta años afeitando cuellos dan mucha muñeca.', 0.1, 10, { hurt: true })),
+        o('astucia', 'Echarle la espuma a los ojos', 0.55, r('Se lleva las dos manos a la cara. Tú te llevas las llaves del almacén.', 0.48, 2), r('Se aparta sin despeinarse. Ese truco lo inventó él.', 0.1, 14)),
+        s('Ofrecerle una parte de lo tuyo', r('«¿Una parte?». Se lo piensa mirándose las uñas.', 0.2, 0)),
+      ],
+    },
+  });
+
+  const B_ENDS = {
+    win: { heading: 'El barrio es tuyo', quote: 'Te abrí mi puerta y me has cambiado la cerradura. Apaga la luz cuando salgas, que ya no la pago yo.' },
+    lose: { heading: 'Sales por la puerta de atrás', quote: 'El primer afeitado es gratis. El segundo se cobra.' },
+    left: { heading: 'Te vas a tiempo', quote: 'Corre, corre. Ya volverás a por el corte.' },
+    caught: { heading: 'Os pilla la policía', quote: 'Agente, aquí solo se corta el pelo. Y hoy estaba cerrado.' },
+  };
   const CHAPTERS = {
     guerra: { title: 'La esquina ya no tiene dueño', text: 'El Tuerto te dio cinco gramos fiados y una noche te lo quiso quitar todo. Ahora las llaves de su almacén están en tu bolsillo y hay un local vacío esperando un nombre.' },
     paz: { title: 'Te vas por la puerta grande', text: 'El Tuerto te ha buscado el local, te ha dado la mano y te ha dicho que no hagas tonterías. Es lo más parecido a un abrazo que le han visto dar.' },
     ahorro: { title: 'Se acabó trabajar para otros', text: 'Billete a billete, venta a venta. Nadie te ha regalado nada. El local huele a humedad y la persiana no baja del todo, pero es tuyo.' },
+    // Con El Barbero
+    barbero: { title: 'No te sentaste en su silla', text: 'El Barbero te ofreció las llaves de un local y te esperaba con la luz apagada. Ahora las llaves son tuyas de verdad, El Tuerto cuenta cajas en su almacén y hay una persiana esperando un nombre.' },
+    navaja: { title: 'Te vas sin darle la espalda', text: 'El Barbero quiso quedarse con todo la misma noche en que ibas a empezar. El Tuerto te ha buscado otro local. Huele a humedad y la persiana no baja del todo, pero la llave solo la tienes tú.' },
   };
 
-  IC.RoadData = { GOALS, MOODS, ASKS, SAY, FIGHT, ENDS, CHAPTERS };
+  // Quien manda en el barrio en cada momento. el, al y del: para meter su nombre en una frase
+  const BOSSES = {
+    tuerto: { id: 'tuerto', name: 'El Tuerto', al: 'al Tuerto', del: 'del Tuerto', MOODS, ASKS, SAY, FIGHT, ENDS },
+    barbero: { id: 'barbero', name: 'El Barbero', al: 'al Barbero', del: 'del Barbero', MOODS: B_MOODS, ASKS: B_ASKS, SAY: B_SAY, FIGHT: B_FIGHT, ENDS: B_ENDS },
+  };
+
+  IC.RoadData = { GOALS, BOSSES, CHAPTERS };
 })(window);

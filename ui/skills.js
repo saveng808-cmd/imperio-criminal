@@ -96,7 +96,7 @@
 
   // --- EN LA ESCENA ---
   const SPOTS = {
-    pesas: [36, 88], flexiones: [47, 90], libreta: [61, 65], canas: [22, 38], vecinos: [32, 68], ajedrez: [15, 84], volante: [28, 60], motor: [38, 82],
+    pesas: [36, 88], flexiones: [47, 90], libreta: [61, 63], canas: [22, 38], vecinos: [32, 68], ajedrez: [15, 84], volante: [28, 60], motor: [38, 82],
   };
 
   function spots(state, locId) {

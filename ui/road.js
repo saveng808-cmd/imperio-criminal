@@ -1,6 +1,6 @@
 // Imperio Criminal — ui/road.js
-// El camino de la Era I: la tarjeta con las metas y cómo está El Tuerto, la línea de arriba, sus respuestas en
-// el móvil y la pantalla que cierra la Era I. Las reglas están en core/road.js y los estilos en road.css.
+// El camino de la Era I: la tarjeta con las metas y cómo está quien manda en el barrio (El Tuerto o El Barbero), la
+// línea de arriba, sus respuestas en el móvil y la pantalla que cierra la Era I. Las reglas están en core/road.js y los estilos en road.css.
 
 (function (global) {
   'use strict';
@@ -46,7 +46,12 @@
     if (g.last) {
       const f = IC.Road.foundInfo(state);
       const boss = IC.Road.ensure(state).boss;
-      const deal = f.friend
+      const barber = boss.who === 'barbero';
+      const deal = barber
+        ? boss.war
+          ? `El Tuerto te consigue un local por ${money(f.rent)} €. O se lo quitas al Barbero y no pagas nada.`
+          : `El Tuerto te consigue el local por ${money(f.rent)} €. El Barbero dice que él lo encuentra más barato.`
+        : f.friend
         ? `El Tuerto te consigue el local por ${money(f.rent)} €.`
         : boss.war
         ? `El local cuesta ${money(f.rent)} €. O se lo quitas al Tuerto y no pagas nada.`
@@ -96,35 +101,46 @@
       </div>`;
   }
 
-  // Cómo está El Tuerto y qué puedes hacer
+  const visit = (state, id, label) =>
+    state.street.location === 'trastero'
+      ? `<button class="btn btn-amber" data-action="open-dealer" data-id="${id}">${label}</button>`
+      : '<button class="btn btn-amber" data-action="travel-loc" data-id="trastero">Ir a Proveedores</button>';
+
+  // Cómo está quien manda y qué puedes hacer
   function bossPanel(state) {
     if ((state.tutorialStep || 0) < 3) return '';
     const b = IC.Road.ensure(state).boss;
     const m = IC.Road.moodOf(state);
     const f = IC.Road.fight(state);
+    const boss = IC.Road.bossOf(state);
+    const barber = boss.id === 'barbero';
     let head = m.label;
     let text = m.text;
     let action = '';
-    if (b.peace && m.id !== 'mosca' && m.id !== 'jurada') text = `Os habéis dado la mano. Te consigue el local por ${money(IC.Road.FOUND.friend)} €.`;
+    if (!barber && b.peace && m.id !== 'mosca' && m.id !== 'jurada') text = `Os habéis dado la mano. Te consigue el local por ${money(IC.Road.FOUND.friend)} €.`;
     if (f) {
-      head = f.mode === 'cita' ? `Te espera a las ${IC.State.formatVirtualHM(f.meetV)} en El Callejón` : 'Ya no te vende nada';
-      text = f.mode === 'cita' ? `Hasta las ${IC.State.formatVirtualHM(f.untilV)}. Se juega por momentos y depende de tus habilidades. Deja el dinero en casa.` : `${f.brief} Si ganas, te quedas su esquina y el local.`;
+      head = f.mode === 'cita' ? `Te espera a las ${IC.State.formatVirtualHM(f.meetV)} en ${f.place}` : 'Ya no te vende nada';
+      text = f.mode === 'cita' ? `Hasta las ${IC.State.formatVirtualHM(f.untilV)}. Se juega por momentos y depende de tus habilidades. Deja el dinero en casa.` : `${f.brief} Si ganas, te quedas ${barber ? 'con el barrio' : 'su esquina'} y el local.`;
       action = `
-        <button class="btn btn-danger" data-action="start-showdown" ${f.why ? 'disabled' : ''}>${f.why ? esc(f.why) : f.mode === 'cita' ? 'Ir al Callejón' : 'Ir a por él'}</button>`;
+        <button class="btn btn-danger" data-action="start-showdown" ${f.why ? 'disabled' : ''}>${f.why ? esc(f.why) : f.mode === 'cita' ? (barber ? 'Ir a la barbería' : 'Ir al Callejón') : 'Ir a por él'}</button>`;
     } else if (b.issue && IC.Coop.isGuest()) text = 'Le ha escrito al anfitrión y espera respuesta.';
     else if (b.issue) {
-      const who = D.ASKS[b.issue.kind].from || 'tuerto';
-      text = who === 'tuerto' ? 'Te ha escrito y espera una respuesta.' : 'Alguien te ha escrito para hablarte de él.';
+      const who = boss.ASKS[b.issue.kind].from || boss.id;
+      text = who === boss.id ? 'Te ha escrito y espera una respuesta.' : `${barber ? 'El Tuerto' : 'Alguien'} te ha escrito para hablarte de él.`;
       action = `<button class="btn btn-amber" data-action="rival-chat" data-id="${who}">Leer el mensaje</button>`;
+    } else if (state.street.employers[boss.id].meet) {
+      head = 'Quiere conocerte';
+      text = 'Está en el almacén. El Tuerto te ha dejado un consejo en el móvil: léelo antes de ir.';
+      action = visit(state, boss.id, 'Conocerle');
     }
     const facts = f
       ? `<ul class="rd-facts">${f.stats.map((s) => `<li>${IC.SkillsUI.icon(s.id)}${esc(statName(s.id))} ${s.lvl}</li>`).join('')}${f.helps.map((h) => `<li class="good">${esc(h.text)}: +${Math.round(h.n * 100)} %</li>`).join('')}</ul>`
       : '';
     return `
       <div class="rd-boss ${f || b.issue ? 'hot' : ''}" data-mood="${m.id}">
-        <figure>${portrait('tuerto', 'El Tuerto', 74, f ? 'angry' : m.face)}</figure>
+        <figure>${portrait(boss.id, boss.name, 74, f ? 'angry' : m.face)}</figure>
         <div>
-          <h4>El Tuerto <span>${esc(head)}</span></h4>
+          <h4>${boss.name} <span>${esc(head)}</span></h4>
           <i class="rd-mood" role="img" aria-label="Enfado: ${Math.round(b.mood)} de 100"><b style="left:${Math.round(b.mood)}%"></b></i>
           <p>${esc(text)}</p>
           ${facts}
@@ -156,16 +172,23 @@
       </section>`;
   }
 
-  // Lo que El Tuerto y las metas dicen en la línea «Ahora» (ui/home.js)
+  // Lo que quien manda y las metas dicen en la línea «Ahora» (ui/home.js)
   const HERE = { label: 'Ver', action: 'goto-road' };
   function urgent(state) {
     const b = IC.Road.ensure(state).boss;
     const f = IC.Road.fight(state);
+    const boss = IC.Road.bossOf(state);
     if (f && f.mode === 'cita') {
       const left = f.meetV - Math.floor(state.worldMinutes);
-      return Object.assign({ text: `El Tuerto te espera a las ${IC.State.formatVirtualHM(f.meetV)} en El Callejón`, soon: left < 120, hot: left < 120 }, HERE);
+      return Object.assign({ text: `${boss.name} te espera a las ${IC.State.formatVirtualHM(f.meetV)} en ${f.place}`, soon: left < 120, hot: left < 120 }, HERE);
     }
-    if (b.issue && !IC.Coop.isGuest()) return { text: `${D.ASKS[b.issue.kind].fromName || 'El Tuerto'} espera tu respuesta`, label: 'Contestar', action: 'rival-chat', id: D.ASKS[b.issue.kind].from || 'tuerto' };
+    const ask = b.issue && boss.ASKS[b.issue.kind];
+    if (ask && !IC.Coop.isGuest()) return { text: `${ask.fromName || boss.name} espera tu respuesta`, label: 'Contestar', action: 'rival-chat', id: ask.from || boss.id };
+    if (state.street.employers[boss.id].meet) {
+      return state.street.location === 'trastero'
+        ? { text: `${boss.name} quiere conocerte`, label: 'Hablar', action: 'open-dealer', id: boss.id }
+        : { text: `${boss.name} quiere conocerte. Está en Proveedores`, label: 'Ir', action: 'travel-loc', id: 'trastero' };
+    }
     if (IC.Road.foundInfo(state).ready) return Object.assign({ text: 'Ya puedes fundar tu cártel', gift: true }, HERE);
     const prize = IC.Road.waiting(state)[0];
     return prize ? { text: `Tienes un premio: ${prize.title}`, label: 'Recoger', action: 'goal-claim', id: prize.id, gift: true } : null;
@@ -221,7 +244,7 @@
     const stat = (n, label) => `<div><strong>${n}</strong><span>${label}</span></div>`;
     root().innerHTML = `
       <div class="rd-end">
-        <div class="rd-end-face">${portrait('tuerto', 'El Tuerto', 170, e.how === 'paz' ? 'happy' : e.how === 'guerra' ? 'suspicious' : 'neutral')}</div>
+        <div class="rd-end-face">${portrait('tuerto', 'El Tuerto', 170, e.how === 'guerra' ? 'suspicious' : e.how === 'ahorro' ? 'neutral' : 'happy')}</div>
         <h2 id="chapter-title">${esc(c.title)}</h2>
         <p>${esc(c.text)}</p>
         <div class="rd-end-stats">${stat(e.day, e.day === 1 ? 'día' : 'días')}${stat(money(e.deals), e.deals === 1 ? 'pase' : 'pases')}${stat(e.contacts, 'contactos')}${stat(`${money(e.money)} €`, 'reunidos')}</div>

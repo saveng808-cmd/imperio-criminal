@@ -351,18 +351,12 @@
     return ok('');
   }
 
-  function getActiveEmployer(state) {
-    const id = state.street.activeEmployer || 'tuerto';
-    return {
-      def: IC.Catalog.STREET_EMPLOYERS[id] || IC.Catalog.STREET_EMPLOYERS.tuerto,
-      rel: state.street.employers[id] || state.street.employers.tuerto,
-    };
-  }
+  const getActiveEmployer = (state) => getDealerState(state);
 
   function switchStreetEmployer(state, employerId) {
     if (state.era !== 0) return fail('Ya tienes tu propio cártel.');
     const def = IC.Catalog.STREET_EMPLOYERS[employerId];
-    if (!def) return fail('Proveedor inválido.');
+    if (!def || !IC.Supplier.known(state, employerId)) return fail('Proveedor inválido.');
     if (state.respect < def.minRespect) {
       return fail(`Necesitas al menos ${def.minRespect} de Respeto para trabajar con ${def.name}.`);
     }
@@ -1318,10 +1312,10 @@
   }
 
   function getDealerState(state, empId) {
-    const id = empId || state.street.activeEmployer || 'tuerto';
-    const def = IC.Catalog.STREET_EMPLOYERS[id] || IC.Catalog.STREET_EMPLOYERS.tuerto;
-    const rel = state.street.employers[id] || state.street.employers.tuerto;
-    return { def, rel };
+    const asked = empId || state.street.activeEmployer || 'tuerto';
+    // Solo cuentan los que conoces y siguen en el negocio
+    const id = IC.Catalog.STREET_EMPLOYERS[asked] && IC.Supplier.known(state, asked) ? asked : 'tuerto';
+    return { def: IC.Catalog.STREET_EMPLOYERS[id], rel: state.street.employers[id] };
   }
 
   function buyFromDealer(state, empId, slotId, grams, now) {
@@ -1333,9 +1327,11 @@
     if (state.era === 0 && state.street.location !== 'trastero') {
       return fail('Ve a 📦 Proveedores / Almacén para hablar con los proveedores.');
     }
+    if (rel.meet) return fail(`Primero preséntate a ${def.dealerName}.`);
     const slot = (rel.stock || []).find((s) => s.slotId === slotId);
     if (!slot || slot.stockGrams <= 0) return fail('Se lo acaba de llevar otro.');
     const g = Math.max(1, Math.floor(Number(grams) || 5));
+    if (g < Math.min(def.least || 1, slot.stockGrams)) return fail(`${def.dealerName} no vende menos de ${def.least} g.`);
     if (slot.stockGrams < g) return fail(`Solo le quedan ${IC.State.formatWeight(slot.stockGrams)} de este lote.`);
     if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId)) {
       return fail(IC.State.noRoom(state));
@@ -1364,12 +1360,16 @@
         ? `Trato hecho, ${g}g de ${stName} por ${cost}€. Contigo da gusto hacer negocios, te mantengo precio de socio.`
         : `Toma tus ${g}g de ${stName} (${cost}€). Sigue comprando al contado y pronto te bajaré el precio.`;
 
-    IC.Supplier.clear(state, rel);
+    IC.Supplier.clear(state, def, rel);
 
     IC.State.addLog(state, `🤝 Compras ${g}g de ${stName} (${qName}) a ${def.dealerName} por ${cost}€ (+${trustGain} Confianza).`, 'success', ts);
     IC.State.saveState(state);
     return ok(`+${g}g ${stName} (${qName}) por ${cost}€ (+${trustGain} Confianza).`, { dealerId: def.id, mood: 'happy' });
   }
+
+  // Hasta cuánto te fía: según lo que se fía de ti, tu labia y lo grande que sea
+  const creditLimit = (state, def, rel) =>
+    Math.round((IC.Catalog.getTrustTierInfo(rel.trust).maxCreditValue + Math.max(0, IC.State.getEffectiveStats(state).labia - 3) * 8) * (IC.Supplier.isBig(state, def.id) ? 2.5 : 1));
 
   function requestDealerCredit(state, empId, slotId, grams, now) {
     const ts = now || IC.State.nowSec();
@@ -1382,6 +1382,7 @@
       return fail('Ve a 📦 Proveedores / Almacén para pedir fiado cara a cara.');
     }
     if (IC.Road.closed(state, def.id)) return fail(`${def.dealerName} ya no te fía nada.`);
+    if (rel.meet) return fail(`Primero preséntate a ${def.dealerName}.`);
 
     const slot =
       (rel.stock || []).find((s) => s.slotId === slotId && s.stockGrams > 0) ||
@@ -1390,6 +1391,7 @@
 
     const isFirstTutorial = state.tutorialStep === 0 && def.id === 'tuerto';
     const g = isFirstTutorial ? 5 : Math.max(1, Math.min(slot.stockGrams, Math.floor(Number(grams) || 5)));
+    if (g < Math.min(def.least || 1, slot.stockGrams)) return fail(`${def.dealerName} no vende menos de ${def.least} g.`);
     if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId)) {
       return fail(IC.State.noRoom(state));
     }
@@ -1404,11 +1406,10 @@
     }
 
     const tierInfo = IC.Catalog.getTrustTierInfo(rel.trust);
-    const eff = IC.State.getEffectiveStats(state);
     const baseOffer = IC.Road.dealerPrice(state, def.id, slot.strainId, slot.qualityId, g, rel.trust);
     const creditFee = tierInfo.tier >= 2 ? 1.06 : 1.15;
     const debtAdd = isFirstTutorial ? 12 : Math.max(g * 2, Math.round(baseOffer * creditFee));
-    const maxLimit = tierInfo.maxCreditValue + Math.max(0, eff.labia - 3) * 8;
+    const maxLimit = creditLimit(state, def, rel);
 
     if (!isFirstTutorial && rel.debt + debtAdd > maxLimit) {
       const overRatio = (rel.debt + debtAdd) / Math.max(1, maxLimit);
@@ -1428,7 +1429,7 @@
     const deadlineHours = isFirstTutorial ? 24 : tierInfo.creditHours;
     const dueV = vCurr + deadlineHours * 60;
     slot.stockGrams -= g;
-    IC.Supplier.clear(state, rel);
+    IC.Supplier.clear(state, def, rel);
     IC.State.addInventoryLot(state, slot.strainId, slot.qualityId, g);
     rel.debt = (rel.debt || 0) + debtAdd;
     rel.debtDueAtV = rel.debtDueAtV > vCurr ? Math.min(rel.debtDueAtV, dueV) : dueV;
@@ -2658,7 +2659,7 @@
     if (state.era !== 0) return fail('Ya fundaste tu cártel.');
     if (state.op) return fail('Acaba antes lo que tienes entre manos.');
     const done = IC.Road.found(state, customName); // Paga el local y cierra la Era I
-    if (!done.ok) return done;
+    if (!done.ok || done.chat) return done; // O te encuentras con que alguien más quiere hablar del tema
     state.respect += 10;
     state.moral = IC.State.clamp(state.moral + 6, -100, 100);
     state.exports.tonsStock = Number((state.exports.tonsStock + 0.15).toFixed(2));
@@ -3102,6 +3103,11 @@
     payDealerDebt,
     askDealerForStrain: (state, empId, strainId, now) => IC.Supplier.askStrain(state, empId, strainId, now),
     askDealerForMore: (state, empId, now) => IC.Supplier.askMore(state, empId, now),
+    greetDealer: (state, empId, optId) => IC.Supplier.greet(state, empId, optId),
+    getCreditLimit: (state, empId) => {
+      const { def, rel } = getDealerState(state, empId);
+      return creditLimit(state, def, rel);
+    },
     buyEmployerSlot,
     buyBulkWholesaleDrug,
     splitInventorySlot,

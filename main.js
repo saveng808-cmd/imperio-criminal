@@ -72,6 +72,7 @@
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
       road: IC.Road.signature(s),
+      dealers: IC.Supplier.signature(s),
       barrio: IC.Barrio.signature(s),
       logLen: s.log.length > 0 ? s.log[0].ts : 0,
     });
@@ -579,11 +580,15 @@
         // Proveedores independientes (Modal estilo GTA CW x Papers, Please)
         case 'open-dealer':
           if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false); // En pantallas estrechas el móvil taparía la mesa
           IC.View.openDealerModal(state, id);
           break;
         case 'close-dealer':
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.closeDealerModal();
+          break;
+        case 'dealer-meet':
+          whenDone(IC.Actions.greetDealer(state, IC.View.getActiveDealerId(), id), (res) => handleActionResult(res, 'stamp', btn));
           break;
         case 'dealer-select-slot':
           if (IC.FX) IC.FX.playSfx('click');
@@ -900,11 +905,18 @@
         case 'pay-debt':
           handleActionResult(IC.Actions.payBossDebt(state, now), 'cash', btn, 'DEUDA PAGADA', 'green');
           break;
-        case 'found-cartel':
-          handleActionResult(IC.Actions.foundOwnCartel(state, '', now), 'upgrade'); // El nombre se lo pones al cerrar la Era I
+        case 'found-cartel': {
+          const res = IC.Actions.foundOwnCartel(state, '', now); // El nombre se lo pones al cerrar la Era I
+          handleActionResult(res, res.chat ? 'click' : 'upgrade');
+          // El Barbero se ha enterado y tiene algo que ofrecerte
+          if (res.chat) {
+            IC.Phone.toggle(true);
+            IC.Phone.openChat(state, res.chat);
+          }
           break;
+        }
 
-        // El camino de la Era I y El Tuerto
+        // El camino de la Era I y quien manda en el barrio
         case 'road-goal':
           if (IC.FX) IC.FX.playSfx('click');
           IC.RoadUI.select(id);

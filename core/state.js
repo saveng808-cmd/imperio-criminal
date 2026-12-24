@@ -163,6 +163,7 @@
 
   function getEmployerStrainPool(empDef) {
     const all = Object.values(IC.Catalog.WEED_STRAINS);
+    if (empDef.pool) return all.filter((s) => empDef.pool.includes(s.lineage)).map((s) => s.id);
     if (empDef.id === 'tuerto') {
       // El Tuerto mueve sobre todo Índicas de interior e Híbridas locales
       return all.filter((s) => s.lineage === 'indica' || s.lineage === 'hibrida').map((s) => s.id);
@@ -542,6 +543,7 @@
 
     const employersState = {};
     Object.values(Catalog.STREET_EMPLOYERS).forEach((emp) => {
+      if (emp.tier === 2) return; // A los jefes te los presentan
       employersState[emp.id] = {
         trust: emp.id === 'tuerto' ? 18 : 8,
         suspicion: 0,
@@ -987,6 +989,7 @@
     }
     if (parsed.street && parsed.street.employers) {
       Object.values(IC.Catalog.STREET_EMPLOYERS).forEach((emp) => {
+        if (emp.tier === 2 && !parsed.street.employers[emp.id]) return; // Aún no os han presentado
         if (!parsed.street.employers[emp.id]) {
           parsed.street.employers[emp.id] = {
             trust: emp.id === 'tuerto' ? 18 : 8,

@@ -7,7 +7,7 @@
 //     loot  = parte del pago que ya es tuya (1 = todo)     alert = lo que se ha notado (con 100 van a por ti)
 //     path  = momentos que tocan, step = por cuál vas      chase = ahora mismo estás huyendo
 //     war   = si es un golpe, un trato o una defensa en un barrio (core/war.js): { mode, d, f }
-//     boss  = si es el encuentro con El Tuerto (core/road.js): { mode, ally }
+//     boss  = si es el encuentro con quien manda en el barrio (core/road.js): { mode, ally, who }
 
 (function (global) {
   'use strict';

@@ -218,11 +218,10 @@
     IC.Road.tick(state, isOffline || !!(IC.Coop && IC.Coop.isActingAsGuest()), summary);
 
     // 0a-bis. Los proveedores venden a otros y traen género nuevo (core/supplier.js) + vencimiento de deudas
-    IC.Supplier.tick(state);
+    IC.Supplier.tick(state, summary);
     if (state.street && state.street.employers) {
-      Object.values(IC.Catalog.STREET_EMPLOYERS).forEach((empDef) => {
+      IC.Supplier.list(state).forEach((empDef) => {
         const rel = state.street.employers[empDef.id];
-        if (!rel) return;
         // Vencimiento de plazo de deuda fiada con un proveedor
         if ((rel.debt || 0) > 0 && (rel.debtDueAtV || 0) > 0 && vCurr >= rel.debtDueAtV && !rel.debtOverdueNotified) {
           rel.debtOverdueNotified = true;
@@ -851,8 +850,8 @@
                 const isCasualAny = !liked && Math.random() < cliK.anyChance;
                 const allStrainIds = Object.keys(IC.Catalog.WEED_STRAINS);
                 const mSet = new Set((state.street.inventory || []).map((l) => l.strainId));
-                Object.values(IC.Catalog.STREET_EMPLOYERS).forEach((ed) => {
-                  if (state.respect >= ed.minRespect && state.street.employers[ed.id]) {
+                IC.Supplier.list(state).forEach((ed) => {
+                  if (state.respect >= ed.minRespect) {
                     (state.street.employers[ed.id].stock || []).forEach((s) => {
                       if (s.stockGrams > 0) mSet.add(s.strainId);
                     });

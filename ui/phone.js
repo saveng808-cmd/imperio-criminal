@@ -105,7 +105,9 @@
     const dealer = IC.Catalog.STREET_EMPLOYERS[key];
     if (dealer) {
       const rel = (state.street.employers || {})[key] || { trust: 0, debt: 0 };
-      return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), sub: rel.debt > 0 ? `Le debes ${rel.debt}€` : IC.Road.closed(state, key) ? 'Ya no te vende' : dealer.name.split(' (')[0] === dealer.dealerName ? 'Tu primer proveedor' : dealer.name.split(' (')[0], tone: rel.debt > 0 ? 'hot' : '' };
+      const house = dealer.name.split(' (')[0];
+      const sub = rel.debt > 0 ? `Le debes ${rel.debt}€` : rel.out ? 'Ya no está en el barrio' : IC.Road.closed(state, key) ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : rel.rank === 2 ? IC.Supplier.titleOf(state, dealer) : house === dealer.dealerName ? 'Tu primer proveedor' : house;
+      return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), dealer, sub, tone: rel.debt > 0 ? 'hot' : '' };
     }
     return { kind: 'new', name: msg ? msg.sender : key, trust: null, sub: msg ? msg.roleTag || 'Número desconocido' : '', tone: '' };
   }
@@ -624,6 +626,16 @@
     return `<div class="ph-comp slim"><button class="ph-main" data-action="start-outgoing-pitch" data-id="${esc(c.id)}" ${why ? 'disabled' : ''}>${why || `Ofrecerle algo a ${esc(firstName(c.name))}`}</button></div>`;
   }
 
+  // Al pie del chat con un proveedor: ir a verle a él o a quien te acaba de presentar
+  function dealerBar(state, def, msgs) {
+    if ((state.tutorialStep || 0) < 3 || IC.Road.closed(state, def.id) || state.respect < def.minRespect) return '';
+    const sent = msgs.map((m) => IC.Catalog.STREET_EMPLOYERS[m.dealer]).find((d) => d && IC.Supplier.known(state, d.id) && state.street.employers[d.id].meet);
+    const who = sent || def;
+    const here = state.era > 0 || state.street.location === 'trastero';
+    const verb = state.street.employers[who.id].meet ? 'Conocer a' : 'Hablar con';
+    return `<div class="ph-replies"><button ${here ? `data-action="open-dealer" data-id="${who.id}"` : 'data-action="travel-loc" data-id="trastero"'}>${here ? `${verb} ${esc(who.dealerName)}` : 'Ir a Proveedores'}</button></div>`;
+  }
+
   function screenThread(state, now) {
     const msgs = state.phone.messages.filter((m) => threadKey(m) === openThread);
     const who = whoIs(state, openThread, msgs[0]);
@@ -676,8 +688,10 @@
       ? crewBar(state, who.mate)
       : who.kind === 'pirri'
       ? '<div class="ph-replies"><button data-action="crew-view" data-id="gente">Ver a tu gente</button><button data-action="crew-view" data-id="cuentas">Ver las cuentas</button></div>'
-      : who.kind === 'gone'
+      : who.kind === 'gone' || (who.dealer && !IC.Supplier.known(state, who.dealer.id))
       ? '<p class="ph-closed">Este número ya no contesta.</p>'
+      : who.dealer
+      ? dealerBar(state, who.dealer, msgs)
       : order
       ? order.status === 'unread'
         ? composer(state, order)
@@ -899,19 +913,21 @@
   }
 
   function screenDealers(state) {
-    const here = state.street.location === 'trastero';
-    const cards = Object.values(IC.Catalog.STREET_EMPLOYERS)
+    // Con tu propio local vienen ellos: ya no hace falta ir al almacén
+    const here = state.era > 0 || state.street.location === 'trastero';
+    const cards = IC.Supplier.list(state)
       .map((emp) => {
-        const rel = (state.street.employers || {})[emp.id] || { trust: 0, debt: 0 };
+        const rel = state.street.employers[emp.id];
         const open = state.respect >= emp.minRespect;
+        const shut = IC.Road.closed(state, emp.id);
         const tier = IC.Catalog.getTrustTierInfo(rel.trust);
         return `
           <div class="ph-dealer ${open ? '' : 'dead'}">
             ${avatar(emp.id, emp.dealerName, 54)}
             <div><strong style="color:${emp.color}">${esc(emp.dealerName)}</strong>${emp.name.startsWith(emp.dealerName) ? '' : `<small>${esc(emp.name.split(' (')[0])}</small>`}
-            <small>${open ? `${esc(tier.label)}. ${esc(tier.priceModLabel)}` : `Necesitas ${emp.minRespect} de respeto`}</small>
+            <small>${!open ? `Necesitas ${emp.minRespect} de respeto` : shut ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : `${esc(tier.label)}. ${esc(tier.priceModLabel)}`}</small>
             ${rel.debt > 0 ? `<em>Le debes ${rel.debt}€</em>` : ''}</div>
-            ${open ? (here ? `<button class="ph-main" data-action="open-dealer" data-id="${emp.id}">Hablar</button>` : `<button class="ph-main" data-action="travel-loc" data-id="trastero">Ir</button>`) : ''}
+            ${open ? (here ? `<button class="ph-main" data-action="open-dealer" data-id="${emp.id}">${rel.meet ? 'Conocer' : 'Hablar'}</button>` : `<button class="ph-main" data-action="travel-loc" data-id="trastero">Ir</button>`) : ''}
           </div>`;
       })
       .join('');

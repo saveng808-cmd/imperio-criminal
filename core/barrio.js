@@ -176,7 +176,7 @@
       return c ? { contact: c.id } : null;
     },
     soplo_mesa: (state, zone, v) => {
-      const all = Object.values(IC.Catalog.STREET_EMPLOYERS)
+      const all = IC.Supplier.list(state)
         .filter((e) => state.respect >= e.minRespect && !IC.Road.closed(state, e.id))
         .flatMap((e) => ((state.street.employers[e.id] || {}).stock || []).filter((l) => l.stockGrams >= 8 && !(l.forYou && v - (l.inV || 0) < DAY)).map((l) => ({ emp: e.id, strain2: l.strainId })));
       const one = pick(all);
