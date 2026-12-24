@@ -29,6 +29,7 @@
     agente_vidal: { rim: '#4b8fe2', pitch: 126, wave: 'square' },
     agente_cano: { rim: '#4b8fe2', pitch: 88, wave: 'sawtooth' },
     sandro_guante: { rim: '#f43f5e', pitch: 104, wave: 'sawtooth' },
+    el_pirri: { rim: '#f0b440', pitch: 102, wave: 'sawtooth' },
     jefe_puerto: { rim: '#38bdf8', pitch: 172, wave: 'sawtooth', female: true },
     jefe_firma: { rim: '#a78bfa', pitch: 100, wave: 'triangle' },
     jefe_perros: { rim: '#ef4444', pitch: 118, wave: 'square' },

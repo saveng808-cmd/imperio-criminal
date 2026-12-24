@@ -271,6 +271,8 @@
 .ph-comp.slim { padding-bottom: 8px; }
 .ph-warn, .ph-safe, .ph-closed { margin: 0; font-size: 13px; color: #f0a79c; }
 .ph-safe { color: var(--good); }
+.ph-seller { display: block; color: var(--soft); font-size: 13px; }
+.ph-seller select { display: block; width: 100%; min-height: 44px; margin-top: 5px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; font-size: 15px; }
 .ph-closed { flex: none; padding: 14px; text-align: center; color: var(--soft); border-top: 1px solid var(--line); }
 .ph-vet { padding: 9px 13px; border: 1px solid rgba(224, 160, 48, 0.55); border-radius: 13px; background: rgba(224, 160, 48, 0.12); color: #f3cf8c !important; font-size: 13px !important; text-align: left; }
 .ph-vet:hover { background: rgba(224, 160, 48, 0.24); }
@@ -478,7 +480,3 @@
 .is-jobs .jb-head h2 { font-size: 1.35rem; }
 .is-jobs .jb-head p { font-size: 0.93rem; }
 .is-jobs .jb-grid { grid-template-columns: 1fr; }
-.is-jobs .camo-card { padding: 12px; }
-.is-jobs .camo-grid { grid-template-columns: 1fr; }
-.is-jobs .camo-card .card-footer { flex-direction: column; align-items: stretch; }
-.is-jobs .camo-card .select-dark { width: 100%; min-width: 0 !important; }

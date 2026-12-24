@@ -149,7 +149,7 @@
   const guardsOf = (state, d) => (state.henchmen || []).filter((h) => h.guard === d);
   const readyGuards = (state, d) => guardsOf(state, d).filter((h) => IC.Crew.isFree(h));
   function strength(h) {
-    const base = { maton: 3, conductor: 1.7, hacker: 1.5, contable: 0.9 }[h.role] || 1.2;
+    const base = { maton: 3, chaval: 1.8, conductor: 1.7, hacker: 1.5, jardinero: 1.3, contable: 0.9 }[h.role] || 1.2;
     return base * (0.7 + h.loyalty / 250) * (h.isLieutenant ? 1.3 : 1) + ({ impulsivo: 0.5, leal: 0.4 }[h.trait] || 0);
   }
   const strengthWord = (h) => {
@@ -163,8 +163,6 @@
     if (!d) {
       if (!h.guard) return ok('');
       h.guard = null;
-      if (h.guardResume) h.activeRoute = IC.Actions.buildSecondaryRouteFor(state, h, IC.State.nowSec());
-      h.guardResume = false;
       IC.State.saveState(state);
       return ok(`${first(h.name)} deja la guardia.`);
     }
@@ -172,8 +170,7 @@
     if (!IC.Crew.isFree(h)) return fail(`${first(h.name)} no está ahora.`);
     if (ctrlOf(state, d) <= 0) return fail('Ahí todavía no tienes nada que guardar.');
     if (h.guard === d) return ok('');
-    h.assignedBuilding = null;
-    h.guardResume = h.guardResume || (h.isLieutenant && !!h.activeRoute);
+    if (h.work && h.work.trip) return fail(`${first(h.name)} está en la carretera.`);
     h.activeRoute = null;
     h.guard = d;
     IC.State.saveState(state);

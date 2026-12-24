@@ -17,9 +17,6 @@
   const planting = {}; // Lo que vas a plantar en cada sitio: { strain, fert }
   let openGrowRoomEnv = null; // null | hueco de cultivo ('indoor', 'indoor2', 'outdoor'...)
   let insideHq = false; // Desde la Era II: estás dentro de tu local
-  let selectedCamoSlotIdx = -1;
-  let selectedCamoMethodId = 'obra';
-  let selectedCamoDistrictId = 'zona_industrial';
   let selectedBackpackSlot = -1;
   let selectedBulkStrainId = 'og_kush';
   let selectedBulkQualityId = 'neutra';
@@ -412,7 +409,9 @@
 
     const workerCashReady = state.henchmen.reduce((s, h) => s + Math.floor(h.pendingCash || 0), 0);
     const asks = state.crew ? state.crew.issues.length : 0;
-    setBadge('badge-banda', asks ? String(asks) : workerCashReady >= 1 ? '€' : '', !asks);
+    // Con un contable, el dinero llega solo
+    const byHand = workerCashReady >= 1 && !state.henchmen.some((h) => h.role === 'contable');
+    setBadge('badge-banda', asks ? String(asks) : byHand ? '€' : '', !asks);
 
     const expBribes = IC.Catalog.POLICE_CONTACTS.filter((c) => {
       const u = state.police[`${c.id}Until`];
@@ -797,6 +796,7 @@
         </div>
 
         ${IC.HqUI.tabs(state, plotId)}
+        ${IC.HqUI.keeper(state, plotId)}
         <div class="grow-room-grid">
           <div class="grow-room-left">
             ${renderPlantChamberVisual(state, plotId, batch, vCurr, batch ? IC.Actions.computeGrowExpectedQuality(state, batch, false).qualityId : 'neutra')}
@@ -1028,7 +1028,6 @@
         const isLocked = lvl === 0;
         const isSelected = selectedBuildingId === b.id;
         const isUpgradingThis = upg && upg.buildingId === b.id;
-        const crew = state.henchmen.filter((h) => h.assignedBuilding === b.id);
         const mine = b.id === 'garito'; // Tu local: al tocarlo se entra
         const plot = mine ? IC.GardenUI.status(state, IC.GardenUI.urgent(state)) : null;
 
@@ -1047,11 +1046,6 @@
             <div class="bldg-pin-card ${isLocked ? 'locked-bldg' : ''}">
               <span class="bldg-lvl-shield ${isLocked ? 'locked-shield' : ''}">${isLocked ? '🔒' : `Nv.${lvl}`}</span>
               <span class="bldg-pin-name">${esc(IC.Rooms.buildingName(state, b.id))}${mine ? ` <small>${plot.rank >= 5 ? esc(plot.text) : 'Entrar'}</small>` : ''}</span>
-              ${
-                crew.length > 0
-                  ? `<span class="bldg-pin-crew">${crew.map((h) => IC.Portraits.renderPortrait(h.face, { size: 26, name: h.name })).join('')}</span>`
-                  : ''
-              }
             </div>
           </button>
         `;
@@ -1077,7 +1071,6 @@
     const cost = isLocked ? selB.unlockCost : isMax ? 0 : selB.upgradeCost(selLvl);
     const dur = isLocked || isMax ? 0 : selB.upgradeDuration(selLvl);
     const canUpgrade = !isMax && !upg && !blockedByHq && state.cash >= cost;
-    const assignedHere = state.henchmen.filter((h) => h.assignedBuilding === selB.id);
 
     let selExtraHtml = '';
     if (selB.id === 'tapadera' && selLvl > 0) {
@@ -1179,10 +1172,10 @@
         <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
             <h2>${esc(state.cartelName.toUpperCase())} <em>barrio</em></h2>
-            <span>Tu local es el de arriba a la izquierda. Producción: +${tonsRate} t/h</span>
+            <span>Tu local es el de arriba a la izquierda.${state.era > 2 ? ` Para exportar: +${tonsRate} t/h` : ''}</span>
           </div>
           <div class="stage-actions-pill">
-            <span class="tag">Banda: ${state.henchmen.length}/${state.buildings.garito}</span>
+            <span class="tag">Banda: ${state.henchmen.length} de ${IC.Staff.capacity(state)}</span>
           </div>
         </div>
       </div>
@@ -1200,13 +1193,6 @@
           </div>
           <p class="card-desc">${esc(selB.desc)}</p>
           <div class="card-meta">${esc(selB.effectText(selLvl))}</div>
-          ${
-            assignedHere.length > 0
-              ? `<div class="inline-pair">${assignedHere
-                  .map((h) => `<span class="tag tag-blue">${esc(h.name)}</span>`)
-                  .join('')}</div>`
-              : ''
-          }
           ${selExtraHtml}
           <div class="card-footer">
             ${
@@ -1227,101 +1213,25 @@
   // =========================================================================
   // ENTREGAS CAMUFLADAS (ERA 1+): van debajo de los encargos, en la app del móvil
   // =========================================================================
+  // Los transportes que salieron antes de que hubiera repartidores acaban su viaje; los nuevos los hace tu gente
   function deliveries(state) {
-    if (state.era === 0) return '';
-    const ts = IC.State.nowSec();
-    const occupiedBp = IC.State.getSlots(state)
-      .map((sl, idx) => ({ sl, idx }))
-      .filter((x) => x.sl && x.sl.grams > 0);
-    if (selectedCamoSlotIdx < 0 || !occupiedBp.some((x) => x.idx === selectedCamoSlotIdx)) {
-      selectedCamoSlotIdx = occupiedBp.length > 0 ? occupiedBp[0].idx : -1;
-    }
-    const selCamoSlot = selectedCamoSlotIdx >= 0 ? IC.State.getSlots(state)[selectedCamoSlotIdx] : null;
-    const camoMethod = IC.Catalog.CAMOUFLAGE_METHODS.find((m) => m.id === selectedCamoMethodId) || IC.Catalog.CAMOUFLAGE_METHODS[0];
-    const camoPreview =
-      selCamoSlot
-        ? IC.Actions.computeCityDeliveryPreview(
-            state,
-            selectedCamoSlotIdx,
-            Math.min(selCamoSlot.grams, camoMethod.maxGrams),
-            selectedCamoMethodId,
-            selectedCamoDistrictId,
-            ts
-          )
-        : { valid: false };
-
-    const activeDeliveriesHtml = (state.cityDeliveries || [])
-      .map((del) => {
-        // El tiempo y la barra los pone updateCountdownsInPlace: así la lista no se repinta cada segundo
-        return `
+    const list = state.cityDeliveries || [];
+    if (!list.length) return '';
+    // El tiempo y la barra los pone updateCountdownsInPlace: así la lista no se repinta cada segundo
+    return `
+      <header class="jb-head sub"><div><h2>En camino</h2></div></header>
+      <div class="card">${list
+        .map(
+          (del) => `
           <div class="progress-wrap">
             <div class="progress-labels">
-              <span>${del.methodIcon} ${esc(del.methodName)} → <strong>${esc(del.districtName)}</strong> (${esc(del.amountText)} ${esc(del.itemName)} · +${del.payout.toLocaleString('es-ES')}€)</span>
+              <span>${esc(del.amountText)} de ${esc(del.itemName)} a <strong>${esc(del.districtName)}</strong>, por ${del.payout.toLocaleString('es-ES')} €</span>
               <span data-countdown="${del.endsAt}"></span>
             </div>
             <div class="progress-bar" style="height:7px"><div class="progress-fill green" data-progress-start="${del.startedAt}" data-progress-end="${del.endsAt}"></div></div>
-          </div>
-        `;
-      })
-      .join('');
-
-    const camoMethodsHtml = IC.Catalog.CAMOUFLAGE_METHODS.map((m) => {
-      const isSel = m.id === selectedCamoMethodId;
-      const isBest = m.bestDistricts.includes(selectedCamoDistrictId);
-      return `
-        <button class="camo-method-btn ${isSel ? 'selected' : ''}" data-action="select-camo-method" data-id="${m.id}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
-            <strong>${m.icon} ${esc(m.name)}</strong>
-            ${isBest ? '<span class="tag tag-green" style="font-size:0.6rem">Ideal aquí</span>' : ''}
-          </div>
-          <div class="mono-tag" style="font-size:0.65rem">Tope ${IC.State.formatWeight(m.maxGrams)} · Coste ${m.cost}€ · ×${m.payoutMult} · Riesgo ${Math.round(m.baseRisk * 100)}%</div>
-        </button>
-      `;
-    }).join('');
-
-    return `
-      <header class="jb-head sub"><div><h2>Entregas camufladas</h2><p>Mueves cantidades grandes por la ciudad con disfraces y vehículos tapadera. Llevas ${(state.cityDeliveries || []).length} de 3 en camino.</p></div></header>
-      <div class="card camo-card">
-        ${activeDeliveriesHtml ? `<div style="display:flex;flex-direction:column;gap:6px">${activeDeliveriesHtml}</div>` : ''}
-        <div class="inline-pair">
-          <select class="select-dark" id="select-camo-slot" style="flex:1;min-width:190px">
-            ${
-              occupiedBp.length === 0
-                ? '<option value="-1">No tienes nada en el almacén</option>'
-                : occupiedBp
-                    .map((x) => {
-                      const lbl = IC.State.isContrabandSlot(x.sl)
-                        ? `${IC.Catalog.CONTRABAND_CATALOG[x.sl.itemId]?.icon || ''} ${IC.Catalog.CONTRABAND_CATALOG[x.sl.itemId]?.name || 'Contrabando'}`
-                        : `🌿 ${IC.Catalog.WEED_STRAINS[x.sl.strainId]?.name} [${IC.Catalog.WEED_QUALITIES[x.sl.qualityId]?.short}]`;
-                      return `<option value="${x.idx}" ${x.idx === selectedCamoSlotIdx ? 'selected' : ''}>Slot #${x.idx + 1} · ${esc(lbl)} (${IC.State.formatSlotAmount(x.sl)})</option>`;
-                    })
-                    .join('')
-            }
-          </select>
-          <select class="select-dark" id="select-camo-dist">
-            ${IC.Catalog.DISTRICTS.map(
-              (d) => `<option value="${d.id}" ${d.id === selectedCamoDistrictId ? 'selected' : ''}>📍 ${esc(d.name)}</option>`
-            ).join('')}
-          </select>
-        </div>
-        <div class="camo-grid">${camoMethodsHtml}</div>
-        <div class="card-footer">
-          ${
-            camoPreview.valid
-              ? `<div class="pill-stats-row">
-                   <span class="stat-pill amber">⏱ ${camoPreview.duration}s</span>
-                   <span class="stat-pill green">💶 +${camoPreview.payout.toLocaleString('es-ES')}€</span>
-                   <span class="stat-pill red">🚨 Riesgo ${Math.round(camoPreview.risk * 100)}%</span>
-                   <span class="stat-pill">Gasto: ${camoPreview.cost}€</span>
-                 </div>
-                 <button class="btn btn-amber btn-sm" data-action="launch-city-delivery" ${state.cash < camoPreview.cost || (state.cityDeliveries || []).length >= 3 ? 'disabled' : ''}>
-                   ${camoPreview.method.icon} Enviar ${esc(camoPreview.amountText)} (${camoPreview.cost}€)
-                 </button>`
-              : '<span class="muted-sm" style="margin:0">Cuando tengas algo en el almacén, podrás mandarlo camuflado.</span>'
-          }
-        </div>
-      </div>
-    `;
+          </div>`
+        )
+        .join('')}</div>`;
   }
 
   // =========================================================================
@@ -1329,17 +1239,16 @@
   // =========================================================================
   function renderTabBanda(state, ts) {
     if (!isTabUnlocked(state, 'banda')) {
-      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero funda tu propio cártel: ahorrando 1.800 € con 45 de respeto o quitándole la esquina al Tuerto y empezar a reclutar gente.</p></div>`;
+      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero funda tu propio cártel, ahorrando 1.800 € con 45 de respeto o quitándole la esquina al Tuerto. Luego podrás contratar gente.</p></div>`;
     }
 
     const bulk100 = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 100) * 0.85));
     const bulk500 = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 500) * 0.78));
     const bulk1kg = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 1000) * 0.72));
 
-    return `
-      ${IC.CrewUI.tab(state, ts)}
-
-      <header class="jb-head sub"><div><h2>Comprar para repartir</h2><p>Kilos a buen precio, directos a tu mochila. Luego se los das a tu gente para que los venda.</p></div><button class="btn btn-secondary" data-action="open-backpack">Mochila (${IC.State.formatWeight(IC.State.getTotalGrams(state))})</button></header>
+    // Lo de comprar solo se ve en su sección
+    const buy = `
+      <div class="cw-what"><p>Hierba al por mayor, directa a tu almacén. Tu gente la vende en cuanto llega.</p><button class="btn btn-secondary" data-action="open-backpack">Almacén (${IC.State.formatWeight(IC.State.getTotalGrams(state))})</button></div>
       <div class="card">
         <div class="inline-pair">
           <select class="select-dark" id="select-bulk-strain">
@@ -1355,9 +1264,8 @@
           <button class="btn btn-amber btn-sm" data-action="buy-bulk-drug" data-grams="1000" ${state.cash < bulk1kg ? 'disabled' : ''}>+1 kg (${bulk1kg.toLocaleString('es-ES')}€)</button>
         </div>
       </div>
-
-      ${IC.CrewUI.hire(state)}
     `;
+    return IC.CrewUI.tab(state, buy);
   }
 
   // =========================================================================
@@ -1611,7 +1519,7 @@
         <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
             <h2>✈ RADAR DE EXPORTACIÓN INTERNACIONAL</h2>
-            <span>Almacén: <strong>${state.exports.tonsStock.toFixed(2)} t</strong> (+${IC.State.getHourlyTonsProduction(state)} t/h) · Envíos en curso: ${state.exports.activeShipments.length}/3</span>
+            <span>Para exportar: <strong>${state.exports.tonsStock.toFixed(2)} t</strong> (+${IC.State.getHourlyTonsProduction(state)} t/h) · Envíos en curso: ${state.exports.activeShipments.length}/3</span>
           </div>
           <div class="stage-actions-pill">
             <button class="btn btn-secondary btn-sm" data-action="buy-tons" data-id="1" ${state.cash < 4200 ? 'disabled' : ''}>+1 t (4.200€)</button>
@@ -1623,7 +1531,7 @@
         ${movingBlipsHtml}
       </div>
       <div class="scene-pins radar-pins">${destPinsHtml}</div>
-      <p class="stage-note">Almacén: <strong>${state.exports.tonsStock.toFixed(2)} t</strong> (+${IC.State.getHourlyTonsProduction(state)} t/h). Envíos en curso: ${state.exports.activeShipments.length}/3</p>
+      <p class="stage-note">Para exportar: <strong>${state.exports.tonsStock.toFixed(2)} t</strong> (+${IC.State.getHourlyTonsProduction(state)} t/h). Envíos en curso: ${state.exports.activeShipments.length}/3</p>
       </div>
 
       <div class="fleet-scene-banner">
@@ -1782,9 +1690,9 @@
     if (summary.buildingCompleted) items.push(`🏛 Obra terminada: ${summary.buildingCompleted}`);
     if (summary.exportsCompleted > 0) items.push(`✈ ${summary.exportsCompleted} exportación(es) completadas: +${summary.exportsCash.toLocaleString('es-ES')}€`);
     if (summary.jobReady) items.push(`📋 Encuentro listo: "${summary.jobReady}"`);
-    if (summary.routesCompleted > 0) items.push(`👥 Sicarios completaron ${summary.routesCompleted} ruta(s): +${summary.routesCash.toLocaleString('es-ES')}€`);
-    if (summary.workerSalesCash > 0) items.push(`📦 Tus trabajadores vendieron ${IC.State.formatWeight(summary.workerSalesGrams)} por +${Math.floor(summary.workerSalesCash).toLocaleString('es-ES')}€ (te lo guardan)`);
-    if (summary.promotions.length > 0) items.push(`★ Lugartenientes ascendidos: ${summary.promotions.join(', ')}`);
+    if (summary.routesCompleted > 0) items.push(`🚚 Los viajes que quedaban por acabar: +${summary.routesCash.toLocaleString('es-ES')}€`);
+    if (summary.workerSalesCash > 0) items.push(`👥 Tu gente vendió ${IC.State.formatWeight(summary.workerSalesGrams)}: +${Math.floor(summary.workerSalesCash).toLocaleString('es-ES')}€`);
+    if (summary.promotions.length > 0) items.push(`★ Ya son lugartenientes: ${summary.promotions.join(', ')}`);
     if (summary.taxAccrued > 0) items.push(`🗺 Impuestos territoriales: +${summary.taxAccrued.toLocaleString('es-ES')}€`);
     if (summary.bribesExpired.length > 0) items.push(`⚠ Sobornos caducados (+15% Calor): ${summary.bribesExpired.join(', ')}`);
     if (summary.betrayals.length > 0) summary.betrayals.forEach((b) => items.push(`🗡 ${b}`));
@@ -1944,7 +1852,7 @@
         const isSel = selectedBackpackSlot === idx;
         return `
           <button
-            class="bp-slot occupied ${isSel ? 'selected' : ''}"
+            class="bp-slot occupied ${isSel ? 'selected' : ''} ${store && state.staff && state.staff.hold[IC.Staff.lotKey(sl)] ? 'held' : ''}"
             style="--q-color:${q.color};--q-bg:${q.bg}"
             data-action="select-bp-slot"
             data-id="${idx}"
@@ -1993,6 +1901,9 @@
       const remGrams = sel.grams % 1000;
       const wholeKgs = Math.floor(sel.grams / 1000);
       const canSplit = hasEmpty && sel.grams >= 2;
+      // Lo reservado no lo toca tu gente
+      const holdKey = store && !isContra ? IC.Staff.lotKey(sel) : '';
+      const held = !!(holdKey && state.staff && state.staff.hold[holdKey]);
 
       inspectorHtml = `
         <div class="bp-inspector" style="--q-color:${accentCol};--q-bg:${accentBg}">
@@ -2064,8 +1975,8 @@
                 : ''
             }
             ${
-              state.era >= 1
-                ? `<button class="btn btn-green btn-sm" style="flex:1" data-action="bp-go-banda">👥 Repartir a Banda</button>`
+              store && !isContra
+                ? `<button class="btn btn-sm ${held ? 'btn-amber' : 'btn-secondary'}" style="flex:1" data-action="store-hold" data-id="${esc(holdKey)}" aria-pressed="${held}">${held ? 'Reservada: que se pueda vender' : 'Reservarla: que no la vendan'}</button>`
                 : ''
             }
           </div>
@@ -2450,10 +2361,6 @@
       planting[plotId] = Object.assign({}, planting[plotId], { fert: f });
     },
     pickDealerSlot: (slotId) => { selectedDealerSlotId = slotId; },
-    setCamoSlot: (idx) => { selectedCamoSlotIdx = Number(idx); },
-    setCamoMethod: (m) => { selectedCamoMethodId = m; },
-    setCamoDistrict: (d) => { selectedCamoDistrictId = d; },
-    getCamoSelection: () => ({ slotIdx: selectedCamoSlotIdx, methodId: selectedCamoMethodId, districtId: selectedCamoDistrictId }),
     setBulkStrain: (s) => { selectedBulkStrainId = s; },
     setBulkQuality: (q) => { selectedBulkQualityId = q; },
     getBulkSelection: () => ({ strainId: selectedBulkStrainId, qualityId: selectedBulkQualityId }),

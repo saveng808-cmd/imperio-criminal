@@ -51,7 +51,7 @@
       <article class="jb-card ${taken ? 'taken' : ''}" id="job-${i.id}">
         <div class="jb-top op-art" data-art="${def.art || def.zone}">
           ${def.giver ? `<div class="jb-giver">${portrait(def.giver, def.giverName, 66)}<span>${esc(def.giverName)}</span></div>` : ''}
-          <strong class="jb-pay">${pays}${def.tons ? `<small>y ${def.tons} t</small>` : ''}</strong>
+          <strong class="jb-pay">${pays}${def.tons && state.era > 2 ? `<small>y ${def.tons} t</small>` : ''}</strong>
         </div>
         <div class="jb-body">
           <h3>${esc(def.title)}</h3>
@@ -305,7 +305,7 @@
     (e.chips || []).forEach((c) => list.push(c));
     if (e.money) list.push(chip(`+${euros(e.money)}`, 'good'));
     if (e.items) list.push(chip(`+${e.items}`, 'good'));
-    if (e.tons) list.push(chip(`+${e.tons} t al almacén`, 'good'));
+    if (e.tons) list.push(chip(`+${e.tons} t para exportar`, 'good'));
     if (!e.money && !e.items && !caught && !e.chips) list.push(chip('Te vas de vacío', 'bad'));
     if (e.back) list.push(chip(`Vuelves con ${IC.State.formatWeight(e.back)} sin vender`));
     if (e.lost) list.push(chip(`Pierdes ${IC.State.formatWeight(e.lost)}`, 'bad'));

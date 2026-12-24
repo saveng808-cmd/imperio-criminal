@@ -1,0 +1,75 @@
+/* Imperio Criminal — pasar revista por las cámaras (ui/cameras.js) */
+
+.cm { position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; padding: 14px; background: rgba(5, 5, 6, 0.88); }
+.cm button { font: inherit; color: inherit; cursor: pointer; }
+.cm button:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.cm-box { display: flex; flex-direction: column; width: min(980px, 100%); max-height: 100%; overflow: hidden; border: 3px solid #000; border-radius: 14px; background: #14120f; box-shadow: 0 0 0 1px #4a4037, 0 30px 80px rgba(0, 0, 0, 0.8); user-select: none; -webkit-user-select: none; }
+.cm-head { flex: none; display: flex; align-items: center; gap: 14px; padding: 12px 14px; }
+.cm-head > div { flex: 1; min-width: 0; }
+.cm-head h2 { margin: 0; font-family: var(--font-serif); font-size: 1.35rem; line-height: 1.15; }
+.cm-head p { margin: 2px 0 0; color: #d3c8b8; font-size: 0.95rem; line-height: 1.35; }
+#cm-time { min-width: 1.4em; font-size: 1.9rem; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.cm-head .tn-quit { align-self: center; }
+.cm-line { flex: none; height: 7px; border-block: 1px solid #000; background: #0a0908; }
+.cm-line i { display: block; height: 100%; background: #f0b440; transform-origin: left; }
+
+.cm-wall { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; padding: 11px; overflow: auto; background: #1f1c18; }
+.cm-wall.n2 { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
+.cm-wall.n4 { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
+.cm-wall.n6, .cm-wall.n9 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cm-cam { position: relative; min-width: 0; padding: 0; overflow: hidden; border: 3px solid #000; border-radius: 9px; background: #000; box-shadow: 0 0 0 1px #3c362f; text-align: left; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cm-view { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 148px; overflow: hidden; }
+.cm-view::before { content: ''; position: absolute; inset: 0; background: rgba(20, 34, 28, 0.42); }
+.cm-view::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(rgba(0, 0, 0, 0.2) 0 1px, transparent 1px 4px); box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.75); pointer-events: none; }
+.cm-view .npc-sprite-frame { position: relative; border-radius: 9px 9px 0 0; border-bottom: 0; transition: transform 0.18s ease-out; }
+.cm-cam.slack .npc-sprite-frame { transform: translateY(14px) rotate(-5deg); }
+.cm-over { position: absolute; z-index: 1; right: 8px; bottom: 6px; }
+.cm-ico { display: block; width: 58px; height: 58px; stroke: #0b0806; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; animation: cmIn 0.16s ease-out; }
+.cm-ico.k-siesta { stroke: #f5ecd9; stroke-width: 4; }
+.cm-ico.k-humo path:last-child { stroke: #e9e2d6; }
+@keyframes cmIn { from { transform: translateY(10px) scale(0.7); opacity: 0; } }
+.cm-cam em { position: absolute; z-index: 2; top: 6px; left: 8px; color: #dfe9e2; font-family: var(--font-mono); font-size: 0.82rem; font-style: normal; text-shadow: 0 1px 2px #000; }
+.cm-cam em::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #e2473a; }
+.cm-name { display: block; padding: 7px 10px 9px; border-top: 3px solid #000; background: #191613; line-height: 1.25; }
+.cm-name strong { display: block; font-size: 1rem; }
+.cm-name small { display: block; overflow: hidden; color: #cfc4b4; font-size: 0.9rem; text-overflow: ellipsis; white-space: nowrap; }
+/* El aviso del hacker */
+.cm-cam.tip { box-shadow: 0 0 0 4px #f0b440; }
+.cm-cam.hit { box-shadow: 0 0 0 4px #7be495; }
+.cm-cam.miss { box-shadow: 0 0 0 4px #e2473a; }
+.cm-pop { position: absolute; z-index: 3; top: 36%; left: 50%; padding: 4px 12px 5px; border: 3px solid #000; border-radius: 8px; background: #7be495; color: #10210f; font-family: var(--font-serif); font-size: 1.15rem; font-weight: 700; line-height: 1.2; white-space: nowrap; transform: translate(-50%, -50%); animation: cmPop 0.62s ease-out both; pointer-events: none; }
+.cm-pop.miss { background: #d03a30; color: #fff; }
+@keyframes cmPop { 0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); } 22%, 70% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -90%); } }
+
+.cm-cover { position: absolute; z-index: 4; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 22px; background: rgba(12, 10, 8, 0.8); text-align: center; }
+.cm-cover p { max-width: 24ch; margin: 0; font-family: var(--font-serif); font-size: 1.4rem; line-height: 1.3; text-wrap: balance; }
+.cm-cover .btn { min-height: 50px; padding-inline: 34px; font-size: 1.08rem; }
+
+.cm-end { padding: 22px 22px 24px; overflow: auto; }
+.cm-end h2 { margin: 0; font-family: var(--font-serif); font-size: 1.6rem; line-height: 1.2; }
+.cm-end > p { margin: 6px 0 0; color: #d3c8b8; font-size: 1.02rem; line-height: 1.45; }
+.cm-end ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px 22px; margin: 18px 0 0; padding: 0; list-style: none; }
+.cm-end li { display: flex; gap: 12px; }
+.cm-end li .npc-sprite-frame { flex: none; border-radius: 9px; }
+.cm-end li p { margin: 1px 0 2px; color: #e4d9c8; font-size: 0.96rem; line-height: 1.35; }
+.cm-end li small { color: #f0c46b; font-size: 0.92rem; }
+.cm-end .btn { min-height: 48px; margin-top: 20px; padding-inline: 34px; font-size: 1.05rem; }
+
+@media (max-width: 760px) {
+  .cm { padding: 0; }
+  .cm-box { width: 100%; height: 100%; border-width: 0; border-radius: 0; }
+  .cm-wall { flex: 1; align-content: start; gap: 7px; padding: 8px; }
+  .cm-wall.n2 { grid-template-columns: minmax(0, 1fr); }
+  .cm-wall.n4, .cm-wall.n6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cm-wall.n9, .cm-wall.n12 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cm-wall.n9 .cm-view, .cm-wall.n12 .cm-view { height: 112px; }
+  .cm-wall.n9 .npc-sprite-frame, .cm-wall.n12 .npc-sprite-frame { width: 78px !important; height: 78px !important; }
+  .cm-wall.n9 .cm-ico, .cm-wall.n12 .cm-ico { width: 44px; height: 44px; }
+  .cm-wall.n9 .cm-name, .cm-wall.n12 .cm-name { padding: 5px 6px 7px; }
+  .cm-wall.n9 .cm-name strong, .cm-wall.n12 .cm-name strong { font-size: 0.93rem; }
+  .cm-wall.n9 .cm-name small, .cm-wall.n12 .cm-name small { font-size: 0.84rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-ico, .cm-pop { animation: none; }
+  .cm-cam.slack .npc-sprite-frame { transform: translateY(14px); }
+}

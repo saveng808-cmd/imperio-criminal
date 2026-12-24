@@ -66,14 +66,9 @@
       pending: s.pendingEvent ? s.pendingEvent.eventId : '',
       injured: s.injuredUntil > IC.State.nowSec(),
       crew: IC.Crew.signature(s),
-      hench: s.henchmen.map((h) => [
-        h.id,
-        h.completedJobs,
-        h.assignedBuilding,
-        h.activeRoute ? h.activeRoute.endsAt : 0,
-        h.stash ? h.stash.grams : 0,
-        Math.floor(h.pendingCash || 0),
-      ]),
+      hench: s.henchmen.map((h) => [h.id, h.activeRoute ? h.activeRoute.endsAt : 0, Math.floor(h.pendingCash || 0)]),
+      staff: IC.Staff.signature(s),
+      pirri: IC.Pirri.signature(s),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
       road: IC.Road.signature(s),
@@ -81,6 +76,23 @@
       logLen: s.log.length > 0 ? s.log[0].ts : 0,
     });
   }
+
+  // Los desplegables y casillas de la ficha de tu gente
+  const planNow = (plotId) => IC.Staff.planOf(state, plotId);
+  const CREW_FIELDS = {
+    'room-seed': (el, id) => handleActionResult(IC.Actions.setRoomPlan(state, id, el.value, planNow(id).fertId), 'click'),
+    'room-fert': (el, id) => handleActionResult(IC.Actions.setRoomPlan(state, id, planNow(id).strainId, el.value), 'click'),
+    'room-give': (el, id) => el.value && handleActionResult(IC.Actions.setRoomKeeper(state, el.value, id), 'click'),
+    'room-keeper': (el, id) => handleActionResult(IC.Actions.setRoomKeeper(state, id, el.value), 'click'),
+    'keeper-shops': (el, id) => handleActionResult(IC.Actions.setKeeperShops(state, id, el.checked), 'click'),
+    'auto-bribe': (el, id) => handleActionResult(IC.Actions.setAutoBribe(state, id, el.checked), 'click'),
+    'staff-guard': (el, id) => handleActionResult(IC.Actions.guardCrew(state, id, el.value.split(':')[1] || ''), 'click'),
+    'contact-seller': (el, id) => el.value && handleActionResult(IC.Actions.setContactSeller(state, id, el.value), 'click'),
+    'trip-set': (el, id) => {
+      IC.TradesUI.set(id, el.dataset.field, el.type === 'checkbox' ? el.checked : el.value);
+      IC.View.renderActiveTab(state, IC.State.nowSec());
+    },
+  };
 
   // De invitado la respuesta llega del anfitrión un instante después; en solitario es inmediata
   function whenDone(res, fn) {
@@ -168,7 +180,7 @@
     IC.BarrioUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.CamsUI.isOpen();
 
   function simulateTimeSkip(seconds) {
     if (IC.Coop.onlineCount() > 0) {
@@ -429,6 +441,53 @@
           IC.CrewUI.togglePanel(id, btn.dataset.choice);
           IC.View.renderActiveTab(state, now);
           break;
+        // Las secciones de la banda y los oficios al contratar
+        case 'crew-view':
+        case 'hire-trade':
+        case 'bk-range':
+        case 'bk-table':
+          if (IC.FX) IC.FX.playSfx('click');
+          if (action === 'crew-view') {
+            IC.CrewUI.setView(id, btn.dataset.role);
+            if (IC.View.getTab() !== 'banda') IC.View.setTab('banda', state);
+            IC.Phone.toggle(false);
+          }
+          if (action === 'hire-trade') IC.CrewUI.setTrade(id);
+          if (action === 'bk-range') IC.BooksUI.setDays(Number(id));
+          if (action === 'bk-table') IC.BooksUI.toggleTable();
+          IC.View.renderActiveTab(state, now);
+          break;
+        // El tono con el que le hablas: lo que contesta se oye y se lee en su ficha
+        case 'staff-tone':
+          whenDone(IC.Actions.staffTone(state, id, btn.dataset.choice), (res) => {
+            handleActionResult(res.ok ? Object.assign({}, res, { message: '' }) : res, 'click');
+            const mate = res.ok && IC.Crew.byId(state, id);
+            if (mate && mate.work.said && IC.FX && IC.FX.triggerSpriteTalk) IC.FX.triggerSpriteTalk('.cw-file > header .npc-sprite-frame', mate.face, mate.work.said.back, mate.name);
+          });
+          break;
+        case 'open-cams':
+          IC.Phone.toggle(false);
+          IC.CamsUI.open({ state: () => state, send: (seen) => IC.Actions.inspectStaff(state, seen), whenDone, done: (res) => handleActionResult(res, 'click') });
+          break;
+        case 'room-free':
+          handleActionResult(IC.Actions.setRoomKeeper(state, id, ''), 'click');
+          break;
+        case 'trip-dest':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.TradesUI.set(id, 'dest', btn.dataset.choice);
+          IC.View.renderActiveTab(state, now);
+          break;
+        case 'trip-go': {
+          const trip = IC.TradesUI.trip(state, id);
+          if (trip) handleActionResult(IC.Actions.sendStaffTrip(state, id, trip.lot, trip.grams, trip.dest, trip.method, !!trip.again), 'stamp');
+          break;
+        }
+        case 'trip-stop':
+          handleActionResult(IC.Actions.stopStaffTrips(state, id), 'click');
+          break;
+        case 'store-hold':
+          handleActionResult(IC.Actions.toggleStoreHold(state, id), 'click');
+          break;
         case 'crew-pick':
         case 'crew-file':
           if (IC.FX) IC.FX.playSfx('click');
@@ -565,25 +624,6 @@
           handleActionResult(IC.Actions.startContrabandLab(state, sel.contraId, now), 'upgrade', btn, '⚗ SINTETIZANDO', 'amber');
           break;
         }
-        case 'select-camo-method':
-          if (IC.FX) IC.FX.playSfx('click');
-          IC.View.setCamoMethod(id);
-          IC.Phone.render(state);
-          break;
-        case 'launch-city-delivery': {
-          const cs = IC.View.getCamoSelection();
-          const sl = IC.State.getSlots(state)[cs.slotIdx];
-          const meth = IC.Catalog.CAMOUFLAGE_METHODS.find((m) => m.id === cs.methodId);
-          const amt = sl && meth ? Math.min(sl.grams, meth.maxGrams) : 0;
-          handleActionResult(
-            IC.Actions.launchCityDelivery(state, cs.slotIdx, amt, cs.methodId, cs.districtId, now),
-            'stamp',
-            btn,
-            '🎭 EN CAMINO',
-            'amber'
-          );
-          break;
-        }
         case 'dealer-ask-more':
         case 'dealer-ask-strain': {
           const dealer = IC.View.getActiveDealerId();
@@ -683,6 +723,7 @@
           break;
         case 'open-grow-room':
           if (IC.FX) IC.FX.playSfx('click');
+          if (IC.View.getTab() !== 'sede') IC.View.setTab('sede', state);
           IC.View.openGrowRoom(state, id || 'indoor');
           break;
         case 'close-grow-room':
@@ -1019,6 +1060,7 @@
         case 'bp-go-banda':
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.closeBackpackModal();
+          IC.CrewUI.setView('gente');
           IC.View.setTab('banda', state);
           break;
 
@@ -1035,25 +1077,6 @@
           );
           break;
         }
-        case 'give-worker-drug': {
-          const slotEl = document.getElementById(`worker-slot-${id}`);
-          const amtEl = document.getElementById(`worker-amt-${id}`);
-          if (!slotEl) break;
-          const slotIdx = Number(slotEl.value);
-          const rawVal = parseFloat(amtEl ? amtEl.value : '');
-          const slotObj = IC.State.getSlots(state)[slotIdx];
-          const grams =
-            Number.isFinite(rawVal) && rawVal > 0
-              ? Math.round(rawVal)
-              : slotObj
-              ? slotObj.grams
-              : 0;
-          handleActionResult(
-            IC.Actions.giveDrugToHenchman(state, id, slotIdx, grams),
-            'stamp'
-          );
-          break;
-        }
         case 'collect-worker-cash': {
           whenDone(IC.Actions.collectHenchmanCash(state, id), (res) =>
             handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
@@ -1066,17 +1089,15 @@
           );
           break;
         }
-        case 'reclaim-worker-stash':
-          handleActionResult(IC.Actions.reclaimHenchmanStash(state, id), 'click');
-          break;
         case 'recruit-henchman':
-          handleActionResult(IC.Actions.recruitHenchman(state, id), 'upgrade');
+          whenDone(IC.Actions.recruitHenchman(state, id), (res) => {
+            if (res.ok) IC.CrewUI.select(res.id);
+            handleActionResult(res, 'upgrade');
+            if (res.ok) window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
           break;
         case 'refresh-candidates':
-          handleActionResult(IC.Actions.refreshRecruitPool(state), 'click', btn);
-          break;
-        case 'send-route':
-          handleActionResult(IC.Actions.sendHenchmanOnRoute(state, id, now), 'stamp');
+          handleActionResult(IC.Actions.refreshRecruitPool(state, id), 'click', btn);
           break;
         case 'pay-bonus':
           handleActionResult(IC.Actions.payHenchmanBonus(state, id), 'cash');
@@ -1175,28 +1196,24 @@
       } else if (sel.id === 'select-lab-contra') {
         IC.View.setLabContra(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-camo-slot') {
-        IC.View.setCamoSlot(sel.value);
-        IC.Phone.render(state);
-      } else if (sel.id === 'select-camo-dist') {
-        IC.View.setCamoDistrict(sel.value);
-        IC.Phone.render(state);
       } else if (sel.id === 'select-bulk-strain') {
         IC.View.setBulkStrain(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
       } else if (sel.id === 'select-bulk-quality') {
         IC.View.setBulkQuality(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.dataset && sel.dataset.action === 'crew-give') {
-        IC.CrewUI.keep(sel.dataset.id, sel.dataset.key, sel.value);
-      } else if (sel.dataset && sel.dataset.action === 'assign-building') {
-        const post = sel.value.split(':');
-        handleActionResult(post[0] === 'guard' ? IC.Actions.guardCrew(state, sel.dataset.id, post[1]) : IC.Actions.assignHenchmanToBuilding(state, sel.dataset.id, sel.value), 'click', sel);
+      } else if (sel.dataset && CREW_FIELDS[sel.dataset.action]) {
+        CREW_FIELDS[sel.dataset.action](sel, sel.dataset.id);
       } else if (sel.dataset && sel.dataset.action === 'guard-pick') {
         if (sel.value) handleActionResult(IC.Actions.guardCrew(state, sel.value, sel.dataset.id), 'click');
       } else if (sel.id === 'select-police-target') {
         IC.View.setSelectedPoliceOpFaction(sel.value);
       }
+    });
+
+    // El viaje de un repartidor se ve cambiar mientras mueves la barra
+    document.addEventListener('input', (e) => {
+      if (e.target.dataset && e.target.dataset.action === 'trip-set' && e.target.type === 'range') CREW_FIELDS['trip-set'](e.target, e.target.dataset.id);
     });
 
     // Minijuego interactivo: arrastrar la regadera sobre la planta
@@ -1501,6 +1518,7 @@
     IC.JobsUI.close();
     IC.RoadUI.hide();
     IC.TrainUI.close();
+    IC.CamsUI.close();
     IC.Phone.toggle(false);
   }
 
@@ -1635,7 +1653,7 @@
       }
       if (summary.promotions.length > 0) {
         if (IC.FX) IC.FX.playSfx('upgrade');
-        IC.View.showToast(`★ Ascenso a Lugarteniente: ${summary.promotions.join(', ')}`, 'success');
+        IC.View.showToast(`${summary.promotions.join(', ')}: lugarteniente.`, 'success');
       }
       if (summary.eraUp) {
         if (IC.FX) IC.FX.playSfx('upgrade');

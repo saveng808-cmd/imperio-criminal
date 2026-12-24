@@ -43,7 +43,8 @@
   const hm = (v) => IC.State.formatVirtualHM(v);
   const first = (name) => IC.State.firstName(name);
   const money = (n) => Math.round(n).toLocaleString('es-ES');
-  const scaleOf = (state) => 0.7 + 0.45 * Math.max(1, state.buildings.garito || 1);
+  // Cobran un jornal: lo que piden o traen equivale a unos pocos días de sueldo
+  const scaleOf = (state) => 0.25 + 0.2 * Math.max(1, state.buildings.garito || 1);
 
   // --- QUIÉN ES QUIÉN ---
   const personOf = (name) => D.PEOPLE.find((p) => p.name === name);
@@ -72,7 +73,7 @@
       off: null, // { why: jail | hurt | libre | casa | viaje, untilV, mode }
       owes: 0,
       dueV: 0,
-      cut: 5, // % que se queda de lo que vende
+      cut: (IC.Catalog.HENCHMAN_ROLES[h.role] || {}).cut || 0, // % que se queda de lo que mueve
       partSold: h.totalSoldGrams || 0,
       plot: null, // { kind, stage, nextV, banda }
       sure: '', // Lo que trama, si has llegado a saberlo
@@ -97,7 +98,7 @@
     state.henchmen.forEach((h) => settle(state, h));
     // Nadie busca trabajo si ya trabaja para ti o se acaba de ir
     const taken = state.henchmen.concat(state.crew.gone).map((x) => x.name);
-    if (Array.isArray(state.recruitPool) && state.recruitPool.some((c) => taken.includes(c.name))) state.recruitPool = IC.State.generateCandidates(IC.Catalog, taken);
+    if (Array.isArray(state.recruitPool)) state.recruitPool = state.recruitPool.filter((c) => !taken.includes(c.name));
     return state.crew;
   }
 
@@ -127,10 +128,10 @@
     }
     if (h.guard) return { text: `Vigilando en ${ZONES[h.guard]}`, tone: 'ok' };
     if (h.activeRoute) return { text: 'Repartiendo con el coche', tone: 'ok' };
+    const job = IC.Staff.doing(state, h);
+    if (job) return job;
     const hour = Math.floor(minOf(v) / 60);
-    if (hour >= 4 && hour < WORK_FROM) return { text: 'Durmiendo', tone: 'off' };
-    if (h.stash && h.stash.grams > 0) return { text: `Vendiendo en ${ZONES[zoneOf(h, v)]}`, tone: 'ok' };
-    if (h.assignedBuilding) return { text: `En ${IC.Catalog.BUILDINGS[h.assignedBuilding].name.split(' (')[0].split(' /')[0]}`, tone: 'ok' };
+    if (hour >= 4 && hour < 9) return { text: 'Durmiendo', tone: 'off' };
     const rest = D.STORIES[h.life.story].rest;
     return { text: rest[hour >= 20 || hour < 4 ? 'noche' : hour >= 14 ? 'tarde' : 'manana'], tone: 'off' };
   }
@@ -273,10 +274,8 @@
   }
 
   function away(state, h, why, untilV, mode) {
-    // Un lugarteniente retoma sus rutas al volver
-    const resume = (h.isLieutenant && !!h.activeRoute) || !!(h.life.off && h.life.off.resume);
     h.activeRoute = null;
-    h.life.off = { why, untilV: Math.round(untilV), mode: mode || why, resume };
+    h.life.off = { why, untilV: Math.round(untilV), mode: mode || why };
   }
   const nextMorning = (v, days) => (Math.floor(v / DAY) + (days || 1)) * DAY + 600;
   function hurt(state, h, days, mode) {
@@ -528,10 +527,11 @@
     let back = 0;
     if (how === 'bien') {
       back = Math.floor(h.pendingCash || 0);
-      state.cash += back;
+      IC.Books.move(state, 'barrio', back);
       if (h.stash && h.stash.grams > 0) IC.State.addInventoryLot(state, h.stash.strainId, h.stash.qualityId, h.stash.grams);
     }
     state.henchmen = state.henchmen.filter((x) => x !== h);
+    IC.Staff.onLeave(state, h);
     state.henchmen.forEach((x) => x.life.vs === h.id && (x.life.vs = ''));
     c.gone.push({ name: h.name, face: h.face, how, v: vNow(state), n: stolen || 0 });
     if (c.gone.length > 9) c.gone.shift();
@@ -543,14 +543,8 @@
   // --- DETENCIONES ---
   function arrest(state, h, why, summary) {
     const zone = zoneOf(h, vNow(state));
-    const lot = h.stash && h.stash.grams > 0 ? h.stash.grams : 0;
-    // Nadie lo lleva todo encima
-    const g = Math.min(lot, Math.max(5, Math.round(lot * (0.25 + Math.random() * 0.35))));
-    const n = round10((230 + Math.min(420, g * 1.1)) * scaleOf(state));
-    if (lot) {
-      h.stash.grams -= g;
-      if (h.stash.grams <= 0) h.stash = null;
-    }
+    const g = IC.Staff.seize(state, h); // Lo que llevaba encima se pierde
+    const n = round10((480 + Math.min(900, g * 2.2)) * scaleOf(state));
     h.pendingCash = Math.floor((h.pendingCash || 0) * 0.5);
     state.crew.issues.filter((i) => i.who === h.id).forEach((i) => finish(state, i, []));
     jail(state, h, nextMorning(vNow(state), 4), 'dentro');
@@ -569,17 +563,9 @@
     if (hours <= 0 || !isFree(h)) return;
     if (Math.random() < riskOf(state, h, (0.001 + state.heat * 0.00008) * hours)) arrest(state, h, 'calle', summary);
   }
-  function onRoute(state, h, summary) {
-    h.life.tired += 1;
-    if (h.life.tired >= (h.trait === 'leal' ? 8 : 4)) {
-      h.life.tired = 0;
-      h.loyalty = clamp(h.loyalty - 1, 0, 100);
-    }
-    if (Math.random() < riskOf(state, h, 0.003 + state.heat * 0.0002)) arrest(state, h, 'ruta', summary);
-  }
   function onRaid(state) {
     ensure(state);
-    const list = state.henchmen.filter(isFree);
+    const list = state.henchmen.filter((h) => isFree(h) && !(h.work && h.work.trip));
     if (list.length && Math.random() < 0.6) arrest(state, pick(list), 'raid');
   }
 
@@ -607,7 +593,7 @@
     const p = h.life.plot;
     const v = vNow(state);
     const hour = minOf(v) / 60;
-    if (!p || v < p.nextV || hour < 10 || !isFree(h) || issueOf(state, h)) return;
+    if (!p || v < p.nextV || hour < 10 || !isFree(h) || issueOf(state, h) || (h.work && h.work.trip)) return;
     p.stage += 1;
     p.nextV = v + rnd(1080, 1800);
     if (p.stage === 1) {
@@ -634,7 +620,7 @@
     let what = '';
     if (p.kind === 'robo') {
       const stolen = Math.round(Math.min(state.cash * 0.25, 900 * scaleOf(state)));
-      state.cash -= stolen;
+      IC.Books.move(state, 'perdido', -stolen);
       const total = stolen + Math.floor(h.pendingCash || 0);
       what = `${name} se larga con ${money(total)} €${h.stash ? ` y ${IC.State.formatWeight(h.stash.grams)}` : ''}.`;
       const mate = state.henchmen.find((x) => x !== h && isFree(x) && x.loyalty >= 45);
@@ -725,8 +711,9 @@
       },
     },
     parte: {
-      w: 4,
-      when: (s, h) => h.life.cut < 15 && (h.totalSoldGrams || 0) - h.life.partSold >= 250,
+      w: 3,
+      // Los que van a comisión acaban pidiendo más
+      when: (s, h) => h.life.cut > 0 && h.life.cut < IC.Catalog.HENCHMAN_ROLES[h.role].cut + 10 && (h.totalSoldGrams || 0) - h.life.partSold >= (h.role === 'conductor' ? 900 : 300),
       make(s, h) {
         h.life.partSold = h.totalSoldGrams;
         return { g: IC.State.formatWeight(h.totalSoldGrams), p: h.life.cut, q: h.life.cut + 5, n: round10(rnd(120, 200) * scaleOf(s)) };
@@ -734,7 +721,7 @@
     },
     libre: { w: 2, when: (s, h, v) => v - h.life.dayoffV > 5 * DAY && minOf(v) < 20 * 60 },
     miedo: { w: 1.6, when: (s) => s.heat >= 20 },
-    oferta: { w: 1.3, when: (s, h) => h.loyalty >= 35 && h.loyalty < 88, make: (s) => ({ banda: pick(Object.keys(D.FACTION_SAY)), n: round10(rnd(150, 300) * scaleOf(s)) }) },
+    oferta: { w: 1, when: (s, h) => h.loyalty >= 35 && h.loyalty < 88, make: (s) => ({ banda: pick(Object.keys(D.FACTION_SAY)), n: round10(rnd(150, 300) * scaleOf(s)) }) },
     chivatazo: { w: 1.8, when: (s, h) => s.heat >= 30 && h.loyalty >= 45, make: (s) => ({ zona: pick(ZONE_IDS), n: round10(rnd(100, 180) * scaleOf(s)) }) },
     negocio: {
       w: 1.6,
@@ -747,7 +734,7 @@
       },
     },
     moroso: { w: 2.6, when: (s, h) => h.role === 'maton', make: (s) => withShare(round10(rnd(180, 380) * scaleOf(s)), 0.55) },
-    viaje: { w: 2.6, when: (s, h) => h.role === 'conductor' && !h.activeRoute, make: (s) => ({ n: round10(rnd(180, 320) * scaleOf(s)) }) },
+    viaje: { w: 2, when: (s, h) => h.role === 'conductor' && !h.activeRoute && !(h.work && h.work.trip), make: (s) => ({ n: round10(rnd(180, 320) * scaleOf(s)) }) },
     inversion: { w: 2.6, when: (s, h) => h.role === 'contable', make: (s) => withShare(round10(rnd(250, 500) * scaleOf(s)), 1.35) },
     lista: { w: 2.6, when: (s, h) => h.role === 'hacker' && s.heat >= 10, make: (s) => ({ n: round10(rnd(150, 260) * scaleOf(s)) }) },
     aviso: {
@@ -797,7 +784,8 @@
     let plotting = state.henchmen.filter((h) => h.life.plot).length;
     state.henchmen.forEach((h) => {
       const L = h.life;
-      if (v - L.bonusV > 4 * DAY) h.loyalty = clamp(h.loyalty - ({ leal: 1, codicioso: 3 }[h.trait] || 2), 0, 100);
+      // Lo bueno se olvida pronto: hay que estar pendiente de ellos
+      if (h.loyalty > 55 && v - L.bonusV > 2 * DAY) h.loyalty = Math.max(55, h.loyalty - ({ leal: 1, codicioso: 3 }[h.trait] || 2));
       if (L.vs) h.loyalty = clamp(h.loyalty - 1, 0, 100);
       L.signs = L.signs.filter((s) => v - s.v < 4 * DAY || L.plot);
       if (L.plot || !isFree(h)) return;
@@ -816,7 +804,6 @@
   function back(state, h, summary) {
     const off = h.life.off;
     h.life.off = null;
-    if (off.resume) h.activeRoute = IC.Actions.buildSecondaryRouteFor(state, h, IC.State.nowSec());
     if (off.why === 'viaje') return; // Lo cuenta su propio aviso
     if (off.why === 'libre' && Math.random() < 0.5) return;
     note(state, h, say(state, h, {}, D.SAY.back[off.mode] || D.SAY.back[off.why]), summary);
@@ -871,7 +858,7 @@
     });
     if (v >= c.nextV && !summary.newPhoneMsg) {
       const n = Math.max(1, state.henchmen.length);
-      c.nextV = v + Math.round(rnd(620, 1150) / (1 + 0.24 * (n - 1)));
+      c.nextV = v + Math.round(rnd(900, 1500) / (1 + 0.14 * (n - 1)));
       if (c.issues.filter((i) => i.kind !== 'detenido').length < 2) somethingHappens(state, summary);
     }
   }
@@ -953,7 +940,7 @@
     ensure(state);
     const h = byId(state, id);
     if (!h) return fail('Ya no está en la banda.');
-    if (h.life.off || h.activeRoute) return fail(`${first(h.name)} no está ahora.`);
+    if (h.life.off || h.activeRoute || (h.work && h.work.trip)) return fail(`${first(h.name)} no está ahora.`);
     if (vNow(state) - h.life.dayoffV < DAY_OFF.everyV) return fail('Ya ha descansado esta semana.');
     if (issueOf(state, h)) return fail(`Contesta primero a lo que te ha dicho ${first(h.name)}.`);
     shift(h, DAY_OFF.loy);
@@ -982,6 +969,7 @@
     const h = byId(state, id);
     if (!h) return fail('Ya no está en la banda.');
     if (h.life.off && h.life.off.why === 'jail') return fail(`${first(h.name)} está en el calabozo. Espera a que salga.`);
+    if (h.work && h.work.trip) return fail(`${first(h.name)} está en la carretera con tu carga. Espera a que vuelva.`);
     const eff = IC.State.getEffectiveStats(state);
     const angry = h.loyalty < 35 && Math.random() < (eff.fuerza >= 7 ? 0.12 : 0.35);
     const got = leave(state, h, 'bien');
@@ -993,7 +981,7 @@
   function onRecruit(state, h) {
     const c = ensure(state);
     if (state.henchmen.length === 1) c.nextV = vNow(state) + rnd(200, 420);
-    note(state, h, say(state, h, {}, D.SAY.hola));
+    note(state, h, say(state, h, {}, IC.StaffData.HOLA[h.role] || D.SAY.hola));
   }
 
   // Cambia cuando hay que volver a pintar algo
@@ -1008,6 +996,9 @@
 
   IC.Crew = {
     ZONES,
+    shift,
+    arrest,
+    zoneName: (h, v) => ZONES[zoneOf(h, v)],
     tell: note, // Alguien de tu gente te cuenta algo
     injure: hurt,
     withHostPhone,
@@ -1039,7 +1030,6 @@
     takenNames,
     workMins,
     onSales,
-    onRoute,
     onRaid,
     onRecruit,
     signature,

@@ -1,6 +1,7 @@
 // Imperio Criminal — ui/crew.js
-// La pestaña Banda: quién trabaja para ti y dónde está, la ficha de cada uno y la gente que busca trabajo.
-// Las reglas están en core/crew.js, los textos en data/crew.js y los estilos en crew.css.
+// La pestaña Banda: tu gente, la ficha de cada uno (su trabajo, cómo está y cómo hablarle), los fichajes y las cuentas.
+// Las reglas del trabajo están en core/staff.js y las de su vida en core/crew.js; los textos en data/staff.js y data/crew.js.
+// Lo que se manda a cada oficio lo pinta ui/trades.js; las cuentas, ui/books.js; pasar revista, ui/cameras.js.
 
 (function (global) {
   'use strict';
@@ -8,24 +9,34 @@
 
   const esc = (s) => IC.View.util.esc(s);
   const hm = (v) => IC.State.formatVirtualHM(v);
-  const euros = (n) => `${Math.floor(n).toLocaleString('es-ES')} €`;
+  const euros = (n) => `${Math.floor(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
   const first = (name) => IC.State.firstName(name);
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
   const statName = (id) => IC.Catalog.STATS_META[id].name.split(' /')[0];
   const face = (id, name, size) => IC.Portraits.renderPortrait(id, { size, name });
   const og = (h, m, f) => (IC.Crew.isFemale(h.name) ? f : m);
+  const roleOf = (h) => IC.Catalog.HENCHMAN_ROLES[h.role];
 
+  let view = 'gente'; // gente | contratar | cuentas | comprar
   let selected = ''; // Ficha abierta
   let panel = ''; // '' | serio | echar: lo que has desplegado en la ficha
-  const give = {}; // Lo que ibas a entregarle a cada uno: { slot, amt }
+  let trade = ''; // Oficio que estás mirando al contratar
 
-  const placeOf = (h, state) => {
+  const PATHS = {
+    loy: '<path d="M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.300 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>',
+    press: '<path d="M4.600 18.500a8.500 8.500 0 1 1 14.800 0M12 15l3.900-5.300"/><circle cx="12" cy="15.600" r="1.500"/>',
+    firm: '<path d="M12 3.500l7 2.700v5.300c0 4.300-2.900 7.500-7 9-4.100-1.500-7-4.700-7-9V6.200z"/><path d="m8.800 12 2.300 2.300 4.200-4.600"/>',
+    cam: '<path d="M3.500 8.500 15 5l2 6.500L5.500 15zM17 7.500l3.500-1 1 3.500-3.500 1M8 14.500V20H4"/>',
+  };
+  const ico = (id) => `<svg class="cw-ico" viewBox="0 0 24 24" aria-hidden="true">${PATHS[id]}</svg>`;
+  const NAMES = { loy: 'Trato', press: 'Presión', firm: 'Disciplina' };
+
+  const placeOf = (h) => {
     const off = h.life.off;
     if (off) return off.why === 'viaje' ? 'muelles' : off.why === 'jail' ? 'puerta' : 'fachada';
     if (h.guard) return IC.WarData.PLACES[h.guard].art;
-    if (h.activeRoute) return 'desguace';
-    if (h.stash && h.stash.grams > 0) return ['esquina', 'callejon', 'muelles', 'trastero'][IC.State.hashString(h.id) % 4];
-    return state.buildings.garito && h.assignedBuilding ? 'desguace' : 'mesa';
+    if (h.work.trip) return 'desguace';
+    return { jardinero: 'trastero', chaval: ['esquina', 'callejon', 'parque'][IC.State.hashString(h.id) % 3], conductor: 'desguace', maton: 'puerta' }[h.role] || 'mesa';
   };
 
   function whenSaid(state, v) {
@@ -34,17 +45,78 @@
     return day === today ? `hoy a las ${hm(v)}` : day === today - 1 ? `ayer a las ${hm(v)}` : `el día ${day}`;
   }
 
-  // "Conductora, codiciosa y lista"
-  function kindOf(c) {
+  // «Repartidora con oficio, codiciosa y lista»
+  function kindOf(c, lvl) {
     const iq = c.iq || 95;
     const wit = iq >= 120 ? og(c, 'muy listo', 'muy lista') : iq >= 105 ? og(c, 'listo', 'lista') : iq < 85 ? 'algo torpe' : '';
-    return `${IC.Crew.roleName(c)}, ${IC.Crew.traitName(c).toLowerCase()}${wit ? ` y ${wit}` : ''}`;
+    const how = lvl ? `, ${(IC.Crew.isFemale(c.name) ? IC.StaffData.LEVELS_F : IC.StaffData.LEVELS)[lvl].toLowerCase()}` : '';
+    return `${IC.Crew.roleName(c)}${how}. ${IC.Crew.traitName(c)}${wit ? ` y ${wit}` : ''}`;
   }
 
-  function salesLine(c, cut) {
-    const p = IC.State.getHenchmanSalesProfile(c);
-    const d = Math.round((p.priceMult - 1) * 100);
-    return `Vende ${p.gramsPerVHour} g por hora${d ? `, un ${Math.abs(d)} % por ${d > 0 ? 'encima' : 'debajo'} del precio` : ' a su precio'}.${cut ? ` Se queda el ${cut} %.` : ''}`;
+  // =========================================================================
+  // CÓMO ESTÁ: trato, presión y disciplina
+  // =========================================================================
+  const PRESS = [[75, 'Se está quemando', 'bad'], [62, 'Va al límite', 'mid'], [38, 'Buen ritmo', 'good'], [0, 'Va sin prisa', 'mid']];
+  const FIRM = [[75, 'No falla una', 'good'], [55, 'Cumple', 'good'], [35, 'Se despista', 'mid'], [0, 'Hace lo que quiere', 'low']];
+  const at = (list, n) => list.find(([min]) => n >= min);
+
+  function bars(state, h) {
+    const mood = IC.Crew.moodOf(h);
+    const p = at(PRESS, h.work.press);
+    const f = at(FIRM, h.work.firm);
+    return [
+      { id: 'loy', n: h.loyalty, word: IC.Crew.fill(state, h, {}, mood.label), tone: mood.tone },
+      { id: 'press', n: h.work.press, word: p[1], tone: p[2] },
+      { id: 'firm', n: h.work.firm, word: f[1], tone: f[2] },
+    ].map((b) => Object.assign(b, { n: Math.round(b.n) }));
+  }
+
+  // Lo que más le frena, para saber por dónde tirar
+  function brake(h) {
+    if (h.work.press >= IC.Staff.BURN) return 'Con tanta presión se equivoca, y cualquier día no viene.';
+    const parts = [
+      { k: IC.Staff.pace(h) / 1.12, t: 'Le falta ritmo.' },
+      { k: (0.5 + 0.5 * IC.Staff.care(h)) / 0.93, t: 'Le falta disciplina: se le olvidan cosas.' },
+      { k: (0.85 + (h.loyalty - 30) * 0.0036) / 1, t: 'Contigo no está a gusto, y se nota.' },
+    ].sort((a, b) => a.k - b.k);
+    return parts[0].k >= 0.95 ? 'Ahora mismo no se le puede pedir más.' : parts[0].t;
+  }
+
+  const mini = (state, h) => `<span class="cw-mini">${bars(state, h).map((b) => `<i data-tone="${b.tone}" style="--p:${b.n}%" title="${NAMES[b.id]}: ${esc(b.word)}">${ico(b.id)}<b></b></i>`).join('')}</span>`;
+
+  // Lo que cambia un tono: +6 de trato, -4 de presión...
+  function fx(h, g) {
+    const tone = (k, n) => (k === 'press' ? (n > 0 ? (h.work.press + n >= 75 ? 'bad' : '') : h.work.press >= 62 ? 'good' : '') : n > 0 ? 'good' : 'bad');
+    const list = ['loy', 'press', 'firm'].filter((k) => g[k]);
+    return `<span class="cw-fx">${list.map((k) => `<em data-tone="${tone(k, g[k])}" title="${NAMES[k]}">${ico(k)}${g[k] > 0 ? '+' : '-'}${Math.abs(g[k])}</em>`).join('')}</span>`;
+  }
+
+  function changeText(c) {
+    return ['Trato', 'presión', 'disciplina'].map((t, i) => (c[i] ? `${t} ${c[i] > 0 ? '+' : '-'}${Math.abs(c[i])}` : '')).filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase());
+  }
+
+  function shape(state, h) {
+    const w = h.work;
+    const why = IC.Staff.whyNoTone(state, h);
+    const T = IC.Staff.temperOf(h);
+    const said = w.said && vNow(state) - w.said.v < 3 * 1440 ? w.said : null;
+    return `
+      <section class="cw-shape">
+        <h4>Cómo trabaja <span>Rinde al ${Math.round(IC.Staff.output(h) * 100)} %</span></h4>
+        <div class="cw-meters">${bars(state, h)
+          .map((b) => `<div class="cw-meter ${b.id}" data-tone="${b.tone}" style="--p:${b.n}%">${ico(b.id)}<span><b>${NAMES[b.id]}</b><small>${esc(b.word)}</small></span><i role="img" aria-label="${b.n} de 100"></i></div>`)
+          .join('')}</div>
+        <p>${brake(h)} ${w.known ? esc(T.know) : `Aún no sabes cómo es${T.hint ? `. ${esc(T.hint)}` : ''}.`}</p>
+        <div class="cw-tones">${Object.entries(IC.StaffData.TONES)
+          .map(([id, t]) => `<button data-action="staff-tone" data-id="${h.id}" data-choice="${id}" ${why ? 'disabled' : ''}><strong>${esc(t.label)}</strong><small>${esc(t.does)}</small>${fx(h, IC.Staff.guess(state, h, id))}</button>`)
+          .join('')}</div>
+        ${why ? `<p class="cw-none">${esc(why)}.</p>` : w.known ? '' : '<p class="cw-none">Lo que cambia es lo normal en cualquiera. Con cada persona varía.</p>'}
+        ${
+          said
+            ? `<div class="cw-talk"><p class="me">${esc(said.you)}</p><p>${esc(said.back)}</p><small>${whenSaid(state, said.v).replace(/^./, (x) => x.toUpperCase())}. ${changeText(said.change) || 'No le ha cambiado nada'}${said.learnt ? '. Ya sabes cómo es' : ''}</small></div>`
+            : ''
+        }
+      </section>`;
   }
 
   // =========================================================================
@@ -56,9 +128,9 @@
     const cash = Math.floor(h.pendingCash || 0);
     return `
       <button class="cw-row ${h.id === selected ? 'on' : ''}" data-action="crew-pick" data-id="${h.id}" aria-pressed="${h.id === selected}">
-        ${face(h.face, h.name, 58)}
-        <span class="cw-row-main"><strong>${esc(h.name)}</strong><small data-tone="${now.tone}">${esc(now.text)}</small></span>
-        ${issue ? '<em class="cw-ask">Espera respuesta</em>' : cash ? `<em class="cw-cash">${euros(cash)}</em>` : ''}
+        ${face(h.face, h.name, 62)}
+        <span class="cw-row-main"><strong>${esc(h.name)}</strong><small data-tone="${now.tone}">${esc(now.text)}</small>${mini(state, h)}</span>
+        ${issue ? '<em class="cw-ask">Espera respuesta</em>' : h.work.owed ? '<em class="cw-ask">Le debes</em>' : cash ? `<em class="cw-cash">${euros(cash)}</em>` : ''}
       </button>`;
   }
 
@@ -90,89 +162,29 @@
       .join('')}</div>`;
   }
 
-  function sales(state, h) {
-    const cash = Math.floor(h.pendingCash || 0);
-    const lot = h.stash && h.stash.grams > 0 ? h.stash : null;
-    const quality = (id) => IC.Catalog.WEED_QUALITIES[id] || IC.Catalog.WEED_QUALITIES.neutra;
-    const lotName = (l) => `${(IC.Catalog.WEED_STRAINS[l.strainId] || { name: 'Hierba' }).name}, ${quality(l.qualityId).short.toLowerCase()}`;
-    const inJail = h.life.off && h.life.off.why === 'jail';
-    let html = `
-      <div class="cw-money"><span><strong>${euros(cash)}</strong><small>te guarda</small></span><button class="btn btn-green" data-action="collect-worker-cash" data-id="${h.id}" ${cash < 1 || inJail ? 'disabled' : ''}>Cobrar</button></div>`;
-    if (lot) {
-      const total = Math.max(lot.grams, lot.initialGrams || lot.grams);
-      html += `
-        <div class="cw-lot" style="--q:${quality(lot.qualityId).color};--p:${Math.round((lot.grams / total) * 100)}%">
-          <span><strong>${esc(lotName(lot))}</strong><small>Le quedan ${IC.State.formatWeight(lot.grams)} de ${IC.State.formatWeight(total)}</small></span>
-          ${inJail ? '' : `<button class="btn btn-secondary" data-action="reclaim-worker-stash" data-id="${h.id}">Recoger</button>`}
-          <i></i>
-        </div>`;
-    }
-    if (!h.life.off) {
-      const slots = IC.State.getSlots(state)
-        .map((l, idx) => ({ l, idx }))
-        .filter((x) => x.l && x.l.grams > 0 && x.l.kind !== 'contraband' && (!lot || (x.l.strainId === lot.strainId && x.l.qualityId === lot.qualityId)));
-      const keep = give[h.id] || {};
-      const max = slots.reduce((n, x) => Math.max(n, x.l.grams), 0);
-      html += slots.length
-        ? `
-        <div class="cw-give">
-          <select id="worker-slot-${h.id}" data-action="crew-give" data-id="${h.id}" data-key="slot" aria-label="Qué le das">${slots
-            .map((x) => `<option value="${x.idx}" ${String(x.idx) === keep.slot ? 'selected' : ''}>${esc(lotName(x.l))} (${IC.State.formatWeight(x.l.grams)})</option>`)
-            .join('')}</select>
-          <select id="worker-amt-${h.id}" data-action="crew-give" data-id="${h.id}" data-key="amt" aria-label="Cuánto">
-            <option value="">Todo</option>
-            ${[25, 50, 100, 250, 500, 1000].filter((n) => n < max).map((n) => `<option value="${n}" ${String(n) === keep.amt ? 'selected' : ''}>${IC.State.formatWeight(n)}</option>`).join('')}
-          </select>
-          <button class="btn btn-amber" data-action="give-worker-drug" data-id="${h.id}">${lot ? 'Darle más' : 'Dárselo'}</button>
-        </div>`
-        : `<p class="cw-none">${lot ? 'No te queda más de lo mismo en el almacén.' : 'No tienes hierba en el almacén para darle.'}</p>`;
-    }
-    return `<section><h4>Lo que vende</h4>${html}<p>${salesLine(h, h.life.cut)}</p></section>`;
+  function payLine(h) {
+    const wage = IC.Staff.wageOf(h);
+    const cut = IC.Staff.cutOf(h);
+    if (h.work.owed) return `Le debes ${h.work.owed === 1 ? 'un día' : `${h.work.owed} días`} de sueldo: ${euros(wage * h.work.owed)}. Se le paga a las 8:00, si hay dinero`;
+    return [wage ? `Cobra ${euros(wage)} al día` : '', cut ? `se queda el ${cut} % de lo que ${h.role === 'conductor' ? 'trae' : 'vende'}` : ''].filter(Boolean).join(' y ').replace(/^./, (x) => x.toUpperCase());
   }
 
-  function work(state, h, ts) {
-    const r = h.activeRoute;
-    let html;
-    if (h.life.off) html = '<p class="cw-none">Ahora no puede trabajar.</p>';
-    else {
-      html = `
-        <label class="cw-post"><span>Su puesto</span>
-          <select data-action="assign-building" data-id="${h.id}" ${r ? 'disabled' : ''}>
-            <option value="" ${h.assignedBuilding || h.guard ? '' : 'selected'}>Sin puesto fijo</option>
-            ${Object.values(IC.Catalog.BUILDINGS)
-              .filter((b) => state.buildings[b.id] > 0)
-              .map((b) => `<option value="${b.id}" ${h.assignedBuilding === b.id ? 'selected' : ''}>${esc(b.name.split(' (')[0])}</option>`)
-              .join('')}
-            ${IC.WarUI.posts(state, h)}
-          </select>
-        </label>
-        ${
-          h.guard
-            ? `<p>Vigila ${esc(IC.War.zoneName(h.guard))}. Mientras tanto no vende ni reparte.</p>`
-            : r
-            ? `<div class="cw-route"><span>${h.isLieutenant ? 'Reparte sin parar' : 'Repartiendo'}<b>+${euros(r.reward)}</b></span><div class="progress-bar"><div class="progress-fill" data-progress-start="${r.startedAt}" data-progress-end="${r.endsAt}" style="width:${Math.min(100, Math.max(0, Math.round(((ts - r.startedAt) / Math.max(1, r.endsAt - r.startedAt)) * 100)))}%"></div></div></div>`
-            : `<button class="btn btn-secondary" data-action="send-route" data-id="${h.id}">Mandar a repartir</button>`
-        }`;
-    }
-    const left = Math.max(0, 10 - (h.completedJobs || 0));
-    return `<section><h4>Su trabajo</h4>${html}<p>${esc(IC.Catalog.HENCHMAN_ROLES[h.role].bonusDesc)}</p>${h.isLieutenant ? '<p>Es tu lugarteniente: vende más, y si reparte lo hace sin que se lo digas.</p>' : `<p>Le ${left === 1 ? 'falta 1 trabajo' : `faltan ${left} trabajos`} para ser lugarteniente.</p>`}</section>`;
-  }
-
-  function known(state, h) {
+  function life(state, h) {
     const L = h.life;
-    const mood = IC.Crew.moodOf(h);
-    const step = IC.CrewData.MOODS.length - IC.CrewData.MOODS.indexOf(mood);
     const foe = L.vs && IC.Crew.byId(state, L.vs);
+    const xp = IC.Staff.XP;
+    const w = h.work;
     const facts = [
+      payLine(h),
+      w.lvl < IC.Staff.TOP ? `Va por el ${Math.round((Math.max(0, w.xp - xp[w.lvl]) / (xp[w.lvl + 1] - xp[w.lvl])) * 100)} % para subir a «${(IC.Crew.isFemale(h.name) ? IC.StaffData.LEVELS_F : IC.StaffData.LEVELS)[w.lvl + 1].toLowerCase()}»` : 'Ya no puede aprender más de lo suyo',
       L.known ? IC.CrewData.STORIES[L.story].fact : 'Apenas sabes nada de su vida. Pregúntale qué tal va',
       IC.Catalog.HENCHMAN_TRAITS[h.trait].desc,
       L.owes ? `Te debe ${euros(L.owes)}, que devuelve ${vNow(state) >= L.dueV ? 'hoy' : `el día ${IC.State.getVirtualDay(L.dueV)}`}` : '',
       foe ? `No se habla con ${first(foe.name)}` : '',
     ].filter(Boolean);
     return `
-      <section>
-        <h4>Cómo está contigo</h4>
-        <div class="cw-mood" data-tone="${mood.tone}"><strong>${esc(IC.Crew.fill(state, h, {}, mood.label))}</strong><span>${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= step ? 'on' : ''}"></i>`).join('')}</span></div>
+      <section class="cw-life">
+        <h4>${esc(first(h.name))}</h4>
         ${L.signs.length ? `<ul class="cw-signs">${L.signs.map((s) => `<li>${esc(s.text)}<small>${whenSaid(state, s.v)}</small></li>`).join('')}</ul>` : ''}
         <ul class="cw-facts">${facts.map((f) => `<li>${esc(f.replace(/\.$/, ''))}</li>`).join('')}</ul>
       </section>`;
@@ -180,6 +192,7 @@
 
   function actions(state, h, issue) {
     const off = h.life.off;
+    const trip = h.work.trip;
     const C = IC.Crew;
     const name = first(h.name);
     const b = (action, label, sub, on, extra) => `<button data-action="${action}" data-id="${h.id}" ${extra || ''} ${on ? '' : 'disabled'}><strong>${label}</strong><small>${sub}</small></button>`;
@@ -187,9 +200,9 @@
     const list = [
       b('crew-talk', '¿Qué tal vas?', C.canTalk(state, h) ? 'Para saber de su vida' : off && off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado', C.canTalk(state, h)),
       b('pay-bonus', `Darle ${C.BONUS.cost} €`, !C.canBonus(state, h) ? 'Ya tuvo su extra' : state.cash < C.BONUS.cost ? 'No te llega' : 'Un extra por su trabajo', C.canBonus(state, h) && state.cash >= C.BONUS.cost),
-      b('crew-dayoff', 'Darle el día libre', off ? 'Ahora no está' : h.activeRoute ? 'Está repartiendo' : busy ? 'Contéstale primero' : !C.canRest(state, h) ? 'Ya ha descansado' : 'Vuelve mañana por la noche', !off && !h.activeRoute && !busy && C.canRest(state, h)),
+      b('crew-dayoff', 'Darle el día libre', off ? 'Ahora no está' : trip ? 'Está en la carretera' : busy ? 'Contéstale primero' : !C.canRest(state, h) ? 'Ya ha descansado' : 'Vuelve mañana por la noche', !off && !trip && !busy && C.canRest(state, h)),
       b('crew-panel', 'Hablar en serio', off ? 'Ahora no está' : busy ? 'Contéstale primero' : C.canFace(state, h) ? 'Si te da mala espina' : 'Ya se lo has preguntado', !off && !busy && C.canFace(state, h), `data-choice="serio" aria-expanded="${panel === 'serio'}"`),
-      b('crew-panel', `Echar a ${name}`, off && off.why === 'jail' ? 'Está en el calabozo' : 'Te devuelve lo tuyo', !(off && off.why === 'jail'), `data-choice="echar" aria-expanded="${panel === 'echar'}"`),
+      b('crew-panel', `Echar a ${name}`, off && off.why === 'jail' ? 'Está en el calabozo' : trip ? 'Está en la carretera' : 'Te devuelve lo tuyo', !(off && off.why === 'jail') && !trip, `data-choice="echar" aria-expanded="${panel === 'echar'}"`),
     ];
     let more = '';
     if (panel === 'serio' && !off && !busy && C.canFace(state, h)) {
@@ -197,102 +210,154 @@
         .map((t) => `<button data-action="crew-face" data-id="${h.id}" data-choice="${t.id}"><span><strong>${t.label}</strong><small>Depende de tu ${statName(t.stat)}. ${t.hint}</small></span><b class="${t.chance >= 0.6 ? 'good' : t.chance >= 0.4 ? 'mid' : 'low'}">${Math.round(t.chance * 100)}%</b></button>`)
         .join('')}</div>`;
     } else if (panel === 'echar') {
-      more = `<div class="cw-sure"><p>¿Seguro que quieres echar a ${esc(name)}? Te devuelve el dinero y la hierba, pero no vuelve.${h.loyalty < 35 ? ' Y se puede ir de la lengua.' : ''}</p><button class="btn btn-danger" data-action="dismiss-henchman" data-id="${h.id}">Echar</button><button class="btn btn-secondary" data-action="crew-panel" data-id="${h.id}" data-choice="">Se queda</button></div>`;
+      more = `<div class="cw-sure"><p>¿Seguro que quieres echar a ${esc(name)}? Te devuelve el dinero que guarda, pero no vuelve.${h.loyalty < 35 ? ' Y se puede ir de la lengua.' : ''}</p><button class="btn btn-danger" data-action="dismiss-henchman" data-id="${h.id}">Echar</button><button class="btn btn-secondary" data-action="crew-panel" data-id="${h.id}" data-choice="">Se queda</button></div>`;
     }
     return `<div class="cw-acts">${list.join('')}</div>${more}`;
   }
 
-  function file(state, h, ts) {
+  function file(state, h) {
     const now = IC.Crew.nowOf(state, h);
     const issue = IC.Crew.issueOf(state, h);
     return `
-      <article class="cw-file" id="crew-file">
-        <header class="op-art" data-art="${placeOf(h, state)}">
+      <article class="cw-file" id="crew-file" data-key="${h.id}">
+        <header class="op-art" data-art="${placeOf(h)}">
           ${face(h.face, h.name, 132)}
-          <div><h3>${esc(h.name)}</h3><p>${esc(kindOf(h))}</p><p class="cw-now" data-tone="${now.tone}">${esc(now.text)}</p></div>
+          <div><h3>${esc(h.name)}</h3><p>${esc(kindOf(h, h.work.lvl))}</p><p class="cw-now" data-tone="${now.tone}">${esc(now.text)}</p></div>
         </header>
         <div class="cw-body">
           ${bubble(state, h, issue)}
           ${issue ? answers(state, issue) : ''}
-          <div class="cw-cols">${sales(state, h)}${work(state, h, ts)}${known(state, h)}</div>
+          <div class="cw-cols">${IC.TradesUI.panel(state, h)}${shape(state, h)}${life(state, h)}</div>
           ${actions(state, h, issue)}
         </div>
       </article>`;
   }
 
   // =========================================================================
-  // LA PESTAÑA
+  // TU GENTE
   // =========================================================================
-  function tab(state, ts) {
-    IC.Crew.ensure(state);
+  function camsButton(state) {
+    const left = IC.Staff.inspectLeft(state);
+    const some = IC.Staff.watchable(state).length;
+    return `<button class="btn btn-secondary cw-cams" data-action="open-cams" ${left > 0 || !some ? 'disabled' : ''}>${ico('cam')}<span>Pasar revista${left > 0 ? `<small>A las ${hm(vNow(state) + left)}</small>` : ''}</span></button>`;
+  }
+
+  function people(state) {
     const list = state.henchmen;
-    const max = state.buildings.garito;
-    const asks = state.crew.issues.length;
+    if (!list.length) return `<div class="cw-empty"><p>Todavía no tienes a nadie. Un chaval que venda y un jardinero que cuide las plantas son un buen principio.</p><button class="btn btn-amber" data-action="crew-view" data-id="contratar">Buscar gente</button></div>`;
     if (!list.some((h) => h.id === selected)) {
       const urgent = list.find((h) => IC.Crew.issueOf(state, h));
-      selected = (urgent || list[0] || {}).id || '';
+      selected = (urgent || list[0]).id;
       panel = '';
     }
-    const total = list.reduce((n, h) => n + (h.life.off && h.life.off.why === 'jail' ? 0 : Math.floor(h.pendingCash || 0)), 0);
-    const head = `
-      <header class="jb-head">
-        <div>
-          <h2>Tu banda</h2>
-          <p>${
-            !list.length
-              ? 'Todavía no tienes a nadie. Contrata a alguien aquí abajo, dale hierba y la venderá por su cuenta.'
-              : `${list.length} de ${max} ${max === 1 ? 'sitio ocupado' : 'sitios ocupados'}. ${asks ? (asks === 1 ? 'Hay un asunto que espera tu respuesta.' : `Hay ${asks} asuntos que esperan tu respuesta.`) : 'Te escriben al móvil cuando pasa algo.'}`
-          }</p>
-        </div>
-        ${total ? `<button class="btn btn-green" data-action="collect-all-worker-cash">Cobrar todo (${euros(total)})</button>` : ''}
-      </header>`;
-    if (!list.length) return head;
-    const free = max - list.length;
+    const free = IC.Staff.capacity(state) - list.length;
     // La ficha va detrás de su fila: en pantallas estrechas se abre justo debajo
-    return `${head}
+    return `
       <div class="cw-board" style="--rows:${list.length + 1}">
-        ${list.map((h) => row(state, h) + (h.id === selected ? file(state, h, ts) : '')).join('')}
+        ${list.map((h) => row(state, h) + (h.id === selected ? file(state, h) : '')).join('')}
         <p class="cw-room">${free > 0 ? (free === 1 ? 'Te cabe una persona más.' : `Te caben ${free} personas más.`) : 'No te cabe nadie más. Amplía el local para hacer sitio.'}</p>
       </div>`;
   }
 
+  // =========================================================================
+  // CONTRATAR
+  // =========================================================================
+  // Lo que falta antes: quien no tiene chavales busca chavales
+  function firstTrade(state) {
+    const n = (r) => IC.Staff.count(state, r);
+    return !n('chaval') ? 'chaval' : !n('jardinero') ? 'jardinero' : !n('contable') ? 'contable' : !n('conductor') ? 'conductor' : 'chaval';
+  }
+
+  // Lo que haría si lo contratas
+  function wouldDo(state, c) {
+    const h = { name: c.name, role: c.role, trait: c.trait, iq: c.iq, loyalty: 68, life: { cut: roleOf(c).cut || 0 }, work: { lvl: c.lvl, press: IC.StaffData.TEMPERS[c.temper].press, firm: IC.StaffData.TEMPERS[c.temper].firm, temper: c.temper, raise: 0 } };
+    const wage = IC.Staff.wageOf(h);
+    const pay = [wage ? `cobra ${euros(wage)} al día` : '', h.life.cut ? `se queda el ${h.life.cut} % de lo que ${c.role === 'conductor' ? 'trae' : 'vende'}` : ''].filter(Boolean).join(' y ');
+    return {
+      pay: pay.charAt(0).toUpperCase() + pay.slice(1),
+      job: { jardinero: `Puede llevar ${IC.Staff.maxRooms(h)} sitios a la vez`, chaval: `Lleva a ${IC.Staff.maxContacts(h)} clientes` }[c.role] || '',
+    };
+  }
+
   function hire(state) {
-    const full = state.henchmen.length >= state.buildings.garito;
+    const roles = IC.Staff.openRoles(state);
+    if (!roles.includes(trade)) trade = firstTrade(state);
+    const full = state.henchmen.length >= IC.Staff.capacity(state);
+    const R = IC.Catalog.HENCHMAN_ROLES[trade];
+    const list = (state.recruitPool || []).filter((c) => c.role === trade);
     return `
-      <header class="jb-head sub" id="crew-hire">
-        <div><h2>Gente que busca trabajo</h2><p>Se les paga una vez. Luego se quedan el 5 % de lo que venden.</p></div>
-        <button class="btn btn-secondary" data-action="refresh-candidates" ${state.cash < 100 ? 'disabled' : ''}>Ver a otros (100 €)</button>
-      </header>
-      <div class="cw-hire">${state.recruitPool
+      <div class="cw-trades" role="group" aria-label="Oficios">${roles
+        .map((r) => {
+          const n = IC.Staff.count(state, r);
+          return `<button class="${r === trade ? 'on' : ''}" data-action="hire-trade" data-id="${r}" aria-pressed="${r === trade}">${esc(IC.Catalog.HENCHMAN_ROLES[r].group)}${n ? ` <b>${n}</b>` : ''}</button>`;
+        })
+        .join('')}</div>
+      <div class="cw-what"><p>${esc(R.bonusDesc)}</p><button class="btn btn-secondary" data-action="refresh-candidates" data-id="${trade}" ${state.cash < IC.Staff.REFRESH ? 'disabled' : ''}>Ver a otros (${IC.Staff.REFRESH} €)</button></div>
+      <div class="cw-hire">${list
         .map((c) => {
           const why = full ? 'No te cabe nadie más' : state.cash < c.cost ? `Te faltan ${euros(c.cost - state.cash)}` : '';
+          const who = IC.CrewData.PEOPLE.find((p) => p.name === c.name) || {};
+          const d = wouldDo(state, c);
           return `
-          <article>
+          <article data-key="${c.id}">
             ${face(IC.Crew.faceOf(c.name), c.name, 96)}
-            <div><h3>${esc(c.name)}</h3><p>${esc(kindOf(c))}</p></div>
-            <ul class="cw-facts"><li>${esc(IC.Catalog.HENCHMAN_ROLES[c.role].bonusDesc.replace(/\.$/, ''))}</li><li>${esc(IC.Catalog.HENCHMAN_TRAITS[c.trait].desc.replace(/\.$/, ''))}</li><li>${salesLine(Object.assign({ loyalty: 75 }, c)).replace(/\.$/, '')}</li></ul>
+            <div><h3>${esc(c.name)}</h3><p>${who.age ? `${who.age} años. ` : ''}${esc((IC.Crew.isFemale(c.name) ? IC.StaffData.LEVELS_F : IC.StaffData.LEVELS)[c.lvl])}.</p></div>
+            <ul class="cw-facts">${[d.pay, d.job, IC.StaffData.TEMPERS[c.temper].hint, IC.Catalog.HENCHMAN_TRAITS[c.trait].desc].filter(Boolean).map((f) => `<li>${esc(f.replace(/\.$/, ''))}</li>`).join('')}</ul>
             <button class="btn btn-amber" data-action="recruit-henchman" data-id="${c.id}" ${why ? 'disabled' : ''}>${why || `Contratar por ${euros(c.cost)}`}</button>
           </article>`;
         })
-        .join('')}</div>`;
+        .join('')}${list.length ? '' : '<p class="cw-none">Hoy no hay nadie de este oficio. Mañana a las 8:00 vendrá otra gente.</p>'}</div>`;
+  }
+
+  // =========================================================================
+  // LA PESTAÑA
+  // =========================================================================
+  // more: lo que pinta ui/view.js para la vista de comprar
+  function tab(state, more) {
+    IC.Crew.ensure(state);
+    IC.Staff.ensure(state);
+    const list = state.henchmen;
+    const asks = state.crew.issues.length;
+    const total = list.reduce((n, h) => n + (h.life.off && h.life.off.why === 'jail' ? 0 : Math.floor(h.pendingCash || 0)), 0);
+    const owed = list.filter((h) => h.work.owed).length;
+    const line = owed
+      ? `Debes sueldos a ${owed === 1 ? 'una persona' : `${owed} personas`}. Si no cobran, se van.`
+      : asks
+      ? asks === 1 ? 'Hay un asunto que espera tu respuesta.' : `Hay ${asks} asuntos que esperan tu respuesta.`
+      : list.length
+      ? 'Te escriben al móvil cuando pasa algo.'
+      : 'Tu gente planta, vende y reparte por ti. Tú decides quién hace qué.';
+    const views = [['gente', 'Tu gente'], ['contratar', 'Contratar'], ['cuentas', 'Cuentas'], ['comprar', 'Comprar']];
+    return `
+      <header class="jb-head">
+        <div><h2>Tu banda <small>${list.length} de ${IC.Staff.capacity(state)}</small></h2><p>${line}</p></div>
+        <div class="cw-top">${list.length ? camsButton(state) : ''}${total ? `<button class="btn btn-green" data-action="collect-all-worker-cash">Cobrar todo<small>${euros(total)}</small></button>` : ''}</div>
+      </header>
+      <nav class="cw-views" aria-label="Secciones de la banda">${views.map(([id, t]) => `<button class="${id === view ? 'on' : ''}" data-action="crew-view" data-id="${id}" aria-pressed="${id === view}">${t}</button>`).join('')}</nav>
+      ${view === 'contratar' ? hire(state) : view === 'cuentas' ? IC.BooksUI.tab(state) : view === 'comprar' ? more : people(state)}`;
   }
 
   function select(id) {
     selected = id;
     panel = '';
+    view = 'gente';
   }
 
   IC.CrewUI = {
     tab,
-    hire,
     select,
     selected: () => selected,
+    setView: (id, role) => {
+      view = id;
+      if (role) trade = role;
+    },
+    getView: () => view,
+    setTrade: (id) => {
+      trade = id;
+    },
     togglePanel: (id, name) => {
       if (id !== selected) select(id);
       panel = panel === name ? '' : name;
-    },
-    keep: (id, key, value) => {
-      give[id] = Object.assign({}, give[id], { [key]: value });
     },
     done: () => {
       panel = '';

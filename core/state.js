@@ -274,6 +274,8 @@
     else if (role === 'hacker') { min = 98; max = 138; }
     else if (role === 'conductor') { min = 78; max = 122; }
     else if (role === 'maton') { min = 68; max = 114; }
+    else if (role === 'quimico') { min = 100; max = 138; }
+    else if (role === 'chaval') { min = 72; max = 118; }
     if (trait === 'impulsivo') { min -= 4; max -= 4; }
     return clamp(min + Math.floor(Math.random() * (max - min + 1)), 65, 140);
   }
@@ -674,6 +676,7 @@
   }
 
   function addLog(state, text, type = 'info', ts) {
+    if (IC.Staff && IC.Staff.isWorking()) return; // Lo que hace tu gente lo cuenta El Pirri
     const actor = IC.Coop ? IC.Coop.getActorName(state) : '';
     if (actor) text = `[${actor}] ${text}`;
     state.log.unshift({
@@ -699,8 +702,8 @@
       if (h.role === 'maton' && !h.activeRoute) fuerzaBonus += 2;
       if (h.trait === 'impulsivo' && !h.activeRoute) fuerzaBonus += 1;
       if (h.role === 'conductor' && !h.activeRoute) routeSpeedBonus += 0.1;
-      if (h.role === 'contable' && h.assignedBuilding === 'tapadera') hasTapaderaAccountant = true;
-      if (h.role === 'hacker' && h.assignedBuilding) {
+      if (h.role === 'contable') hasTapaderaAccountant = true;
+      if (h.role === 'hacker' && !h.guard) {
         hackerHeatReduction += 3;
         hackerCustomsBonus += 0.05;
       }
@@ -755,6 +758,7 @@
   }
 
   function saveState(state) {
+    if (IC.Staff && IC.Staff.isWorking()) return true; // Se guarda después, no a cada cosa que hace tu gente
     // Un invitado nunca pisa su propia partida, ni se guarda a medias mientras actúa otro jugador
     if (IC.Coop && IC.Coop.isSaveBlocked()) return true;
     return writeSave(state);
@@ -933,6 +937,7 @@
     IC.Crew.ensure(parsed);
     IC.War.ensure(parsed);
     IC.Road.ensure(parsed);
+    IC.Books.ensure(parsed);
     if (parsed.era > 0) emptyMattress(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
@@ -1087,6 +1092,9 @@
         }
       });
     }
+    // La gente de la banda y su trabajo (Era II+). Va lo último: necesita el almacén y los contactos ya en orden
+    IC.Staff.ensure(parsed);
+    IC.Pirri.ensure(parsed);
     return parsed;
   }
 

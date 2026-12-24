@@ -1585,7 +1585,7 @@
   const computeGrowExpectedQuality = (state, batch, skipDrying) => IC.Garden.forecast(state, batch, skipDrying);
 
   // Lo que da de sí una planta: en el piso, poco; en tu local, según lo grande que sea
-  const baseYield = (state) => (state.era === 0 ? 12 : 24 + Math.max(1, state.buildings.garito || 1) * 14);
+  const baseYield = (state) => (state.era === 0 ? 12 : IC.Catalog.hqYield(state.buildings.garito || 1));
 
   function computeGrowPreview(state, plotId, strainId, fertId) {
     const g = ensureGrowState(state);
@@ -2665,101 +2665,6 @@
     return ok(`Fabricando ${IC.State.formatWeight(grams)} de ${itemDef.name}.`);
   }
 
-  // --- ERA II+: TRANSPORTE CAMUFLADO DE GRANDES CANTIDADES DENTRO DE LA CIUDAD ---
-  function computeCityDeliveryPreview(state, slotIdx, amountGrams, methodId, districtId, now) {
-    const ts = now || IC.State.nowSec();
-    const slots = IC.State.getSlots(state);
-    const sl = slots[Number(slotIdx)];
-    const method = IC.Catalog.CAMOUFLAGE_METHODS.find((m) => m.id === methodId) || IC.Catalog.CAMOUFLAGE_METHODS[0];
-    const dist = IC.Catalog.DISTRICTS.find((d) => d.id === districtId) || IC.Catalog.DISTRICTS[0];
-    if (!sl || sl.grams <= 0 || !method || !dist) {
-      return { valid: false, reason: 'Elige qué quieres mandar.' };
-    }
-
-    const amt = Math.min(sl.grams, method.maxGrams, Math.max(1, Math.floor(Number(amountGrams) || sl.grams)));
-    const unitVal = IC.State.getSlotUnitValue(sl);
-    const isIdealDistrict = method.bestDistricts.includes(dist.id);
-    const distBonus = isIdealDistrict ? 1.12 : 1.0;
-    const ctrlBonus = 1 + ((state.districtControl[dist.id] || 0) / 100) * 0.15;
-    const payout = Math.round(amt * unitVal * method.payoutMult * distBonus * ctrlBonus);
-
-    const eff = IC.State.getEffectiveStats(state);
-    let risk = method.baseRisk;
-    if (isIdealDistrict) risk -= 0.06;
-    risk -= Math.max(0, eff.astucia - 4) * 0.015;
-    risk -= Math.max(0, eff.conduccion - 4) * 0.01;
-    if (state.police.patrulleroUntil > ts) risk -= 0.06;
-    if (state.police.sargentoUntil > ts) risk -= 0.05;
-    risk = IC.State.clamp(Number(risk.toFixed(2)), 0.03, 0.55);
-
-    const speedMult = Math.max(0.5, 1 - state.buildings.garaje * 0.05 - Math.max(0, eff.conduccion - 4) * 0.02);
-    const duration = Math.max(15, Math.round(method.durationSecs * speedMult));
-
-    const isContra = IC.State.isContrabandSlot(sl);
-    const itemName = isContra
-      ? IC.Catalog.CONTRABAND_CATALOG[sl.itemId]?.name || 'Contrabando'
-      : `${IC.Catalog.WEED_STRAINS[sl.strainId]?.name || 'Hierba'} [${IC.Catalog.WEED_QUALITIES[sl.qualityId]?.short || ''}]`;
-
-    return {
-      valid: true,
-      amount: amt,
-      amountText: IC.State.formatSlotAmount({ ...sl, grams: amt }),
-      itemName,
-      method,
-      dist,
-      cost: method.cost,
-      payout,
-      risk,
-      duration,
-      isIdealDistrict,
-    };
-  }
-
-  function launchCityDelivery(state, slotIdx, amountGrams, methodId, districtId, now) {
-    const ts = now || IC.State.nowSec();
-    if (state.era < 1) return fail('Requiere Era II (tu propio cártel) para transportes camuflados.');
-    if (state.injuredUntil > ts) return fail('Estás herido.');
-    state.cityDeliveries = state.cityDeliveries || [];
-    if (state.cityDeliveries.length >= 3) return fail('Máximo 3 transportes camuflados simultáneos.');
-
-    const prev = computeCityDeliveryPreview(state, slotIdx, amountGrams, methodId, districtId, ts);
-    if (!prev.valid) return fail(prev.reason || 'Datos de transporte inválidos.');
-    if (state.cash < prev.cost) return fail(`Necesitas ${prev.cost}€ para preparar el camuflaje (${prev.method.name}).`);
-
-    const slots = IC.State.getSlots(state);
-    const sl = slots[Number(slotIdx)];
-    if (!sl || sl.grams < prev.amount) return fail('No tienes esa cantidad en el slot.');
-
-    state.cash -= prev.cost;
-    sl.grams -= prev.amount;
-    if (sl.grams <= 0) slots[Number(slotIdx)] = null;
-    IC.State.syncLegacyInventory(state);
-
-    state.cityDeliveries.push({
-      id: `cdel_${ts}_${Math.floor(Math.random() * 9999)}`,
-      itemName: prev.itemName,
-      amountText: prev.amountText,
-      methodId: prev.method.id,
-      methodIcon: prev.method.icon,
-      methodName: prev.method.name,
-      districtId: prev.dist.id,
-      districtName: prev.dist.name,
-      startedAt: ts,
-      endsAt: ts + prev.duration,
-      payout: prev.payout,
-      risk: prev.risk,
-    });
-
-    IC.State.addLog(
-      state,
-      `${prev.method.icon} Transporte camuflado: ${prev.amountText} de ${prev.itemName} hacia ${prev.dist.name} (${prev.duration}s · est. ${prev.payout.toLocaleString('es-ES')}€ · riesgo ${Math.round(prev.risk * 100)}%).`,
-      'info',
-      ts
-    );
-    IC.State.saveState(state);
-    return ok(`${prev.method.icon} En marcha hacia ${prev.dist.name} (${prev.amountText}).`);
-  }
-
   function buyBulkWholesaleDrug(state, strainId, qualityId, grams) {
     if (state.era < 1) return fail('Desbloquea la Era II (tu propio cártel) para comprar al por mayor en grandes kilos.');
     const st = IC.Catalog.WEED_STRAINS[strainId];
@@ -2792,6 +2697,8 @@
     state.cartelName = customName && customName.trim() ? customName.trim().slice(0, 28) : 'Cártel del Sur';
     state.buildings.garito = 1;
     IC.Rooms.onFound(state);
+    IC.Books.ensure(state);
+    IC.Staff.ensure(state);
     IC.State.addLog(
       state,
       `🔥 ¡NACE "${state.cartelName.toUpperCase()}"! Has salido de la esquina: ya tienes local propio, con sitio para seis plantas y un almacén, y puedes contratar a tu primera gente.`,
@@ -3085,182 +2992,7 @@
 
   // --- TU BANDA ---
 
-  function recruitHenchman(state, candidateId) {
-    const maxSlots = state.buildings.garito;
-    if (state.henchmen.length >= maxSlots) return fail('No te cabe nadie más. Amplía el local.');
-    const idx = state.recruitPool.findIndex((c) => c.id === candidateId);
-    if (idx === -1) return fail('Candidato no disponible.');
-    const cand = state.recruitPool[idx];
-    if (state.cash < cand.cost) return fail(`Necesitas ${cand.cost.toLocaleString('es-ES')}€.`);
-
-    state.cash -= cand.cost;
-    const h = {
-      id: `hench_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
-      name: cand.name,
-      role: cand.role,
-      trait: cand.trait,
-      iq: typeof cand.iq === 'number' ? cand.iq : IC.State.rollHenchmanIQ(cand.role, cand.trait),
-      loyalty: 75,
-      completedJobs: 0,
-      isLieutenant: false,
-      assignedBuilding: null,
-      activeRoute: null,
-      stash: null, // { strainId, qualityId, grams, initialGrams }
-      pendingCash: 0,
-      totalSoldGrams: 0,
-      totalEarned: 0,
-      sellProgress: 0,
-    };
-    state.henchmen.push(h);
-    IC.Crew.onRecruit(state, h);
-    state.recruitPool = IC.State.generateCandidates(IC.Catalog, IC.Crew.takenNames(state));
-    IC.State.addLog(state, `${cand.name} entra en la banda.`, 'success');
-    IC.State.saveState(state);
-    return ok(`${cand.name} ya trabaja para ti.`);
-  }
-
-  function giveDrugToHenchman(state, henchmanId, slotIdx, amountGrams) {
-    const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Ya no está en la banda.');
-    if (!IC.Crew.isFree(h)) return fail(`${h.name} no está ahora.`);
-    const slots = IC.State.getSlots(state);
-    const idx = Number(slotIdx);
-    const slot = slots[idx];
-    if (!slot || slot.grams <= 0) return fail('Ahí ya no queda nada.');
-
-    const amt = Math.min(slot.grams, Math.floor(Number(amountGrams) || slot.grams));
-    if (amt <= 0) return fail('Cantidad inválida para entregar.');
-
-    if (h.stash && h.stash.grams > 0) {
-      if (h.stash.strainId !== slot.strainId || h.stash.qualityId !== slot.qualityId) {
-        const curSt = IC.Catalog.WEED_STRAINS[h.stash.strainId]?.name || 'otro lote';
-        return fail(`${h.name} ya está vendiendo ${curSt}. Espera a que acabe o recoge su sobrante primero.`);
-      }
-      h.stash.grams += amt;
-      h.stash.initialGrams = (h.stash.initialGrams || 0) + amt;
-    } else {
-      h.stash = {
-        strainId: slot.strainId,
-        qualityId: slot.qualityId,
-        grams: amt,
-        initialGrams: amt,
-      };
-      h.sellProgress = 0;
-    }
-
-    slot.grams -= amt;
-    if (slot.grams <= 0) slots[idx] = null;
-    IC.State.syncLegacyInventory(state);
-
-    const stN = IC.Catalog.WEED_STRAINS[h.stash.strainId]?.name || 'hierba';
-    const qN = IC.Catalog.WEED_QUALITIES[h.stash.qualityId]?.name || '';
-    IC.State.addLog(
-      state,
-      `Entregas ${IC.State.formatWeight(amt)} de ${stN} (${qN}) a ${h.name} para que lo venda.`,
-      'success'
-    );
-    IC.State.saveState(state);
-    return ok(`${h.name} sale a venderlo.`);
-  }
-
-  function collectHenchmanCash(state, henchmanId) {
-    const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Ya no está en la banda.');
-    const amt = Math.floor(h.pendingCash || 0);
-    if (amt <= 0) return fail(`${h.name} aún no ha acumulado efectivo.`);
-    state.cash += amt;
-    h.pendingCash = Math.max(0, (h.pendingCash || 0) - amt);
-    IC.State.addLog(state, `💶 Cobras ${amt.toLocaleString('es-ES')}€ de las ventas de ${h.name}.`, 'success');
-    IC.State.saveState(state);
-    return ok(`Cobrados +${amt.toLocaleString('es-ES')}€ de ${h.name}.`, { netCash: amt });
-  }
-
-  function collectAllHenchmenCash(state) {
-    let total = 0;
-    state.henchmen.forEach((h) => {
-      const amt = Math.floor(h.pendingCash || 0);
-      if (amt > 0) {
-        total += amt;
-        h.pendingCash = Math.max(0, (h.pendingCash || 0) - amt);
-      }
-    });
-    if (total <= 0) return fail('Tus trabajadores aún no tienen efectivo acumulado.');
-    state.cash += total;
-    IC.State.addLog(state, `💶 Recaudación general de tu banda: +${total.toLocaleString('es-ES')}€ cobrados.`, 'success');
-    IC.State.saveState(state);
-    return ok(`Cobrados +${total.toLocaleString('es-ES')}€ de toda tu banda.`, { netCash: total });
-  }
-
-  function reclaimHenchmanStash(state, henchmanId) {
-    const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h || !h.stash || h.stash.grams <= 0) return fail('No le queda nada sin vender.');
-    if (h.life && h.life.off && h.life.off.why === 'jail') return fail(`${h.name} está en el calabozo.`);
-    if (!IC.State.canFitInventoryLot(state, h.stash.strainId, h.stash.qualityId)) {
-      return fail(IC.State.noRoom(state));
-    }
-    const grams = h.stash.grams;
-    const stN = IC.Catalog.WEED_STRAINS[h.stash.strainId]?.name || 'hierba';
-    IC.State.addInventoryLot(state, h.stash.strainId, h.stash.qualityId, grams);
-    h.stash = null;
-    h.sellProgress = 0;
-    IC.State.addLog(state, `↩ Recoges ${IC.State.formatWeight(grams)} sin vender de ${stN} que llevaba ${h.name}.`, 'info');
-    IC.State.saveState(state);
-    return ok(`Vuelven ${IC.State.formatWeight(grams)} ${IC.State.inStore(state).replace('en el', 'al').replace('en la', 'a la')}.`);
-  }
-
-  function refreshRecruitPool(state) {
-    if (state.cash < 100) return fail('Necesitas 100€.');
-    state.cash -= 100;
-    state.recruitPool = IC.State.generateCandidates(IC.Catalog, IC.Crew.takenNames(state));
-    IC.State.saveState(state);
-    return ok('Nuevos candidatos disponibles.');
-  }
-
-  function assignHenchmanToBuilding(state, henchmanId, buildingId) {
-    const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Ya no está en la banda.');
-    if (h.activeRoute) return fail(`${h.name} está en una ruta.`);
-    if (buildingId && state.buildings[buildingId] <= 0) return fail('Aún no has comprado ese edificio.');
-    h.guard = null;
-    h.guardResume = false;
-    h.assignedBuilding = buildingId || null;
-    IC.State.saveState(state);
-    return ok(`${h.name} reasignado.`);
-  }
-
-  function buildSecondaryRouteFor(state, h, now) {
-    let duration = 90;
-    if (h.role === 'conductor') duration = Math.round(duration * 0.75);
-    duration = Math.max(40, Math.round(duration * (1 - state.buildings.garaje * 0.05)));
-    let reward = 240 + state.buildings.garito * 90 + (h.isLieutenant ? 140 : 0);
-    if (h.trait === 'codicioso') reward = Math.round(reward * 1.15);
-    let heat = h.role === 'hacker' || h.trait === 'ex_policia' ? 1 : h.trait === 'impulsivo' ? 6 : 3;
-    return {
-      title: h.isLieutenant ? 'Ruta Auto-Lugarteniente' : 'Reparto Secundario',
-      startedAt: now,
-      endsAt: now + duration,
-      durationSecs: duration,
-      reward,
-      tons: 0.15,
-      heat,
-    };
-  }
-
-  function sendHenchmanOnRoute(state, henchmanId, now) {
-    const ts = now || IC.State.nowSec();
-    const h = state.henchmen.find((x) => x.id === henchmanId);
-    if (!h) return fail('Ya no está en la banda.');
-    if (h.activeRoute) return fail('Ya está repartiendo.');
-    if (!IC.Crew.isFree(h)) return fail(`${h.name} no está ahora.`);
-    h.assignedBuilding = null;
-    h.guard = null;
-    h.activeRoute = buildSecondaryRouteFor(state, h, ts);
-    IC.State.addLog(state, `${h.name} sale en ruta secundaria (${h.activeRoute.durationSecs}s).`, 'info', ts);
-    IC.State.saveState(state);
-    return ok(`${h.name} en marcha.`);
-  }
-
-  // Las reglas de tu gente están en core/crew.js
+  // La vida de tu gente está en core/crew.js y su trabajo, en core/staff.js
   const crewAction = (name) => (state, ...args) => {
     const res = IC.Crew[name](state, ...args);
     if (res.ok) IC.State.saveState(state);
@@ -3461,8 +3193,6 @@
     startContrabandLab,
     getCartelContrabandOffer,
     deliverContrabandToCartel,
-    computeCityDeliveryPreview,
-    launchCityDelivery,
     askEmployerStock,
     takeBagsFromBoss,
     payBossDebt,
@@ -3498,15 +3228,6 @@
     answerRival: (state, issueId, choice) => IC.War.answer(state, issueId, choice),
     callRival: (state, faction, what) => IC.War.call(state, faction, what),
     collectDistrictTax,
-    recruitHenchman,
-    giveDrugToHenchman,
-    collectHenchmanCash,
-    collectAllHenchmenCash,
-    reclaimHenchmanStash,
-    refreshRecruitPool,
-    assignHenchmanToBuilding,
-    buildSecondaryRouteFor,
-    sendHenchmanOnRoute,
     payHenchmanBonus,
     dismissHenchman,
     answerCrew,

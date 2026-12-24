@@ -146,3 +146,15 @@
   .ga-fan { animation: none; }
   .hq-room::after { transition: none; }
 }
+
+/* --- QUIÉN LLEVA CADA PLANTA --- */
+.hq-keeper { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 10px 14px; border: 2px solid #000; border-radius: 10px; background: #1d1a17; box-shadow: 0 0 0 1px #3f372e; color: #d3c9ba; font-size: 0.98rem; }
+.hq-keeper .npc-sprite-frame { flex: none; border-radius: 9px; }
+.hq-keeper label { display: flex; align-items: center; gap: 10px; }
+.hq-keeper select { min-width: 230px; min-height: 42px; padding: 0 10px; border: 1px solid #54483a; border-radius: 8px; background: #12100e; color: var(--text-main); color-scheme: dark; font: inherit; }
+.hq-keeper > span { flex: 1; min-width: 160px; line-height: 1.35; }
+.hq-keeper .btn { min-height: 42px; }
+@media (max-width: 760px) {
+  .hq-keeper label { flex: 1; min-width: 200px; }
+  .hq-keeper select { flex: 1; min-width: 0; }
+}

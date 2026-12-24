@@ -56,9 +56,11 @@
         : b && b.status === 'drying'
         ? `<i class="hq-bar dry"><b data-vprogress-start="${b.dryStartV}" data-vprogress-end="${b.dryEndV}" style="width:${Math.min(100, Math.max(0, Math.round((((state.worldMinutes || 570) - b.dryStartV) / Math.max(1, b.dryEndV - b.dryStartV)) * 100)))}%"></b></i>`
         : '';
+    const h = IC.Staff.keeperOf(state, id);
     return `
-      <button class="hq-room t-${s.tone} ${s.rank >= 5 ? 'now' : ''}" data-key="${id}" data-action="open-grow-room" data-id="${id}">
+      <button class="hq-room t-${s.tone} ${s.rank >= 5 && !(h && IC.Staff.isKept(state, id)) ? 'now' : ''}" data-key="${id}" data-action="open-grow-room" data-id="${id}">
         ${roomArt(state, id, off)}
+        ${h ? `<span class="hq-faces">${IC.Portraits.renderPortrait(h.face, { size: 38, name: h.name })}</span>` : ''}
         <span class="hq-plate"><strong>${esc(IC.Rooms.label(state, id))}</strong><small>${esc(note)}</small></span>
         <em>${esc(s.text)}</em>
         ${bar}
@@ -160,9 +162,9 @@
   // =========================================================================
   // De qué sirve cada nivel, en lo que se nota
   const perks = (lvl) => [
-    ['Cada planta da unos', `${24 + lvl * 14} g`],
+    ['Cada planta da unos', `${IC.Catalog.hqYield(lvl)} g`],
     ['Huecos en el almacén', String(6 + lvl * 6)],
-    ['Gente en la banda', String(lvl)],
+    ['Gente en la banda', String(1 + lvl * 3)],
   ];
 
   function localCard(state, ts) {
@@ -233,6 +235,30 @@
       .join('')}</nav>`;
   }
 
+  // Quién se ocupa de este sitio. Sin jardineros solo se dice si ya tienes local para contratar a uno
+  function keeper(state, plotId) {
+    if (!(state.era > 0) || !IC.Rooms.isOpen(state, plotId)) return '';
+    const crew = state.henchmen.filter((h) => h.role === 'jardinero');
+    if (!crew.length) return `<p class="hq-keeper"><span>Lo llevas tú. Un jardinero puede plantar, regar y cortar por ti.</span><button class="btn btn-secondary" data-action="crew-view" data-id="contratar" data-role="jardinero">Buscar un jardinero</button></p>`;
+    const now = IC.Staff.keeperOf(state, plotId);
+    const off = now && now.life.off;
+    return `
+      <div class="hq-keeper">
+        ${now ? IC.Portraits.renderPortrait(now.face, { size: 44, name: now.name }) : ''}
+        <label>Lo lleva<select data-action="room-keeper" data-id="${plotId}">
+          <option value="" ${now ? '' : 'selected'}>Tú</option>
+          ${crew
+            .map((h) => {
+              const n = IC.Staff.roomsOf(state, h).length;
+              const max = IC.Staff.maxRooms(h);
+              return `<option value="${h.id}" ${h === now ? 'selected' : ''} ${h !== now && n >= max ? 'disabled' : ''}>${esc(h.name)} (${n} de ${max})</option>`;
+            })
+            .join('')}
+        </select></label>
+        ${now ? `<span>${off ? 'Ahora no está: hoy te toca a ti.' : esc(IC.Crew.nowOf(state, now).text)}</span><button class="btn btn-secondary" data-action="crew-file" data-id="${now.id}">Su ficha</button>` : ''}
+      </div>`;
+  }
+
   // =========================================================================
   // EL CUARTO: descansar y dormir
   // =========================================================================
@@ -257,5 +283,5 @@
     else closeBed();
   }
 
-  IC.HqUI = { render, tabs, openBed, closeBed, refresh };
+  IC.HqUI = { render, tabs, keeper, openBed, closeBed, refresh };
 })(window);

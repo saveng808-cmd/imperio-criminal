@@ -173,6 +173,7 @@
 
   // Aprender por el camino: cerrar tratos, moverte, cosechar... Suma poco y tiene tope diario
   function practice(state, stat, amount) {
+    if (IC.Staff.isWorking()) return; // Lo ha hecho tu gente, no tú
     const t = ensure(state).t[stat];
     const add = Math.min(amount, FREE_PER_DAY - t.free);
     if (add <= 0) return;

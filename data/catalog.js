@@ -74,6 +74,7 @@
   };
 
   // Los edificios de tu barrio. El primero es el local del cártel y se llama como él (IC.State.buildingName)
+  const hqYield = (lvl) => 40 + Math.max(1, lvl) * 20; // Gramos que da cada planta en tu local
   const BUILDINGS = {
     garito: {
       id: 'garito',
@@ -82,7 +83,7 @@
       maxLevel: 6,
       unlockCost: 0,
       desc: 'Aquí se planta, se guarda y se reparte. Cuanto más grande, más da cada planta, más cabe en el almacén y más gente puedes tener. Los demás edificios no pueden pasar de su nivel.',
-      effectText: (lvl) => `Plantas de ${24 + lvl * 14} g · Almacén de ${6 + lvl * 6} huecos · Banda de ${lvl} · Policía hasta el rango ${Math.min(4, lvl)}`,
+      effectText: (lvl) => `Plantas de ${hqYield(lvl)} g · Almacén de ${6 + lvl * 6} huecos · Banda de ${1 + lvl * 3} · Policía hasta el rango ${Math.min(4, lvl)}`,
       upgradeCost: (lvl) => 950 * lvl * lvl,
       upgradeDuration: (lvl) => 60 * lvl * lvl,
     },
@@ -1055,6 +1056,18 @@
   // --- ERA II+: TÉCNICAS DE CAMUFLAJE PARA TRANSPORTES DE GRANDES CANTIDADES EN LA CIUDAD ---
   const CAMOUFLAGE_METHODS = [
     {
+      id: 'mochila',
+      name: 'Mochila',
+      icon: '🎒',
+      cost: 0,
+      maxGrams: 120,
+      durationSecs: 30,
+      baseRisk: 0.2,
+      payoutMult: 1,
+      bestDistricts: ['barrio_asfalto', 'mercado_viejo'],
+      desc: 'A pie, con los apuntes de alguien encima. No cuesta nada, pero cabe poco.',
+    },
+    {
       id: 'obra',
       name: 'Disfraz de Trabajador de Obra',
       icon: '🦺',
@@ -1593,16 +1606,20 @@
     { id: 'zona_industrial', name: 'Zona Industrial', faction: 'perros', maxDailyTax: 700, desc: 'Naves de empaquetado y pistas clandestinas.' },
   ];
 
+  // Los oficios de tu gente. wage: lo que cobra al día al empezar; cut: lo que se queda (%) de lo que vende o reparte.
+  // Cómo es cada uno y lo que contesta está en data/staff.js
   const HENCHMAN_ROLES = {
-    maton: { id: 'maton', name: 'Matón', nameF: 'Matona', bonusDesc: 'Suma 2 de Fuerza mientras está contigo.', hireBaseCost: 550 },
-    conductor: { id: 'conductor', name: 'Conductor', nameF: 'Conductora', bonusDesc: 'Hace los repartos un 25 % más rápido y acorta un 10 % los envíos.', hireBaseCost: 500 },
-    contable: { id: 'contable', name: 'Contable', bonusDesc: 'La tapadera gana un 25 % más si trabaja en ella.', hireBaseCost: 680 },
-    hacker: { id: 'hacker', name: 'Hacker', bonusDesc: 'En un edificio, baja el Calor un 3 % más por hora y ayuda en las aduanas.', hireBaseCost: 750 },
+    jardinero: { id: 'jardinero', name: 'Jardinero', nameF: 'Jardinera', group: 'Jardineros', bonusDesc: 'Cuida tus plantas: riega, cura, corta, pone a secar y vuelve a plantar con tus semillas.', hireBaseCost: 180, wage: 45 },
+    chaval: { id: 'chaval', name: 'Chaval del barrio', nameF: 'Chavala del barrio', group: 'Chavales del barrio', bonusDesc: 'Vende lo que hay en el almacén a tus contactos y por el barrio.', hireBaseCost: 90, wage: 0, cut: 20 },
+    conductor: { id: 'conductor', name: 'Repartidor', nameF: 'Repartidora', group: 'Repartidores', bonusDesc: 'Lleva cargas grandes a otros barrios.', hireBaseCost: 260, wage: 35, cut: 10 },
+    contable: { id: 'contable', name: 'Contable', group: 'Contables', bonusDesc: 'Lleva las cuentas, recoge el dinero de todos y le paga a la policía.', hireBaseCost: 400, wage: 60 },
+    maton: { id: 'maton', name: 'Matón', nameF: 'Matona', group: 'Matones', bonusDesc: 'Va con los chavales para que no les roben. Suma 2 de Fuerza.', hireBaseCost: 320, wage: 40 },
+    hacker: { id: 'hacker', name: 'Hacker', group: 'Hackers', bonusDesc: 'Lleva las cámaras: tu gente se relaja menos y la policía se entera de menos.', hireBaseCost: 380, wage: 50 },
   };
 
   const HENCHMAN_TRAITS = {
     leal: { id: 'leal', name: 'Leal', desc: 'Aguanta mucho y no se vende fácil.' },
-    codicioso: { id: 'codicioso', name: 'Codicioso', nameF: 'Codiciosa', desc: 'Saca un 15 % más en los repartos, pero siempre quiere un poco más.' },
+    codicioso: { id: 'codicioso', name: 'Codicioso', nameF: 'Codiciosa', desc: 'Trae un poco más de dinero, pero siempre quiere más.' },
     impulsivo: { id: 'impulsivo', name: 'Impulsivo', nameF: 'Impulsiva', desc: 'Suma 1 de Fuerza. Se mete en peleas y llama la atención de la policía.' },
     ex_policia: { id: 'ex_policia', name: 'Ex-policía', desc: 'Se sabe los trucos y casi nunca cae. Lleva mal la crueldad.' },
   };
@@ -1841,6 +1858,7 @@
     FACTIONS,
     DISTRICTS,
     HENCHMAN_ROLES,
+    hqYield,
     HENCHMAN_TRAITS,
     EXPORT_VEHICLES,
     EXPORT_ORIGIN,

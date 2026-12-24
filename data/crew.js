@@ -233,7 +233,7 @@
       mins: 360,
       text: { any: ['Uno se quita de en medio y suelta {g} de {cepa} por {n} €. ¿Se lo compro?', 'Tengo a un tío con prisa: {g} de {cepa} por {n} €. Es media vida más barato.'] },
       opts: [
-        { id: 'comprar', label: 'Comprarlo', hint: 'Va directo al almacén', cost: 'n', say: 'Píllalo antes de que se arrepienta.', win: ['Ya está en la sede. Huele que alimenta.'], lose: ['Me la han colado, jefe. Esto es césped.'], loy: 5 },
+        { id: 'comprar', label: 'Comprarlo', hint: 'Va directo al almacén', cost: 'n', say: 'Píllalo antes de que se arrepienta.', win: ['Ya está en el almacén. Huele que alimenta.'], lose: ['Me la han colado, jefe. Esto es césped.'], loy: 5 },
         { id: 'no', label: 'No me fío', say: 'Demasiado barato. Pasa.', win: ['Tú mandas.'], loy: 0 },
       ],
       late: { text: ['Ya se lo ha llevado otro.'], loy: -1 },
@@ -241,7 +241,7 @@
     // Cada oficio trae lo suyo
     moroso: {
       mins: 480,
-      text: { any: ['Hay uno que debe {n} € y se pasea por delante de la sede como si nada. ¿Qué hago?', 'He encontrado al que nos dejó a deber {n} €. Está en un bar, tan tranquilo.'] },
+      text: { any: ['Hay uno que debe {n} € y se pasea por delante del local como si nada. ¿Qué hago?', 'He encontrado al que nos dejó a deber {n} €. Está en un bar, tan tranquilo.'] },
       opts: [
         { id: 'apretar', label: 'Ir los dos y apretarle', hint: 'Si se tuerce, hay ruido y golpes', stat: 'fuerza', base: 0.55, say: 'Espérame en la puerta. Vamos los dos.', win: ['Cómo ha sacado la cartera. Ahí tienes tus {n} €.'], lose: ['Tenía a tres amigos dentro. Me han dejado la cara guapa.'], loy: 5, loyLose: -3 },
         { id: 'hablar', label: 'Que pague a plazos', hint: 'Sacas {k} €', stat: 'labia', base: 0.62, say: 'Dile que con {k} € hoy se queda tranquilo.', win: ['Ha pagado {k} € y casi me da las gracias.'], lose: ['Dice que mañana. Ya sabes lo que quiere decir mañana.'], loy: 2, loyLose: 0 },
@@ -339,7 +339,7 @@
   // Mensajes sueltos: vida, sin nada que contestar
   const NOTES = {
     hija: ['La niña ha sacado un nueve en mates. Algo estaré haciendo bien.', 'He ido a la función del cole. Hacía de árbol. El mejor árbol.'],
-    madre: ['Mi madre ha hecho croquetas para todos. Están en la nevera de la sede. Tocáis a tres.'],
+    madre: ['Mi madre ha hecho croquetas para todos. Están en la nevera del local. Tocáis a tres.'],
     juego: ['Hoy no he apostado nada. Llevo dos días. Lo digo por si alguien pregunta.'],
     boxeo: ['He ganado por puntos. Tengo un ojo cerrado, pero he ganado.'],
     coche: ['Me han rayado el coche. Estoy bien. No, no estoy bien.'],
@@ -349,7 +349,7 @@
     perros: ['Los perros se han comido una de las bolsas. Están tumbados mirando al techo. Muy tranquilos.'],
     bar: ['Ya tengo nombre para el bar. "La Coartada". ¿Qué te parece?'],
     any: [
-      '¿Quién se ha comido mi bocadillo de la nevera de la sede? Pregunto sin acritud.',
+      '¿Quién se ha comido mi bocadillo de la nevera del local? Pregunto sin acritud.',
       'Hay un gato viviendo en el garaje. Ya le he puesto nombre.',
       'Un turista me ha pedido que le haga una foto. Con 40 g en el bolsillo se la he hecho.',
       'En la esquina preguntan por ti. Para bien, de momento.',
@@ -362,23 +362,24 @@
     hola: ['Ya tengo tu número, jefe. Cuando quieras empezamos.', 'Aquí {nombre}. Guárdate este número. Lo que haga falta.', 'Soy {nombre}. Gracias por la oportunidad, no te vas a arrepentir.'],
     ask: ['¿Qué tal vas?', '¿Cómo lo llevas?', '¿Todo bien por ahí?'],
     askOff: { jail: 'Aquí no me dejan el móvil más de un minuto. Sácame.', hurt: 'En cama. Me duele hasta escribir.', libre: 'De descanso. Mañana te cuento.', casa: 'Encerrad{o} en casa. Ya he visto la tele entera.', viaje: 'Conduciendo. Luego hablamos.' },
-    face: { calma: 'Tú y yo tenemos que hablar. ¿Qué te pasa?', apretar: 'Dime ahora mismo en qué andas metid{o}.', trampa: 'Mañana dejo la caja sola en la sede. Solo lo sabes tú.' },
+    face: { calma: 'Tú y yo tenemos que hablar. ¿Qué te pasa?', apretar: 'Dime ahora mismo en qué andas metid{o}.', trampa: 'Mañana dejo la caja sola en el local. Solo lo sabes tú.' },
     clean: { apretar: ['¿Me estás llamando traidor{a}? ¿A mí?', 'Después de todo lo que he hecho. Increíble.'], trampa: ['Vale. ¿Quieres que me quede a vigilarla?', '¿Y por qué me lo cuentas a mí? Bueno, me la apunto.'] },
     deny: ['No sé de qué me hablas.', '¿De dónde sacas eso? Estoy perfectamente.', 'Estás viendo cosas raras, jefe.'],
     dayoff: 'Tómate el día. Te lo has ganado.',
     dayoffBack: ['¿En serio? Pues no me lo pienso. Gracias.', 'Me vienes a salvar la vida.'],
     bonus: 'Esto es para ti. Buen trabajo.',
     bonusBack: ['Así da gusto trabajar.', 'Se agradece, jefe. De verdad.', 'No hacía falta. Pero trae.'],
-    repaid: ['Te he dejado los {n} € en la caja. Gracias por esperar.', 'Los {n} € que te debía están en la sede. En paz.'],
+    repaid: ['Te he dejado los {n} € en la caja. Gracias por esperar.', 'Los {n} € que te debía están en el local. En paz.'],
     back: {
       fianza: ['Ya estoy fuera. Esto no se me olvida.'], sargento: ['Me han pedido perdón y todo. ¿A quién has llamado?'], oficio: ['En la calle. Qué mal huele ahí dentro.'],
       dentro: ['Ya he salido. Cuatro días. Gracias por las visitas.'], hurt: ['Ya puedo andar. ¿Qué hay para hoy?', 'De vuelta. Me ha quedado una cicatriz con mucha clase.'],
+      quemado: ['Ya estoy mejor. Necesitaba parar un poco.', 'He dormido catorce horas. Vuelvo con ganas.', 'De vuelta. Pero afloja un poco, que no soy una máquina.'],
       libre: ['De vuelta. Me hacía falta.'], casa: ['El coche ya no está. Vuelvo al trabajo.'], escarmiento: ['Ya estoy de pie. He aprendido la lección.'],
     },
-    tripOk: ['Caja entregada. {n} € para la sede y ni una pregunta.'],
+    tripOk: ['Caja entregada. {n} € para la caja y ni una pregunta.'],
     investOk: ['Ha salido bien. {k} € en la caja, como te dije.'],
     investKo: ['Malas noticias: el tío ha desaparecido con la partida. Hemos perdido los {n} €.'],
-    watchGuilty: { robo: ['L{O} he seguido dos días. {otro} ha comprado un billete de ida y ha preguntado cuánto hay en la caja.'], chivato: ['L{O} he seguido dos días. {otro} se ha visto con un policía de paisano en un aparcamiento.'], rival: ['L{O} he seguido dos días. {otro} ha entrado tres veces en la sede de {banda}.'] },
+    watchGuilty: { robo: ['L{O} he seguido dos días. {otro} ha comprado un billete de ida y ha preguntado cuánto hay en la caja.'], chivato: ['L{O} he seguido dos días. {otro} se ha visto con un policía de paisano en un aparcamiento.'], rival: ['L{O} he seguido dos días. {otro} ha entrado tres veces en el local de {banda}.'] },
     watchClean: ['Dos días detrás de {otro} y nada. Va de casa al trabajo. Estaba equivocad{o}.'],
     sang: ['{nombre} ha hablado con la policía. No ha dado tu nombre, pero casi. Cuidado estos días.'],
     deed: { robo: ['No me busques.'], rival: ['Me voy con {banda}. Aquí ya no pintaba nada.'], chivato: ['Lo siento. Me ofrecieron salir limpi{o}.'] },

@@ -33,6 +33,8 @@
   // En la segunda etapa todo se paga y se cobra más caro, y piden más nivel
   const scaleOf = (state) => (state.era > 0 ? 5 : 1);
   const needOf = (state) => (state.era > 0 ? 5 : 3);
+  // Lo que pagan los encargos grandes en cada era: al montar la banda ganan más tus plantas y tu gente
+  const ERA_PAY = { 1: 0.42, 2: 0.8, 3: 1.4 };
 
   // --- LOS ENCARGOS DEL DÍA ---
   function rollBoard(state, day, last) {
@@ -44,7 +46,7 @@
     const take = (from) => {
       const key = pick(from.filter((k) => !list.some((j) => j.key === k)));
       if (!key) return;
-      const respectBonus = era ? 1 : 1 + Math.min(0.4, state.respect / 150);
+      const respectBonus = era ? ERA_PAY[state.era] || 1 : 1 + Math.min(0.4, state.respect / 150);
       list.push({ uid: `enc_${day}_${key}_${Math.floor(Math.random() * 9999)}`, key, pay: Math.round((D.JOBS[key].pay * (0.9 + Math.random() * 0.25) * respectBonus) / 5) * 5, taken: false });
     };
     // Que siempre haya algo que hacer antes de que anochezca
@@ -457,8 +459,9 @@
         });
       }
       if (def.tons || op.tons) {
-        end.tons = Number(((def.tons || 0) * Math.min(1.2, op.loot) + op.tons).toFixed(2));
-        state.exports.tonsStock = Number((state.exports.tonsStock + end.tons).toFixed(2));
+        const tons = Number(((def.tons || 0) * Math.min(1.2, op.loot) + op.tons).toFixed(2));
+        state.exports.tonsStock = Number((state.exports.tonsStock + tons).toFixed(2));
+        if (state.era > 2) end.tons = tons; // Hasta que exportas no hay nada que hacer con ellas
       }
     }
     if (ownerOf(op)) ownerOf(op).settle(state, op, how, end);

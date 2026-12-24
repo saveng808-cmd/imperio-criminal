@@ -85,6 +85,7 @@
       const dead = client.blockedByPlayer ? 'Bloqueado' : client.ghosted ? 'Ya no quiere saber de ti' : '';
       return { kind: 'client', name: client.name, trust: Math.round(client.trust || 0), client, life: d, sub: dead || (d.now ? d.now.text : client.relation), tone: dead ? 'off' : d.now ? d.now.tone : '' };
     }
+    if (key === IC.PirriData.ID) return { kind: 'pirri', name: IC.PirriData.NAME, trust: null, sub: state.era > 1 ? IC.PirriData.AWAY : IC.PirriData.TAG, tone: state.era > 1 ? 'off' : 'ok' };
     const uw = (phone.underworldContacts || []).find((u) => u.id === key);
     if (uw) return { kind: 'underworld', name: uw.name, trust: Math.round(uw.trust || 40), uw, sub: uw.specialty || 'Submundo', tone: 'off' };
     const mate = IC.Crew.byFace(state, key);
@@ -211,7 +212,7 @@
       .filter((m) => m.kind === 'client_order' && m.status === 'accepted')
       .sort((a, b) => (a.meetAtV || 0) - (b.meetAtV || 0));
     const debt = Object.values(state.street.employers || {}).reduce((s, r) => s + (r.debt || 0), 0);
-    const low = (state.phone.contacts || [])
+    const low = (state.era > 0 ? [] : state.phone.contacts || [])
       .filter((c) => (c.deals || 0) >= 1 && !c.ghosted && !c.blockedByPlayer)
       .filter((c) => (IC.People.describe(state, c).now || {}).tone === 'hot')
       .filter((c) => !state.phone.messages.some((m) => m.contactId === c.id && m.kind === 'client_order' && isOpen(m)))
@@ -595,9 +596,28 @@
       </div>`;
   }
 
+  // Desde la Era II a los clientes les venden los chavales: aquí se elige quién lleva a cada uno
+  function sellerBar(state, c) {
+    const kids = state.henchmen.filter((h) => h.role === 'chaval');
+    const now = IC.Staff.sellerOf(state, c);
+    if (!kids.length) return '<div class="ph-comp slim"><p class="ph-warn">Nadie le vende. Te hace falta un chaval del barrio.</p><button class="ph-main" data-action="crew-view" data-id="contratar" data-role="chaval">Buscar a alguien</button></div>';
+    return `
+      <div class="ph-comp slim"><label class="ph-seller">Quién le vende<select data-action="contact-seller" data-id="${esc(c.id)}">
+        ${now ? '' : '<option value="">Nadie</option>'}
+        ${kids
+          .map((h) => {
+            const n = IC.Staff.clientsOf(state, h).length;
+            const max = IC.Staff.maxContacts(h);
+            return `<option value="${h.id}" ${h === now ? 'selected' : ''} ${h !== now && n >= max ? 'disabled' : ''}>${esc(h.name)} (${n} de ${max})</option>`;
+          })
+          .join('')}
+      </select></label></div>`;
+  }
+
   function writeBar(state, c) {
     if (c.blockedByPlayer) return '<p class="ph-closed">Bloqueaste este contacto.</p>';
-    if (c.ghosted) return '<p class="ph-closed">Ya no contesta a tus mensajes.</p>';
+    if (c.ghosted) return `<p class="ph-closed">Ya no contesta a ${state.era > 0 ? 'nadie de tu banda' : 'tus mensajes'}.</p>`;
+    if (state.era > 0) return sellerBar(state, c);
     const wait = Math.max(0, (c.cooldownUntilV || 0) - vNow(state));
     const empty = IC.State.getTotalGrams(state) <= 0;
     const why = empty ? 'No llevas hierba encima' : wait > 0 ? `Acabáis de hablar. Dale ${wait >= 60 ? `${Math.ceil(wait / 60)}h` : `${wait} min`}` : '';
@@ -654,6 +674,8 @@
       ? rivalBar(state, who.rival)
       : who.mate
       ? crewBar(state, who.mate)
+      : who.kind === 'pirri'
+      ? '<div class="ph-replies"><button data-action="crew-view" data-id="gente">Ver a tu gente</button><button data-action="crew-view" data-id="cuentas">Ver las cuentas</button></div>'
       : who.kind === 'gone'
       ? '<p class="ph-closed">Este número ya no contesta.</p>'
       : order
@@ -680,7 +702,7 @@
     const deals = c.deals || 0;
     const facts = info.facts
       .concat([
-        { icon: 'pin', text: `Queda contigo en ${placeName(c.locationId)}` },
+        { icon: 'pin', text: `${state.era > 0 ? 'Suele estar' : 'Queda contigo'} en ${placeName(c.locationId)}` },
         c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId] ? { icon: 'heart', text: `Le gustó tu ${strainName(c.liked.strainId)}${paysFor(c, c.liked.strainId)}` } : null,
       ])
       .filter(Boolean);
@@ -716,9 +738,16 @@
       .map((c) => ({ c, now: c.blockedByPlayer ? { text: 'Bloqueado', tone: 'dead' } : c.ghosted ? { text: 'No contesta', tone: 'dead' } : IC.People.describe(state, c).now }))
       .sort((a, b) => (a.now.tone in rank ? rank[a.now.tone] : 3) - (b.now.tone in rank ? rank[b.now.tone] : 3) || (b.c.trust || 0) - (a.c.trust || 0));
     const uw = state.phone.underworldContacts || [];
+    const boss = state.era > 0;
+    const seller = (c) => {
+      const h = IC.Staff.sellerOf(state, c);
+      return h ? { text: `Le vende ${firstName(h.name)}`, tone: 'ok' } : { text: 'Nadie le vende', tone: 'hot' };
+    };
+    if (boss) list.forEach((x) => x.now.tone !== 'dead' && (x.now = seller(x.c)));
     return {
       head: header('Contactos', { right: `<span class="ph-count">${list.length}</span>` }),
       body: `
+        ${boss ? `${pirriRow(state)}${crewList(state)}${list.length ? '<h3 class="ph-group">Clientes</h3>' : ''}` : ''}
         <div class="ph-list">
           ${list
             .map(
@@ -733,7 +762,6 @@
             )
             .join('')}
         </div>
-        ${crewList(state)}
         ${rivalList(state)}
         <h3 class="ph-group">Submundo</h3>
         ${
@@ -755,6 +783,22 @@
         }`,
       dock: 'contacts',
     };
+  }
+
+  // El Pirri va el primero: es quien te cuenta cómo va todo
+  function pirriRow(state) {
+    const last = state.phone.messages.find((m) => m.contactId === IC.PirriData.ID);
+    if (!last) return '';
+    return `
+      <div class="ph-list">
+        <button class="ph-row" data-action="open-chat" data-id="${IC.PirriData.ID}">
+          ${avatar(IC.PirriData.ID, IC.PirriData.NAME, 46)}
+          <span class="ph-row-main">
+            <span class="ph-row-top"><strong>${IC.PirriData.NAME}</strong><time>${whenLabel(last.vMin, vNow(state))}</time></span>
+            <span class="ph-row-sub"><span>${state.era > 1 ? IC.PirriData.AWAY : IC.PirriData.TAG}</span></span>
+          </span>
+        </button>
+      </div>`;
   }
 
   // Los jefes de las otras bandas que ya se han presentado
@@ -897,7 +941,7 @@
     return {
       head: header('Precios', { back: backHome }),
       body: `
-        <h3 class="ph-group">Llevas encima <b>${total.toLocaleString('es-ES')}€</b></h3>
+        <h3 class="ph-group">${state.era > 0 ? 'Lo del almacén vale' : 'Llevas encima'} <b>${total.toLocaleString('es-ES')}€</b></h3>
         ${mine ? `<ul class="ph-stock">${mine}</ul>` : '<p class="ph-empty small">Ahora mismo, nada.</p>'}
         <h3 class="ph-group">Lo que se paga en la calle (€/g)</h3>
         <table class="ph-prices"><thead><tr><th></th>${quals.map((q) => `<td style="color:${IC.Catalog.WEED_QUALITIES[q].color}">${esc(IC.Catalog.WEED_QUALITIES[q].name)}</td>`).join('')}</tr></thead>${guide}</table>`,

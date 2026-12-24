@@ -5,6 +5,154 @@
   'use strict';
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
+  // Las plantas crecen, se secan y enferman. only: solo esos sitios
+  function growPlants(state, vCurr, isOffline, summary, now, only) {
+    if (!state.grow) return;
+    Object.values(IC.Catalog.GROW_PLOTS).flat().forEach((plotId) => {
+      const b = state.grow[plotId];
+      if (!b || (only && !only(plotId))) return;
+      // De lo que lleva un jardinero no hace falta avisarte: ya está él
+      const kept = IC.Staff.isKept(state, plotId);
+      const sum = kept ? {} : summary;
+      const log = kept ? () => {} : IC.State.addLog;
+      const envId = IC.Actions.getPlotEnv(plotId);
+      const plotLabel = IC.Actions.getPlotLabel(plotId, state);
+      const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
+      const prevV = typeof b.lastUpdateV === 'number' ? b.lastUpdateV : vCurr;
+      const deltaV = Math.max(0, vCurr - prevV);
+      b.lastUpdateV = Math.max(prevV, vCurr);
+
+      if (b.status === 'growing') {
+        if (deltaV > 0) {
+          const canTier = IC.Actions.getGrowEquipTier(state, 'wateringCan').current;
+          // Lo que protege de plagas: dentro, la maceta y el aire; fuera, lo que cubre el bancal
+          const shield = (envId === 'outdoor' ? ['cover'] : state.era > 0 ? ['pots', 'fan'] : ['pots'])
+            .reduce((m, kind) => m * (IC.Actions.getGrowEquipTier(state, kind, plotId).current.diseaseMult || 1), 1);
+          const lvl = b.know || 1;
+          const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0);
+          const isBigJump = deltaV > 60;
+          const drop = deltaV * dryRatePerMin;
+          const floorHyd = Math.max(canTier.minHydFloor || 0, isBigJump ? Math.min(b.hydration, 24) : 0);
+          const nextHyd = Math.max(floorHyd, b.hydration - drop);
+
+          const disDef = b.diseaseId ? IC.Catalog.GROW_DISEASES[b.diseaseId] : null;
+          const disGrowthMult = disDef ? disDef.growthMult : 1.0;
+          const hydGrowthMult = b.hydration < 15 ? 0.35 : b.hydration < 30 ? 0.72 : 1.0;
+          const growthMult = hydGrowthMult * disGrowthMult;
+
+          b.progressV = Math.min(b.durationVMins, (b.progressV || 0) + deltaV * growthMult);
+          b.endsAtV = vCurr + Math.ceil((b.durationVMins - b.progressV) / Math.max(0.25, growthMult));
+
+          if (!isBigJump) {
+            if (disDef) {
+              b.careScore = IC.State.clamp((b.careScore || 0) - deltaV * disDef.carePenaltyPerMin, 5, 100);
+            } else if (b.hydration >= 35) {
+              // Sin que le falte agua va ganando sola: poco, y según la regadera y la mano que tengas
+              const steady = ((canTier.steadyCare || 0) * IC.Garden.hand(lvl)) / Math.max(1, b.durationVMins || 1);
+              b.careScore = IC.State.clamp((b.careScore || 0) + deltaV * steady, 0, 100);
+            } else if (b.hydration < 22) {
+              b.careScore = IC.State.clamp((b.careScore || 0) - deltaV * 0.055, 5, 100);
+            }
+
+            // Posibilidad realista de plaga o enfermedad durante el cultivo (reducida con macetas/suelo del Grow Shop)
+            const progPct = (b.progressV || 0) / Math.max(1, b.durationVMins || 1);
+
+            // Hojas viejas que se secan: si no las quitas, atraen plagas
+            b.deadLeaves = b.deadLeaves || [];
+            if (progPct >= 0.45 && progPct <= 0.97 && b.deadLeaves.length < 4 && Math.random() < deltaV * 0.002) {
+              const free = [0, 1, 2, 3, 4, 5].filter((n) => !b.deadLeaves.includes(n));
+              b.deadLeaves.push(free[Math.floor(Math.random() * free.length)]);
+            }
+            if (!b.diseaseId && progPct >= 0.16 && progPct <= 0.86) {
+              const basePerMin = envId === 'outdoor' ? 0.00042 : 0.00028;
+              const dryStress = (b.hydration < 28 ? 1.85 : 1.0) * ((b.deadLeaves || []).length >= 2 ? 1.5 : 1.0);
+              const chance = Math.min(0.25, deltaV * basePerMin * IC.Garden.sickMult(lvl) * shield * dryStress);
+              if (Math.random() < chance) {
+                const dIds = Object.keys(IC.Catalog.GROW_DISEASES || {});
+                if (dIds.length > 0) {
+                  const pickedId = dIds[Math.floor(Math.random() * dIds.length)];
+                  const pickedDis = IC.Catalog.GROW_DISEASES[pickedId];
+                  const rem = IC.Catalog.GROW_REMEDIES[pickedDis.remedyId];
+                  b.diseaseId = pickedId;
+                  b.diseaseNotified = true;
+                  sum.plantAlert = {
+                    icon: pickedDis.icon,
+                    title: `¡${pickedDis.name}! (${plotLabel})`,
+                    text: `Tu ${st.name} enfermó. Aplica ${rem ? `${rem.icon} ${rem.name}` : 'remedio'} del Grow Shop.`,
+                  };
+                  log(
+                    state,
+                    `${pickedDis.icon} ¡Alerta de cultivo! Tu ${st.name} (${plotLabel}) tiene ${pickedDis.name}. Cúrala con ${rem ? rem.name : 'remedio'} del Grow Shop.`,
+                    'danger',
+                    now
+                  );
+                }
+              }
+            }
+          }
+          b.hydration = nextHyd;
+        }
+
+        // Recordatorio del móvil cuando necesita riego (sin llenar WhatsApp de spam)
+        if (b.hydration <= 30 && !b.waterNotified && !isOffline) {
+          b.waterNotified = true;
+          sum.plantAlert = {
+            icon: '💧',
+            title: `Recordatorio · ${plotLabel}`,
+            text: `Tu ${st.name} tiene la tierra seca (${Math.round(b.hydration)}%). ¡Riégala para mantener la calidad!`,
+          };
+          log(
+            state,
+            `💧 Recordatorio: tu ${st.name} (${plotLabel}) necesita riego (${Math.round(b.hydration)}% humedad).`,
+            'warning',
+            now
+          );
+        }
+
+        // Madura -> lista para CORTAR manualmente (no se embolsa sola!)
+        if ((b.progressV || 0) >= (b.durationVMins || 2880)) {
+          b.status = 'ready_harvest';
+          b.progressV = b.durationVMins;
+          if (!b.harvestNotified) {
+            b.harvestNotified = true;
+            sum.plantAlert = {
+              icon: '✂️',
+              title: `¡Lista para cortar! (${plotLabel})`,
+              text: `Tu ${st.name} está en su punto. No la dejes pasar: córtala y ponla a secar.`,
+            };
+            log(
+              state,
+              `✂️ ¡Tu ${st.name} (${plotLabel}) está madura! Ve a cortarla y ponerla a secar.`,
+              'success',
+              now
+            );
+          }
+        }
+      } else if (b.status === 'ready_harvest' && !b.trimmed && !b.early) {
+        // Dormir o volver tras horas fuera no la estropea: los saltos largos cuentan como mucho 1 h
+        b.ripeV = (b.ripeV || 0) + Math.min(60, deltaV);
+      } else if (b.status === 'drying') {
+        if (vCurr >= (b.dryEndV || 0)) {
+          b.status = 'ready_bag';
+          if (!b.dryNotified) {
+            b.dryNotified = true;
+            sum.plantAlert = {
+              icon: '📦',
+              title: `¡Secado listo! (${plotLabel})`,
+              text: `Tu ${st.name} ya está seca y curada. Recógela y guárdala ${IC.State.inStore(state)}.`,
+            };
+            log(
+              state,
+              `📦 ¡Tu ${st.name} (${plotLabel}) terminó de secarse y curarse! Ya puedes recogerla.`,
+              'success',
+              now
+            );
+          }
+        }
+      }
+    });
+  }
+
   function processTick(state, nowTs, isOffline) {
     const now = nowTs || IC.State.nowSec();
     const elapsedTotal = Math.max(0, now - (state.lastTickTs || now));
@@ -121,148 +269,10 @@
       }
     }
 
-    // 0a-ter-bis. Evolución de Cultivos Interior y Exterior (hidratación, cuidado, fases, corte manual y secado)
-    if (state.grow) {
-      Object.values(IC.Catalog.GROW_PLOTS).flat().forEach((plotId) => {
-        const b = state.grow[plotId];
-        if (!b) return;
-        const envId = IC.Actions.getPlotEnv(plotId);
-        const plotLabel = IC.Actions.getPlotLabel(plotId, state);
-        const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-        const prevV = typeof b.lastUpdateV === 'number' ? b.lastUpdateV : vCurr;
-        const deltaV = Math.max(0, vCurr - prevV);
-        b.lastUpdateV = vCurr;
-
-        if (b.status === 'growing') {
-          if (deltaV > 0) {
-            const canTier = IC.Actions.getGrowEquipTier(state, 'wateringCan').current;
-            // Lo que protege de plagas: dentro, la maceta y el aire; fuera, lo que cubre el bancal
-            const shield = (envId === 'outdoor' ? ['cover'] : state.era > 0 ? ['pots', 'fan'] : ['pots'])
-              .reduce((m, kind) => m * (IC.Actions.getGrowEquipTier(state, kind, plotId).current.diseaseMult || 1), 1);
-            const lvl = b.know || 1;
-            const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0);
-            const isBigJump = deltaV > 60;
-            const drop = deltaV * dryRatePerMin;
-            const floorHyd = Math.max(canTier.minHydFloor || 0, isBigJump ? Math.min(b.hydration, 24) : 0);
-            const nextHyd = Math.max(floorHyd, b.hydration - drop);
-
-            const disDef = b.diseaseId ? IC.Catalog.GROW_DISEASES[b.diseaseId] : null;
-            const disGrowthMult = disDef ? disDef.growthMult : 1.0;
-            const hydGrowthMult = b.hydration < 15 ? 0.35 : b.hydration < 30 ? 0.72 : 1.0;
-            const growthMult = hydGrowthMult * disGrowthMult;
-
-            b.progressV = Math.min(b.durationVMins, (b.progressV || 0) + deltaV * growthMult);
-            b.endsAtV = vCurr + Math.ceil((b.durationVMins - b.progressV) / Math.max(0.25, growthMult));
-
-            if (!isBigJump) {
-              if (disDef) {
-                b.careScore = IC.State.clamp((b.careScore || 0) - deltaV * disDef.carePenaltyPerMin, 5, 100);
-              } else if (b.hydration >= 35) {
-                // Sin que le falte agua va ganando sola: poco, y según la regadera y la mano que tengas
-                const steady = ((canTier.steadyCare || 0) * IC.Garden.hand(lvl)) / Math.max(1, b.durationVMins || 1);
-                b.careScore = IC.State.clamp((b.careScore || 0) + deltaV * steady, 0, 100);
-              } else if (b.hydration < 22) {
-                b.careScore = IC.State.clamp((b.careScore || 0) - deltaV * 0.055, 5, 100);
-              }
-
-              // Posibilidad realista de plaga o enfermedad durante el cultivo (reducida con macetas/suelo del Grow Shop)
-              const progPct = (b.progressV || 0) / Math.max(1, b.durationVMins || 1);
-
-              // Hojas viejas que se secan: si no las quitas, atraen plagas
-              b.deadLeaves = b.deadLeaves || [];
-              if (progPct >= 0.45 && progPct <= 0.97 && b.deadLeaves.length < 4 && Math.random() < deltaV * 0.002) {
-                const free = [0, 1, 2, 3, 4, 5].filter((n) => !b.deadLeaves.includes(n));
-                b.deadLeaves.push(free[Math.floor(Math.random() * free.length)]);
-              }
-              if (!b.diseaseId && progPct >= 0.16 && progPct <= 0.86) {
-                const basePerMin = envId === 'outdoor' ? 0.00042 : 0.00028;
-                const dryStress = (b.hydration < 28 ? 1.85 : 1.0) * ((b.deadLeaves || []).length >= 2 ? 1.5 : 1.0);
-                const chance = Math.min(0.25, deltaV * basePerMin * IC.Garden.sickMult(lvl) * shield * dryStress);
-                if (Math.random() < chance) {
-                  const dIds = Object.keys(IC.Catalog.GROW_DISEASES || {});
-                  if (dIds.length > 0) {
-                    const pickedId = dIds[Math.floor(Math.random() * dIds.length)];
-                    const pickedDis = IC.Catalog.GROW_DISEASES[pickedId];
-                    const rem = IC.Catalog.GROW_REMEDIES[pickedDis.remedyId];
-                    b.diseaseId = pickedId;
-                    b.diseaseNotified = true;
-                    summary.plantAlert = {
-                      icon: pickedDis.icon,
-                      title: `¡${pickedDis.name}! (${plotLabel})`,
-                      text: `Tu ${st.name} enfermó. Aplica ${rem ? `${rem.icon} ${rem.name}` : 'remedio'} del Grow Shop.`,
-                    };
-                    IC.State.addLog(
-                      state,
-                      `${pickedDis.icon} ¡Alerta de cultivo! Tu ${st.name} (${plotLabel}) tiene ${pickedDis.name}. Cúrala con ${rem ? rem.name : 'remedio'} del Grow Shop.`,
-                      'danger',
-                      now
-                    );
-                  }
-                }
-              }
-            }
-            b.hydration = nextHyd;
-          }
-
-          // Recordatorio del móvil cuando necesita riego (sin llenar WhatsApp de spam)
-          if (b.hydration <= 30 && !b.waterNotified && !isOffline) {
-            b.waterNotified = true;
-            summary.plantAlert = {
-              icon: '💧',
-              title: `Recordatorio · ${plotLabel}`,
-              text: `Tu ${st.name} tiene la tierra seca (${Math.round(b.hydration)}%). ¡Riégala para mantener la calidad!`,
-            };
-            IC.State.addLog(
-              state,
-              `💧 Recordatorio: tu ${st.name} (${plotLabel}) necesita riego (${Math.round(b.hydration)}% humedad).`,
-              'warning',
-              now
-            );
-          }
-
-          // Madura -> lista para CORTAR manualmente (no se embolsa sola!)
-          if ((b.progressV || 0) >= (b.durationVMins || 2880)) {
-            b.status = 'ready_harvest';
-            b.progressV = b.durationVMins;
-            if (!b.harvestNotified) {
-              b.harvestNotified = true;
-              summary.plantAlert = {
-                icon: '✂️',
-                title: `¡Lista para cortar! (${plotLabel})`,
-                text: `Tu ${st.name} está en su punto. No la dejes pasar: córtala y ponla a secar.`,
-              };
-              IC.State.addLog(
-                state,
-                `✂️ ¡Tu ${st.name} (${plotLabel}) está madura! Ve a cortarla y ponerla a secar.`,
-                'success',
-                now
-              );
-            }
-          }
-        } else if (b.status === 'ready_harvest' && !b.trimmed && !b.early) {
-          // Dormir o volver tras horas fuera no la estropea: los saltos largos cuentan como mucho 1 h
-          b.ripeV = (b.ripeV || 0) + Math.min(60, deltaV);
-        } else if (b.status === 'drying') {
-          if (vCurr >= (b.dryEndV || 0)) {
-            b.status = 'ready_bag';
-            if (!b.dryNotified) {
-              b.dryNotified = true;
-              summary.plantAlert = {
-                icon: '📦',
-                title: `¡Secado listo! (${plotLabel})`,
-                text: `Tu ${st.name} ya está seca y curada. Recógela y guárdala ${IC.State.inStore(state)}.`,
-              };
-              IC.State.addLog(
-                state,
-                `📦 ¡Tu ${st.name} (${plotLabel}) terminó de secarse y curarse! Ya puedes recogerla.`,
-                'success',
-                now
-              );
-            }
-          }
-        }
-      });
-    }
+    // 0a-ter-bis. Tu gente hace su trabajo y las plantas crecen. En los saltos largos, las que lleva un jardinero
+    // crecen por tramos: si no, pasarían sed de golpe con él delante
+    IC.Staff.tick(state, isOffline, summary, (v) => growPlants(state, v, true, summary, now, (id) => IC.Staff.isKept(state, id)));
+    growPlants(state, vCurr, isOffline, summary, now);
 
     // 0b. Mensajes en tiempo real del Móvil Desechable (regidos por el Reloj Virtual!)
     if (state.phone) {
@@ -303,6 +313,13 @@
           const owed = c.owedToYou;
           c.debtDueAtV = 0;
           IC.People.onDebtPaid(c, owed, vCurr);
+          // Con banda ya no te escriben a ti: el dinero llega a la caja
+          if (state.era > 0) {
+            c.owedToYou = 0;
+            IC.Books.move(state, 'contactos', owed);
+            IC.State.addLog(state, `${c.name} paga los ${owed} € que te debía.`, 'success', now);
+            return;
+          }
           const trustFactor = (c.trust || 40) / 100;
           const stakesRisk = owed >= 15 ? 0.38 : owed >= 8 ? 0.22 : 0.08;
           const ghostChance = Math.max(0.05, Math.min(0.75, stakesRisk + (1 - trustFactor) * 0.45));
@@ -349,6 +366,10 @@
         if (!c.ghosted && !c.blockedByPlayer && c.pendingFeedback && vCurr >= (c.pendingFeedback.dueAtV || 0)) {
           const fb = c.pendingFeedback;
           c.pendingFeedback = null;
+          if (state.era > 0) {
+            c.trust = IC.State.clamp((c.trust || 40) + (fb.type === 'praise' ? 4 : fb.type === 'real_scam' ? -10 : -3), 0, 100);
+            return;
+          }
           const stName = IC.Catalog.WEED_STRAINS[fb.strainId]?.name || 'hierba';
           const qDef = IC.Catalog.WEED_QUALITIES[fb.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
 
@@ -637,6 +658,8 @@
         } else {
           // Los clientes escriben cuando les hace falta (core/people.js), dejando siempre un respiro entre uno y otro.
           // Recados, trampas y recomendados llevan su propio ritmo: cada 1.5–2.5 horas virtuales.
+          // Desde la Era II a los clientes los atiende tu gente: a ti solo te llegan los recados y los socios
+          const ownClients = !(state.era > 0);
           const phase = IC.State.getDayPhase(vCurr);
           state.phone.nextMsgAtV = vCurr + 40 + Math.floor(Math.random() * 35);
           const specialTurn = vCurr >= (state.phone.nextSpecialAtV || 0) && !state.phone.callFirst;
@@ -655,7 +678,7 @@
           const canSendWhileDry = !hasGrams && activeClientMsgs === 0 && Math.random() < 0.42;
           // En la Era IV la mitad de los avisos son de brokers internacionales
           const brokerTurn = specialTurn && state.era === 3 && !state.phone.flashExportBonus && Math.random() < 0.5;
-          if (!brokerTurn && ((hasGrams && activeClientMsgs < maxTalks) || canSendWhileDry)) {
+          if (!brokerTurn && (ownClients ? (hasGrams && activeClientMsgs < maxTalks) || canSendWhileDry : specialTurn)) {
             const activeIds = new Set(
               state.phone.messages
                 .filter((m) => m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'))
@@ -727,6 +750,8 @@
                 vMin: vCurr,
                 expiresAtV: vCurr + 240,
               };
+            } else if (!ownClients) {
+              newMsg = null;
             } else if (state.street.dealsDone >= 3 && roll < 0.12 && referrers.length > 0 && !state.phone.messages.some((m) => m.isTrap && m.status === 'unread')) {
               const trapTpl = IC.Catalog.TRAP_TEMPLATES[Math.floor(Math.random() * IC.Catalog.TRAP_TEMPLATES.length)];
               // La trampa siempre cita a alguien de tu agenda: si no, cantaría demasiado
@@ -887,7 +912,7 @@
               IC.Actions.pushPhoneMessage(state, newMsg);
               summary.newPhoneMsg = newMsg;
             }
-          } else if (state.era === 3 && !state.phone.flashExportBonus) {
+          } else if (state.era === 3 && specialTurn && !state.phone.flashExportBonus) {
             const activeBroker = state.phone.messages.some(
               (m) => m.kind === 'broker_flash' && m.status === 'unread'
             );
@@ -953,7 +978,7 @@
           const produced = Number((tonsPerHour * hoursFloat).toFixed(3));
           if (produced > 0) {
             state.exports.tonsStock = Number((state.exports.tonsStock + produced).toFixed(2));
-            summary.tonsProduced = Number(produced.toFixed(2));
+            if (state.era > 2) summary.tonsProduced = Number(produced.toFixed(2));
           }
         }
 
@@ -1009,7 +1034,7 @@
             now
           );
         } else {
-          state.cash += shp.payout;
+          IC.Books.move(state, 'negocios', shp.payout);
           state.respect += Math.max(8, Math.round(shp.tons * 6));
           state.heat = IC.State.clamp(state.heat + shp.heatOnArrive, 0, 100);
           state.exports.totalTonsExported = Number((state.exports.totalTonsExported + shp.tons).toFixed(2));
@@ -1038,7 +1063,7 @@
         const stopped = Math.random() < (del.risk || 0.15);
         if (stopped) {
           const salvaged = Math.round(del.payout * 0.65);
-          state.cash += salvaged;
+          IC.Books.move(state, 'repartos', salvaged);
           state.heat = IC.State.clamp(state.heat + 12, 0, 100);
           state.respect += 2;
           summary.cityDeliveriesCompleted += 1;
@@ -1050,7 +1075,7 @@
             now
           );
         } else {
-          state.cash += del.payout;
+          IC.Books.move(state, 'repartos', del.payout);
           state.respect += 5;
           state.heat = IC.State.clamp(state.heat + 3, 0, 100);
           summary.cityDeliveriesCompleted += 1;
@@ -1084,37 +1109,21 @@
       state.police.activeEffects.orden_captura = null;
     }
 
-    // 7. Rutas secundarias de sicarios y ascenso a Lugarteniente
+    // 7. Repartos de partidas antiguas que aún estaban en camino: acaban, se cobran y no vuelven a salir
     state.henchmen.forEach((h) => {
-      if (!h.activeRoute) return;
-      let cycles = 0;
-      while (h.activeRoute && now >= h.activeRoute.endsAt && cycles < 24) {
-        cycles += 1;
-        const finishedRoute = h.activeRoute;
-        state.cash += finishedRoute.reward;
-        state.respect += 2;
-        if (finishedRoute.tons) {
-          state.exports.tonsStock = Number((state.exports.tonsStock + finishedRoute.tons).toFixed(2));
-        }
-        state.heat = IC.State.clamp(state.heat + finishedRoute.heat, 0, 100);
-        h.completedJobs += 1;
-        summary.routesCompleted += 1;
-        summary.routesCash += finishedRoute.reward;
-
-        if (!h.isLieutenant && h.completedJobs >= 10) {
-          h.isLieutenant = true;
-          summary.promotions.push(h.name);
-          IC.State.addLog(state, `★ ${h.name} asciende a LUGARTENIENTE (automatiza rutas).`, 'success', finishedRoute.endsAt);
-        } else if (!isOffline) {
-          IC.State.addLog(state, `${h.name} terminó reparto: +${finishedRoute.reward.toLocaleString('es-ES')}€.`, 'success', finishedRoute.endsAt);
-        }
-
-        h.activeRoute = h.isLieutenant ? IC.Actions.buildSecondaryRouteFor(state, h, finishedRoute.endsAt) : null;
-        IC.Crew.onRoute(state, h, summary);
-      }
+      if (!h.activeRoute || now < h.activeRoute.endsAt) return;
+      const done = h.activeRoute;
+      h.activeRoute = null;
+      IC.Books.move(state, 'repartos', done.reward);
+      state.respect += 2;
+      if (done.tons) state.exports.tonsStock = Number((state.exports.tonsStock + done.tons).toFixed(2));
+      state.heat = IC.State.clamp(state.heat + done.heat, 0, 100);
+      summary.routesCompleted += 1;
+      summary.routesCash += done.reward;
+      IC.State.addLog(state, `${h.name} terminó su reparto: +${done.reward.toLocaleString('es-ES')} €.`, 'success', done.endsAt);
     });
 
-    // 7b. Ventas autónomas de mercancía repartida a trabajadores (según su IQ y fiabilidad)
+    // 7b. Bolsas de partidas antiguas que no cabían en el almacén: quien las tenía las acaba de vender
     const lastWSV = typeof state.lastWorkerSalesV === 'number' ? state.lastWorkerSalesV : vCurr;
     const deltaVWorkers = Math.max(0, vCurr - lastWSV);
     if (deltaVWorkers > 0 && Array.isArray(state.henchmen) && state.henchmen.length > 0) {
@@ -1140,16 +1149,7 @@
           summary.workerSalesCash += net;
 
           const newHundreds = Math.floor(h.totalSoldGrams / 100);
-          if (newHundreds > prevHundreds) {
-            const milestones = newHundreds - prevHundreds;
-            h.completedJobs = (h.completedJobs || 0) + milestones;
-            state.respect += milestones;
-            if (!h.isLieutenant && h.completedJobs >= 10) {
-              h.isLieutenant = true;
-              summary.promotions.push(h.name);
-              IC.State.addLog(state, `★ ${h.name} asciende a LUGARTENIENTE tras mover grandes lotes (+velocidad y margen).`, 'success', now);
-            }
-          }
+          if (newHundreds > prevHundreds) state.respect += newHundreds - prevHundreds;
 
           if (h.stash.grams <= 0) {
             const stN = IC.Catalog.WEED_STRAINS[h.stash.strainId]?.name || 'mercancía';
@@ -1169,16 +1169,17 @@
     state.lastWorkerSalesV = vCurr;
 
     // 8. La vida de tu gente: lo que piden, sus líos y sus traiciones
-    IC.Crew.tick(state, isOffline, summary);
+    IC.Books.as(state, 'gente', () => IC.Crew.tick(state, isOffline, summary));
 
     // 9. La guerra por los barrios: ataques, mensajes de los jefes e impuestos de cada día (Era 2+)
-    IC.War.tick(state, isOffline, summary);
+    IC.Books.as(state, 'guerra', () => IC.War.tick(state, isOffline, summary));
 
     if (IC.Actions.checkEraAdvancement(state, now)) summary.eraUp = true;
 
-    const raid = IC.Actions.checkAndTriggerRaid(state, now);
+    const raid = IC.Books.as(state, 'policia', () => IC.Actions.checkAndTriggerRaid(state, now));
     if (raid) summary.raidTriggered = raid;
 
+    IC.Books.sweep(state);
     if (lockedV !== null) state.worldMinutes = lockedV;
     state.lastTickTs = now;
     return summary;

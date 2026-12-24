@@ -829,19 +829,6 @@ button.hud-stat:hover { background: #221f1b; color: var(--amber-bright); }
   white-space: nowrap;
 }
 
-.bldg-pin-crew {
-  display: flex;
-  margin-left: 2px;
-}
-.bldg-pin-crew img {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1.5px solid var(--amber);
-  margin-left: -6px;
-}
-.bldg-pin-crew img:first-child { margin-left: 0; }
 
 .bldg-upgrade-pill {
   font-family: var(--font-mono);
@@ -1480,6 +1467,7 @@ select.select-dark {
   box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.32), 0 8px 20px rgba(0, 0, 0, 0.78);
 }
 
+.bp-slot.held::after { content: 'Reservada'; position: absolute; right: 0; bottom: 0; left: 0; padding: 2px 0 3px; background: #f0b440; color: #1b1510; font-size: 0.72rem; font-weight: 700; text-align: center; }
 .bp-slot-num {
   position: absolute;
   top: 5px;
@@ -1647,88 +1635,6 @@ select.select-dark {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.camo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-  gap: 8px;
-}
-.camo-method-btn {
-  text-align: left;
-  background: var(--bg-inset);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 8px 10px;
-  color: var(--text-main);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 0.77rem;
-  transition: all 0.14s ease;
-}
-.camo-method-btn:hover {
-  border-color: var(--amber);
-  background: #231f1b;
-}
-.camo-method-btn.selected {
-  border-color: var(--amber-bright);
-  background: rgba(217, 119, 6, 0.16);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.22);
-}
-
-
-/* --- TU BANDA: IQ Y DISTRIBUCIÓN AUTÓNOMA DE MERCANCÍA --- */
-.iq-badge {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid var(--iq-col, #38bdf8);
-  color: var(--iq-col, #38bdf8);
-}
-
-.worker-sales-box {
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 9px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.worker-cash-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: rgba(22, 101, 52, 0.18);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-}
-
-.worker-deliver-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.worker-deliver-row .select-dark {
-  flex: 1;
-  min-width: 150px;
-  font-size: 0.74rem;
-}
-
-.worker-deliver-row .bp-num-input {
-  width: 72px;
-  padding: 4px 6px;
-  font-size: 0.75rem;
 }
 
 /* --- SPRITES PROCEDIMENTALES (PAPERS, PLEASE x GTA CHINATOWN WARS) --- */
