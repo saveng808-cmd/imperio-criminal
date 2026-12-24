@@ -183,7 +183,7 @@
     if (state.street.location !== 'piso' && state.era === 0) {
       return fail('Vuelve a Tu Piso para esconder dinero bajo el colchón.');
     }
-    const amt = Math.min(Math.floor(state.cash), amount);
+    const amt = Math.min(Math.floor(state.cash), Math.floor(Number(amount) || 0));
     if (amt <= 0) return fail('No tienes efectivo en mano para esconder.');
     state.cash -= amt;
     state.street.mattressCash += amt;
@@ -192,14 +192,16 @@
     return ok(`${amt.toLocaleString('es-ES')}€ guardados bajo el colchón.`);
   }
 
-  function withdrawMattressCash(state) {
+  // amount: cuánto sacas; sin decir nada, todo
+  function withdrawMattressCash(state, amount) {
     if (state.street.location !== 'piso' && state.era === 0) {
       return fail('Vuelve a Tu Piso para sacar tu dinero del colchón.');
     }
-    const amt = Math.floor(state.street.mattressCash || 0);
+    const all = Math.floor(state.street.mattressCash || 0);
+    const amt = amount === undefined ? all : Math.min(all, Math.floor(Number(amount) || 0));
     if (amt <= 0) return fail('No hay dinero bajo el colchón.');
     state.cash += amt;
-    state.street.mattressCash = 0;
+    state.street.mattressCash = all - amt;
     IC.State.addLog(state, `Sacas ${amt.toLocaleString('es-ES')}€ de tu escondite del colchón.`, 'info');
     IC.State.saveState(state);
     return ok(`Recuperados ${amt.toLocaleString('es-ES')}€.`);
@@ -2767,6 +2769,7 @@
   function unlockCartelEra(state, customName, viaBetrayal, now) {
     const ts = now || IC.State.nowSec();
     state.era = 1;
+    IC.State.emptyMattress(state);
     state.street.location = 'piso';
     state.street.travelingTo = null;
     state.street.betrayed = !!viaBetrayal;

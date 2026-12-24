@@ -80,6 +80,20 @@
       </section>`;
   }
 
+  // Lo mismo en una fila: al tocarla se abre la ficha entera
+  function mini(state) {
+    IC.Skills.ensure(state);
+    const all = IC.Skills.STATS.map((id) => Object.assign({ id, name: statName(id), ico: icon(id) }, IC.Skills.view(state, id)));
+    const today = all.filter((d) => d.doneToday).map((d) => d.name);
+    const garden = IC.Garden.view(state);
+    const tile = (ico, name, d) => `<span><b>${ico}${d.lvl}</b><small>${esc(name)}</small><i class="sk-bar"><i style="width:${d.pct}%"></i></i></span>`;
+    return `
+      <button class="card sk-mini" data-action="open-skills">
+        <span class="hm-head"><strong>Tus habilidades</strong><em>${today.length ? `Hoy: ${esc(today.join(' y '))}` : 'Hoy no has entrenado'}</em></span>
+        <span class="sk-mini-row">${all.map((d) => tile(d.ico, d.name, d)).join('')}${tile(IC.GardenUI.LEAF, 'Jardinería', garden)}</span>
+      </button>`;
+  }
+
   // --- EN LA ESCENA ---
   const SPOTS = {
     pesas: [36, 88], flexiones: [47, 90], libreta: [61, 65], canas: [22, 38], vecinos: [32, 68], ajedrez: [15, 84], volante: [28, 60], motor: [38, 82],
@@ -153,5 +167,5 @@
     });
   }
 
-  IC.SkillsUI = { icon, card, spots, panel, open, close, refresh, announce };
+  IC.SkillsUI = { icon, card, mini, spots, panel, open, close, refresh, announce };
 })(window);

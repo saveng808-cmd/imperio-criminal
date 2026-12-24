@@ -427,47 +427,11 @@
       el.textContent = vHM;
     });
 
-    // Meta inline compacta en la barra de pestañas
-    let goalText = '';
-    if (state.era === 0) {
-      if (state.tutorialStep === 0) goalText = '📌 1/3: Ve a 📦 Almacén y recoge tus primeros 5g fiados';
-      else if (state.tutorialStep === 1) goalText = IC.Coop.isGuest() ? '📌 2/3: El primer cliente escribe al anfitrión: ayúdale con el pase' : '📌 2/3: Acepta el chat de tu primer cliente y haz el pase';
-      else if (state.tutorialStep === 2) goalText = '📌 3/3: Vende tus gramos y paga tu deuda en 📦 Almacén';
-      else goalText = '';
-    } else if (state.era === 1) goalText = 'Meta Era III: Garito Nv.2 + 95 Respeto';
-    else if (state.era === 2) goalText = 'Meta Era IV: Garito Nv.3 + 220 Respeto';
-    else goalText = `Exportado: ${state.exports.totalTonsExported.toFixed(1)}t (${state.exports.totalExportRevenue.toLocaleString('es-ES')}€)`;
+    IC.HomeUI.renderNow(state);
 
-    const strip = document.getElementById('era-progress-strip');
-    const road = state.era === 0 && !goalText ? IC.RoadUI.strip(state) : null;
-    strip.textContent = road ? road.text : goalText;
-    strip.classList.toggle('hot', !!road && road.hot);
-    strip.toggleAttribute('data-action', !!road); // En la Era I lleva a la tarjeta del camino
-    if (road) strip.dataset.action = 'goto-road';
-
-    // Actualizar etiquetas y candados de pestañas
-    if (state.era === 0) {
-      const curLocId = (state.street && state.street.location) || 'piso';
-      const curLocMeta = IC.Catalog.STREET_LOCATIONS[curLocId] || IC.Catalog.STREET_LOCATIONS.piso;
-      const inGrow = openGrowRoomEnv;
-      document.getElementById('tab-icon-sede').textContent = inGrow ? (IC.Actions.getPlotEnv(inGrow) === 'outdoor' ? '☀️' : '🌿') : curLocMeta.icon;
-      document.getElementById('tab-label-sede').textContent = inGrow
-        ? IC.Actions.getPlotEnv(inGrow) === 'outdoor'
-          ? 'Parcela'
-          : 'Armario'
-        : curLocMeta.name.split(' /')[0];
-    } else {
-      document.getElementById('tab-icon-sede').textContent = '🏛';
-      document.getElementById('tab-label-sede').textContent = 'La Sede';
-    }
-
-    ['banda', 'comisaria', 'mapa', 'exportar'].forEach((t) => {
-      const btn = document.getElementById(`tab-btn-${t}`);
-      if (!btn) return;
-      const unlocked = isTabUnlocked(state, t);
-      btn.classList.toggle('locked', !unlocked);
-      btn.title = unlocked ? '' : 'Desbloquea avanzando de Era';
-    });
+    // Solo salen las secciones que ya puedes usar. En la Era I no hay más que una, así que no hace falta barra
+    document.getElementById('tabs-nav').classList.toggle('hidden', state.era === 0);
+    ['banda', 'comisaria', 'mapa', 'exportar'].forEach((t) => document.getElementById(`tab-btn-${t}`).classList.toggle('hidden', !isTabUnlocked(state, t)));
 
     renderBanners(state, ts);
     renderBadges(state, ts);
@@ -523,33 +487,25 @@
       }
     };
 
-    if (state.era === 0) {
-      const readyIndep = state.cash >= 1800 && state.respect >= 45;
-      setBadge('badge-sede', readyIndep ? 'LISTO' : IC.State.getTotalGrams(state) === 0 ? '0g' : '', readyIndep);
-    } else {
-      const vaultAmt = Math.floor(state.buildings.tapaderaVault);
-      const cap = IC.State.getVaultCap(state);
-      const vaultFull = cap > 0 && vaultAmt >= cap;
-      setBadge('badge-sede', vaultFull ? 'LLENA' : vaultAmt >= 50 ? '€' : '', !vaultFull);
-    }
+    if (state.era === 0) return; // Sin pestañas no hay nada que avisar en ellas
+    const vaultAmt = Math.floor(state.buildings.tapaderaVault);
+    const cap = IC.State.getVaultCap(state);
+    const vaultFull = cap > 0 && vaultAmt >= cap;
+    setBadge('badge-sede', vaultFull ? 'LLENA' : vaultAmt >= 50 ? '€' : '', !vaultFull);
 
     const workerCashReady = state.henchmen.reduce((s, h) => s + Math.floor(h.pendingCash || 0), 0);
     const asks = state.crew ? state.crew.issues.length : 0;
-    setBadge('badge-banda', !isTabUnlocked(state, 'banda') ? '🔒' : asks ? String(asks) : workerCashReady >= 1 ? '€' : '', !asks);
+    setBadge('badge-banda', asks ? String(asks) : workerCashReady >= 1 ? '€' : '', !asks);
 
     const expBribes = IC.Catalog.POLICE_CONTACTS.filter((c) => {
       const u = state.police[`${c.id}Until`];
       return u > ts && u - ts < 3600;
     }).length;
-    setBadge('badge-comisaria', !isTabUnlocked(state, 'comisaria') ? '🔒' : expBribes > 0 ? `!${expBribes}` : '', false);
+    setBadge('badge-comisaria', expBribes > 0 ? `!${expBribes}` : '', false);
     const fight = isTabUnlocked(state, 'mapa') && state.war && state.war.attack;
     const rivals = IC.War.pending(state);
-    setBadge('badge-mapa', !isTabUnlocked(state, 'mapa') ? '🔒' : fight ? '!' : rivals ? String(rivals) : state.pendingDistrictTax > 0 ? '€' : '', !fight && !rivals);
-    setBadge(
-      'badge-exportar',
-      !isTabUnlocked(state, 'exportar') ? '🔒' : state.exports.activeShipments.length > 0 ? `${state.exports.activeShipments.length}✈` : '',
-      true
-    );
+    setBadge('badge-mapa', fight ? '!' : rivals ? String(rivals) : state.pendingDistrictTax > 0 ? '€' : '', !fight && !rivals);
+    setBadge('badge-exportar', state.exports.activeShipments.length > 0 ? `${state.exports.activeShipments.length}✈` : '', true);
   }
 
   function renderLog(state) {
@@ -1026,24 +982,7 @@
       const inBadge = getPlantPinBadge(inPlot.batch, 'Armario Interior');
       const outBadge = getPlantPinBadge(outPlot.batch, 'Parcela Exterior');
       hotspotsHtml = `
-        <button class="bldg-hotspot" style="left:19%;top:64%" data-action="rest-piso" title="Descansar 45 min virtuales (+${IC.Skills.restGain(state.stats.fuerza)} Energía)">
-          <div class="bldg-pin-card">
-            <span class="bldg-lvl-shield">🛏</span>
-            <span class="bldg-pin-name">Descansar (+${IC.Skills.restGain(state.stats.fuerza)}⚡ · 45m)</span>
-          </div>
-        </button>
-        <button class="bldg-hotspot" style="left:19%;top:77%" data-action="sleep-morning" title="Dormir hasta las 09:00 del día siguiente (100% Energía, -10% Calor)">
-          <div class="bldg-pin-card">
-            <span class="bldg-lvl-shield" style="background:#38bdf8">🌙</span>
-            <span class="bldg-pin-name">Dormir hasta 09:00</span>
-          </div>
-        </button>
-        <button class="bldg-hotspot" style="left:45%;top:72%" data-action="stash-mattress" title="Esconder 50€ bajo el colchón (a salvo de redadas)">
-          <div class="bldg-pin-card">
-            <span class="bldg-lvl-shield" style="background:#22c55e">${st.mattressCash}€</span>
-            <span class="bldg-pin-name">Escondite (+50€)</span>
-          </div>
-        </button>
+        ${IC.HomeUI.flatSpots(state)}
         ${
           hasIndoorTent
             ? `<button class="bldg-hotspot" style="left:70%;top:54%" data-action="open-grow-room" data-id="${inPlot.id}" title="Entrar dentro del Armario de Cultivo">
@@ -1168,24 +1107,10 @@
       : '';
 
     const slots = IC.State.getSlots(state);
-    const occupiedSlots = slots.map((s, idx) => ({ s, idx })).filter((x) => x.s && x.s.grams > 0);
-    const backpackHtml =
-      occupiedSlots.length === 0
-        ? '<span class="muted-sm" style="margin:0">Tu mochila está vacía (0/9 slots). Ve a 📦 Proveedores desde el mapa de tu móvil para comprar.</span>'
-        : `<div class="backpack-strip">${occupiedSlots.map((x) => renderSlotChip(x.s)).join('')}</div>`;
-
-    const tutPillHtml =
-      state.tutorialStep === 0
-        ? '<span class="tutorial-pill">📌 1/3: Abre 📱 Móvil → 🗺 Mapas, ve a Proveedores y habla con El Tuerto</span>'
-        : state.tutorialStep === 1
-        ? IC.Coop.isGuest()
-          ? '<span class="tutorial-pill">📌 2/3: El anfitrión negocia el primer pase en su móvil</span>'
-          : '<span class="tutorial-pill">📌 2/3: Abre 📱 Móvil → 💬 Mensajes, negocia y haz tu primer pase</span>'
-        : state.tutorialStep === 2
-        ? '<span class="tutorial-pill">📌 3/3: Abre 🗺 Mapas en tu móvil, vuelve a Proveedores y paga a El Tuerto</span>'
-        : '';
+    const chips = slots.filter((s) => s && s.grams > 0).map(renderSlotChip);
 
     return `
+      <div class="home ${state.era === 0 ? 'two' : ''}">
       <div class="stage-wrap">
       <div class="scene-stage phase-${indoors ? 'noche' : vPhase.id}">
         ${sceneVisual}
@@ -1195,10 +1120,9 @@
         <div class="stage-hud-overlay">
           <div class="stage-title-pill">
             <h2>${locMeta.icon} ${esc(locMeta.name.toUpperCase())}</h2>
-            <span>${locId === 'piso' ? 'Tu cuarto clandestino: descansa, esconde billetes y usa 🗺 Mapas en tu 📱 Móvil para moverte.' : locId === 'trastero' ? 'Eres un tercero independiente: habla con cualquier proveedor desbloqueado para negociar, preguntar por género o pedir fiado.' : esc(locMeta.desc)}</span>
           </div>
           <div class="stage-actions-pill">
-            ${state.era > 0 ? '<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="piso">🏛 Volver a La Sede</button>' : tutPillHtml}
+            ${state.era > 0 ? '<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="piso">🏛 Volver a La Sede</button>' : ''}
           </div>
         </div>
         ${hotspotsHtml}
@@ -1209,39 +1133,12 @@
       ${IC.SkillsUI.panel(state)}${IC.PoliceUI.jailCard(state)}
       </div>
 
-      ${IC.RoadUI.card(state)}
-
-      <div class="card">
-        <div class="card-top">
-          <h4 class="card-title">🎒 Tu Mochila (${IC.State.getOccupiedSlotCount(state)}/9 slots · ${IC.State.formatWeight(IC.State.getTotalGrams(state))})</h4>
-          <div class="inline-pair">
-            <button class="btn btn-amber btn-sm" data-action="open-backpack">🎒 Abrir / Dividir</button>
-            <span class="tag" style="color:#EF4444;border-color:#EF4444">● Mala 2–3€</span>
-            <span class="tag" style="color:#3B82F6;border-color:#3B82F6">● Neutra 3–6€</span>
-            <span class="tag" style="color:#A855F7;border-color:#A855F7">● Buena 7–10€</span>
-            <span class="tag" style="color:#FACC15;border-color:#FACC15">● Top+ 10–30€</span>
-          </div>
-        </div>
-        ${backpackHtml}
-        ${st.atHome && locId !== 'piso' ? `<p class="card-desc" style="margin:8px 0 0">Encima llevas ${IC.State.formatWeight(IC.Police.carriedGrams(state))}. El resto se ha quedado en casa.</p>` : ''}
+      <aside>
+        ${IC.RoadUI.card(state)}
+        ${IC.HomeUI.bag(state, chips)}
+        ${(state.tutorialStep || 0) < 3 ? '' : IC.SkillsUI.mini(state)}
+      </aside>
       </div>
-
-      <div class="street-hud-grid">
-        <div class="card">
-          <div class="card-top">
-            <h4 class="card-title">🛏 Escondite en Tu Piso</h4>
-            <span class="tag tag-green">Guardado: ${st.mattressCash.toLocaleString('es-ES')}€</span>
-          </div>
-          <p class="card-desc">El dinero escondido en <strong>Tu Piso</strong> no se pierde si hay redada. Llevas <strong>${st.dealsDone} pases</strong> completados.</p>
-          <div class="btn-row">
-            <button class="btn btn-secondary btn-sm" data-action="stash-mattress" ${locId !== 'piso' || state.cash < 50 ? 'disabled' : ''}>Esconder 50€</button>
-            <button class="btn btn-secondary btn-sm" data-action="stash-mattress" data-id="all" ${locId !== 'piso' || state.cash < 1 ? 'disabled' : ''}>Esconder todo (${Math.floor(state.cash).toLocaleString('es-ES')}€)</button>
-            <button class="btn btn-green btn-sm" data-action="withdraw-mattress" ${locId !== 'piso' || st.mattressCash <= 0 ? 'disabled' : ''}>Sacar (${st.mattressCash}€)</button>
-          </div>
-        </div>
-      </div>
-
-      ${IC.SkillsUI.card(state)}
     `;
   }
 
@@ -1461,7 +1358,7 @@
           </div>
       </div>
 
-      ${IC.SkillsUI.card(state)}
+      ${IC.SkillsUI.mini(state)}
     `;
   }
 

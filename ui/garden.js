@@ -100,5 +100,5 @@
       </article>`;
   }
 
-  IC.GardenUI = { odds, why, boost, panel, card, nameOf };
+  IC.GardenUI = { LEAF, odds, why, boost, panel, card, nameOf };
 })(window);

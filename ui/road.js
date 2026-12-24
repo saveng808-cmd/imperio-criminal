@@ -156,20 +156,26 @@
       </section>`;
   }
 
-  // La línea de arriba: lo más urgente primero
-  function strip(state) {
+  // Lo que El Tuerto y las metas dicen en la línea «Ahora» (ui/home.js)
+  const HERE = { label: 'Ver', action: 'goto-road' };
+  function urgent(state) {
     const b = IC.Road.ensure(state).boss;
     const f = IC.Road.fight(state);
-    if (f && f.mode === 'cita') return { text: `El Tuerto te espera a las ${IC.State.formatVirtualHM(f.meetV)} en El Callejón`, hot: true };
+    if (f && f.mode === 'cita') {
+      const left = f.meetV - Math.floor(state.worldMinutes);
+      return Object.assign({ text: `El Tuerto te espera a las ${IC.State.formatVirtualHM(f.meetV)} en El Callejón`, soon: left < 120, hot: left < 120 }, HERE);
+    }
+    if (b.issue && !IC.Coop.isGuest()) return { text: `${D.ASKS[b.issue.kind].fromName || 'El Tuerto'} espera tu respuesta`, label: 'Contestar', action: 'rival-chat', id: D.ASKS[b.issue.kind].from || 'tuerto' };
+    if (IC.Road.foundInfo(state).ready) return Object.assign({ text: 'Ya puedes fundar tu cártel', gift: true }, HERE);
     const prize = IC.Road.waiting(state)[0];
-    if (prize) return { text: `Premio por recoger: ${prize.title}`, hot: true };
-    if (b.issue && !IC.Coop.isGuest()) return { text: `${D.ASKS[b.issue.kind].fromName || 'El Tuerto'} espera tu respuesta`, hot: true };
+    return prize ? { text: `Tienes un premio: ${prize.title}`, label: 'Recoger', action: 'goal-claim', id: prize.id, gift: true } : null;
+  }
+  function line(state) {
     const g = IC.Road.current(state);
     const i = IC.Road.foundInfo(state);
     // Con el cártel ya a la vista, lo que interesa es cuánto falta
-    if (!g.last && !i.ready && i.have < i.need * 0.4) return { text: `${g.title}: ${progress(g)}`, hot: false };
-    if (i.ready) return { text: 'Ya puedes fundar tu cártel', hot: true };
-    return { text: `Tu cártel: ${money(i.have)} de ${money(i.need)} €${i.respect < i.needRespect ? `, ${i.respect} de ${i.needRespect} de respeto` : ''}`, hot: false };
+    if (!g.last && i.have < i.need * 0.4) return Object.assign({ text: `${g.title}: ${progress(g)}` }, HERE);
+    return Object.assign({ text: `Tu cártel: ${money(i.have)} de ${money(i.need)} €${i.respect < i.needRespect ? ` y ${i.respect} de ${i.needRespect} de respeto` : ''}` }, HERE);
   }
 
   function select(id) {
@@ -180,7 +186,11 @@
   function reveal() {
     picked = '';
     const el = document.getElementById('road-card');
-    if (el) el.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (!el) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+    // En el ordenador ya está a la vista: que se note cuál es
+    if (!still) el.animate([{ boxShadow: '0 0 0 4px #f9b233' }, { boxShadow: '0 0 0 4px rgba(249, 178, 51, 0)' }], { duration: 900, easing: 'ease-out' });
   }
 
   // =========================================================================
@@ -247,5 +257,5 @@
     root().innerHTML = '';
   }
 
-  IC.RoadUI = { card, strip, select, reveal, replies, refresh, hide, isOpen: () => open };
+  IC.RoadUI = { card, urgent, line, select, reveal, replies, refresh, hide, isOpen: () => open };
 })(window);

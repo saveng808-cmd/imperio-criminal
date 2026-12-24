@@ -73,11 +73,6 @@
   .rd-two { grid-template-columns: 1fr; gap: 10px; }
 }
 
-/* --- LA LÍNEA DE ARRIBA --- */
-.era-inline-goal[data-action] { cursor: pointer; }
-.era-inline-goal.hot { background: #b9372c; border-color: #000; color: #fff3e4; font-weight: 600; }
-.era-inline-goal:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
-
 /* --- EL PROVEEDOR QUE YA NO TE VENDE --- */
 .dealer-shut { display: flex; flex-direction: column; gap: 10px; color: #f1e6d5; font-size: 0.96rem; line-height: 1.45; }
 .dealer-shut p { margin: 0; }

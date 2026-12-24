@@ -938,6 +938,12 @@
     }
   }
 
+  // Desde la Era II ya no vives en el piso: lo que escondías allí se viene contigo
+  function emptyMattress(state) {
+    state.cash += Math.floor((state.street && state.street.mattressCash) || 0);
+    if (state.street) state.street.mattressCash = 0;
+  }
+
   function normalizeState(parsed) {
     ensureSlots(parsed);
     delete parsed.boardJobs;
@@ -954,6 +960,7 @@
     IC.Crew.ensure(parsed);
     IC.War.ensure(parsed);
     IC.Road.ensure(parsed);
+    if (parsed.era > 0) emptyMattress(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
     IC.Garden.repair(parsed);
@@ -1123,6 +1130,7 @@
   }
 
   IC.State = {
+    emptyMattress,
     BACKPACK_SLOTS,
     nowSec,
     setClock,

@@ -162,6 +162,7 @@
     IC.PoliceUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.TrainUI.refresh(state);
+    IC.HomeUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
   }
   const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen();
@@ -280,6 +281,9 @@
     document.getElementById('modal-dealer').addEventListener('click', (e) => {
       if (e.target.id === 'modal-dealer') IC.View.closeDealerModal();
     });
+    document.getElementById('modal-stash').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-stash') IC.HomeUI.closeStash();
+    });
     document.getElementById('modal-growshop').addEventListener('click', (e) => {
       if (e.target.id === 'modal-growshop') IC.GrowShop.close();
     });
@@ -301,6 +305,7 @@
         IC.View.closeDealerModal();
         IC.GrowShop.close();
         IC.SkillsUI.close();
+        IC.HomeUI.closeStash();
         IC.View.hideWeedTooltip();
       }
     });
@@ -439,10 +444,25 @@
           break;
         }
         case 'stash-mattress':
-          handleActionResult(IC.Actions.stashMattressCash(state, id === 'all' ? Math.floor(state.cash) : 50), 'cash', btn, 'A salvo', 'green');
+          handleActionResult(IC.Actions.stashMattressCash(state, id === 'all' ? Math.floor(state.cash) : Number(id)), 'cash', btn, 'A salvo', 'green');
           break;
         case 'withdraw-mattress':
-          handleActionResult(IC.Actions.withdrawMattressCash(state), 'cash', btn, '💵 RETIRADO', 'amber');
+          handleActionResult(id === 'all' ? IC.Actions.withdrawMattressCash(state) : IC.Actions.withdrawMattressCash(state, Number(id)), 'cash', btn, 'Lo llevas encima', 'amber');
+          break;
+        case 'open-stash':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.HomeUI.openStash(state);
+          break;
+        case 'close-stash':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.HomeUI.closeStash();
+          break;
+        case 'open-map':
+          if (IC.FX) IC.FX.playSfx('click');
+          state.phone.activeApp = 'maps';
+          IC.Phone.closeChat(state);
+          IC.Phone.toggle(true);
+          IC.Phone.render(state);
           break;
         case 'rest-piso':
           handleActionResult(IC.Actions.restInApartment(state, now), 'upgrade', btn, `+${IC.Skills.restGain(state.stats.fuerza)}⚡ · +45m`, 'amber');
@@ -787,6 +807,7 @@
           break;
         case 'goal-claim':
           IC.RoadUI.select('');
+          if (btn.classList.contains('now')) IC.RoadUI.reveal();
           whenDone(IC.Actions.claimGoal(state, id), (res) => handleActionResult(res, res.gained > 0 ? 'cash' : 'upgrade'));
           break;
         case 'goto-road':
