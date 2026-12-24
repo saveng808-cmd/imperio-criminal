@@ -66,6 +66,7 @@
     IC.Police.tick(state, isOffline, summary, now);
     IC.Jobs.ensure(state);
     IC.Shop.tick(state, summary);
+    IC.Road.tick(state, isOffline || !!(IC.Coop && IC.Coop.isActingAsGuest()), summary);
 
     // 0a-bis. Reposición gradual y realista de proveedores (sin borrar su inventario previo) + vencimiento de deudas
     if (state.street && state.street.employers) {

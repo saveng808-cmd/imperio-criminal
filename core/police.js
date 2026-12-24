@@ -301,6 +301,8 @@
         IC.State.addLog(state, '🚓 La policía ha cambiado los turnos: lo que tenías apuntado ya no vale.', 'warning', now);
         summary.patrol = { kind: 'shift' };
       }
+      // La vecina del segundo no duerme y te lo cuenta
+      if (state.era === 0 && IC.Road.hasNeighbor(state)) for (let i = 0; i < 3; i++) learnRandom(state);
     }
     if (p.record > 0 && v - p.recordV >= RECORD_DAYS * 1440) {
       p.record -= 1;

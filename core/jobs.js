@@ -7,6 +7,7 @@
 //     loot  = parte del pago que ya es tuya (1 = todo)     alert = lo que se ha notado (con 100 van a por ti)
 //     path  = momentos que tocan, step = por cuál vas      chase = ahora mismo estás huyendo
 //     war   = si es un golpe, un trato o una defensa en un barrio (core/war.js): { mode, d, f }
+//     boss  = si es el encuentro con El Tuerto (core/road.js): { mode, ally }
 
 (function (global) {
   'use strict';
@@ -254,12 +255,14 @@
 
   // --- EL MOMENTO EN EL QUE ESTÁS ---
   function defOf(state, op) {
-    if (op.war) return IC.War.opDef(state, op);
+    if (ownerOf(op)) return ownerOf(op).opDef(state, op);
     const f = D.JOBS[op.key];
     if (!f.errand) return f;
     const msg = state.phone.messages.find((m) => m.id === op.id);
     return Object.assign({ title: msg ? msg.title : 'Un golpe', heat: msg ? msg.heatGain || 12 : 12, giver: msg ? msg.contactId : '', giverName: msg ? msg.sender : '' }, f);
   }
+  // Los que no son encargos llevan sus propias cuentas
+  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : null);
   const momentOf = (op) => (op.chase ? D.CHASE : D.MOMENTS[op.path[op.step]] || D.TWISTS[op.path[op.step]]);
 
   function chanceOf(state, op, opt) {
@@ -274,7 +277,7 @@
   };
   // Lo que te llevarías ahora mismo si te fueras
   function secured(state, op, full) {
-    if (op.war) return IC.War.secured(state, op);
+    if (ownerOf(op)) return ownerOf(op).secured(state, op);
     const loot = clamp(op.loot, 0, 1.9);
     if (op.kind !== 'errand') return { money: Math.round(op.pay * loot), items: 0, text: `${Math.round(op.pay * loot)} €` };
     const items = loot > 0.05 ? Math.max(1, Math.round(op.amount * Math.min(1.5, loot))) : 0;
@@ -290,7 +293,8 @@
     const sign = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
     if (e.end) add({ escaped: 'escapas', caught: 'multa y calabozo', surrender: 'pierdes lo del encargo, pero la multa es menor' }[e.end], { escaped: 'good', caught: 'bad' }[e.end]);
     if (e.loot) {
-      if (op.war) add(op.war.mode === 'defensa' ? (e.loot > 0 ? `aguantáis un ${Math.round(e.loot * 100)} % más` : `cedéis un ${Math.round(-e.loot * 100)} %`) : `${sign(Math.round(op.pay * e.loot))} % de control${op.cash ? ` y ${sign(Math.round(op.cash * e.loot))} €` : ''}`, e.loot > 0 ? 'good' : 'bad');
+      if (op.boss) add(IC.Road.opView(state, op).gain(e.loot), e.loot > 0 ? 'good' : 'bad');
+      else if (op.war) add(op.war.mode === 'defensa' ? (e.loot > 0 ? `aguantáis un ${Math.round(e.loot * 100)} % más` : `cedéis un ${Math.round(-e.loot * 100)} %`) : `${sign(Math.round(op.pay * e.loot))} % de control${op.cash ? ` y ${sign(Math.round(op.cash * e.loot))} €` : ''}`, e.loot > 0 ? 'good' : 'bad');
       else if (op.kind === 'errand') add(`${sign(Math.round(e.loot * 100))}% del botín`, e.loot > 0 ? 'good' : 'bad');
       else add(`${sign(Math.round(op.pay * e.loot))} €`, e.loot > 0 ? 'good' : 'bad');
     }
@@ -335,7 +339,7 @@
       have, total: op.kind === 'errand' ? amountText(op.itemId, op.amount) : `${op.pay} €`, share: clamp(op.loot, 0, 1), carry,
       goods: op.goods ? op.goods.reduce((n, l) => n + l.grams, 0) : 0,
       who: boss ? boss.id : m.who || '', whoName: boss ? boss.name : m.who ? D.PEOPLE[m.who] || def.giverName || '' : '', text: tale(m.text), opts,
-      war: op.war ? IC.War.opView(state, op) : null,
+      war: ownerOf(op) ? ownerOf(op).opView(state, op) : null,
       sell: op.kind === 'quick',
     };
   }
@@ -457,7 +461,7 @@
         state.exports.tonsStock = Number((state.exports.tonsStock + end.tons).toFixed(2));
       }
     }
-    if (op.war) IC.War.settle(state, op, how, end);
+    if (ownerOf(op)) ownerOf(op).settle(state, op, how, end);
     const tier = op.kind === 'errand' ? ((IC.Catalog.CONTRABAND_CATALOG[op.itemId] || {}).tier || 1) + 2 : def.respect || 1;
     if (how === 'done' && !end.bad) state.respect += tier;
     else if (how === 'escaped') state.respect += Math.floor(tier / 2);
@@ -472,14 +476,14 @@
     st.watch = null;
     st.hidden = null;
 
-    if (!op.war) tellGiver(state, op, def, how, end, v);
+    if (!ownerOf(op)) tellGiver(state, op, def, how, end, v);
     if (op.kind === 'quick' && end.money > 0) {
       st.dealsDone += 1;
       const emp = st.employers[st.activeEmployer] || st.employers.tuerto;
       emp.deals += 1;
     }
     const got = [end.money ? `+${end.money}€` : '', end.items ? `+${end.items}` : '', end.tons ? `+${end.tons} t` : ''].filter(Boolean).join(', ');
-    if (!op.war || caught) IC.State.addLog(
+    if (!ownerOf(op) || caught) IC.State.addLog(
       state,
       caught
         ? `Te pillan en mitad de un encargo (${def.title}). Multa de ${end.fine}€${end.jail ? ' y calabozo' : ''}.`
@@ -493,7 +497,7 @@
     end.heat = Math.round(state.heat - heatBefore);
     end.respect = state.respect - respectBefore;
     const ts = IC.State.nowSec();
-    return { end, eraUp: IC.Actions.checkEraAdvancement(state, ts), raid: IC.Actions.checkAndTriggerRaid(state, ts) };
+    return { end, eraUp: IC.Actions.checkEraAdvancement(state, ts) || !!end.eraUp, raid: IC.Actions.checkAndTriggerRaid(state, ts) };
   }
 
   // Quien te lo encargó se acuerda: tu contacto, El Tuerto o quien te escribió para el golpe

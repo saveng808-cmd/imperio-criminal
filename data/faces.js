@@ -110,6 +110,8 @@
     op_vecina: 'rellena moño canoso redondas arrugas hundida cansados cuello claro',
     op_vigilante: 'gordo entradas castaño bigote gorra aburridos gorda cuero claro',
     op_chispa: 'huesuda revuelto pelirrojo asustados tensa sudadera pecas palido',
+    op_mulo: 'gordo calvo barbudo oscuro fieros rota chandal seria tostado',
+    op_nervios: 'huesuda engominado castaño asustados tensa chandal palido',
     op_perro: 'cuadrada rapado oscuro fieros rota cuero cicatriz seria tostado',
     op_fermin: 'ovalada entradas castaño barbita asustados vaquera pequeña claro',
     op_chaval: 'huesuda revuelto castaño normales larga chandal pecas claro',

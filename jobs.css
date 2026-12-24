@@ -154,7 +154,7 @@ body:has(#modal-op:not(.hidden)) #phone-banner-host { display: none; }
   .op-tale { gap: 8px; padding: 0 12px; }
   .op-tale:not(.with) { padding-bottom: 12px; }
   .op-tale figure .npc-sprite-frame { width: 104px !important; height: 104px !important; }
-  .op-tale figcaption { bottom: 4px; max-width: 112px; padding: 1px 7px 2px; font-size: 12.5px; line-height: 1.2; white-space: normal; text-align: center; }
+  .op-tale figcaption { bottom: 4px; width: max-content; max-width: 112px; padding: 1px 7px 2px; font-size: 12.5px; line-height: 1.2; white-space: normal; text-align: center; }
   .op-text { padding: 10px 13px 11px; font-size: 15.5px; line-height: 1.36; }
   .op-tale.with .op-text { margin-bottom: 12px; }
   .op-table { gap: 10px; padding: 11px 12px 12px; }

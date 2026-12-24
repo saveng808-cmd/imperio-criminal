@@ -15,7 +15,7 @@
       key: 'esquina',
       name: 'Era I · La Esquina',
       subtitle: 'Menudeo por gramos (5€/g)',
-      goalHint: 'Compra lotes (5g por 20€, 10g por 35€), trabaja para distintos cárteles y ahorra 1.800€ + 45 Respeto para fundar tu propio cártel.',
+      goalHint: 'Compra barato, vende bien y cumple tus metas. Con 1.800 € y 45 de respeto montas tu propio cártel, si El Tuerto te deja.',
     },
     {
       id: 1,
@@ -1199,7 +1199,7 @@
       name: 'Proveedores / Almacén',
       icon: '📦',
       art: 'assets/art_muelles.jpg',
-      desc: 'Cambia de cártel proveedor, compra lotes (5g/20€, 10g/35€, 25g/75€, 50g/135€) o liquida tus deudas.',
+      desc: 'Aquí compras a los proveedores. Cuanto más te llevas de golpe, más barato te sale el gramo.',
     },
     gimnasio: {
       id: 'gimnasio',
@@ -1708,7 +1708,7 @@
     },
   ];
 
-  // --- EVENTOS NARRATIVOS (6 originales + Traición de El Tuerto + Crisis de Exportación) ---
+  // --- EVENTOS NARRATIVOS ---
   const NARRATIVE_EVENTS = {
     trampa_cliente: {
       id: 'trampa_cliente',
@@ -1740,42 +1740,6 @@
           check: (s, eff) => eff.fuerza >= 5,
           outcomeText: 'Le das un golpe seco al primero y sales disparado con tu mochila intacta. Se corre la voz de que no es fácil robarte.',
           effects: { heat: 20, respect: 6, injuryRisk: 0.4, injuryStat: 'fuerza' },
-        },
-      ],
-    },
-    traicion_tuerto: {
-      id: 'traicion_tuerto',
-      title: '¡Traición de El Tuerto!',
-      art: 'assets/art_callejon.jpg',
-      summary:
-        'Al volver del reparto, dos matones de El Tuerto te cierran el callejón. "El jefe dice que te has quedado dinero y que la poli te sigue. Entrega todo o no sales". Es el momento de romper cadenas y fundar tu propio cártel.',
-      options: [
-        {
-          key: 'A',
-          label: 'Reventarlos y robar el alijo oculto de El Tuerto',
-          reqLabel: 'Fuerza ≥ 4 (o agallas)',
-          check: () => true,
-          outcomeText:
-            'Pillas a uno desprevenido, te haces con el maletín de emergencia de El Tuerto (+650€) y te quedas su calle. Nace tu propio cártel.',
-          effects: { cash: 650, moral: -10, heat: 12, respect: 14, unlockCartel: true, tons: 0.3 },
-        },
-        {
-          key: 'B',
-          label: 'Engañarlos con un falso aviso policial y robar su agenda',
-          reqLabel: 'Labia ≥ 4 O Astucia ≥ 4',
-          check: (s, eff) => eff.labia >= 4 || eff.astucia >= 4,
-          outcomeText:
-            'Lanzas una bengala y gritas "¡Redada!". Mientras corren, te llevas su libreta de clientes y 500€ en metálico. Ahora tú mandas.',
-          effects: { cash: 500, moral: 8, heat: 4, respect: 16, unlockCartel: true, tons: 0.25 },
-        },
-        {
-          key: 'C',
-          label: 'Escapar por las azoteas sin mirar atrás',
-          reqLabel: 'Sin requisito (limpio)',
-          check: () => true,
-          outcomeText:
-            'Saltas la valla bajo la lluvia con tus ahorros intactos y una lección grabada a fuego: nunca más trabajarás para otro. Alquilas tu primer sótano.',
-          effects: { cash: 320, moral: 12, heat: 0, respect: 12, unlockCartel: true, tons: 0.15 },
         },
       ],
     },

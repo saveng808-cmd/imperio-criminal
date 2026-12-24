@@ -76,6 +76,7 @@
       ]),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
+      road: IC.Road.signature(s),
       logLen: s.log.length > 0 ? s.log[0].ts : 0,
     });
   }
@@ -161,8 +162,9 @@
     IC.PoliceUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.TrainUI.refresh(state);
+    IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen();
 
   function simulateTimeSkip(seconds) {
     if (IC.Coop.onlineCount() > 0) {
@@ -437,7 +439,7 @@
           break;
         }
         case 'stash-mattress':
-          handleActionResult(IC.Actions.stashMattressCash(state, 50), 'cash', btn, '🛏 +50€', 'green');
+          handleActionResult(IC.Actions.stashMattressCash(state, id === 'all' ? Math.floor(state.cash) : 50), 'cash', btn, 'A salvo', 'green');
           break;
         case 'withdraw-mattress':
           handleActionResult(IC.Actions.withdrawMattressCash(state), 'cash', btn, '💵 RETIRADO', 'amber');
@@ -773,12 +775,37 @@
         case 'pay-debt':
           handleActionResult(IC.Actions.payBossDebt(state, now), 'cash', btn, 'DEUDA PAGADA', 'green');
           break;
-        case 'found-cartel': {
-          const inp = document.getElementById('input-cartel-name');
-          const name = inp ? inp.value : 'Cártel del Sur';
-          handleActionResult(IC.Actions.foundOwnCartel(state, name, now), 'upgrade', btn, '🔥 ¡CÁRTEL FUNDADO!', 'amber');
+        case 'found-cartel':
+          handleActionResult(IC.Actions.foundOwnCartel(state, '', now), 'upgrade'); // El nombre se lo pones al cerrar la Era I
+          break;
+
+        // El camino de la Era I y El Tuerto
+        case 'road-goal':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.RoadUI.select(id);
+          IC.View.renderAll(state, now);
+          break;
+        case 'goal-claim':
+          IC.RoadUI.select('');
+          whenDone(IC.Actions.claimGoal(state, id), (res) => handleActionResult(res, res.gained > 0 ? 'cash' : 'upgrade'));
+          break;
+        case 'goto-road':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false);
+          IC.View.closeDealerModal();
+          if (IC.View.getOpenGrowRoom()) IC.View.closeGrowRoom(state);
+          IC.View.setTab('sede', state);
+          IC.RoadUI.reveal();
+          break;
+        case 'boss-answer': {
+          const msg = state.phone.messages.find((m) => m.issueId === id);
+          replyLater(msg ? msg.id : '', IC.Actions.answerBoss, [id, btn.dataset.choice], (res) => (res.cost > 0 ? 'cash' : 'click'));
           break;
         }
+        case 'start-showdown':
+          IC.Phone.toggle(false);
+          handleActionResult(IC.Actions.startShowdown(state), 'stamp');
+          break;
 
         // Sede & Mapa selecciones
         case 'select-building':
@@ -1258,6 +1285,7 @@
   // Avisos que dependen de lo que tengas delante: quien llega a la cita y los encargos del día
   let jobsDay = null;
   let shopCame = null;
+  let goalsSeen = 0;
   let jobsGame = null; // De qué partida es ese día: al cargar otra no hay nada que avisar
   const greeted = new Set();
   function announceAround() {
@@ -1274,7 +1302,17 @@
       jobsGame = state;
       jobsDay = null;
       shopCame = null;
+      goalsSeen = -1;
     }
+    const got = state.era === 0 && state.road ? Object.keys(state.road.got) : [];
+    if (goalsSeen >= 0 && got.length > goalsSeen) {
+      const g = IC.Road.goals(state).find((x) => x.id === got[got.length - 1]);
+      if (g && g.ready) {
+        if (IC.FX) IC.FX.playSfx('upgrade');
+        IC.Phone.notifyGoal(g);
+      }
+    }
+    goalsSeen = got.length;
     // Solo si ya cultivas: si no, te da igual lo que traiga
     if (shopCame !== null && cameV !== null && cameV !== shopCame && state.grow.upgrades.wateringCan >= 1) IC.Phone.notifyShop(IC.Shop.namesOf(state.grow.shop.fresh));
     shopCame = cameV;
@@ -1370,6 +1408,7 @@
     IC.Deal.close();
     IC.PoliceUI.close();
     IC.JobsUI.close();
+    IC.RoadUI.hide();
     IC.TrainUI.close();
     IC.Phone.toggle(false);
   }

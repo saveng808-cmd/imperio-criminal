@@ -104,7 +104,7 @@
     const dealer = IC.Catalog.STREET_EMPLOYERS[key];
     if (dealer) {
       const rel = (state.street.employers || {})[key] || { trust: 0, debt: 0 };
-      return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), sub: rel.debt > 0 ? `Le debes ${rel.debt}€` : dealer.name.split(' (')[0], tone: rel.debt > 0 ? 'hot' : '' };
+      return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), sub: rel.debt > 0 ? `Le debes ${rel.debt}€` : IC.Road.closed(state, key) ? 'Ya no te vende' : dealer.name.split(' (')[0] === dealer.dealerName ? 'Tu primer proveedor' : dealer.name.split(' (')[0], tone: rel.debt > 0 ? 'hot' : '' };
     }
     return { kind: 'new', name: msg ? msg.sender : key, trust: null, sub: msg ? msg.roleTag || 'Número desconocido' : '', tone: '' };
   }
@@ -631,6 +631,7 @@
     }
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
+    const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
     const t = who.trust === null ? null : trustTone(who.trust);
     const head = `
       <header class="ph-head thread">
@@ -647,6 +648,8 @@
       ? crewReplies(state, ask)
       : threat
       ? warReplies(state, threat)
+      : boss
+      ? IC.RoadUI.replies(state, boss)
       : who.rival
       ? rivalBar(state, who.rival)
       : who.mate
@@ -1090,6 +1093,11 @@
     pushBanner('gs-news', '', avatar('nico_growshop', 'Nico', 42), 'Nico, del Grow Shop', `Me ha llegado género: ${names}.`, 6500);
   }
 
+  // Una meta del camino cumplida: su premio te espera
+  function notifyGoal(g) {
+    pushBanner('goto-road', '', g.who ? avatar(g.who, g.name, 42) : '', `Meta cumplida: ${g.title}`, 'Toca aquí para recoger tu premio.', 8000);
+  }
+
   // Ha llegado quien esperabas y estás mirando otra cosa
   function notifyArrival(msg) {
     pushBanner('travel-loc', msg.locationId, avatar(msg.contactId || msg.sender, msg.sender, 42), msg.sender, pick(['Ya estoy aquí. ¿Dónde andas?', 'Acabo de llegar, te espero.', 'Estoy aquí mismo, asómate.']), 7000);
@@ -1099,5 +1107,5 @@
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyShop };
+  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyShop, notifyGoal };
 })(window);

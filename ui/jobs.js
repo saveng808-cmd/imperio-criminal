@@ -156,7 +156,7 @@
     if (v.war) {
       return `
       <div class="op-meter" data-lvl="${lvl}"><span>Alerta</span><strong>${alertWord(v.alert)}</strong><i style="--p:${v.alert}%"></i></div>
-      <div class="op-meter ${v.war.defense ? 'hold' : 'loot'}"><span>${esc(v.war.goal)}</span><strong>${esc(v.war.have)}</strong><i style="--p:${pct(v.share)};--mark:${pct(IC.War.HOLD)}"></i></div>`;
+      <div class="op-meter ${v.war.defense ? 'hold' : 'loot'}"><span>${esc(v.war.goal)}</span><strong>${esc(v.war.have)}</strong><i style="--p:${pct(v.share)};--mark:${pct(v.war.mark || IC.War.HOLD)}"></i></div>`;
     }
     const have = v.kind === 'errand' ? (v.have.items ? `Llevas ${v.have.text}` : 'Aún no llevas nada') : v.have.money > 0 ? `Llevas ${euros(v.have.money)}` : 'Aún no has ganado nada';
     return `
@@ -176,7 +176,7 @@
     if (!v) return;
     d.key = keyOf(d.state.op);
     d.showing = false;
-    const risk = v.chase ? (v.war ? 'Si te pillan, pierdes lo que has ganado en el barrio.' : 'Si te pillan, pierdes también lo que has ganado con el encargo.') : v.war ? v.war.help : '';
+    const risk = v.chase ? (v.war && v.war.risk ? v.war.risk : v.war ? 'Si te pillan, pierdes lo que has ganado en el barrio.' : 'Si te pillan, pierdes también lo que has ganado con el encargo.') : v.war ? v.war.help : '';
     const carry = v.carry > 0 ? `Además llevas ${IC.State.formatWeight(v.carry)} tuyos encima: si te pillan, también caen.` : '';
     root().innerHTML = `
       <div class="deal-box op-box ${v.chase ? 'chase' : ''}">

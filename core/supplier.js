@@ -83,6 +83,7 @@
   function blocked(state, def) {
     if (state.respect < def.minRespect) return `Necesitas ${def.minRespect} de Respeto para hablar con ${def.dealerName}.`;
     if (state.era === 0 && state.street.location !== 'trastero') return 'Ve a 📦 Proveedores / Almacén para hablar con los proveedores.';
+    if (IC.Road.closed(state, def.id)) return `${def.dealerName} no quiere ni verte.`;
     return '';
   }
 

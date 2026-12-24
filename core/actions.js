@@ -1332,7 +1332,8 @@
       return fail('Tus 9 slots de la mochila están llenos con otras variedades. Abre 🎒 Mochila para hacer hueco.');
     }
 
-    const cost = IC.Catalog.getDealerOfferPrice(slot.strainId, slot.qualityId, g, rel.trust);
+    if (IC.Road.closed(state, def.id)) return fail(`${def.dealerName} ya no te vende nada.`);
+    const cost = IC.Road.dealerPrice(state, def.id, slot.strainId, slot.qualityId, g, rel.trust);
     if (state.cash < cost) return fail(`Necesitas ${cost}€ en efectivo (tienes ${Math.floor(state.cash)}€).`);
 
     state.cash -= cost;
@@ -1340,6 +1341,7 @@
     IC.State.addInventoryLot(state, slot.strainId, slot.qualityId, g);
     state.street.activeEmployer = def.id;
 
+    IC.Road.onBuy(state, def.id, g);
     const trustGain = Math.min(8, Math.max(2, Math.round(g / 4) + 2));
     rel.trust = IC.State.clamp((rel.trust || 0) + trustGain, 0, 100);
     rel.deals = (rel.deals || 0) + 1;
@@ -1373,6 +1375,7 @@
     if (state.era === 0 && state.street.location !== 'trastero') {
       return fail('Ve a 📦 Proveedores / Almacén para pedir fiado cara a cara.');
     }
+    if (IC.Road.closed(state, def.id)) return fail(`${def.dealerName} ya no te fía nada.`);
 
     const slot =
       (rel.stock || []).find((s) => s.slotId === slotId && s.stockGrams > 0) ||
@@ -1397,7 +1400,7 @@
 
     const tierInfo = IC.Catalog.getTrustTierInfo(rel.trust);
     const eff = IC.State.getEffectiveStats(state);
-    const baseOffer = IC.Catalog.getDealerOfferPrice(slot.strainId, slot.qualityId, g, rel.trust);
+    const baseOffer = IC.Road.dealerPrice(state, def.id, slot.strainId, slot.qualityId, g, rel.trust);
     const creditFee = tierInfo.tier >= 2 ? 1.06 : 1.15;
     const debtAdd = isFirstTutorial ? 12 : Math.max(g * 2, Math.round(baseOffer * creditFee));
     const maxLimit = tierInfo.maxCreditValue + Math.max(0, eff.labia - 3) * 8;
@@ -1425,6 +1428,7 @@
     rel.debtDueAtV = rel.debtDueAtV > vCurr ? Math.min(rel.debtDueAtV, dueV) : dueV;
     rel.debtOverdueNotified = false;
     state.street.activeEmployer = def.id;
+    IC.Road.onBuy(state, def.id, g);
 
     const stName = IC.Catalog.WEED_STRAINS[slot.strainId]?.name;
     const qName = IC.Catalog.WEED_QUALITIES[slot.qualityId]?.name;
@@ -1476,6 +1480,7 @@
       rel.trust = IC.State.clamp((rel.trust || 0) + trustBonus, 0, 100);
       rel.suspicion = IC.State.clamp((rel.suspicion || 0) - 20, 0, 100);
       state.respect += onTime ? 2 : 1;
+      IC.Road.onDebtPaid(state, def.id, onTime);
       rel.lastMood = onTime ? 'happy' : 'neutral';
       rel.lastDialogue = onTime
         ? `¡Así me gusta! Puntual hasta el último euro (+${trustBonus} Confianza). Sigue así y te daré precios de socio.`
@@ -2015,6 +2020,7 @@
     const up = IC.Garden.onHarvest(state, b, !!forcedWetSkip);
     state.grow[envId] = null;
     state.respect += qDef.tier >= 3 ? 4 : qDef.tier >= 2 ? 2 : 1;
+    IC.Road.onHarvest(state, qDef.tier);
 
     IC.State.addLog(
       state,
@@ -2377,6 +2383,7 @@
     }
 
     msg.status = 'done';
+    IC.Road.check(state);
 
     if (state.tutorialStep === 1) {
       state.tutorialStep = 2;
@@ -2439,11 +2446,12 @@
     const ts = now || IC.State.nowSec();
     if (state.era !== 0) return fail('Ya produces tu propia mercancía en el cártel.');
     const { def, rel } = getActiveEmployer(state);
+    if (IC.Road.closed(state, def.id)) return fail(`${def.dealerName} no te contesta. Pregunta a otro proveedor en el Almacén.`);
     const stockSummary = (rel.stock || [])
       .map((s) => {
         const stN = IC.Catalog.WEED_STRAINS[s.strainId]?.name;
         const qN = IC.Catalog.WEED_QUALITIES[s.qualityId]?.name;
-        const c5 = IC.Catalog.getWholesaleCost(s.strainId, s.qualityId, 5);
+        const c5 = IC.Road.dealerPrice(state, def.id, s.strainId, s.qualityId, 5, rel.trust);
         return `${stN} [${qN}] (${s.stockGrams}g disp. · 5g=${c5}€)`;
       })
       .join(' y ');
@@ -2470,12 +2478,13 @@
         sender: 'El Tuerto',
         roleTag: 'Proveedor',
         kind: 'boss_note',
-        text: 'Bien hecho chaval, eres de palabra y ya no me debes nada. A partir de ahora, siempre que quieras puedes preguntarme por aquí si tengo algo y pasarte a reponer (5g por 20€, 10g por 35€).',
+        text: 'Bien hecho chaval, eres de palabra y ya no me debes nada. A partir de ahora, siempre que quieras puedes preguntarme por aquí si tengo algo y pasarte a reponer. Cuanto más te lleves de golpe, más barato te sale.',
         status: 'read',
         ts,
         expiresAtV: 0,
       });
       IC.State.addLog(state, '★ ¡Tutorial completado! Ya operas libremente en la calle.', 'success', ts);
+      IC.Road.check(state);
     }
   }
 
@@ -2774,16 +2783,14 @@
   function foundOwnCartel(state, customName, now) {
     const ts = now || IC.State.nowSec();
     if (state.era !== 0) return fail('Ya fundaste tu cártel.');
-    if (state.cash < 1800) return fail('Necesitas ahorrar al menos 1.800€ en mano para dar el salto y montar tu cártel.');
-    if (state.respect < 45) return fail('Necesitas al menos 45 de Respeto en la calle para que la gente trabaje para ti.');
-
-    state.cash -= 900; // Alquiler y montaje del primer Garito
+    if (state.op) return fail('Acaba antes lo que tienes entre manos.');
+    const done = IC.Road.found(state, customName); // Paga el local y cierra la Era I
+    if (!done.ok) return done;
     state.respect += 10;
     state.moral = IC.State.clamp(state.moral + 6, -100, 100);
     state.exports.tonsStock = Number((state.exports.tonsStock + 0.15).toFixed(2));
-    unlockCartelEra(state, customName, false, ts);
     IC.State.saveState(state);
-    return ok(`¡Has fundado "${state.cartelName}" por tu cuenta!`, { eraUp: true });
+    return ok('', { eraUp: true });
   }
 
   function debugAdvanceEra(state, now) {
@@ -2928,12 +2935,6 @@
           IC.State.removeInventoryLot(state, lot.strainId, lot.qualityId, take);
           toLose -= take;
         }
-      }
-
-      // Resultado especial: Traición de El Tuerto -> Nace tu cártel!
-      if (fx.unlockCartel && state.era === 0) {
-        unlockCartelEra(state, 'Cártel del Sur', true, ts);
-        eraUp = true;
       }
 
       if (fx.injuryRisk) {
@@ -3444,6 +3445,11 @@
     takeBagsFromBoss,
     payBossDebt,
     foundOwnCartel,
+    unlockCartelEra,
+    claimGoal: (state, id) => IC.Road.claim(state, id),
+    answerBoss: (state, issueId, optId) => IC.Road.answer(state, issueId, optId),
+    startShowdown: (state) => IC.Road.startFight(state),
+    nameCartel: (state, name) => IC.Road.nameCartel(state, name),
     debugAdvanceEra,
     startTraining: (state, actId, now) => IC.Skills.start(state, actId, now),
     stopTraining: (state) => IC.Skills.stop(state),

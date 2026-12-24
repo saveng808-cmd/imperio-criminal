@@ -433,12 +433,17 @@
       if (state.tutorialStep === 0) goalText = '📌 1/3: Ve a 📦 Almacén y recoge tus primeros 5g fiados';
       else if (state.tutorialStep === 1) goalText = IC.Coop.isGuest() ? '📌 2/3: El primer cliente escribe al anfitrión: ayúdale con el pase' : '📌 2/3: Acepta el chat de tu primer cliente y haz el pase';
       else if (state.tutorialStep === 2) goalText = '📌 3/3: Vende tus gramos y paga tu deuda en 📦 Almacén';
-      else goalText = 'Meta Era II: 1.800€ + 45 Respeto (5€/g)';
+      else goalText = '';
     } else if (state.era === 1) goalText = 'Meta Era III: Garito Nv.2 + 95 Respeto';
     else if (state.era === 2) goalText = 'Meta Era IV: Garito Nv.3 + 220 Respeto';
     else goalText = `Exportado: ${state.exports.totalTonsExported.toFixed(1)}t (${state.exports.totalExportRevenue.toLocaleString('es-ES')}€)`;
 
-    document.getElementById('era-progress-strip').textContent = goalText;
+    const strip = document.getElementById('era-progress-strip');
+    const road = state.era === 0 && !goalText ? IC.RoadUI.strip(state) : null;
+    strip.textContent = road ? road.text : goalText;
+    strip.classList.toggle('hot', !!road && road.hot);
+    strip.toggleAttribute('data-action', !!road); // En la Era I lleva a la tarjeta del camino
+    if (road) strip.dataset.action = 'goto-road';
 
     // Actualizar etiquetas y candados de pestañas
     if (state.era === 0) {
@@ -980,7 +985,6 @@
     const st = state.street;
     const locId = st.location || 'piso';
     const locMeta = IC.Catalog.STREET_LOCATIONS[locId] || IC.Catalog.STREET_LOCATIONS.piso;
-    const canIndep = state.cash >= 1800 && state.respect >= 45;
     const waitingHere = state.phone.messages.filter(
       (m) => m.kind === 'client_order' && m.status === 'accepted' && m.locationId === locId
     );
@@ -1102,7 +1106,9 @@
                 <span class="dealer-pin-name">${esc(emp.dealerName)}</span>
                 <span class="dealer-pin-sub">${esc(emp.name.split(' (')[0])}</span>
                 ${
-                  unlocked
+                  IC.Road.closed(state, emp.id)
+                    ? '<span class="tag tag-red" style="font-size:0.62rem">Ya no te vende</span>'
+                    : unlocked
                     ? `<div class="inline-pair" style="gap:4px">
                          <span class="tag" style="color:${tier.color};border-color:${tier.color};font-size:0.62rem">Conf. ${rel.trust} · ${tier.label}</span>
                          ${rel.debt > 0 ? `<span class="tag tag-red" style="font-size:0.62rem">Debe ${rel.debt}€</span>` : `<span class="mono-tag" style="font-size:0.62rem">${stockCount} lotes</span>`}
@@ -1203,6 +1209,8 @@
       ${IC.SkillsUI.panel(state)}${IC.PoliceUI.jailCard(state)}
       </div>
 
+      ${IC.RoadUI.card(state)}
+
       <div class="card">
         <div class="card-top">
           <h4 class="card-title">🎒 Tu Mochila (${IC.State.getOccupiedSlotCount(state)}/9 slots · ${IC.State.formatWeight(IC.State.getTotalGrams(state))})</h4>
@@ -1227,19 +1235,8 @@
           <p class="card-desc">El dinero escondido en <strong>Tu Piso</strong> no se pierde si hay redada. Llevas <strong>${st.dealsDone} pases</strong> completados.</p>
           <div class="btn-row">
             <button class="btn btn-secondary btn-sm" data-action="stash-mattress" ${locId !== 'piso' || state.cash < 50 ? 'disabled' : ''}>Esconder 50€</button>
+            <button class="btn btn-secondary btn-sm" data-action="stash-mattress" data-id="all" ${locId !== 'piso' || state.cash < 1 ? 'disabled' : ''}>Esconder todo (${Math.floor(state.cash).toLocaleString('es-ES')}€)</button>
             <button class="btn btn-green btn-sm" data-action="withdraw-mattress" ${locId !== 'piso' || st.mattressCash <= 0 ? 'disabled' : ''}>Sacar (${st.mattressCash}€)</button>
-          </div>
-        </div>
-
-        <div class="card ${canIndep ? 'highlight-amber' : ''} ${state.era > 0 ? 'hidden' : ''}">
-          <div class="card-top">
-            <h4 class="card-title">🔥 Independizarte: Montar tu Propio Cártel</h4>
-            <span class="tag ${canIndep ? 'tag-green' : ''}">${canIndep ? '¡LISTO!' : '1.800€ + 45 Resp'}</span>
-          </div>
-          <p class="card-desc">Cuando ahorres <strong>1.800€</strong> y ganes <strong>45 de Respeto</strong> trabajando en la calle, alquila tu primer Garito (900€) y empieza a reclutar a tu propia gente.</p>
-          <div class="inline-pair">
-            <input type="text" id="input-cartel-name" class="cartel-input" placeholder="Nombre de tu Cártel" value="Cártel del Sur" maxlength="28" />
-            <button class="btn btn-amber btn-sm" data-action="found-cartel" ${canIndep ? '' : 'disabled'}>🔥 Fundar (900€)</button>
           </div>
         </div>
       </div>
@@ -1573,7 +1570,7 @@
   // =========================================================================
   function renderTabBanda(state, ts) {
     if (!isTabUnlocked(state, 'banda')) {
-      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero rompe con El Tuerto (por traición o ahorrando 1.800€ + 45 Respeto) para fundar tu propio cártel y empezar a reclutar gente.</p></div>`;
+      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero funda tu propio cártel: ahorrando 1.800 € con 45 de respeto o quitándole la esquina al Tuerto y empezar a reclutar gente.</p></div>`;
     }
 
     const bulk100 = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 100) * 0.85));
@@ -1955,8 +1952,6 @@
     const baseStrip = document.getElementById('event-base-strip');
     if (pending.exportShipment) {
       baseStrip.textContent = `Cargamento en juego: ${pending.exportShipment.tons} t · Valor total: ${pending.exportShipment.payout.toLocaleString('es-ES')}€`;
-    } else if (pending.eventId === 'traicion_tuerto') {
-      baseStrip.textContent = 'PUNTO DE INFLEXIÓN: Sobrevive para romper con El Tuerto y fundar tu propio Cártel.';
     } else {
       baseStrip.textContent = `Botín base: +${(pending.baseReward || 0).toLocaleString('es-ES')}€ · Calor base: +${pending.baseHeat || 0}%`;
     }
@@ -1971,7 +1966,6 @@
         fxParts.push(opt.effects.cash > 0 ? `+${opt.effects.cash.toLocaleString('es-ES')}€` : `-${Math.abs(opt.effects.cash).toLocaleString('es-ES')}€`);
       }
       if (opt.effects.tons) fxParts.push(`+${opt.effects.tons} t`);
-      if (opt.effects.unlockCartel) fxParts.push('🔥 Funda tu Cártel');
       if (opt.effects.exportOutcome === 'full') fxParts.push('100% del cargamento');
       if (opt.effects.exportOutcome === 'partial') fxParts.push('80% del cargamento');
       if (opt.effects.exportOutcome === 'half') fxParts.push('50% del cargamento');
@@ -2356,7 +2350,9 @@
     const maxCreditLimit = tier.maxCreditValue + Math.max(0, eff.labia - 3) * 8;
     const restockDay = IC.State.getVirtualDay(rel.nextRestockV || 1440);
     const restockHM = IC.State.formatVirtualHM(rel.nextRestockV || 1440);
-    const stockList = Array.isArray(rel.stock) ? rel.stock : [];
+    const shut = IC.Road.closed(state, id); // El Tuerto, cuando ya no te vende
+    const extra = IC.Road.priceMult(state, id);
+    const stockList = !shut && Array.isArray(rel.stock) ? rel.stock : [];
 
     let selSlot = stockList.find((s) => s.slotId === selectedDealerSlotId && s.stockGrams > 0);
     if (!selSlot) {
@@ -2366,7 +2362,7 @@
 
     const invItemsHtml =
       stockList.length === 0
-        ? '<div class="muted-sm">Ahora mismo no tiene género en el mostrador.</div>'
+        ? `<div class="muted-sm">${shut ? 'Ha tapado la mesa con una lona.' : 'Ahora mismo no tiene género en el mostrador.'}</div>`
         : stockList
             .map((sl) => {
               if (IC.State.isContrabandSlot(sl)) {
@@ -2395,7 +2391,7 @@
         const st = IC.Catalog.WEED_STRAINS[sl.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
               const q = IC.Catalog.WEED_QUALITIES[sl.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
               const isSel = selSlot && selSlot.slotId === sl.slotId;
-              const unit5 = IC.Catalog.getDealerOfferPrice(sl.strainId, sl.qualityId, 5, rel.trust);
+              const unit5 = IC.Road.dealerPrice(state, def.id, sl.strainId, sl.qualityId, 5, rel.trust);
               const perG = (unit5 / 5).toFixed(1).replace('.0', '');
               const empty = sl.stockGrams <= 0;
               return `
@@ -2423,7 +2419,7 @@
 
     // Hablar con él: si guarda algo más y si tiene lo que te han pedido
     const talk = IC.Supplier.view(state, id);
-    const askHtml = `
+    const askHtml = shut ? '' : `
       <div class="dealer-ask">
         ${talk.done ? '<p>Hoy no hay más. Mañana puedes preguntarle.</p>' : `<button data-action="dealer-ask-more">${talk.question}</button>`}
         ${talk.wanted
@@ -2432,14 +2428,16 @@
       </div>`;
 
     const isTut0 = state.tutorialStep === 0 && def.id === 'tuerto';
-    let tradeBoxHtml = '<div class="muted-sm" style="margin:0">Elige un lote con stock para negociar.</div>';
+    let tradeBoxHtml = shut
+      ? '<div class="dealer-shut"><p>No te va a vender nada más. O fundas tu cártel por tu cuenta o vas a por él cuando cierre.</p><button class="btn btn-amber" data-action="goto-road">Ver cómo ir a por él</button></div>'
+      : '<div class="muted-sm" style="margin:0">Elige un lote con stock para negociar.</div>';
 
     if (selSlot && selSlot.stockGrams > 0) {
       const g = Math.max(1, Math.min(selSlot.stockGrams, dealerOrderGrams || 5));
       dealerOrderGrams = g;
       const stN = IC.Catalog.WEED_STRAINS[selSlot.strainId]?.name || 'Hierba';
       const qD = IC.Catalog.WEED_QUALITIES[selSlot.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-      const buyCost = IC.Catalog.getDealerOfferPrice(selSlot.strainId, selSlot.qualityId, g, rel.trust);
+      const buyCost = IC.Road.dealerPrice(state, def.id, selSlot.strainId, selSlot.qualityId, g, rel.trust);
       const creditFee = tier.tier >= 2 ? 1.06 : 1.15;
       const creditCost = isTut0 && g === 5 ? 12 : Math.max(g * 2, Math.round(buyCost * creditFee));
       const wouldExceed = !isTut0 && (rel.debt || 0) + creditCost > maxCreditLimit;
@@ -2573,6 +2571,7 @@
                 </div>
               </div>
               <span class="tag" style="width:fit-content;color:${tier.color};border-color:${tier.color}">${tier.priceModLabel}</span>
+              ${!shut && extra !== 1 ? `<span class="tag ${extra > 1 ? 'tag-red' : 'tag-green'}" style="width:fit-content">${extra > 1 ? `Está mosqueado: +${Math.round((extra - 1) * 100)}%` : `Está contento: −${Math.round((1 - extra) * 100)}%`}</span>` : ''}
             </div>
           </div>
 

@@ -46,6 +46,13 @@
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const euros = (n) => Math.max(0, Math.floor(n + 1e-6));
 
+  // Quien te compra a menudo y se fía de ti acaba pillando también para sus amigos: hasta un 60 % más
+  const FANS = { from: 3, trust: 55, step: 0.12, max: 0.6 };
+  function fansOf(contact) {
+    const deals = contact.deals || 0;
+    return deals >= FANS.from && (contact.trust || 0) >= FANS.trust ? Math.min(FANS.max, (deals - FANS.from + 1) * FANS.step) : 0;
+  }
+
   // --- LO FIJO DE CADA PERSONA ---
   function getProfile(contact) {
     const def = IC.Catalog.getClientLife(contact.id);
@@ -54,8 +61,9 @@
     const money = def ? def.money : 1 + Math.floor(h('money') * 3);
     const payEvery = def ? def.payEvery : [1, 3, 5, 7][Math.floor(h('pay') * 4)];
     const lasts = def ? def.lasts : 0.8 + h('lasts') * 0.9;
-    const minG = Math.max(1, contact.minGrams || 1);
-    const maxG = Math.max(minG, contact.maxGrams || 2);
+    const more = 1 + fansOf(contact);
+    const minG = Math.round(Math.max(1, contact.minGrams || 1) * more);
+    const maxG = Math.max(minG, Math.round((contact.maxGrams || 2) * more));
     const avgG = (minG + maxG) / 2;
     const use = avgG / lasts; // gramos al día
     const pay = Math.max(minG * 6, use * MONEY[money].unit * 1.25 * payEvery);
@@ -385,6 +393,7 @@
     const hour = `${String(Math.floor(n.p.hour) % 24).padStart(2, '0')}:${n.p.hour % 1 ? '30' : '00'}`;
     const facts = [{ icon: 'clock', text: `${n.p.routine ? `${n.p.routine}. ` : ''}Suele pillar sobre las ${hour}` }];
     if (deals >= 1) facts.push({ icon: 'leaf', text: `Pide ${n.p.minG === n.p.maxG ? n.p.minG : `${n.p.minG}–${n.p.maxG}`}g y le duran ${formatDays(n.p.lasts)}` });
+    if (fansOf(contact)) facts.push({ icon: 'leaf', text: `Se fía de ti y pilla también para sus amigos: un ${Math.round(fansOf(contact) * 100)} % más` });
     if (deals >= 2) facts.push({ icon: 'coin', text: MONEY[n.p.money].label });
     if (deals >= 3 || (contact.toldPay && n.p.payEvery > 1)) facts.push({ icon: 'calendar', text: n.p.payEvery === 1 ? 'Saca algo de dinero cada día' : `Cobra cada ${n.p.payEvery} días. La próxima, ${payText(n.next)}` });
     const away = awayToday(state, contact, v);

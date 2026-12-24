@@ -953,6 +953,7 @@
     IC.Jobs.ensure(parsed);
     IC.Crew.ensure(parsed);
     IC.War.ensure(parsed);
+    IC.Road.ensure(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
     IC.Skills.ensureProfiles(parsed);
     IC.Garden.repair(parsed);
