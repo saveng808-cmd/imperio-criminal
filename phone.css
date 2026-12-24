@@ -255,6 +255,7 @@
 
 .ph-note { align-self: center; max-width: 88%; margin: 5px 0 8px; padding: 4px 12px; border-radius: 12px; background: var(--panel); color: var(--soft); font-size: 12.5px; text-align: center; }
 .ph-note.good { color: var(--good); }
+.ph-note.bad { color: #f0a08c; }
 
 .ph-card { align-self: stretch; display: flex; flex-direction: column; gap: 7px; margin: 4px 0 8px; padding: 12px; border-radius: 17px; background: var(--panel); }
 .ph-card p { margin: 0 0 3px; color: var(--soft); font-size: 13px; }

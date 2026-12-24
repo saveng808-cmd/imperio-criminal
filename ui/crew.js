@@ -330,14 +330,15 @@
       : list.length
       ? 'Te escriben al móvil cuando pasa algo.'
       : 'Tu gente planta, vende y reparte por ti. Tú decides quién hace qué.';
-    const views = [['gente', 'Tu gente'], ['contratar', 'Contratar'], ['cuentas', 'Cuentas'], ['comprar', 'Comprar']];
+    const views = [['gente', 'Tu gente'], ['contratar', 'Contratar'], ['cuentas', 'Cuentas'], ['comprar', 'Comprar'], ['negocios', 'Negocios']];
+    const calls = { negocios: IC.DealsUI.waiting(state) };
     return `
       <header class="jb-head">
         <div><h2>Tu banda <small>${list.length} de ${IC.Staff.capacity(state)}</small></h2><p>${line}</p></div>
         <div class="cw-top">${list.length ? camsButton(state) : ''}${total ? `<button class="btn btn-green" data-action="collect-all-worker-cash">Cobrar todo<small>${euros(total)}</small></button>` : ''}</div>
       </header>
-      <nav class="cw-views" aria-label="Secciones de la banda">${views.map(([id, t]) => `<button class="${id === view ? 'on' : ''}" data-action="crew-view" data-id="${id}" aria-pressed="${id === view}">${t}</button>`).join('')}</nav>
-      ${view === 'contratar' ? hire(state) : view === 'cuentas' ? IC.BooksUI.tab(state) : view === 'comprar' ? IC.HaggleUI.tab(state) : people(state)}`;
+      <nav class="cw-views" aria-label="Secciones de la banda">${views.map(([id, t]) => `<button class="${id === view ? 'on' : ''}" data-action="crew-view" data-id="${id}" ${calls[id] ? `data-n="${calls[id]}"` : ''} aria-pressed="${id === view}">${t}</button>`).join('')}</nav>
+      ${view === 'contratar' ? hire(state) : view === 'cuentas' ? IC.BooksUI.tab(state) : view === 'comprar' ? IC.HaggleUI.tab(state) : view === 'negocios' ? IC.DealsUI.tab(state) : people(state)}`;
   }
 
   function select(id) {

@@ -44,7 +44,7 @@
     `<span class="ph-av ${tone ? `tone-${tone}` : ''}">${IC.Portraits.renderPortrait(seed, { size, name })}</span>`;
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
-  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note';
+  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note' || ((m.kind === 'deal' || m.kind === 'pirri_ask') && !m.wait);
   const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
   // Has abierto el chat para ofrecerle algo y aún no le has mandado nada
   const isDraft = (m) => m.isOutgoing && m.status === 'unread' && !m.rounds;
@@ -86,7 +86,10 @@
       const dead = client.blockedByPlayer ? 'Bloqueado' : client.ghosted ? 'Ya no quiere saber de ti' : '';
       return { kind: 'client', name: client.name, trust: Math.round(client.trust || 0), client, life: d, sub: dead || (d.now ? d.now.text : client.relation), tone: dead ? 'off' : d.now ? d.now.tone : '' };
     }
-    if (key === IC.PirriData.ID) return { kind: 'pirri', name: IC.PirriData.NAME, trust: null, sub: state.era > 1 ? IC.PirriData.AWAY : IC.PirriData.TAG, tone: state.era > 1 ? 'off' : 'ok' };
+    if (key === IC.PirriData.ID) {
+      const p = IC.DealsUI.who(state);
+      return { kind: 'pirri', name: IC.PirriData.NAME, trust: p ? p.rel : null, sub: p ? p.sub : IC.PirriData.AWAY, tone: p ? p.tone : 'off' };
+    }
     const uw = (phone.underworldContacts || []).find((u) => u.id === key);
     if (uw) return { kind: 'underworld', name: uw.name, trust: Math.round(uw.trust || 40), uw, sub: uw.specialty || 'Submundo', tone: 'off' };
     const mate = IC.Crew.byFace(state, key);
@@ -107,8 +110,9 @@
     if (dealer) {
       const rel = (state.street.employers || {})[key] || { trust: 0, debt: 0 };
       const house = dealer.name.split(' (')[0];
-      const sub = rel.debt > 0 ? `Le debes ${rel.debt}€` : rel.out ? 'Ya no está en el barrio' : IC.Road.closed(state, key) ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : rel.rank === 2 ? IC.Supplier.titleOf(state, dealer) : house === dealer.dealerName ? 'Tu primer proveedor' : house;
-      return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), dealer, sub, tone: rel.debt > 0 ? 'hot' : '' };
+      const mood = IC.Road.moodFor(state, key);
+      const sub = rel.debt > 0 ? `Le debes ${rel.debt}€` : mood ? mood.label : rel.out ? 'Ya no está en el barrio' : IC.Road.closed(state, key) ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : rel.rank === 2 ? IC.Supplier.titleOf(state, dealer) : house === dealer.dealerName ? 'Tu primer proveedor' : house;
+      return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), dealer, sub, tone: rel.debt > 0 ? 'hot' : mood ? { bien: 'ok', vigila: 'off', mosca: 'hot' }[mood.id] || 'bad' : '' };
     }
     return { kind: 'new', name: msg ? msg.sender : key, trust: null, sub: msg ? msg.roleTag || 'Número desconocido' : '', tone: '' };
   }
@@ -242,6 +246,7 @@
             </button>`;
           })
           .join('')}
+        ${IC.DealsUI.widgets(state)}
         ${
           low.length > 0
             ? `<div class="ph-low"><span>Se les acaba</span><div>${low
@@ -323,6 +328,9 @@
           if (typeof line.vMin === 'number') v = line.vMin;
           if (line.text.startsWith('🚫')) return;
           items.push({ from: line.from, text: line.text, v, q: line.qualityId || (line.from === 'me' ? offered : ''), pic: line.pic });
+          // Los proveedores no siempre dicen lo que piensan: debajo se aclara cómo les ha sentado
+          const after = line.from === 'client' && (m.kind === 'boss_ask' || m.kind === 'boss_note') ? IC.RoadData.noteOf(line.text) : null;
+          if (after) items.push({ note: after.text, good: after.tone === 'good', bad: after.tone === 'bad', v });
           // Al quedar, hay quien te pasa además la ubicación
           if (m.agreed && line.from === 'client' && !items.slice(from).some((it) => it.place) && line.text.includes(` en ${(IC.Catalog.STREET_LOCATIONS[m.locationId] || {}).name}`) && IC.State.hashString(`${m.id}|sitio`) % 100 < 45) {
             items.push({ from: 'client', text: '', place: m.locationId, v });
@@ -402,7 +410,7 @@
           sep = `<time class="ph-sep">${day === IC.State.getVirtualDay(vCurr) ? 'Hoy' : `Día ${day}`}, ${IC.State.formatVirtualHM(it.v)}</time>`;
         }
         if (typeof it.v === 'number') lastV = it.v;
-        if (it.note) return `${sep}<div class="ph-note ${it.good ? 'good' : ''}">${esc(it.note)}</div>`;
+        if (it.note) return `${sep}<div class="ph-note ${it.good ? 'good' : it.bad ? 'bad' : ''}">${esc(it.note)}</div>`;
         if (it.card) return sep + EXTRA[it.card.kind](state, it.card, now);
         const next = items[i + 1];
         const tail = !next || next.from !== it.from;
@@ -686,6 +694,8 @@
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
+    // Los negocios de El Pirri, o de quien te los lleve
+    const deal = who.kind === 'pirri' || who.mate ? IC.DealsUI.foot(state, openThread) : '';
     const t = who.trust === null ? null : trustTone(who.trust);
     const head = `
       <header class="ph-head thread">
@@ -694,7 +704,7 @@
           ${avatar(openThread, who.name, 38)}
           <span><strong>${esc(who.name)}</strong><small class="${waiting ? 'typing' : `tone-${who.tone}`}">${waiting ? doing : esc(who.sub)}</small></span>
         </button>
-        ${t ? `<span class="ph-trust" style="--c:${t.color};--p:${who.trust}%" title="${t.label}"><b>${who.trust}</b><small>confianza</small></span>` : ''}
+        ${t ? `<span class="ph-trust" style="--c:${t.color};--p:${who.trust}%" title="${who.kind === 'pirri' ? 'Cómo os lleváis' : t.label}"><b>${who.trust}</b><small>${who.kind === 'pirri' ? 'relación' : 'confianza'}</small></span>` : ''}
       </header>`;
     const foot = waiting
       ? '<p class="ph-closed">Mensaje enviado</p>'
@@ -706,10 +716,10 @@
       ? IC.RoadUI.replies(state, boss)
       : who.rival
       ? rivalBar(state, who.rival)
+      : deal
+      ? deal
       : who.mate
       ? crewBar(state, who.mate)
-      : who.kind === 'pirri'
-      ? '<div class="ph-replies"><button data-action="crew-view" data-id="gente">Ver a tu gente</button><button data-action="crew-view" data-id="cuentas">Ver las cuentas</button></div>'
       : who.kind === 'gone' || (who.dealer && !IC.Supplier.known(state, who.dealer.id))
       ? '<p class="ph-closed">Este número ya no contesta.</p>'
       : who.dealer

@@ -1,6 +1,7 @@
 // Imperio Criminal — data/pirri.js
 // El Pirri, tu mano derecha en la Era II. Lleva años en esto, tiene sus propios negocios y aun así te echa un cable.
-// Se puede enfadar, pero no se va nunca.
+// Se puede enfadar, pero no se va nunca. Aquí está lo que dice: el parte, los avisos, su historia y lo que te pide.
+// Los negocios que trae están en data/deals.js.
 // {nombre}, {otro}, {n}, {g}, {cepa}, {zona}, {sitio}, {que} y {nivel} salen de cada caso. {o} es el género de {nombre}.
 
 (function (global) {
@@ -42,6 +43,20 @@
     'Lo mío era ayudarte a llegar hasta aquí. Ahora tengo mis negocios esperando, y a ti ya no te hace falta que nadie te lleve la agenda.',
     'El parte de cada mañana te lo dará tu gente. Y si un día me necesitas, sabes dónde estoy.',
   ];
+  const BYE_END = {
+    bien: 'Y una cosa: pocas veces he trabajado tan a gusto. No se lo cuentes a nadie, que tengo una reputación.',
+    normal: 'Cuídate. Y cuida a la gente, que es lo único que no se compra.',
+    mal: 'No siempre nos hemos entendido, pero me has tenido aquí hasta el último día. Eso no cambia.',
+  };
+
+  // --- TE PRESENTA A GENTE CON LA QUE NO TRATARÍA TU MADRE ---
+  const VOUCH = {
+    beto_desguace: 'Te va a escribir Beto, el del desguace. Le llegan coches con cosas dentro que nadie reclama. Es de fiar, dentro de lo que cabe.',
+    miki_cerrajero: 'Le he pasado tu número a Miki. Abre lo que sea en medio minuto, y a veces le hace falta alguien que vigile la escalera.',
+    vero_quimica: 'Vas a conocer a Vero. Seria, puntual y sin conversación. En lo suyo no hay nadie mejor, y paga por los recados.',
+    sandro_guante: 'He hablado con Sandro, el de los reservados. Lleva guantes en agosto, no preguntes. Cuando tenga algo, te escribe.',
+    otro: 'Le he dado tu número a {nombre}. Cuando tenga algo para ti, te escribe.',
+  };
 
   // --- AL COMPRAR EL LABORATORIO ---
   const LAB = [
@@ -100,6 +115,7 @@
     rooms: 'Tienes {k} sitios sin montar. Cada uno es una cosecha que se pierde.',
     firm: 'La gente anda floja. Pásate por las cámaras y que te vean.',
     press: 'Afloja un poco. Hay quien está a punto de reventar.',
+    coche: 'Mi coche cabe en un bolsillo y lo conocen hasta los radares. Mira los de la empresa, en Negocios.',
   };
 
   // --- CUANDO ALGO SE TUERCE, NO ESPERA A MAÑANA ---
@@ -111,5 +127,204 @@
     dry: ['El almacén está vacío y los chavales, mirando al techo. Hace falta hierba.', 'No queda nada que vender. O cortas algo o compras, pero así no entra un euro.'],
   };
 
-  IC.PirriData = { ID: 'el_pirri', NAME: 'El Pirri', TAG: 'Tu mano derecha', AWAY: 'Con sus negocios', HELLO, BYE, LAB, REPORT, TIPS, ALERT };
+  // --- CÓMO OS LLEVÁIS ---
+  const BOND = [
+    { from: 85, label: 'Sois como de la familia', face: 'happy' },
+    { from: 70, label: 'Te tiene aprecio', face: 'happy' },
+    { from: 50, label: 'Os lleváis bien', face: 'neutral' },
+    { from: 35, label: 'Cumple, y poco más', face: 'neutral' },
+    { from: 20, label: 'Está molesto contigo', face: 'suspicious' },
+    { from: 0, label: 'Está muy enfadado', face: 'angry' },
+  ];
+  // Cuando la cosa toca fondo. Ni así se va
+  const CROSS = ['Te lo digo claro: no me voy a ir a ninguna parte, que yo no dejo tirada a la gente. Pero hasta que no hablemos tú y yo, no pienso descolgar el teléfono para traerte un negocio.'];
+
+  // Su historia, a trozos: uno por charla, y solo si hay confianza. me: con qué empiezas     rel: lo bien que os tenéis que llevar
+  const STORY = [
+    {
+      id: 'mote', rel: 40, me: '¿De dónde viene lo de Pirri?',
+      text: ['Todo el mundo cree que es por algo peligroso, y yo les dejo.', 'De crío era el portero del barrio. Un día paré un penalti con la cara y me pasé veinte minutos defendiendo la portería contraria. «Este está pirrado», decían. De Pirrado a Pirri hay un paso.'],
+      opts: [
+        { id: 'paro', label: 'Pero lo paraste', rel: 3, win: 'Eso es lo que importa. Por fin alguien que entiende de fútbol.' },
+        { id: 'boda', label: 'Pensaba que era por algo peor', rel: 2, win: 'Lo peor que he matado es el ambiente, en más de una boda.' },
+        { id: 'explica', label: 'Eso explica muchas cosas', rel: 1, win: 'Muy gracioso. Ya te explicaré yo las tuyas.' },
+      ],
+    },
+    {
+      id: 'madre', rel: 45, me: '¿Eres de por aquí?',
+      text: ['De tres calles más abajo. Mi madre sigue viviendo allí, y cree que trabajo en logística.', 'Que tampoco es mentira.'],
+      opts: [
+        { id: 'conocer', label: 'Un día me la presentas', rel: 3, win: 'Ni hablar. Le caerías bien, y de su casa no se sale sin tres táperes.' },
+        { id: 'sospecha', label: '¿Y nunca ha sospechado?', rel: 2, win: 'Una vez me preguntó por qué la logística se hace de madrugada. Le dije que por el tráfico.' },
+        { id: 'siga', label: 'Pues que siga creyéndolo', rel: 1, win: 'En eso estamos.' },
+      ],
+    },
+    {
+      id: 'jefe', rel: 50, me: '¿Con quién trabajabas antes?',
+      text: ['Con uno que mandaba mucho. Veinte años le llevé la agenda.', 'Cuando cayó, preguntaron quién sabía algo. Yo no sabía nada, y no saber nada me costó cuatro años.', 'El día que salí no había nadie en la puerta. Ni él, ni un mensaje.'],
+      opts: [
+        { id: 'aqui', label: 'Aquí no te va a pasar eso', rel: 5, win: 'Él también lo decía. La diferencia es que a ti te creo.' },
+        { id: 'callar', label: '¿Te arrepientes de haberte callado?', rel: 3, win: 'De callarme, no. De por quién, un poco.' },
+        { id: 'leer', label: 'Cuatro años dan para leer', rel: 1, win: 'La biblioteca entera, tres veces. Sé muchísimo de barcos y no he pisado uno.' },
+      ],
+    },
+    {
+      id: 'factura', rel: 55, me: '¿De quién son esos pelos del coche?',
+      text: ['De Factura. Una galga que me encontré en una gasolinera. Abrí la puerta para estirar las piernas y se subió ella.', 'La llamo así porque llega cuando menos te lo esperas y siempre acabo pagando yo.'],
+      opts: [
+        { id: 'traer', label: 'Tráela al local cuando quieras', rel: 5, win: 'Mañana mismo. Si falta un bocadillo, ya sabes quién ha sido.' },
+        { id: 'serio', label: 'Una banda con perra. Muy serio todo', rel: 1, win: 'Más seria que tres de los tuyos.' },
+        { id: 'lejos', label: 'Que no se acerque a las plantas', rel: -2, win: 'Tiene mejor criterio que tú y que yo juntos.' },
+      ],
+    },
+    {
+      id: 'vera', rel: 60, me: 'Te llama mucho esa tal Vera',
+      text: ['Es mi hija. Veintitrés años y más lista que tú y yo juntos, que tampoco es poner el listón muy alto.', 'Está preparando unas oposiciones. Para jueza.', 'Ríete, ríete. Yo ya he llorado lo mío.'],
+      opts: [
+        { id: 'algo', label: '¿Necesita algo? Lo que sea', rel: 5, win: 'Que aquí no la conozca nadie. Pero gracias. Eso me lo guardo.' },
+        { id: 'sabe', label: '¿Y sabe a qué te dedicas?', rel: 3, win: 'Repuestos de ascensor. Pregunta poco, y eso es lo que me preocupa.' },
+        { id: 'perlas', label: 'Cuando apruebe nos viene de perlas', rel: -5, win: 'Con eso no se juega. Ella no tiene nada que ver con esto, ni ahora ni nunca.' },
+      ],
+    },
+    {
+      id: 'suyo', rel: 65, me: 'A veces desapareces un par de días',
+      text: ['Tengo lo mío. Tres locales, en tres ciudades que no te voy a decir.', 'Lo que tú estás montando ahora, pero con más goteras. Por eso sé lo que te viene después.'],
+      opts: [
+        { id: 'porque', label: '¿Y qué haces aquí conmigo?', rel: 4, win: 'Acordarme de lo divertido que era empezar. Eso no lo venden.' },
+        { id: 'despues', label: '¿Y qué me viene después?', rel: 3, win: 'Más sitios, más gente y menos horas de sueño. Cuando un local se te quede pequeño, hablamos.' },
+        { id: 'rival', label: 'Espero que no seas la competencia', rel: -1, win: 'Si lo fuera, te habrías enterado por la ventana rota.' },
+      ],
+    },
+    {
+      id: 'tuerto', rel: 72, me: '¿Tú conocías al Tuerto?',
+      text: ['De antes de que fuera tuerto.', 'Lo del ojo fue el corcho de una sidra, en una comunión. La bala, la apuesta y el perro salvaje se los inventó luego.', 'Me habló de ti, y no muy bien. Por eso vine.'],
+      opts: [
+        { id: 'corcho', label: 'Lo del corcho me lo guardo', rel: 4, win: 'Guárdatelo bien, que a mí me lo contó llorando.' },
+        { id: 'dijo', label: '¿Qué te dijo de mí?', rel: 3, win: 'Que aprendías demasiado rápido. De su boca, eso es un diploma.' },
+        { id: 'fiar', label: 'No me extraña nada de él', rel: 2, win: 'No es mala persona. Es que ve la mitad de las cosas.' },
+      ],
+    },
+    {
+      id: 'final', rel: 80, me: '¿Hasta cuándo te vas a quedar?',
+      text: ['Hasta que no te haga falta. Y ese día lo voy a notar yo antes que tú.', 'Pero te digo una cosa: irme por un enfado, nunca. He visto a mucha gente marcharse dando un portazo, y al final la que se queda con la razón es la puerta.'],
+      opts: [
+        { id: 'tuyo', label: 'Este local también es tuyo', rel: 5, win: 'Cuidado con lo que dices, que mañana traigo el sofá.' },
+        { id: 'anos', label: 'Entonces te quedan años', rel: 3, win: 'Menos de los que crees. Y no es una queja.' },
+        { id: 'nadie', label: 'Nadie es imprescindible', rel: -3, win: 'Eso te lo enseñé yo. Duele más cuando te lo dicen de vuelta.' },
+      ],
+    },
+  ];
+
+  // Cuando no hay nada nuevo que contar. after: solo si ya te contó esa parte de su historia
+  const CHAT = [
+    { id: 'cafe', me: '¿Cómo va el día?', text: ['Con dos cafés. El primero no cuenta, que era para encontrar la cafetera.'], opts: [{ id: 'a', label: 'El tercero lo pago yo', rel: 2, win: 'Así empiezan las amistades. Y las úlceras.' }, { id: 'b', label: 'Menos café y más llamadas', rel: -1, win: 'Las llamadas las hago con café. Sin café, muerdo.' }] },
+    { id: 'coche', me: '¿Qué tal el coche?', text: ['Hoy ha arrancado a la primera. Estoy preocupado.'], opts: [{ id: 'a', label: 'Se hace mayor', rel: 2, win: 'Como todos. A él, por lo menos, le cambian el aceite.' }, { id: 'b', label: 'Habría que jubilarlo', rel: 0, win: 'Eso no se dice delante de él.' }] },
+    { id: 'vecina', me: '¿Alguna novedad en la calle?', text: ['La vecina de enfrente me ha preguntado qué es esto. Cree que somos una asociación cultural.'], opts: [{ id: 'a', label: 'Y lo somos', rel: 2, win: 'Le he dicho que los jueves hay taller de macetas.' }, { id: 'b', label: 'Que no se acerque', rel: 0, win: 'Solo viene si hay merienda.' }] },
+    { id: 'lluvia', me: '¿Has visto patrullas?', text: ['Cuando llueve no se bajan del coche. Es mi tiempo favorito. Me han contado por dónde pasan, por si te sirve.'], opts: [{ id: 'a', label: 'Cuéntame', rel: 1, heat: -5, win: 'Apunta, que no lo repito. Se lo digo a los chavales y hoy van más tranquilos.' }, { id: 'b', label: 'Prefiero no saberlo', rel: 0, win: 'También es una forma de vivir.' }] },
+    { id: 'chavales', me: '¿Qué tal los chavales?', text: ['Me han preguntado si de mayores pueden ser como yo. Les he dicho que estudien.'], opts: [{ id: 'a', label: 'Buen consejo', rel: 2, win: 'Me han pedido la calculadora. Algo es algo.' }, { id: 'b', label: 'No les quites la ilusión', rel: 1, win: 'La ilusión se la quitará Hacienda, como a todo el mundo.' }] },
+    { id: 'sueno', me: 'Tienes mala cara', text: ['He soñado que nos hacían una inspección y lo teníamos todo en regla. Me he despertado sudando.'], opts: [{ id: 'a', label: '¿Y qué teníamos en regla?', rel: 2, win: 'Hasta las macetas llevaban su etiqueta.' }, { id: 'b', label: 'Solo era un sueño', rel: 1, win: 'Eso espero. Qué angustia.' }] },
+    { id: 'consejo', me: 'Dame un consejo', text: ['A quien regatea, déjale ganar el último euro. Te lo devuelve en diez viajes.'], opts: [{ id: 'a', label: 'Me lo apunto', rel: 2, win: 'Lo pone en mi taza.' }, { id: 'b', label: 'Prefiero el euro', rel: 0, win: 'También es verdad. Tengo dos tazas.' }] },
+    { id: 'puerta', me: '¿Todo bien por ahí?', text: ['He engrasado la puerta de atrás. Ya no avisa cuando entra alguien, así que he puesto una campanilla.'], opts: [{ id: 'a', label: 'Siempre un paso por delante', rel: 2, win: 'Medio. El otro medio lo pierdo buscando las llaves.' }, { id: 'b', label: 'Haber dejado la puerta como estaba', rel: -1, win: 'Eso lo dices porque no la oías tú a las cuatro.' }] },
+    { id: 'croquetas', after: 'madre', me: '¿Qué traes ahí?', text: ['Mi madre me ha dado un táper para «mi jefe de logística». Supongo que eres tú.'], opts: [{ id: 'a', label: 'Dale las gracias de mi parte', rel: 3, energy: 20, win: 'Quiere que le devuelvas el táper. Eso no lo perdona.' }, { id: 'b', label: 'Repártelas entre la gente', rel: 2, crew: 1, win: 'Han durado cuatro minutos. Hoy te quieren más que ayer.' }] },
+    { id: 'barcos', after: 'jefe', me: 'Cuéntame algo', text: ['A la izquierda de un barco se le llama babor. Cuatro años de biblioteca para soltarlo una vez.'], opts: [{ id: 'a', label: '¿Y a la derecha?', rel: 3, win: 'Estribor. Gracias. No me lo había preguntado nadie nunca.' }, { id: 'b', label: 'Ha merecido la pena', rel: 1, win: 'Eso mismo me digo yo.' }] },
+    { id: 'galga', after: 'factura', me: '¿Dónde está Factura?', text: ['Durmiendo encima de las cuentas. Antes se ha comido un bocadillo que no era suyo. Con papel y todo.'], opts: [{ id: 'a', label: 'Ponlo en mi cuenta', rel: 3, win: 'Eso ha dicho ella.' }, { id: 'b', label: 'Enséñale modales', rel: 0, win: 'Lo intenté una vez. Ahora los tengo yo.' }] },
+    { id: 'simulacro', after: 'vera', me: '¿Cómo le va a Vera?', text: ['Ha sacado un nueve en el simulacro. No sé si alegrarme o pedir asilo.'], opts: [{ id: 'a', label: 'Alégrate, que se lo merece', rel: 3, win: 'Eso voy a hacer. Y luego, lo otro.' }, { id: 'b', label: 'Las dos cosas', rel: 2, win: 'Ya he mirado Portugal, por si acaso.' }] },
+  ];
+
+  // Lo que te pide él de vez en cuando. {n}: dinero     cost: lo que pagas     off: se coge el día     back: te lo devuelve
+  // loy y firm: lo que cambia {nombre}     risk: probabilidad de que salga «lose»     heat: calor
+  // say: lo que contesta al momento, cuando el final (win o lose) tarda: wait horas, o hasta la mañana siguiente
+  const ASKS = {
+    cumple: {
+      text: ['Mañana es el cumpleaños de mi madre, y llevo siete años llegando tarde. ¿Me cojo el día?'],
+      opts: [
+        { id: 'si', label: 'Claro. Y esta vez llega pronto', hint: 'Mañana no podrá conducir', rel: 6, off: 1, win: 'Gracias. Si arde algo, que arda despacio.' },
+        { id: 'regalo', label: 'Vete, y llévale algo de mi parte', cost: 45, hint: 'Mañana no podrá conducir', rel: 9, off: 1, win: 'Unas flores. Le diré que son de logística.' },
+        { id: 'no', label: 'Mañana te necesito aquí', rel: -6, win: 'Pues ocho años. Vale.' },
+      ],
+    },
+    adelanto: {
+      n: 110,
+      text: ['Necesito {n} € hasta la semana que viene. No es para nada raro, y eso ya es raro.'],
+      opts: [
+        { id: 'si', label: 'Toma, sin preguntas', cost: 'n', hint: 'Te lo devolverá', rel: 7, back: 5, win: 'En cinco días lo tienes. Esto no se me olvida.' },
+        { id: 'que', label: '¿Para qué es?', rel: -1, win: 'Para un empaste. Ya está, ya lo sabes. Déjalo, que me apaño.' },
+        { id: 'no', label: 'Ahora no puede ser', rel: -4, win: 'Pues nada. Masticaré por el otro lado.' },
+      ],
+    },
+    bronca: {
+      crew: true,
+      text: ['He tenido unas palabras con {nombre}. Con razón, pero las he tenido.'],
+      opts: [
+        { id: 'tuya', label: 'Si tú lo dices, tenías razón', rel: 4, loy: -4, win: 'Eso le he dicho yo.' },
+        { id: 'suya', label: 'Pídele disculpas', rel: -3, loy: 7, win: 'Vale. Pero se las pido mirando a la pared.' },
+        { id: 'solos', label: 'Arregladlo entre vosotros', rel: 0, loy: 1, win: 'Una caña y arreglado. Ha pagado {nombre}.' },
+      ],
+    },
+    tarde: {
+      crew: true,
+      text: ['{nombre} llega tarde y encima silbando. ¿Hablo yo o hablas tú?'],
+      opts: [
+        { id: 'el', label: 'Habla tú', rel: 2, firm: 12, loy: -3, win: 'Hablado. Ha dejado de silbar.' },
+        { id: 'yo', label: 'Ya me ocupo yo', rel: 0, firm: 6, win: 'Todo tuyo. Suerte con el silbido.' },
+        { id: 'deja', label: 'Déjal{o}, que trabaja bien', rel: -1, firm: -5, loy: 5, win: 'Tú mandas. Pero desafina.' },
+      ],
+    },
+    cajas: {
+      n: 130,
+      text: ['Un conocido quiere dejar aquí unas cajas esta noche. Paga {n} €. Me ha pedido que no pregunte, así que pregunto yo por él: ¿qué le digo?'],
+      opts: [
+        { id: 'si', label: 'Que las traiga', hint: 'Puede llamar la atención', rel: 2, say: 'Se lo digo. Mañana te cuento.', gain: 1, risk: 0.3, win: 'Ya se las han llevado. Eran lámparas. Feísimas.', lose: 'Ya se las han llevado. Y detrás ha venido una patrulla preguntando por unas lámparas.', heat: 7 },
+        { id: 'mira', label: 'Que las traiga, pero míralas antes', rel: 1, say: 'Mirar es gratis. O casi. Mañana te cuento.', gain: 0.6, win: 'Eran lámparas. Me ha pagado menos por haber mirado, pero duermo mejor.' },
+        { id: 'no', label: 'Aquí no se guarda nada de nadie', rel: -2, win: 'Se lo digo. Con otras palabras.' },
+      ],
+    },
+    copla: {
+      text: ['La radio del coche se ha quedado atascada en una emisora de copla. Arreglarla cuesta {n} €.'],
+      n: 40, flat: true,
+      opts: [
+        { id: 'si', label: 'Arréglala', cost: 'n', rel: 4, win: 'Silencio. Qué maravilla. Aunque ahora echo de menos a una.' },
+        { id: 'gusta', label: 'A mí me gusta la copla', rel: 2, win: 'Pues el próximo viaje lo hacemos juntos y tú haces los coros.' },
+        { id: 'no', label: 'Hay otras prioridades', rel: -2, win: 'Pues copla. Luego no preguntes por qué vuelvo llorando.' },
+      ],
+    },
+    exjefe: {
+      after: 'jefe',
+      text: ['Me ha escrito mi jefe de antes. Quiere que vuelva con él. Con coche nuevo y todo.'],
+      opts: [
+        { id: 'tarde', label: 'Dile que llega cuatro años tarde', rel: 6, win: 'Con esas mismas palabras se lo he dicho.' },
+        { id: 'tu', label: 'Eso lo decides tú', rel: 2, win: 'Ya lo he decidido. Te lo cuento para que lo sepas, no para que lo dudes.' },
+        { id: 'coche', label: '¿Y qué coche es?', rel: 1, win: 'Uno con los asientos calientes. Le he dicho que no, pero me ha costado.' },
+      ],
+    },
+    visita: {
+      after: 'vera',
+      text: ['Vera viene a comer y quiere ver dónde trabajo. ¿Me dejas decirle que el local es mío?'],
+      opts: [
+        { id: 'si', label: 'Dile que es tuyo, y tapamos las plantas', rel: 8, wait: 4, say: 'Te debo una. Escondo las macetas y luego te cuento.', win: 'Le he enseñado el almacén de «repuestos». Dice que huele raro para ser ascensores.' },
+        { id: 'comer', label: 'Mejor llévala a comer, que invito yo', cost: 70, rel: 7, wait: 4, say: 'Eso no se rechaza. Luego te cuento.', win: 'Se ha pedido lo más caro de la carta. Es hija mía.' },
+        { id: 'no', label: 'Aquí no entra nadie', rel: -4, win: 'Lo entiendo. No me gusta, pero lo entiendo.' },
+      ],
+    },
+  };
+  const LATE = ['Da igual, ya me he apañado.', 'Déjalo. Lo he resuelto por mi cuenta.'];
+
+  // Cuando está enfadado y le buscas para hablar
+  const PEACE = {
+    me: '¿Podemos hablar?',
+    text: [
+      ['Di.', 'No me voy a ir, si es lo que te preocupa. Pero así no se trabaja.'],
+      ['Habla. Tengo la puerta delante y no la pienso usar, así que hay tiempo.', 'Llevo una temporada trayéndote cosas para que me las tires a la cara.'],
+    ],
+    n: 90,
+    opts: [
+      { id: 'perdon', label: 'Tienes razón, la he liado yo', rel: 10, win: 'Eso es lo único que quería oír. Venga, a lo nuestro.' },
+      { id: 'labia', label: 'Sin ti esto se cae', stat: 'labia', base: 0.42, rel: 14, win: 'Se cae, sí. A ver si así no se te olvida.', less: 3, lose: 'Muy bonito. ¿Lo has leído en una taza?' },
+      { id: 'dinero', label: 'Toma, por las molestias', cost: 'n', rel: 13, win: 'No hacía falta. Pero no pienso devolvértelo.' },
+      { id: 'puerta', label: 'Si no te gusta, ahí está la puerta', rel: -6, win: 'La puerta la arreglé yo. Y de aquí no me muevo, que alguien tiene que tener la cabeza en su sitio.' },
+    ],
+  };
+  const PAYBACK = ['Aquí están los {n} € que te debía. Cuentas claras.', 'Lo prometido: {n} €. Y el empaste, perfecto.'];
+
+  IC.PirriData = { ID: 'el_pirri', NAME: 'El Pirri', TAG: 'Tu mano derecha', AWAY: 'Con sus negocios', HELLO, BYE, BYE_END, VOUCH, LAB, REPORT, TIPS, ALERT, BOND, CROSS, STORY, CHAT, ASKS, LATE, PEACE, PAYBACK };
 })(window);

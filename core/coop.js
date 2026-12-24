@@ -292,13 +292,13 @@
   }
 
   // --- ACCIONES ---
-  const HOST_ONLY = ['foundOwnCartel', 'debugAdvanceEra'];
+  const HOST_ONLY = ['foundOwnCartel', 'leapEra', 'debugAdvanceEra'];
   const SHARED_ACTIONS = [
     'travelToLocation', 'waitUntilMeetup', 'sleepUntilMorning', 'stashMattressCash', 'withdrawMattressCash', 'restInApartment',
     'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
     'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
-    'claimGoal', 'answerBoss', 'startShowdown', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
+    'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'fitOutRoom', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
@@ -307,6 +307,7 @@
     'collectTapaderaVault', 'startOp', 'chooseOp', 'leaveOp', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
     'useFantasmasHeatClear', 'startHit', 'guardCrew', 'joinDefense', 'hireDefense', 'answerRival', 'callRival', 'collectDistrictTax', 'recruitHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'refreshRecruitPool', 'staffTone', 'inspectStaff', 'setRoomKeeper', 'setRoomPlan', 'setKeeperShops',
+    'dealAnswer', 'dealAsk', 'dealPrep', 'dealUndo', 'dealCancel', 'dealChoose', 'dealShare', 'carBuy', 'carSell', 'carPlates', 'pirriTalk', 'pirriReply',
     'setContactSeller', 'toggleStoreHold', 'sendStaffTrip', 'stopStaffTrips', 'setAutoBribe', 'payHenchmanBonus', 'dismissHenchman', 'answerCrew', 'talkCrew', 'faceCrew', 'dayOffCrew', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
   ];
 

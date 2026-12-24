@@ -152,7 +152,8 @@
   const present = (h) => IC.Crew.isFree(h) && !h.guard && !h.activeRoute;
   const free = (h) => present(h) && !(h.work && h.work.trip);
   const crewOf = (state, role) => state.henchmen.filter((h) => h.role === role && h.work);
-  const onDuty = (state, role) => crewOf(state, role).filter(present);
+  // Quien está fuera, en un negocio de los grandes, no está en su puesto
+  const onDuty = (state, role) => crewOf(state, role).filter((h) => present(h) && !(h.work.trip && h.work.trip.deal));
 
   // Ritmo: con más presión se hace más... hasta que se quema
   const pace = (h) => clamp(0.65 + 0.0075 * h.work.press, 0.6, 1.3);
@@ -477,6 +478,7 @@
       } else if (qualityOf(qualityId).tier >= 2) good(h, v, `lo de la cosecha de ${grams} g de ${strainName(strainId)}`);
       else if (qualityOf(qualityId).tier === 0) bad(state, h, v, `lo de la cosecha tan mala de ${place(state, id)}`);
       noted(state, 'harvest', { who: first(h), g: grams, strainId, qualityId });
+      IC.Climb.count(state, 'crops', 1);
       return true;
     },
     plantar(state, h, id) {
@@ -676,6 +678,7 @@
     h.totalEarned = (h.totalEarned || 0) + net;
     state.respect += Math.floor(h.totalSoldGrams / 100) - before;
     now.grams += grams;
+    IC.Climb.count(state, 'sold', grams);
     gain(state, h, grams * 0.7, v);
   }
 
@@ -823,6 +826,8 @@
     if (!p) return fail('Elige qué carga lleva y a dónde.');
     if (state.cash < p.cost) return fail(`Prepararlo cuesta ${money(p.cost)} € y no te llega.`);
     const v = vNow(state);
+    const booked = IC.Deals.bookedV(state, id);
+    if (v + p.hours * 60 > booked) return fail(`${first(h)} no volvería a tiempo: tiene que salir ${IC.Deals.when(state, booked)} para lo de El Pirri.`);
     pay(state, 'repartos', -p.cost);
     removeLot(state, p.lot, p.grams);
     h.work.trip = { key, strainId: p.lot.strainId, itemId: p.lot.itemId, qualityId: p.lot.qualityId, grams: p.grams, dest: destId, method: methodId, startV: v, endV: Math.round(v + p.hours * 60), gross: p.gross, cut: p.cut, cost: p.cost, risk: Math.round(p.risk * 1000) / 1000 };
@@ -853,7 +858,7 @@
       as(state, null, () => sendTrip(state, h.id, a.key, a.grams, a.dest, a.method, true));
       return;
     }
-    if (v < t.endV) return;
+    if (t.deal || v < t.endV) return; // De los negocios grandes se encarga core/deals.js
     w.trip = null;
     w.busyV = v + 90;
     w.trips = (w.trips || 0) + 1;
@@ -894,6 +899,7 @@
     }
     res.n = Math.round(due);
     pay(state, 'repartos', res.n);
+    IC.Climb.count(state, 'sold', t.itemId ? like : t.grams - res.lost);
     h.totalSoldGrams = (h.totalSoldGrams || 0) + like;
     h.totalEarned = (h.totalEarned || 0) + res.n;
     if (state.era >= 2) state.exports.tonsStock = Number((state.exports.tonsStock + 0.1).toFixed(2));
@@ -1073,6 +1079,7 @@
       if (h.work.trip ? IC.Crew.isFree(h) : present(h)) JOBS[h.role](state, h, v, ctx);
     });
     IC.Lab.step(state, v, ctx);
+    IC.Deals.step(state, v, ctx);
   }
 
   // grow: hace crecer las plantas hasta esa hora. En los saltos largos (dormir, volver a entrar) todo va por tramos:
@@ -1088,7 +1095,7 @@
     if (v - st.atV < STEP) return;
     const jump = v - st.atV > 2 * STEP;
     const real = state.worldMinutes;
-    const ctx = { summary, isOffline };
+    const ctx = { summary, isOffline, jump };
     const sold = () => [st.now.grams, st.now.contactos + st.now.barrio + (st.now.lab || 0)];
     const was = sold();
     try {
@@ -1244,6 +1251,10 @@
     const v = vNow(state);
     const hour = hourOf(v);
     const night = hour >= 4 && hour < 9;
+    if (w.trip && w.trip.deal) {
+      const d = IC.Deals.byId(state, w.trip.deal);
+      return { text: d ? `${IC.Deals.progress(state, d).text}. Vuelve ${IC.Deals.when(state, d.trip.backV)}` : 'En la carretera', tone: 'ok' };
+    }
     if (w.trip) return { text: `En ${IC.Crew.ZONES[w.trip.dest]}. Vuelve a las ${IC.State.formatVirtualHM(w.trip.endV)}`, tone: 'ok' };
     if (h.role === 'jardinero') {
       if (hour < 9 || hour >= 21) return null;

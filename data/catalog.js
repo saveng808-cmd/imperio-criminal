@@ -22,7 +22,7 @@
       key: 'banda',
       name: 'Era II · Banda de Barrio',
       subtitle: 'Tu propio nombre en la calle',
-      goalHint: 'Llena tu local de plantas, contrata a tu primera gente, amplía el local a nivel 2 y hazte respetar para entrar en la Guerra de Facciones.',
+      goalHint: 'Cumple las metas de tu camino, amplía el local a nivel 2 y llega a 400 de respeto. Entonces podrás dar el salto a toda la ciudad.',
     },
     {
       id: 2,
@@ -93,7 +93,7 @@
       icon: '🔧',
       maxLevel: 6,
       unlockCost: 450,
-      desc: 'Reduce un 5% por nivel el tiempo de rutas y envíos internacionales, y aumenta la capacidad de carga (+8%/nv).',
+      desc: 'Aquí se guardan los coches de la empresa: uno de entrada y otro más cada dos niveles. También acorta los viajes de tu gente y aumenta lo que cargan.',
       effectText: (lvl) => (lvl === 0 ? 'Sin construir — Cómpralo para acelerar rutas' : `-${lvl * 5}% tiempo rutas/envíos · +${lvl * 8}% carga`),
       upgradeCost: (lvl) => 600 * lvl * lvl,
       upgradeDuration: (lvl) => 45 * lvl * lvl,

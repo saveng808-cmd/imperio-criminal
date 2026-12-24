@@ -88,8 +88,9 @@
 
   // Desde la Era II solo dice qué falta para la siguiente
   function later(state) {
+    if (IC.Climb.active(state)) return IC.ClimbUI.line(state);
     const n = IC.Road.nextEra(state);
-    if (n) return { text: `Para la Era ${state.era === 1 ? 'III' : 'IV'}: tu local a nivel ${n.local}${state.respect < n.respect ? ` y ${Math.floor(state.respect)} de ${n.respect} de respeto` : ''}` };
+    if (n) return { text: `Para la Era IV: tu local a nivel ${n.local}${state.respect < n.respect ? ` y ${Math.floor(state.respect)} de ${n.respect} de respeto` : ''}` };
     return { text: `Has exportado ${state.exports.totalTonsExported.toFixed(1).replace('.', ',')} t por ${money(state.exports.totalExportRevenue)}` };
   }
 
@@ -97,7 +98,7 @@
   function renderNow(state) {
     const box = document.getElementById('era-progress-strip');
     const n = state.era === 0 ? next(state) : later(state);
-    const cls = `hm-now ${state.era === 0 ? '' : 'later'} ${n.hot ? 'hot' : ''} ${n.gift ? 'gift' : ''}`;
+    const cls = `hm-now ${n.action ? '' : 'later'} ${n.hot ? 'hot' : ''} ${n.gift ? 'gift' : ''}`;
     const inner = `<span>${glue(n.text)}</span>${n.action ? `<b>${esc(n.label)}</b>` : ''}`;
     const html = n.action ? `<button class="${cls}" data-action="${n.action}" ${n.id ? `data-id="${esc(n.id)}"` : ''}>${inner}</button>` : `<p class="${cls}">${inner}</p>`;
     if (html === painted && box.firstElementChild) return;

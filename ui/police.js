@@ -43,7 +43,7 @@
   const asks = (s) => !!s && s.grams > 0 && !s.hidden && !s.done && !s.bribed && !s.training && (s.chance > 0 || s.first);
   // Si ya tienes delante una ventana que lo ocupa todo, espera
   const busy = () =>
-    !!d || IC.Deal.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.TrainUI.isOpen() || document.body.classList.contains('in-menu') || !document.getElementById('modal-event').classList.contains('hidden');
+    !!d || IC.Deal.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.TrainUI.isOpen() || document.body.classList.contains('in-menu') || !document.getElementById('modal-event').classList.contains('hidden');
 
   function alertHtml(state, s) {
     const art = '<div class="pl-alert-art"><div class="stop-flash"></div></div>';

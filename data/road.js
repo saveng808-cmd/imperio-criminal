@@ -279,7 +279,7 @@
   };
 
   const B_SAY = {
-    planesVerdad: ['Algo tuyo. Qué bonito. Cuando lo tengas me avisas, que te corto la cinta. Tijeras tengo.'],
+    planesVerdad: ['Algo tuyo. Y yo que pensaba que estabas a gusto conmigo. Cuando lo tengas me avisas, que te corto la cinta. Tijeras tengo.'],
     planesMentiraSi: ['Los caseros. Esos sí que son una mafia. Pues nada, a seguir vendiendo.'],
     planesMentiraNo: ['Mientes regular. No pasa nada, aquí miente todo el mundo. Yo también.'],
     planesCallarSi: ['¿Yo? Una barbería. Pero ya está cogido. Tú tranquilidad, que hay tiempo.'],
@@ -297,6 +297,56 @@
     cerrado: ['Está cerrado. Para ti, siempre.', 'Aquí ya no se te corta nada. Bueno, una cosa sí, pero otro día.'],
     vencido: ['Muy bien. Tú mandas.'],
   };
+
+  // Lo que se ve debajo de cada respuesta, para que se entienda cómo le ha sentado: [tono, frase]
+  const AFTER = {
+    jurarSi: ['good', 'Se lo ha creído. Está más tranquilo contigo.'],
+    jurarNo: ['bad', 'No te ha creído. Se fía menos de ti.'],
+    comprar: ['', 'De momento se queda tranquilo. Cómprale 5 g o más antes de dos días.'],
+    comproSi: ['good', 'Has cumplido y está contento contigo.'],
+    comproNo: ['bad', 'Se ha enfadado: no cumpliste lo que dijiste.'],
+    precio: ['bad', 'Le ha sentado mal. +2 de respeto para ti.'],
+    vistoNada: ['bad', 'Le ha molestado que no contestes.'],
+    pagar: ['good', 'Está contento contigo.'],
+    tratoSi: ['good', 'Le ha gustado la idea. Está más tranquilo contigo.'],
+    tratoNo: ['bad', 'No le ha gustado. Está más molesto contigo.'],
+    negarse: ['bad', 'Se ha enfadado bastante. +3 de respeto para ti.'],
+    parteNada: ['bad', 'Se ha enfadado por no contestarle.'],
+    ficharSi: ['good', 'Chispa está de tu lado.'],
+    avisarSi: ['good', 'Chispa te avisará si El Tuerto prepara algo.'],
+    avisarNo: ['', 'Chispa no te va a ayudar.'],
+    venga: ['bad', 'Al Tuerto no le va a gustar. +2 de respeto para ti.'],
+    encerrona: ['bad', 'Te está avisando: la cita es una trampa.'],
+    ir: ['', 'Habéis quedado. Ve con cuidado.'],
+    no: ['bad', 'Se ha enfadado del todo: ya no te vende.'],
+    plantado: ['bad', 'Se ha enfadado del todo: ya no te vende.'],
+    paz: ['good', 'Te respeta: te ayudará a montar lo tuyo.'],
+    subida: ['bad', 'Está molesto contigo y te cobra más caro.'],
+  };
+  const B_AFTER = {
+    planesVerdad: ['bad', 'Sonríe, pero no le ha hecho gracia: se fía menos de ti. +3 de respeto para ti.'],
+    planesMentiraSi: ['good', 'Se lo ha creído. Está tranquilo contigo.'],
+    planesMentiraNo: ['bad', 'Sabe que le has mentido. Se fía menos de ti.'],
+    planesCallarSi: ['good', 'No sospecha nada.'],
+    planesCallarNo: ['bad', 'Se ha dado cuenta de que le escondes algo.'],
+    planesNada: ['bad', 'Le ha molestado que no contestes.'],
+    avisoAyudaSi: ['good', 'El Tuerto está de tu lado.'],
+    avisoAyudaNo: ['', 'El Tuerto no se va a meter.'],
+    avisoAvisa: ['good', 'El Tuerto te avisará si El Barbero prepara algo.'],
+    avisoNadaDices: ['', 'El Tuerto se queda preocupado. +2 de respeto para ti.'],
+    ir: ['', 'Habéis quedado. Ve con cuidado.'],
+    no: ['bad', 'Se ha enfadado, aunque lo diga sonriendo: ya no te vende.'],
+    encerrona: ['bad', 'Te está avisando: la cita es una trampa.'],
+    plantado: ['bad', 'Se ha enfadado del todo: ya no te vende.'],
+  };
+  // Cada frase con su aclaración. También valen las que ya estaban en el móvil antes de este cambio
+  const NOTES = {};
+  const plain = (text) => String(text || '').replace(/\{n\}|\d[\d.]*/g, '#');
+  [[SAY, AFTER], [B_SAY, B_AFTER]].forEach(([say, after]) =>
+    Object.keys(after).forEach((k) => (say[k] || []).forEach((text) => (NOTES[plain(text)] = { tone: after[k][0], text: after[k][1] })))
+  );
+  NOTES['Algo tuyo. Qué bonito. Cuando lo tengas me avisas, que te corto la cinta. Tijeras tengo.'] = { tone: B_AFTER.planesVerdad[0], text: B_AFTER.planesVerdad[1] };
+  const noteOf = (text) => NOTES[plain(text)] || null;
 
   const B_FIGHT = {
     cita: { title: 'Las llaves del local', start: 'barbero_cita', brief: 'Te espera por detrás de la barbería. Dice que tiene las llaves.' },
@@ -379,5 +429,5 @@
     barbero: { id: 'barbero', name: 'El Barbero', al: 'al Barbero', del: 'del Barbero', MOODS: B_MOODS, ASKS: B_ASKS, SAY: B_SAY, FIGHT: B_FIGHT, ENDS: B_ENDS },
   };
 
-  IC.RoadData = { GOALS, BOSSES, CHAPTERS };
+  IC.RoadData = { GOALS, BOSSES, CHAPTERS, noteOf };
 })(window);

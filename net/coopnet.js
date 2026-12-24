@@ -376,6 +376,8 @@
       link.budget = 20;
       link.send({ t: 'clock', now, scale: state.timeScale });
       if (worldSummary && !summary.plantAlert && worldSummary.plantAlert) summary.plantAlert = worldSummary.plantAlert;
+      // Lo que escribe El Pirri os llega a todos: que os suene a todos
+      if (worldSummary && !summary.newPhoneMsg && worldSummary.forGuests) summary.newPhoneMsg = worldSummary.forGuests;
       sendSnapshot(link, state);
       const s = {
         arrivedLocation: summary.arrivedLocation,

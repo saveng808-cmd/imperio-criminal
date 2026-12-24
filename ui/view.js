@@ -1134,6 +1134,7 @@
           </div>
       </div>
 
+      ${IC.RoadUI.card(state)}
       ${IC.SkillsUI.mini(state)}
     `;
   }

@@ -155,7 +155,7 @@
   }
 
   function card(state) {
-    if (state.era !== 0) return '';
+    if (state.era !== 0) return IC.ClimbUI.card(state); // Cada era tiene su camino
     const list = IC.Road.goals(state);
     const g = shown(state);
     const next = IC.Road.current(state);
@@ -209,6 +209,7 @@
 
   function select(id) {
     picked = id;
+    IC.ClimbUI.select(id);
   }
 
   // Ha llegado algo nuevo: hazlo visible
@@ -286,5 +287,5 @@
     root().innerHTML = '';
   }
 
-  IC.RoadUI = { card, urgent, line, select, reveal, replies, refresh, hide, isOpen: () => open };
+  IC.RoadUI = { card, urgent, line, select, reveal, replies, refresh, hide, isOpen: () => open, kit: { svg, bar, money, portrait, CHECK, GIFT } };
 })(window);

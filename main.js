@@ -72,8 +72,10 @@
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
       road: IC.Road.signature(s),
+      climb: IC.Climb.signature(s),
       dealers: IC.Supplier.signature(s),
       barrio: IC.Barrio.signature(s),
+      deals: IC.Deals.signature(s),
       logLen: s.log.length > 0 ? s.log[0].ts : 0,
     });
   }
@@ -186,10 +188,12 @@
     IC.HomeUI.refresh(state);
     IC.HqUI.refresh(state);
     IC.HaggleUI.refresh(state);
+    IC.DealsUI.refresh(state);
     IC.BarrioUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
+    IC.ClimbUI.refresh(state, () => handleActionResult(IC.Actions.closeClimb(state), 'click'));
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen();
 
   function simulateTimeSkip(seconds) {
     if (IC.Coop.onlineCount() > 0) {
@@ -284,6 +288,26 @@
   function bindEvents() {
     bindTimeControls();
     IC.HaggleUI.init({ state: () => state, whenDone, done: handleActionResult });
+    IC.DealsUI.init({
+      state: () => state,
+      whenDone,
+      done: handleActionResult,
+      reply: (action, args, sfx, face) => replyLater('', action, args, sfx, face),
+      chat(face) {
+        IC.Phone.openChat(state, face);
+        IC.Phone.toggle(true);
+      },
+      tab() {
+        IC.CrewUI.setView('negocios');
+        if (IC.View.getTab() !== 'banda') IC.View.setTab('banda', state);
+        IC.Phone.toggle(false);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      },
+      paint() {
+        IC.Phone.render(state);
+        IC.View.renderActiveTab(state, IC.State.nowSec());
+      },
+    });
     document.getElementById('tabs-nav').addEventListener('click', (e) => {
       const btn = e.target.closest('.tab-btn');
       if (!btn) return;
@@ -907,6 +931,9 @@
         case 'pay-debt':
           handleActionResult(IC.Actions.payBossDebt(state, now), 'cash', btn, 'DEUDA PAGADA', 'green');
           break;
+        case 'leap-era':
+          handleActionResult(IC.Actions.leapEra(state, now), 'upgrade');
+          break;
         case 'found-cartel': {
           const res = IC.Actions.foundOwnCartel(state, '', now); // El nombre se lo pones al cerrar la Era I
           handleActionResult(res, res.chat ? 'click' : 'upgrade');
@@ -959,6 +986,7 @@
           IC.Phone.toggle(false);
           IC.View.closeDealerModal();
           if (IC.View.getOpenGrowRoom()) IC.View.closeGrowRoom(state);
+          IC.View.leaveHq(state);
           IC.View.setTab('sede', state);
           IC.RoadUI.reveal();
           break;
@@ -1536,6 +1564,8 @@
     IC.PoliceUI.close();
     IC.JobsUI.close();
     IC.RoadUI.hide();
+    IC.ClimbUI.hide();
+    IC.DealsUI.close();
     IC.TrainUI.close();
     IC.CamsUI.close();
     IC.HaggleUI.reset();

@@ -149,6 +149,16 @@
     const t = h.work.trip;
     const v = vNow(state);
     const pct = Math.max(2, Math.min(100, ((v - t.startV) / Math.max(1, t.endV - t.startV)) * 100));
+    const deal = t.deal && IC.Deals.byId(state, t.deal);
+    // Lleva un negocio de los de El Pirri: se cuenta en su sección
+    if (deal) {
+      return `
+      <div class="cw-road">
+        <p><strong>${esc(IC.Deals.cityOf(deal).name)}</strong><span>Vuelve ${esc(IC.Deals.when(state, t.endV))}</span></p>
+        <div class="cw-way" style="--p:${pct.toFixed(1)}%"><i></i></div>
+        <p>${esc(IC.Deals.stateOf(state, deal).text)}. <button class="ng-fold" data-action="crew-view" data-id="negocios">Ver el negocio</button></p>
+      </div>`;
+    }
     return `
       <div class="cw-road">
         <p><strong>${cap(IC.Crew.ZONES[t.dest])}</strong><span>Vuelve a las ${hm(t.endV)}</span></p>

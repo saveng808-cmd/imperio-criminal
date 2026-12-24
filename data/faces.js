@@ -178,6 +178,19 @@
     crew_cerilla: 'fina flequillo pelirrojo pecas cuero grandes morritos palido',
     // ...y los de cada oficio, desde la Era II (sus nombres están en data/staff.js)
     el_pirri: 'cuadrada engominado canoso perilla cicatriz risueños rota ladeada cuero tostado',
+
+    // La gente de fuera con la que trata El Pirri
+    socio_mana: 'rellena bob castaño serenos recta firme cuello claro',
+    socio_mendi: 'cuadrada entradas canoso barbudo cejudos gorda amplia vaquera claro',
+    socio_falla: 'gordo rizado oscuro bigote risueños ancha amplia chandal tostado',
+    socio_mares: 'ovalada coleta rubio aviador afilados recta picara vaquera tostado',
+    socio_percebe: 'viejo gorra canoso barbudo arrugas cansados vieja seria plumas tostado',
+    socio_huerta: 'fuerte rapado oscuro normales ancha media vaquera moreno',
+    socio_becas: 'fina revuelto pelirrojo pecas redondas grandes menuda gordita sudadera palido',
+    socio_fado: 'huesuda ondulado canoso bigote cansados aguileña tensa gabardina claro',
+    socio_nieve: 'fina pixie platino maquillados delicada finos plumas claro',
+    socio_cala: 'fina undercut azul pasta ojerosos recta dulce cuero tostado',
+    socio_calima: 'rellena rastas oscuro serenos chata dulce sudadera moreno',
     crew_tiesto: 'cuadrada entradas canoso bigote risueños gorda amplia vaquera arrugas tostado',
     crew_semilla: 'rellena moño canoso arrugas serenos menuda dulce cuello claro',
     crew_abono: 'gordo rapado oscuro barbudo normales ancha seria vaquera tostado',

@@ -269,6 +269,8 @@
   // =========================================================================
   const moodOf = (state) => bossOf(state).MOODS.find((m) => ensure(state).boss.mood < m.to);
   const active = (state) => started(state) && !ensure(state).end;
+  // Cómo está contigo, solo si es quien manda en la esquina y todavía te vende
+  const moodFor = (state, empId) => (active(state) && state.era === 0 && bossOf(state).id === empId && !ensure(state).boss.war ? moodOf(state) : null);
   function annoy(state, n) {
     if (!active(state)) return;
     const b = ensure(state).boss;
@@ -750,7 +752,7 @@
 
   IC.Road = {
     FOUND, ENOUGH, ensure, goals, current, waiting, check, claim, onHarvest,
-    bossOf, moodOf, closed, dealerPrice, priceMult, calm, canHandOver, handOver, annoy, onBuy, onDebtPaid, options, answer, fight, startFight,
+    bossOf, moodOf, moodFor, closed, dealerPrice, priceMult, calm, canHandOver, handOver, annoy, onBuy, onDebtPaid, options, answer, fight, startFight,
     opDef, secured, opView, settle, foundInfo, nextEra, strangers, addFriend, found, nameCartel, tick, signature,
     hasNeighbor: (state) => !!ensure(state).paid.colchon,
   };

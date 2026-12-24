@@ -50,18 +50,6 @@
       const n = state.era === era && IC.Road.nextEra(state);
       return !!n && state.buildings.garito >= n.local && state.respect >= n.respect;
     };
-    if (reached(1)) {
-      state.era = 2;
-      state.districtControl.barrio_asfalto = Math.max(state.districtControl.barrio_asfalto || 0, 15);
-      promotedEra = IC.Catalog.ERAS[2];
-      IC.State.addLog(
-        state,
-        `★ ¡NUEVA ERA DESBLOQUEADA! ${promotedEra.name}: Se abre el Mapa. Cuatro bandas se reparten la ciudad y ya saben tu nombre.`,
-        'success',
-        ts
-      );
-    }
-
     if (reached(2)) {
       state.era = 3;
       state.exports.tonsStock = Number((state.exports.tonsStock + 1.0).toFixed(2));
@@ -86,7 +74,8 @@
     state.phone.messages.unshift(msg);
     // Se olvidan las conversaciones cerradas más viejas, nunca una abierta
     for (let i = state.phone.messages.length - 1; i > 0 && state.phone.messages.length > 46; i--) {
-      if (!['unread', 'accepted'].includes(state.phone.messages[i].status)) state.phone.messages.splice(i, 1);
+      const m = state.phone.messages[i];
+      if (!['unread', 'accepted'].includes(m.status) && !m.live) state.phone.messages.splice(i, 1);
     }
     if (msg.status === 'unread') {
       state.phone.unreadCount = (state.phone.unreadCount || 0) + 1;
@@ -350,7 +339,8 @@
 
   function markMessageRead(state, msgId) {
     const msg = state.phone.messages.find((m) => m.id === msgId);
-    if (msg && ['boss_note', 'crew_note', 'war_note'].includes(msg.kind) && msg.status === 'unread') msg.status = 'read';
+    // Lo que espera respuesta sigue pendiente aunque lo hayas leído
+    if (msg && (['boss_note', 'crew_note', 'war_note'].includes(msg.kind) || msg.wait === false) && msg.status === 'unread') msg.status = 'read';
     IC.State.saveState(state);
     return ok('');
   }
@@ -2667,6 +2657,7 @@
     IC.Books.ensure(state);
     IC.Staff.ensure(state);
     IC.Lab.ensure(state);
+    IC.Deals.ensure(state);
     IC.State.addLog(
       state,
       `🔥 ¡NACE "${state.cartelName.toUpperCase()}"! Has salido de la esquina: ya tienes local propio, con sitio para seis plantas y un almacén, y puedes contratar a tu primera gente.`,
@@ -2688,6 +2679,23 @@
     return ok('', { eraUp: true });
   }
 
+  // De la Era II a la III se pasa cuando tú quieres, con el botón de tu camino (core/climb.js)
+  function openCity(state, ts) {
+    IC.Climb.close(state);
+    state.era = 2;
+    state.districtControl.barrio_asfalto = Math.max(state.districtControl.barrio_asfalto || 0, 15);
+    IC.State.addLog(state, `${IC.Catalog.ERAS[2].name}: se abre el mapa. Cuatro bandas se reparten la ciudad y ya saben tu nombre.`, 'success', ts);
+  }
+  function leapEra(state, now) {
+    if (state.era !== 1) return fail('Eso ya lo has hecho.');
+    if (state.op) return fail('Acaba antes lo que tienes entre manos.');
+    const why = IC.Climb.lacks(state);
+    if (why) return fail(why);
+    openCity(state, now || IC.State.nowSec());
+    IC.State.saveState(state);
+    return ok('', { eraUp: true });
+  }
+
   function debugAdvanceEra(state, now) {
     const ts = now || IC.State.nowSec();
     if (state.era === 0) {
@@ -2703,7 +2711,7 @@
       state.buildings.enfermeria = Math.max(state.buildings.enfermeria, 1);
       state.cash += 4500;
       state.respect = Math.max(state.respect, IC.Road.nextEra(state).respect);
-      checkEraAdvancement(state, ts);
+      openCity(state, ts);
     } else if (state.era === 2) {
       state.buildings.garito = Math.max(state.buildings.garito, 3);
       state.cash += 25000;
@@ -3078,7 +3086,27 @@
     return d.preferred.includes(v.id) ? 1.1 : 1.0;
   }
 
+  // Hace algo de otro módulo y, si sale, guarda la partida
+  const saved = (run) => (state, ...args) => {
+    const res = run(state, ...args);
+    if (res.ok) IC.State.saveState(state);
+    return res;
+  };
+
   IC.Actions = {
+    // Los negocios grandes, los coches de la empresa y El Pirri
+    dealAnswer: saved((state, id, what) => IC.Deals.answer(state, id, what)),
+    dealAsk: saved((state, id, money, grams, days) => IC.Deals.ask(state, id, money, grams, days)),
+    dealPrep: saved((state, id, car, driver, guard, ...lots) => IC.Deals.prep(state, id, car, driver, guard, ...lots)),
+    dealUndo: saved((state, id) => IC.Deals.undo(state, id)),
+    dealCancel: saved((state, id) => IC.Deals.cancel(state, id)),
+    dealChoose: saved((state, id, optId) => IC.Deals.choose(state, id, optId)),
+    dealShare: saved((state, pct) => IC.Deals.setShare(state, pct)),
+    carBuy: saved((state, kind) => IC.Deals.buyCar(state, kind)),
+    carSell: saved((state, id) => IC.Deals.sellCar(state, id)),
+    carPlates: saved((state, id) => IC.Deals.plates(state, id)),
+    pirriTalk: saved((state) => IC.Pirri.talk(state)),
+    pirriReply: saved((state, convId, optId) => IC.Pirri.reply(state, convId, optId)),
     checkAndTriggerRaid,
     calcInjuryDuration,
     answerStop: (state, choice, now) => IC.Police.answer(state, choice, now),
@@ -3172,7 +3200,9 @@
     payBossDebt,
     foundOwnCartel,
     unlockCartelEra,
-    claimGoal: (state, id) => IC.Road.claim(state, id),
+    claimGoal: (state, id) => (state.era > 0 ? IC.Climb : IC.Road).claim(state, id),
+    closeClimb: (state) => IC.Climb.seen(state),
+    leapEra,
     answerBoss: (state, issueId, optId) => IC.Road.answer(state, issueId, optId),
     startShowdown: (state) => IC.Road.startFight(state),
     answerStreet: (state, optId, now) => IC.Barrio.answer(state, optId, now),

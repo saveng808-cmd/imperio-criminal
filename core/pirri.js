@@ -1,10 +1,13 @@
 // Imperio Criminal — core/pirri.js
-// El Pirri: se presenta al montar la banda, te da el parte cada mañana y avisa cuando algo se tuerce.
+// El Pirri: se presenta al montar la banda, te da el parte cada mañana y avisa cuando algo se tuerce. También se habla con
+// él: te cuenta su vida, te pide cosas y se enfada, pero no se va. Los negocios que trae están en core/deals.js.
 // Sus frases están en data/pirri.js.
 //
 // state.pirri = { rel: cómo os lleváis (0-100), metV: cuándo os conocisteis, dayN: último parte dado, tip: último
 //   consejo, dryV: el almacén vacío del que ya te avisó, aloneV: desde cuándo no tienes a nadie en la calle, met: a
-//   quién más se ha presentado, byeV: cuándo se despidió (al llegar a la Era III) }
+//   quién más se ha presentado, byeV: cuándo se despidió (al llegar a la Era III), why: lo último que ha cambiado cómo
+//   os lleváis, conv: lo que tenéis a medias, talkN: día de la última charla, chap: lo que ya te ha contado de su vida,
+//   askV: cuándo te pedirá algo, off: su día libre, debt: lo que te debe, later: cómo acabó lo que te pidió }
 
 (function (global) {
   'use strict';
@@ -15,6 +18,16 @@
   const REPORT_AT = 550; // 9:10
   const START = 60;
 
+  const SAD = 35; // Por debajo no está para bromas: antes hay que hacer las paces
+  const FED_UP = 20; // Y por debajo de esto, ni negocios trae
+  const SCALE = [1, 1, 1.5, 2.2, 3, 4, 5]; // Lo que pide, según tu local
+
+  const ok = (message, extra) => Object.assign({ ok: true, message: message || '' }, extra);
+  const fail = (message) => ({ ok: false, message });
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const between = (a, b) => a + Math.random() * (b - a);
+  const dayOf = (v) => Math.floor(v / DAY);
+  const hourOf = (v) => (v % DAY) / 60;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
   const money = (n) => Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' });
@@ -90,9 +103,234 @@
     } finally {
       state.phone = mine;
     }
-    if (summary && !summary.newPhoneMsg) summary.newPhoneMsg = sent;
+    if (summary) {
+      if (!summary.newPhoneMsg) summary.newPhoneMsg = sent;
+      if (!only) summary.forGuests = sent; // A los invitados también les tiene que sonar
+    }
     return sent;
   }
+
+  // Una conversación que se contesta: la misma en todos los móviles, la conteste quien la conteste.
+  // o: { key: el campo que la identifica, id, kind, who: quién escribe, log, wait: te toca a ti, live: sigue abierta }
+  // fresh: hay algo nuevo que leer. Si no, solo se ponen al día las que ya están en cada móvil
+  function thread(state, o, summary, fresh) {
+    const v = vNow(state);
+    const last = o.log[o.log.length - 1];
+    const news = fresh && last.from !== 'me';
+    const mine = state.phone;
+    const online = phones(state);
+    const away = Object.values((state.coop && state.coop.profiles) || {}).map((p) => p.phone).filter((p) => p && !online.includes(p));
+    let sent = null;
+    try {
+      online.concat(away).forEach((phone, i) => {
+        const old = phone.messages.find((m) => m[o.key] === o.id);
+        if (!old && (away.includes(phone) || !o.live)) return;
+        const msg = Object.assign(old || { id: `hilo_${o.id}_${i}`, contactId: o.who.id, sender: o.who.name, roleTag: o.who.tag, kind: o.kind, [o.key]: o.id, expiresAtV: 0 }, {
+          text: last.text,
+          status: o.wait || news || (old && !fresh && old.status === 'unread' && !old.wait) ? 'unread' : 'read',
+          wait: o.wait,
+          live: o.live,
+          ts: IC.State.nowSec(),
+          vMin: fresh || !old ? v : old.vMin,
+          chatLog: o.log.map((l) => Object.assign({}, l)),
+        });
+        if (!old || fresh) {
+          if (old) phone.messages.splice(phone.messages.indexOf(old), 1);
+          state.phone = phone;
+          IC.Actions.pushPhoneMessage(state, msg);
+        }
+        if (!i) sent = msg;
+      });
+    } finally {
+      state.phone = mine;
+    }
+    if (summary && news && sent) {
+      if (!summary.newPhoneMsg) summary.newPhoneMsg = sent;
+      summary.forGuests = sent;
+    }
+  }
+
+  // =========================================================================
+  // CÓMO OS LLEVÁIS
+  // =========================================================================
+  // Todo lo que le haces se le queda: lo último, para poder enseñártelo
+  function shift(state, n, why) {
+    const p = state.pirri;
+    if (!p || state.era !== 1 || !n) return;
+    // Caerle bien es fácil; que te aprecie de verdad, no tanto
+    const real = n > 0 && p.rel > 60 ? Math.max(1, n * (1 - (p.rel - 60) / 48)) : n;
+    p.rel = clamp(Math.round(p.rel + real), 0, 100);
+    if (why) p.why = [{ v: vNow(state), n: Math.round(n), text: why }].concat(p.why || []).slice(0, 6);
+  }
+  const bondOf = (state) => D.BOND.find((b) => state.pirri.rel >= b.from) || D.BOND[D.BOND.length - 1];
+
+  // --- LAS CHARLAS: te cuenta su vida a trozos, una cosa al día ---
+  const setOf = (c) => ({ cap: () => D.STORY.find((x) => x.id === c.ref), charla: () => D.CHAT.find((x) => x.id === c.ref), paz: () => D.PEACE, pide: () => D.ASKS[c.ref] }[c.type]());
+  const costOf = (c, o) => (o.cost === 'n' ? c.data.n : o.cost || 0);
+  const chanceOf = (state, o) => (o.stat ? clamp(o.base + (IC.State.getEffectiveStats(state)[o.stat] - 4) * 0.035, 0.1, 0.95) : 1);
+  const scaled = (state, n) => Math.round((n * SCALE[clamp(state.buildings.garito || 1, 1, 6)]) / 10) * 10;
+
+  const show = (state, summary, fresh) => {
+    const c = state.pirri.conv;
+    thread(state, { key: 'talkId', id: c.id, kind: 'pirri_ask', who: PIRRI, log: c.log, wait: c.live, live: c.live }, summary, fresh);
+  };
+  function open(state, type, ref, lines, data, mins, summary, me) {
+    const v = vNow(state);
+    const line = (from) => (text) => ({ from, text: fill(text, data), vMin: v });
+    state.pirri.conv = { id: `${type}${v.toString(36)}`, type, ref, data, untilV: IC.Crew.deadline(v, mins), live: true, log: (me ? [line('me')(me)] : []).concat(lines.map(line('client'))) };
+    show(state, summary, true);
+  }
+
+  // Por qué no puedes hablar ahora con él, o nada si puedes
+  function talkLock(state) {
+    const p = state.pirri;
+    const v = vNow(state);
+    if (!p || !p.metV || state.era !== 1) return 'El Pirri va ya por su cuenta';
+    if (p.conv && p.conv.live) return 'Te toca contestarle';
+    if (hourOf(v) >= 1 && hourOf(v) < 8) return 'A estas horas duerme';
+    if (IC.Deals.pirriTrip(state)) return 'Está conduciendo';
+    if (dayOff(state, v)) return 'Hoy tiene el día libre';
+    return p.talkN === dayOf(v) ? 'Hoy ya habéis hablado' : '';
+  }
+  const dayOff = (state, v) => !!(state.pirri && state.pirri.off && v >= state.pirri.off.from && v < state.pirri.off.to);
+
+  function talk(state) {
+    const why = talkLock(state);
+    if (why) return fail(`${why}.`);
+    const p = state.pirri;
+    const today = dayOf(vNow(state));
+    p.talkN = today;
+    p.chap = p.chap || [];
+    if (p.rel < SAD) {
+      open(state, 'paz', '', pick(D.PEACE.text), { n: scaled(state, D.PEACE.n) }, 720, null, D.PEACE.me);
+      return ok();
+    }
+    const next = D.STORY.find((x) => !p.chap.includes(x.id));
+    if (next && p.rel >= next.rel && !(today - p.chapN < 2)) {
+      p.chap.push(next.id);
+      p.chapN = today;
+      open(state, 'cap', next.id, next.text, {}, 720, null, next.me);
+      return ok();
+    }
+    const list = D.CHAT.filter((x) => !x.after || p.chap.includes(x.after));
+    const fresh = list.filter((x) => !(p.small || []).includes(x.id));
+    const c = pick(fresh.length ? fresh : list);
+    p.small = [c.id].concat(p.small || []).slice(0, 6);
+    open(state, 'charla', c.id, c.text, {}, 720, null, c.me);
+    return ok();
+  }
+
+  // Lo que puedes contestarle ahora
+  function options(state) {
+    const c = state.pirri && state.pirri.conv;
+    const set = c && c.live && setOf(c);
+    if (!set) return [];
+    return set.opts.map((o) => {
+      const cost = costOf(c, o);
+      return { id: o.id, label: fill(o.label, c.data), hint: o.hint || '', cost, stat: o.stat || '', chance: chanceOf(state, o), why: cost > state.cash ? 'No hay bastante en la caja' : '' };
+    });
+  }
+
+  const WHY = { cap: ['Te interesas por su vida', 'Una contestación que le sentó mal'], charla: ['Un rato de charla', 'Una contestación seca'], paz: ['Hablasteis las cosas', 'Le enseñaste la puerta'], pide: ['Le hiciste un favor', 'Le dijiste que no a un favor'] };
+
+  function reply(state, convId, optId) {
+    const p = ensure(state);
+    const c = p && p.conv;
+    if (!c || !c.live || c.id !== convId) return fail('Eso ya está contestado.');
+    const o = ((setOf(c) || {}).opts || []).find((x) => x.id === optId);
+    if (!o) return fail('No puedes contestar eso.');
+    const cost = costOf(c, o);
+    if (cost > state.cash) return fail(`Hacen falta ${money(cost)} €.`);
+    const v = vNow(state);
+    const win = Math.random() < chanceOf(state, o);
+    const add = (from, text) => c.log.push({ from, text: fill(text, c.data), vMin: v });
+    c.live = false;
+    const said = fill(o.label, c.data);
+    add('me', /[.?!»]$/.test(said) ? said : `${said}.`);
+    if (cost) IC.Books.move(state, 'gente', -cost);
+    const n = win ? o.rel : o.less;
+    shift(state, n, WHY[c.type][n < 0 ? 1 : 0]);
+    // Lo que cambia para los demás
+    const h = c.data.id && IC.Crew.byId(state, c.data.id);
+    if (h && o.loy) IC.Crew.shift(h, o.loy);
+    if (h && h.work && o.firm) h.work.firm = clamp(h.work.firm + o.firm, 0, 100);
+    if (o.crew) state.henchmen.forEach((x) => IC.Crew.shift(x, o.crew));
+    if (o.energy) state.energy = clamp((state.energy || 0) + o.energy, 0, 100);
+    if (o.off) p.off = { from: (dayOf(v) + 1) * DAY + 360, to: (dayOf(v) + 2) * DAY + 360 };
+    if (o.back) p.debt = { n: cost, v: v + o.back * DAY };
+    if (o.stat) IC.Skills.practice(state, o.stat, 0.15);
+    if (o.say) {
+      // Se sabrá más tarde
+      const bad = Math.random() < (o.risk || 0);
+      add('client', o.say);
+      p.later = { v: o.wait ? v + o.wait * 60 : (dayOf(v) + 1) * DAY + 630, text: fill(bad ? o.lose : o.win, c.data), n: Math.round((c.data.n || 0) * (o.gain || 0)), heat: bad ? o.heat || 0 : 0 };
+    } else {
+      add('client', win ? o.win : o.lose);
+      if (o.heat) state.heat = clamp(state.heat + o.heat, 0, 100);
+    }
+    show(state, null, true);
+    return ok('');
+  }
+
+  // --- LO QUE TE PIDE ÉL ---
+  function askFor(state, ctx) {
+    const p = state.pirri;
+    const v = vNow(state);
+    if (!p.askV) p.askV = v + Math.round(between(2.5, 4) * DAY);
+    const hour = hourOf(v);
+    if (v < p.askV || hour < 10 || hour >= 20 || p.rel < FED_UP || (p.conv && p.conv.live) || p.later || IC.Deals.pirriTrip(state) || dayOff(state, v)) return;
+    if (state.deals && state.deals.list.some(IC.Deals.waits)) return; // De una cosa en una
+    const people = state.henchmen.filter((h) => h.work && IC.Crew.isFree(h) && !h.work.trip);
+    const list = Object.keys(D.ASKS).filter((id) => {
+      const a = D.ASKS[id];
+      if ((p.asked || []).includes(id) || (a.after && !(p.chap || []).includes(a.after)) || (a.crew && !people.length)) return false;
+      if (id === 'adelanto' && (p.debt || state.cash < scaled(state, a.n) * 2)) return false;
+      return id !== 'cumple' || IC.Deals.bookedV(state, 'pirri') > v + 2.5 * DAY;
+    });
+    p.askV = v + Math.round(between(3.5, 6) * DAY);
+    if (!list.length) return;
+    const id = pick(list);
+    const a = D.ASKS[id];
+    const h = a.crew ? pick(people) : null;
+    p.asked = [id].concat(p.asked || []).slice(0, 4);
+    open(state, 'pide', id, a.text, Object.assign({}, a.n ? { n: a.flat ? a.n : scaled(state, a.n) } : {}, h ? { nombre: first(h), id: h.id } : {}), 600, ctx.summary);
+  }
+
+  // Lo que quedaba pendiente entre los dos
+  function settle(state, ctx) {
+    const p = state.pirri;
+    const v = vNow(state);
+    const c = p.conv;
+    if (c && c.live && v >= c.untilV) {
+      c.live = false;
+      const asked = c.type === 'pide';
+      if (asked) {
+        c.log.push({ from: 'client', text: pick(D.LATE), vMin: v });
+        shift(state, -2, 'No le contestaste');
+      }
+      show(state, ctx.summary, asked);
+    }
+    if (p.off && v >= p.off.to) p.off = null;
+    if (p.debt && v >= p.debt.v) {
+      IC.Books.move(state, 'gente', p.debt.n);
+      post(state, [say(D.PAYBACK, { n: p.debt.n })], ctx.summary);
+      p.debt = null;
+    }
+    if (p.later && v >= p.later.v) {
+      if (p.later.n) IC.Books.move(state, 'otros', p.later.n);
+      if (p.later.heat) state.heat = clamp(state.heat + p.later.heat, 0, 100);
+      post(state, [p.later.text], ctx.summary);
+      p.later = null;
+    }
+    // Ha tocado fondo: te lo dice una vez, y ni así se va
+    if (p.rel < FED_UP && !p.cross) {
+      p.cross = 1;
+      post(state, [say(D.CROSS)], ctx.summary);
+    } else if (p.rel >= SAD) p.cross = 0;
+  }
+
+  // Te presenta a la gente con la que se hacen los encargos raros
+  const vouch = (state, uw, summary) => post(state, [fill(D.VOUCH[uw.id] || D.VOUCH.otro, { nombre: IC.State.firstName(uw.name) })], summary);
 
   // =========================================================================
   // EL DÍA QUE LE CONOCES
@@ -129,14 +367,22 @@
 
   // Has llegado a la Era III: ya no te hace falta nadie que te lleve de la mano
   function bye(state, summary) {
-    state.pirri.byeV = vNow(state);
-    post(state, D.BYE.slice(), summary, null, null, PIRRI);
+    const p = state.pirri;
+    p.byeV = vNow(state);
+    if (p.conv && p.conv.live) {
+      p.conv.live = false;
+      show(state, null, false);
+    }
+    if (p.debt) IC.Books.move(state, 'gente', p.debt.n); // Se va sin deberte nada
+    p.debt = p.later = null;
+    post(state, D.BYE.concat(D.BYE_END[moodOf(state)]), summary, null, null, PIRRI);
+    IC.Deals.handOver(state);
   }
 
   // =========================================================================
   // EL PARTE DE CADA MAÑANA
   // =========================================================================
-  const moodOf = (state) => (state.pirri.rel >= 70 ? 'bien' : state.pirri.rel < 35 ? 'mal' : 'normal');
+  const moodOf = (state) => (state.pirri.rel >= 70 ? 'bien' : state.pirri.rel < SAD ? 'mal' : 'normal');
 
   // El consejo del día: lo primero que falle y que no te dijera ayer
   function advice(state) {
@@ -156,6 +402,7 @@
       ['conductor', !has('conductor') && store >= 250, { g: store }],
       ['quimico', IC.Lab.isOpen(state) && !has('quimico')],
       ['party', IC.Lab.isParty(vNow(state)) && S.labLots(state).length > 0 && has('chaval')],
+      ['coche', state.era === 1 && state.deals && state.deals.done.n >= 1 && state.cash >= 1100 && !IC.Deals.ownCars(state).length],
       ['maton', S.count(state, 'chaval') >= 3 && !has('maton')],
       ['rooms', bare >= 2 && state.cash > 800, { k: bare }],
       ['lab', !IC.Lab.isOpen(state) && state.cash >= IC.Catalog.BUILDINGS.enfermeria.unlockCost && state.era < 3],
@@ -246,6 +493,7 @@
     add(...t.friends.slice(-2).map((x) => say(R.friend, { nombre: x.who, otro: x.name })));
     add(...lacks(state));
     if (!list.length) list.push(say(R.none));
+    IC.Deals.agenda(state).forEach((text) => add(text));
     const tip = advice(state);
     if (tip) list.push(tip);
     list.unshift(days > 1 ? say(R.open.fuera, { k: days }) : say(R.open[moodOf(state)]));
@@ -284,7 +532,13 @@
       const days = n - p.dayN;
       p.dayN = n;
       post(state, report(state, days), ctx.summary);
+      // Con el tiempo, lo que piensa de ti depende sobre todo de lo que se lleva
+      if (state.era === 1) p.rel += Math.sign(IC.DealsData.SHARES[state.deals ? state.deals.share : 10].goal - p.rel);
       return;
+    }
+    if (state.era === 1) {
+      settle(state, ctx);
+      askFor(state, ctx);
     }
     // Sin nadie en la calle y sin dinero para fichar no hay forma de levantarse: esta vez paga él
     if (IC.Staff.count(state, 'chaval')) p.aloneV = 0;
@@ -303,7 +557,13 @@
     }
   }
 
-  const signature = (state) => (state.pirri ? [state.pirri.metV ? 1 : 0, state.pirri.byeV ? 1 : 0, Math.round(state.pirri.rel)].join() : '');
+  function signature(state) {
+    const p = state.pirri;
+    return p ? [p.metV ? 1 : 0, p.byeV ? 1 : 0, Math.round(p.rel), p.conv ? p.conv.id + p.conv.log.length : '', p.talkN, (p.why || []).length ? p.why[0].v : 0].join() : '';
+  }
 
-  IC.Pirri = { ensure, tick, post, onTrip, onBurnt, onLab, signature, _test: { hello, report, advice } };
+  IC.Pirri = {
+    ensure, tick, post, thread, phones, voice, fill, shift, bondOf, talk, talkLock, options, reply, dayOff, vouch, onTrip, onBurnt, onLab, signature,
+    _test: { hello, report, advice, askFor, open },
+  };
 })(window);

@@ -552,7 +552,8 @@
       });
 
       // Desbloqueo orgánico de contactos del Círculo Delincuente: solo cuando un contacto normal alcanza ALTA CONFIANZA (70+) te avala!
-      if (!isOffline && (state.tutorialStep || 0) >= 3 && state.phone.contacts) {
+      const byPirri = state.era === 1; // Con la banda montada, quien te presenta a esa gente es El Pirri
+      if (!isOffline && (state.tutorialStep || 0) >= 3 && state.phone.contacts && !(byPirri && !(state.pirri && state.pirri.metV && state.pirri.rel >= 40))) {
         state.phone.underworldContacts = state.phone.underworldContacts || [];
         const known = state.phone.underworldContacts;
         known.forEach((x) => {
@@ -573,22 +574,25 @@
           !known.some((x) => x.vouchedByName === c.name && vCurr - x.metV < VOUCH.same) &&
           !state.phone.messages.some((m) => m.contactId === c.id && vCurr - (m.vMin || 0) < VOUCH.quiet);
         const waiting = calm ? (IC.Catalog.UNDERWORLD_CONTACTS || []).filter((d) => state.respect >= d.minRespect && !known.some((x) => x.id === d.id)) : [];
-        const candidateUw = waiting.find((d) => state.phone.contacts.some((c) => canVouch(d, c)));
+        const candidateUw = byPirri ? waiting[0] : waiting.find((d) => state.phone.contacts.some((c) => canVouch(d, c)));
         if (candidateUw) {
-          const could = state.phone.contacts.filter((c) => canVouch(candidateUw, c));
+          const could = byPirri ? [] : state.phone.contacts.filter((c) => canVouch(candidateUw, c));
           const voucher = could.find((c) => !known.some((x) => x.vouchedByName === c.name)) || could[0];
-          if (voucher) {
-            state.phone.underworldContacts.push({
-              metV: vCurr,
-              id: candidateUw.id,
-              name: candidateUw.name,
-              roleTag: candidateUw.roleTag,
-              specialty: candidateUw.specialty,
-              vouchedByName: voucher.name,
-              trust: 40,
-              jobsDone: 0,
-              cooldownUntilV: vCurr + 18 * 60, // No te escribe al instante: espera al menos 18h-3d virtuales
-            });
+          known.push({
+            metV: vCurr,
+            id: candidateUw.id,
+            name: candidateUw.name,
+            roleTag: candidateUw.roleTag,
+            specialty: candidateUw.specialty,
+            vouchedByName: byPirri ? IC.PirriData.NAME : voucher.name,
+            trust: 40,
+            jobsDone: 0,
+            cooldownUntilV: vCurr + 18 * 60, // No te escribe al instante: espera al menos 18h-3d virtuales
+          });
+          if (byPirri) {
+            IC.Pirri.vouch(state, candidateUw, summary);
+            IC.State.addLog(state, `El Pirri te presenta a ${candidateUw.name}.`, 'success', now);
+          } else {
             const vouchMsg = {
               id: `msg_vouch_${now}_${candidateUw.id}`,
               contactId: voucher.id,
@@ -602,12 +606,7 @@
               expiresAtV: 0,
             };
             IC.Actions.pushPhoneMessage(state, vouchMsg);
-            IC.State.addLog(
-              state,
-              `🕶 ¡Círculo Delincuente! ${voucher.name} (Conf. ${voucher.trust}) te avaló ante ${candidateUw.name}.`,
-              'success',
-              now
-            );
+            IC.State.addLog(state, `🕶 ¡Círculo Delincuente! ${voucher.name} (Conf. ${voucher.trust}) te avaló ante ${candidateUw.name}.`, 'success', now);
             summary.newPhoneMsg = vouchMsg;
           }
         }

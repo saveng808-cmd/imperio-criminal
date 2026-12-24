@@ -959,6 +959,7 @@
     IC.Crew.ensure(parsed);
     IC.War.ensure(parsed);
     IC.Road.ensure(parsed);
+    if (parsed.era > 0) IC.Climb.ensure(parsed);
     IC.Books.ensure(parsed);
     if (parsed.era > 0) emptyMattress(parsed);
     if (IC.Coop) IC.Coop.ensureCoop(parsed);
@@ -1119,6 +1120,7 @@
     IC.Staff.ensure(parsed);
     IC.Lab.ensure(parsed);
     IC.Pirri.ensure(parsed);
+    IC.Deals.ensure(parsed);
     return parsed;
   }
 
