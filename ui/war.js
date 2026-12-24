@@ -8,7 +8,7 @@
 
   const esc = (s) => IC.View.util.esc(s);
   const euros = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
-  const first = (name) => String(name || '').split(' ')[0];
+  const first = (name) => IC.State.firstName(name);
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const pct = (n) => `${Math.round(n * 100)} %`;
   const tone = (n) => (n >= 0.6 ? 'good' : n >= 0.4 ? 'mid' : 'low');

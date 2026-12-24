@@ -19,6 +19,12 @@
     return `${g}g`;
   }
 
+  // Cómo se llama a alguien al hablar: «Rubén "Chispa"» es Rubén, pero «El Chino» o «"Los Mellizos"» van enteros
+  function firstName(name) {
+    const clean = String(name || '').replace(/"/g, '').trim();
+    return (/^(?:El|La|Los|Las) \S+/.exec(clean) || [clean.split(' ')[0]])[0];
+  }
+
   function createEmptySlots() {
     return new Array(BACKPACK_SLOTS).fill(null);
   }
@@ -1101,6 +1107,7 @@
     TIME_SCALES,
     clamp,
     formatWeight,
+    firstName,
     isContrabandSlot,
     formatSlotAmount,
     getSlotUnitValue,

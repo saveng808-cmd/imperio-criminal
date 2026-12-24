@@ -32,7 +32,7 @@
   // =========================================================================
   function lineOf(done) {
     const a = act();
-    const lines = a && a.mate ? [g.def.mateLine.replace('{n}', a.mateName.split(' ')[0])].concat(g.def.lines) : g.def.lines;
+    const lines = a && a.mate ? [g.def.mateLine.replace('{n}', IC.State.firstName(a.mateName))].concat(g.def.lines) : g.def.lines;
     return lines[Math.min(lines.length - 1, Math.floor(done * lines.length))];
   }
 

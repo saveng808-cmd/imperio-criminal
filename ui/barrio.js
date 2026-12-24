@@ -34,7 +34,7 @@
     if (!s) return '';
     const mood = s.end ? { good: 'happy', bad: 'angry' }[s.end.tone] || 'neutral' : 'neutral';
     return `
-      <section class="br-talk ${s.end ? `done ${s.end.tone}` : ''}" aria-label="${esc(s.name)}">
+      <section class="br-talk ${s.end ? `done ${s.end.tone}` : ''}" data-key="${esc(`${s.id}-${s.face}`)}" aria-label="${esc(s.name)}">
         <div class="br-who">${portrait(s.face, s.name, 150, mood)}</div>
         <header><strong>${esc(s.name)}</strong>${s.end ? '' : `<i class="br-left" style="--left:${pct(s.left).replace(' ', '')}" title="Lo que va a esperar"></i>`}</header>
         <p class="br-say ${s.tell ? 'tell' : ''}">${s.tell ? glue(s.text) : `«${glue(s.text)}»`}</p>

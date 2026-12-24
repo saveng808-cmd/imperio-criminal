@@ -119,7 +119,7 @@
     if (!act) return '';
     const def = IC.Skills.ACTS[act.id];
     const done = IC.Skills.doneOf(state);
-    const lines = act.mate ? [def.mateLine.replace('{n}', act.mateName.split(' ')[0])].concat(def.lines) : def.lines;
+    const lines = act.mate ? [def.mateLine.replace('{n}', IC.State.firstName(act.mateName))].concat(def.lines) : def.lines;
     const line = lines[Math.min(lines.length - 1, Math.floor(done * lines.length))];
     return `
       <div class="tr-panel">
@@ -140,12 +140,7 @@
   // --- VENTANA (al tocar tu retrato) ---
   const modal = () => document.getElementById('modal-skills');
   const isOpen = () => !modal().classList.contains('hidden');
-  function renderModal(state) {
-    const box = document.getElementById('skills-body');
-    const top = box.scrollTop;
-    box.innerHTML = card(state);
-    box.scrollTop = top;
-  }
+  const renderModal = (state) => IC.Paint.into(document.getElementById('skills-body'), card(state));
   function open(state) {
     renderModal(state);
     modal().classList.remove('hidden');

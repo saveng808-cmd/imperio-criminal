@@ -1,6 +1,6 @@
 // Imperio Criminal — ui/police.js
-// Lo que se ve de la policía: la patrulla en la escena y en el pase, las horas apuntadas en el mapa del móvil
-// y la ventana del control. Las reglas están en core/police.js y los estilos en police.css.
+// Lo que se ve de la policía: la ventana que avisa de que viene una patrulla, la patrulla en la escena y en el pase,
+// las horas apuntadas en el mapa del móvil y la ventana del control. Las reglas están en core/police.js y los estilos en police.css.
 
 (function (global) {
   'use strict';
@@ -32,7 +32,78 @@
   const layer = (phase) => (phase ? `<div class="pl-lights ${phase}"></div>${phase === 'here' ? '<div class="pl-control"></div>' : ''}` : '');
   const layerHtml = (state) => layer(phaseOf(IC.Police.sight(state)));
 
+  // --- EL AVISO, EN SU VENTANA ---
+  // Va por encima de todo, estés donde estés. Con el reloj solo cambian los números: los botones son siempre los mismos
+  const alertBox = () => document.getElementById('patrol-alert');
+  const alertOpen = () => !alertBox().classList.contains('hidden');
+  let stayed = ''; // La ronda en la que ya has dicho que te quedas
+  let byeAt = 0; // Te han mirado y se van: lo cuenta un momento y se cierra solo
+
+  // ¿Hay algo que decidir? La primera patrulla de todas no te para, pero así aprendes qué puedes hacer
+  const asks = (s) => !!s && s.grams > 0 && !s.hidden && !s.done && !s.bribed && !s.training && (s.chance > 0 || s.first);
+  // Si ya tienes delante una ventana que lo ocupa todo, espera
+  const busy = () =>
+    !!d || IC.Deal.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.TrainUI.isOpen() || document.body.classList.contains('in-menu') || !document.getElementById('modal-event').classList.contains('hidden');
+
+  function alertHtml(state, s) {
+    const art = '<div class="pl-alert-art"><div class="stop-flash"></div></div>';
+    if (!asks(s)) {
+      return `${art}
+        <div class="pl-alert-say"><strong id="pl-alert-title">De esta te libras</strong><p id="pl-alert-text">Te han mirado y han seguido a lo suyo. Se van a las ${hm(s.until)}.</p></div>
+        <div class="pl-alert-acts"><button class="btn btn-secondary" data-action="patrol-stay">Vale</button></div>`;
+    }
+    const mins = Math.max(0, (s.here ? s.lookAt : s.from) - Math.floor(state.worldMinutes));
+    const when = !s.here ? `Llega en ${mins} min` : mins > 0 ? `En ${mins} min se fijan en ti` : 'Se están fijando en ti';
+    const tired = state.energy < IC.Police.HIDE_ENERGY;
+    return `${art}
+      <div class="pl-alert-say">
+        <strong id="pl-alert-title">${s.here ? 'Patrulla delante' : 'Viene una patrulla'}</strong>
+        <p id="pl-alert-text">${when} y llevas ${weight(s.grams)} encima.</p>
+        <i class="pl-time"><b style="width:${pct(Math.min(1, mins / (s.here ? IC.Police.GRACE : IC.Police.COMING)))}"></b></i>
+      </div>
+      <div class="pl-alert-acts">
+        <button class="btn btn-amber" data-action="hide-bag" ${tired ? 'disabled' : ''}>Esconder la bolsa<small>${tired ? 'necesitas' : 'gasta'} ${IC.Police.HIDE_ENERGY} de energía</small></button>
+        <button class="btn btn-secondary" data-action="travel-loc" data-id="piso">Largarme a casa<small>${IC.Coop.getPresence(state) ? 'llegas enseguida' : `${IC.Actions.getTravelCostMins(state)} min de camino`}</small></button>
+        <button class="btn btn-secondary" data-action="patrol-stay">Quedarme<small>${s.chance > 0 ? `${pct(s.chance)} de que te paren` : 'hoy aún no te conocen'}</small></button>
+      </div>`;
+  }
+
+  function showAlert(on) {
+    const box = alertBox();
+    if (on && !alertOpen()) {
+      box.style.top = `${Math.round(Math.max(0, document.getElementById('topbar').getBoundingClientRect().bottom) + 8)}px`; // Justo debajo de la barra
+      // Recién salida aún no se puede tocar: si ibas a pulsar algo que ha quedado debajo, el toque llega a donde querías
+      box.classList.add('fresh');
+      setTimeout(() => box.classList.remove('fresh'), 450);
+    }
+    box.classList.toggle('hidden', !on);
+    if (!on) byeAt = 0;
+  }
+
+  function refreshAlert(state) {
+    const s = busy() ? null : IC.Police.sight(state);
+    let on = false;
+    if (asks(s)) on = state.street.watch.key !== stayed;
+    else if (s && s.here && s.done && s.grams > 0 && !s.hidden && alertOpen()) {
+      // Te han mirado sin que hayas dicho nada. Si se cerrase de golpe, el clic iría a lo que haya debajo
+      if (!byeAt) byeAt = Date.now() + 4000;
+      on = Date.now() < byeAt;
+    }
+    if (on) IC.Paint.into(alertBox(), alertHtml(state, s));
+    showAlert(on);
+  }
+
+  // «Quedarme»: en esta ronda ya no pregunta más. Lo que queda por saber sigue en la escena
+  function stay(state) {
+    if (!alertOpen()) return false;
+    stayed = state.street.watch ? state.street.watch.key : '';
+    showAlert(false);
+    fill('.pl-bar-host', barHtml(state));
+    return true;
+  }
+
   function barHtml(state) {
+    if (alertOpen()) return ''; // Ya lo cuenta la ventana
     const s = IC.Police.sight(state);
     const st = state.street;
     if (!s) {
@@ -68,9 +139,7 @@
 
   function fill(sel, html) {
     const el = document.querySelector(sel);
-    if (!el || el.dataset.html === html) return;
-    el.dataset.html = html;
-    el.innerHTML = html;
+    if (el) IC.Paint.into(el, html);
   }
 
   // --- EN EL MAPA DEL MÓVIL ---
@@ -241,6 +310,8 @@
   }
 
   function close() {
+    showAlert(false);
+    stayed = '';
     if (!d) return;
     const { onDone, res } = d;
     d = null;
@@ -267,6 +338,7 @@
       IC.GrowShop.close();
       open(state, onDone);
     } else if (d && !d.over && !d.busy && !state.policeStop) close();
+    refreshAlert(state);
     fill('.pl-scene', layerHtml(state));
     fill('.pl-bar-host', barHtml(state));
   }
@@ -292,5 +364,5 @@
     else if (p.kind !== 'stop' && IC.FX) IC.FX.playSfx('siren');
   }
 
-  IC.PoliceUI = { layer, sceneLayer, bar, pinBadge, mapNotes, meetWarn, jailCard, signature, refresh, announce, close, isOpen: () => !!d, CAR };
+  IC.PoliceUI = { layer, sceneLayer, bar, pinBadge, mapNotes, meetWarn, jailCard, signature, refresh, stay, announce, close, isOpen: () => !!d, CAR };
 })(window);

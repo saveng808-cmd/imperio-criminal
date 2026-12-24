@@ -676,19 +676,22 @@
   // LIBRETA: pulsar cuando se enciende el resultado bueno
   // =========================================================================
   function libreta(u) {
-    const names = (u.state.phone.contacts || []).map((c) => c.name.split(' ')[0]).concat(['Rubén', 'Nico', 'Carla']);
+    const names = (u.state.phone.contacts || []).map((c) => IC.State.firstName(c.name)).filter((n) => !/^L[oa]s /.test(n)).concat(['Rubén', 'Nico', 'Carla']);
     const steps = lerp(0.72, 0.46, u.level);
     u.el.innerHTML = '<div class="tn-book"><ol class="tn-sums"></ol><div class="tn-options" aria-live="polite"></div></div>';
     const sums = u.el.querySelector('.tn-sums');
     const options = u.el.querySelector('.tn-options');
+    const THINK = 1.2; // Segundos que cuesta echar la cuenta
     let right = 0;
     let list = [];
     let i = 0;
     let clock = 0;
-    let laps = 0; // Veces que se ha encendido el bueno
+    let age = 0; // Lo que llevas con esta cuenta
+    let clean = true; // Sin fallar y sin dejar pasar el bueno
     let rest = 0;
     let row = null;
 
+    // La cuenta, lo que da y a qué distancia caen los resultados malos que cuelan
     function sum() {
       const hard = u.level > 0.4 || u.rep() > 3;
       const a = pick(names);
@@ -697,35 +700,43 @@
       if (kind === 0) {
         const g = int(2, hard ? 9 : 6);
         const p = int(5, hard ? 12 : 10);
-        return [`${a}: ${g} g a ${p} €`, g * p, p];
+        return [`${a}: ${g} g a ${p} €`, g * p, [p, g, 2 * p, 2 * g, 3 * p, 10, p + 1, g + 1]];
       }
       if (kind === 1) {
         const x = int(4, hard ? 14 : 9) * 10;
         const y = hard ? int(11, x - 15) : int(1, x / 10 - 2) * 10;
-        return [`${a} debe ${x} € y da ${y} €`, x - y, 10];
+        return [`${a} debe ${x} € y da ${y} €`, x - y, hard ? [1, 2, 9, 10, 11, 20] : [10, 20, 30, 40]];
       }
       if (kind === 2) {
         const x = hard ? int(16, 78) : int(2, 8) * 5;
         const y = hard ? int(13, 59) : int(2, 8) * 5;
-        return [`${a} pone ${x} € y ${b} ${y} €`, x + y, 10];
+        return [`${a} pone ${x} € y ${b} ${y} €`, x + y, hard ? [1, 2, 9, 10, 11, 20] : [5, 10, 15, 20]];
       }
       const x = hard ? int(24, 95) : int(5, 12) * 10;
-      return [`La mitad de ${x % 2 ? x + 1 : x} €`, Math.ceil(x / 2), 5];
+      return [`La mitad de ${x % 2 ? x + 1 : x} €`, Math.ceil(x / 2), hard ? [1, 2, 4, 5, 10, 11] : [5, 10, 15, 20]];
+    }
+
+    // Unas veces hay más resultados por debajo y otras por encima: si no, bastaría con ir al del medio
+    function decoys(value, gaps) {
+      const all = shuffle(Array.from(new Set(gaps)));
+      const under = all.filter((d) => d < value).slice(0, int(0, 4));
+      const over = all.filter((d) => !under.includes(d)).slice(0, 4 - under.length);
+      return under.map((d) => value - d).concat(over.map((d) => value + d));
     }
 
     function next() {
-      const [text, value, gap] = sum();
+      const [text, value, gaps] = sum();
       right = value;
-      const near = shuffle([value + gap, value - gap, value + 1, value - 1, value + 10, value - 10, value + 2 * gap].filter((n) => n > 0 && n !== value));
-      list = shuffle(Array.from(new Set(near)).slice(0, 4).concat(value));
+      list = shuffle(decoys(value, gaps).concat(value));
       row = document.createElement('li');
-      row.innerHTML = `<span>${esc(text)}</span><b>=</b><em></em>`;
+      row.innerHTML = `<span>${esc(text).replace(/(\d) (€|g)/g, '$1\u00a0$2')}</span><b>=</b><em></em>`;
       sums.append(row);
       while (sums.children.length > 4) sums.firstElementChild.remove();
       options.innerHTML = list.map((n) => `<span>${n} €</span>`).join('');
-      // Que el bueno no salga hasta que haya dado tiempo a hacer la cuenta
-      i = (list.indexOf(value) + 2) % list.length;
-      laps = 0;
+      // La luz empieza en cualquiera: si saliese siempre a la misma distancia del bueno, bastaría con contar
+      i = int(0, list.length - 1);
+      age = 0;
+      clean = true;
       clock = -0.35;
       light();
     }
@@ -740,6 +751,7 @@
         const at = { x: (i + 0.5) / list.length, y: 0.62 };
         if (list[i] !== right) {
           options.children[i].classList.add('bad');
+          clean = false;
           rest = 0.45;
           u.miss('No cuadra', at);
           return;
@@ -748,7 +760,7 @@
         row.classList.add('ok');
         options.children[i].classList.add('good');
         rest = 0.55;
-        u.hit(laps <= 1 ? 'perfect' : 'good', at);
+        u.hit(clean ? 'perfect' : 'good', at);
       },
       frame(dt) {
         if (rest > 0) {
@@ -758,11 +770,12 @@
           if (bad) bad.classList.remove('bad');
           else return next();
         }
+        age += dt;
         clock += dt;
         if (clock < steps) return;
         clock = 0;
+        if (list[i] === right && age - steps > THINK) clean = false; // Se ha apagado y te había dado tiempo
         i = (i + 1) % list.length;
-        if (list[i] === right) laps += 1;
         u.note(300, 40, 'triangle', 0.03);
         light();
       },

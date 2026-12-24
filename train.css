@@ -109,9 +109,11 @@ body:has(.tn:not(.hidden)) .ph-banner-host { display: none; }
 /* --- LIBRETA --- */
 .tn-book { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 16px; }
 .tn-sums { box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; width: min(460px, 100%); height: 212px; margin: 0; padding: 0 18px 0 46px; overflow: hidden; border: 3px solid #000; border-radius: 6px 12px 12px 6px; background: linear-gradient(90deg, transparent 34px, #c96a5a 34px, #c96a5a 36px, transparent 36px), repeating-linear-gradient(#f3ead4 0 47px, #a9bccb 47px 49px); background-position: 0 0, 0 14px; color: #1d2a44; list-style: none; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6); }
-.tn-sums li { flex: none; display: flex; align-items: baseline; gap: 9px; height: 49px; font-family: var(--font-serif); font-size: 1.16rem; font-style: italic; line-height: 49px; white-space: nowrap; }
-.tn-sums li span { overflow: hidden; text-overflow: ellipsis; }
-.tn-sums li em { min-width: 58px; border-bottom: 2.5px dotted #1d2a44; font-weight: 700; line-height: 1.2; text-align: center; }
+/* Una cuenta larga pasa a dos renglones apretados: tiene que leerse entera para poder hacerla */
+.tn-sums li { flex: none; display: flex; align-items: center; gap: 9px; height: 49px; font-family: var(--font-serif); font-size: clamp(0.98rem, 4.1vw, 1.16rem); font-style: italic; line-height: 1.15; }
+.tn-sums li span { text-wrap: balance; }
+.tn-sums li b { flex: none; }
+.tn-sums li em { flex: none; min-width: 58px; border-bottom: 2.5px dotted #1d2a44; font-weight: 700; line-height: 1.2; text-align: center; white-space: nowrap; }
 .tn-sums li.ok { color: #5c6679; }
 .tn-sums li.ok em { border-color: transparent; color: #24693f; }
 .tn-options { display: flex; gap: 8px; width: min(460px, 100%); }

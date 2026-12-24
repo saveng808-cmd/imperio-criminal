@@ -48,7 +48,7 @@
   // Has abierto el chat para ofrecerle algo y aún no le has mandado nada
   const isDraft = (m) => m.isOutgoing && m.status === 'unread' && !m.rounds;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const firstName = (name) => String(name || '').split(' ')[0];
+  const firstName = (name) => IC.State.firstName(name);
   const strainName = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' }).name;
   const placeName = (id) => ((IC.Catalog.STREET_LOCATIONS[id] || {}).name || '').split(' /')[0];
 
@@ -914,7 +914,7 @@
   }
 
   // --- PINTAR ---
-  function render(state, nowTs) {
+  function render(state, nowTs, quiet) {
     const phone = state.phone;
     const root = document.getElementById('phone-screen-body');
     if (!phone || !root) return;
@@ -964,7 +964,8 @@
     lastHtml = html;
     lastView = view;
     root.className = `ph-app ${s.cls || ''}`;
-    root.innerHTML = html;
+    if (sameView) IC.Paint.into(root, html, quiet);
+    else root.innerHTML = html;
     root.querySelectorAll('[data-keep]').forEach((el) => {
       const was = keep[el.dataset.keep];
       if (was) {

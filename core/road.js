@@ -161,7 +161,7 @@
     },
     fijo(state) {
       const friend = bestClient(state);
-      const c = addFriend(state, `De parte de ${friend ? friend.name.split(' ')[0] : 'un cliente'}`);
+      const c = addFriend(state, `De parte de ${friend ? IC.State.firstName(friend.name) : 'un cliente'}`);
       if (c) return { text: `${c.name} ya tiene tu número` };
       state.cash += 40;
       return { text: '+40 €', gained: 40 };

@@ -41,7 +41,7 @@
   const minOf = (v) => ((Math.floor(v) % DAY) + DAY) % DAY;
   const dayOf = (v) => Math.floor((v - 360) / DAY); // El día empieza a las 6:00
   const hm = (v) => IC.State.formatVirtualHM(v);
-  const first = (name) => String(name || '').split(' ')[0];
+  const first = (name) => IC.State.firstName(name);
   const money = (n) => Math.round(n).toLocaleString('es-ES');
   const scaleOf = (state) => 0.7 + 0.45 * Math.max(1, state.buildings.garito || 1);
 

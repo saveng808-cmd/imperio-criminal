@@ -31,7 +31,28 @@
 .pl-scene[data-zone='trastero'] .pl-control { left: 0; top: 44%; width: 22%; }
 .pl-scene[data-zone='trastero'] { --lx: 0%; }
 
-/* --- EL AVISO SOBRE LA ESCENA --- */
+/* --- EL AVISO: una ventana por encima de todo, sin parar el juego --- */
+.pl-alert { position: fixed; z-index: 135; top: 112px; left: 50%; display: grid; grid-template-columns: 168px 1fr; width: min(580px, calc(100vw - 16px)); overflow: hidden; border: 3px solid #000; border-radius: 14px; background: linear-gradient(#1b2234, #111622); box-shadow: 0 22px 60px rgba(0, 0, 0, 0.8); color: #eef2fb; transform: translateX(-50%); animation: plDown 0.28s cubic-bezier(0.2, 1, 0.3, 1); }
+@keyframes plDown { from { opacity: 0; transform: translate(-50%, -20px); } }
+.pl-alert.fresh { pointer-events: none; }
+.pl-alert-art { position: relative; background: url('assets/art_control.jpg') 76.5% 65% / 540% auto; }
+.pl-alert-art .stop-flash::before { background: radial-gradient(ellipse 75% 90% at 28% 26%, rgba(var(--pl-blue), 0.7), transparent 72%); }
+.pl-alert-art .stop-flash::after { background: radial-gradient(ellipse 75% 90% at 74% 26%, rgba(var(--pl-red), 0.62), transparent 72%); }
+.pl-alert-say { padding: 14px 18px 13px; }
+.pl-alert-say strong { display: block; font-family: var(--font-serif); font-size: 1.42rem; line-height: 1.15; }
+.pl-alert-say p { margin: 5px 0 0; font-size: 1.02rem; line-height: 1.4; color: #d3dbee; font-variant-numeric: tabular-nums; }
+.pl-time { display: block; height: 6px; margin-top: 11px; overflow: hidden; border-radius: 4px; background: #070a11; }
+.pl-time b { display: block; height: 100%; border-radius: 4px; background: #e2473d; transition: width 1s linear; }
+.pl-alert-acts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-top: 3px solid #000; }
+.pl-alert-acts .btn { flex-direction: column; gap: 1px; min-height: 54px; padding: 6px 8px; border: 2px solid #000; border-radius: 10px; font-family: var(--font-sans); font-size: 1rem; line-height: 1.2; touch-action: manipulation; }
+.pl-alert-acts .btn:hover:not(:disabled) { transform: none; }
+.pl-alert-acts .btn-secondary { background: #2b3348; color: #eef2fb; }
+.pl-alert-acts .btn-secondary:hover { background: #38425d; border-color: #000; }
+.pl-alert-acts .btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.pl-alert-acts .btn:only-child { grid-column: 1 / -1; min-height: 46px; }
+.pl-alert-acts small { font-size: 0.88rem; font-weight: 500; opacity: 0.88; }
+
+/* --- LO QUE QUEDA EN LA ESCENA --- */
 .pl-bar-host { position: absolute; z-index: 10; left: 14px; top: 78px; width: min(430px, calc(100% - 28px)); pointer-events: none; }
 .pl-bar-host > * { pointer-events: auto; }
 .pl-bar { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; align-items: center; padding: 12px 14px; border: 2px solid #000; border-radius: 12px; background: rgba(15, 19, 30, 0.94); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65); color: #eef2fb; animation: plDrop 0.3s cubic-bezier(0.2, 1, 0.3, 1); }
@@ -158,14 +179,22 @@
   .stop-cop { width: 190px; height: 190px; }
   .stop-cop .npc-sprite-frame { width: 190px !important; height: 190px !important; }
 }
-/* En el móvil el aviso va debajo de la escena, como los demás botones */
+/* En el móvil lo de la escena va debajo de ella, como los demás botones */
 @media (max-width: 700px) {
+  .pl-alert { grid-template-columns: 104px 1fr; }
+  .pl-alert-art { background-size: 760% auto; background-position: 77.5% 64%; }
+  .pl-alert-say { padding: 11px 13px 12px; }
+  .pl-alert-say strong { font-size: 1.24rem; }
+  .pl-alert-say p { font-size: 0.98rem; }
+  .pl-alert-acts { grid-template-columns: 1fr 1fr; padding: 10px; }
+  .pl-alert-acts .btn:last-child { grid-column: 1 / -1; }
   .pl-bar-host { position: static; width: auto; margin-top: 8px; }
   .pl-bar-host:empty { display: none; }
   .pl-control { width: 36%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pl-lights::before, .pl-lights::after, .stop-flash::before, .stop-flash::after { animation: none; opacity: 0.55; }
-  .pl-control, .pl-bar, .deal-eyes[data-lvl='4'] { animation: none; }
+  .pl-control, .pl-bar, .pl-alert, .deal-eyes[data-lvl='4'] { animation: none; }
+  .pl-time b { transition: none; }
 }
 body:has(#modal-stop:not(.hidden)) #phone-banner-host { display: none; }

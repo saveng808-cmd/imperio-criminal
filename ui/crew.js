@@ -9,7 +9,7 @@
   const esc = (s) => IC.View.util.esc(s);
   const hm = (v) => IC.State.formatVirtualHM(v);
   const euros = (n) => `${Math.floor(n).toLocaleString('es-ES')} €`;
-  const first = (name) => String(name || '').split(' ')[0];
+  const first = (name) => IC.State.firstName(name);
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
   const statName = (id) => IC.Catalog.STATS_META[id].name.split(' /')[0];
   const face = (id, name, size) => IC.Portraits.renderPortrait(id, { size, name });

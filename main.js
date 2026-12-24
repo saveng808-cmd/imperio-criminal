@@ -14,7 +14,7 @@
       era: s.era,
       coop: IC.Coop.getPresence(s),
       tut: s.tutorialStep,
-      vMin5: Math.floor((s.worldMinutes || 570) / 5), // Refresca citas/fase cada 5 min virtuales
+      vMin: Math.floor(s.worldMinutes || 570), // Lo que falta para una cita o una patrulla, siempre al minuto
       vPhase: IC.State.getDayPhase(s.worldMinutes || 570).id,
       skills: s.skills ? [s.stats, s.skills.act && s.skills.act.id, IC.Skills.STATS.map((id) => Math.floor(s.skills.t[id].xp * 20))] : 0,
       cash: Math.floor(s.cash),
@@ -299,8 +299,12 @@
       if (IC.FX) IC.FX.playSfx('click');
       IC.Phone.toggle(false);
     });
+    document.addEventListener('pointerdown', () => (pressedAt = Date.now()), true);
+    ['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, () => setTimeout(() => (pressedAt = 0), 60), true)); // El clic llega justo después de soltar
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (IC.PoliceUI.stay(state)) return; // Primero, el aviso de la patrulla
         IC.Phone.toggle(false);
         IC.Deal.close();
         IC.View.closeBackpackModal();
@@ -891,6 +895,10 @@
         case 'hide-bag':
           handleActionResult(IC.Actions.hideBag(state), 'stamp', btn);
           break;
+        case 'patrol-stay':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.PoliceUI.stay(state);
+          break;
         case 'set-light':
           handleActionResult(IC.Actions.setLight(state, btn.dataset.on === '1'), 'click', btn);
           break;
@@ -1407,20 +1415,20 @@
     IC.PoliceUI.announce(summary);
   }
 
-  function renderIfChanged(tickNow) {
-    const sig = computeStructuralSignature(state);
-    const userBusyInput =
-      document.activeElement &&
-      (document.activeElement.tagName === 'SELECT' || document.activeElement.tagName === 'INPUT');
+  // Mientras tienes algo pulsado no se mueve nada: lo que hay debajo del dedo es lo que vas a tocar
+  let pressedAt = 0;
+  const pressing = () => Date.now() - pressedAt < 1500;
 
-    if (sig !== lastStructuralRenderSig && !userBusyInput && !draggingCan) {
-      IC.View.renderActiveTab(state, tickNow);
-      IC.SkillsUI.refresh(state);
-      IC.GrowShop.refresh(state);
-      const card = document.getElementById('weed-hover-card');
-      if (!card || card.classList.contains('hidden')) IC.Phone.render(state, tickNow);
-      lastStructuralRenderSig = sig;
-    }
+  function renderIfChanged(tickNow) {
+    if (draggingCan || pressing()) return;
+    const sig = computeStructuralSignature(state);
+    if (sig === lastStructuralRenderSig) return;
+    IC.View.renderActiveTab(state, tickNow, true);
+    IC.SkillsUI.refresh(state);
+    IC.GrowShop.refresh(state);
+    const card = document.getElementById('weed-hover-card');
+    if (!card || card.classList.contains('hidden')) IC.Phone.render(state, tickNow, true);
+    lastStructuralRenderSig = sig;
   }
 
   // --- COOPERATIVO: lo que recibe un invitado ---

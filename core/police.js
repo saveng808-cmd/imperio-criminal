@@ -268,6 +268,7 @@
       chance: w.rolled && !st.handoff ? 0 : stopChance(state),
       bribed: bribed(state),
       training: !!(state.skills && state.skills.act),
+      first: ensure(state).freeKey === w.key, // La primera de todas: hoy no te paran
     };
   }
 
@@ -599,7 +600,7 @@
   }
 
   IC.Police = {
-    BEATS, OFFICERS, HIDE_ENERGY, JAIL_GRAMS, ensure, tick, rounds, current, between, learn, notebook, nextKnown, clash, onTraining, learnRandom,
+    BEATS, OFFICERS, HIDE_ENERGY, JAIL_GRAMS, COMING, GRACE, ensure, tick, rounds, current, between, learn, notebook, nextKnown, clash, onTraining, learnRandom,
     carried, carriedGrams, carriedOf, onLeave, setLight, hideBag, openBag, closeBag, stopChance, baseChance, sight, waitLimit, view, answer, arrest, blocked, releaseAt, sting,
   };
 })(window);

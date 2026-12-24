@@ -19,7 +19,7 @@
   // =========================================================================
   // AHORA: qué tienes que hacer
   // =========================================================================
-  const first = (name) => String(name || '').split(' ')[0];
+  const first = (name) => IC.State.firstName(name);
   const place = (id) => ((IC.Catalog.STREET_LOCATIONS[id] || {}).name || '').split(' /')[0];
   const hm = (v) => IC.State.formatVirtualHM(v);
   const SOON = 60; // Con menos de una hora, la cita es lo primero
@@ -100,10 +100,9 @@
     const cls = `hm-now ${state.era === 0 ? '' : 'later'} ${n.hot ? 'hot' : ''} ${n.gift ? 'gift' : ''}`;
     const inner = `<span>${glue(n.text)}</span>${n.action ? `<b>${esc(n.label)}</b>` : ''}`;
     const html = n.action ? `<button class="${cls}" data-action="${n.action}" ${n.id ? `data-id="${esc(n.id)}"` : ''}>${inner}</button>` : `<p class="${cls}">${inner}</p>`;
-    // Solo si cambia: si no, se perdería el toque de quien justo la está pulsando
     if (html === painted && box.firstElementChild) return;
     painted = html;
-    box.innerHTML = html;
+    IC.Paint.into(box, html);
   }
 
   // =========================================================================
@@ -152,11 +151,11 @@
       <div class="hm-row"><span>${label}</span>${[50, 100]
         .map((n) => `<button class="btn btn-secondary" data-action="${action}" data-id="${n}" ${max < n ? 'disabled' : ''}>${n} €</button>`)
         .join('')}<button class="btn btn-amber" data-action="${action}" data-id="all" ${max < 1 ? 'disabled' : ''}>Todo</button></div>`;
-    document.getElementById('stash-body').innerHTML = `
+    IC.Paint.into(document.getElementById('stash-body'), `
       <p>Lo que escondes en Tu Piso no te lo quita ni la policía ni nadie. También cuenta para tu cártel.</p>
       <div class="hm-two"><div><span>Escondido</span><strong>${money(home)}</strong></div><div><span>Llevas encima</span><strong>${money(hand)}</strong></div></div>
       ${row('Esconder', 'stash-mattress', hand)}
-      ${row('Sacar', 'withdraw-mattress', home)}`;
+      ${row('Sacar', 'withdraw-mattress', home)}`);
   }
   function openStash(state) {
     renderStash(state);

@@ -472,7 +472,7 @@
       `);
     }
 
-    host.innerHTML = html.join('');
+    IC.Paint.into(host, html.join('')); // Se llama cada segundo: «Ver» y «Abrir Tarjeta» tienen que seguir siendo los mismos
   }
 
   function renderBadges(state, ts) {
@@ -1083,7 +1083,7 @@
                     : `<button class="btn btn-secondary" data-action="travel-loc" data-id="trastero">No llevas ${stName}. Ir a Proveedores</button>`
                 }`;
           return `
-            <div class="scene-client-card ${early > 0 ? 'early' : ''}" style="left:${waitingHere.length > 1 ? (idx === 0 ? 70 : 29) : 56}%">
+            <div class="scene-client-card ${early > 0 ? 'early' : ''}" data-key="${m.id}" style="left:${waitingHere.length > 1 ? (idx === 0 ? 70 : 29) : 56}%">
               ${renderPersonSprite(m.contactId || m.sender, { size: 190, name: m.sender })}
               <div class="scene-client-info">${body}</div>
             </div>`;
@@ -1814,14 +1814,20 @@
     `;
   }
 
-  function renderActiveTab(state, now) {
+  const TABS = { sede: renderTabSede, banda: renderTabBanda, comisaria: renderTabComisaria, mapa: renderTabMapa, exportar: renderTabExportar };
+  let paintedView = '';
+  let paintedHtml = '';
+
+  // quiet: lo pide el reloj. Si no ha cambiado nada no se toca, y si algo cambia se cambia solo eso
+  function renderActiveTab(state, now, quiet) {
     const ts = now || IC.State.nowSec();
     const container = document.getElementById('tab-content');
-    if (activeTab === 'sede') container.innerHTML = renderTabSede(state, ts);
-    else if (activeTab === 'banda') container.innerHTML = renderTabBanda(state, ts);
-    else if (activeTab === 'comisaria') container.innerHTML = renderTabComisaria(state, ts);
-    else if (activeTab === 'mapa') container.innerHTML = renderTabMapa(state);
-    else if (activeTab === 'exportar') container.innerHTML = renderTabExportar(state, ts);
+    const html = TABS[activeTab](state, ts);
+    const view = [activeTab, openGrowRoomEnv || '', state.street.location, state.era > 0].join('|');
+    if (view !== paintedView) container.innerHTML = html;
+    else if (!quiet || html !== paintedHtml) IC.Paint.into(container, html, quiet);
+    paintedView = view;
+    paintedHtml = html;
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === activeTab);

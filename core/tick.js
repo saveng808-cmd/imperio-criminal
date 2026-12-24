@@ -735,7 +735,7 @@
                 ? Object.assign({}, trapTpl, {
                     claimedRefId: fakeRef.id,
                     claimedRefName: fakeRef.name,
-                    text: trapTpl.text.replace(trapTpl.claimedRefName.split(' ')[0], fakeRef.name.split(' ')[0]),
+                    text: trapTpl.text.replace(IC.State.firstName(trapTpl.claimedRefName), IC.State.firstName(fakeRef.name)),
                   })
                 : trapTpl;
               const allStrainIds = Object.keys(IC.Catalog.WEED_STRAINS);
@@ -744,7 +744,7 @@
                 id: `msg_trap_${now}_${Math.floor(Math.random() * 9999)}`,
                 contactId: `trap_${now}`,
                 sender: trap.sender,
-                roleTag: `¿De parte de ${trap.claimedRefName.split(' ')[0]}?`,
+                roleTag: `¿De parte de ${IC.State.firstName(trap.claimedRefName)}?`,
                 kind: 'client_order',
                 locationId: trap.locationId,
                 requestedStrainId: trapStrainId,
@@ -778,7 +778,7 @@
               const plan = IC.People.planOrder(Object.assign({ life }, ref), vCurr, reqStrain.prices.neutra + 2, friend.liked.unitPrice);
               const g = plan.grams;
               const estBudget = plan.budget;
-              const friendName = friend.name.split(' ')[0];
+              const friendName = IC.State.firstName(friend.name);
               const uRoll = Math.random();
               const urgency = uRoll < 0.25 ? 'urgent' : uRoll < 0.7 ? 'neutral' : 'patient';
               const refText =
@@ -795,7 +795,7 @@
                 referralDefId: ref.id,
                 life,
                 sender: ref.name,
-                roleTag: `De parte de ${ref.referredByName.split(' ')[0]}`,
+                roleTag: `De parte de ${IC.State.firstName(ref.referredByName)}`,
                 kind: 'client_order',
                 locationId: ref.locationId,
                 requestedStrainId: reqStrainId,

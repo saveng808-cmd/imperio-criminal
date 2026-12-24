@@ -739,7 +739,7 @@
     const tier = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
     const again = details.known && details.known.same && tier(details.qualityId) >= tier(details.known.q);
     if (msg.isOutgoing) {
-      const who = msg.sender.split(' ')[0];
+      const who = IC.State.firstName(msg.sender);
       if (again) return `Ey ${who}, me queda ${st} como la de la otra vez. ${g}g por ${p}€, ¿quedamos a las ${hora}?`;
       return top
         ? `Ey ${who}, me ha llegado una ${st} de locos (${g}g por ${p}€). Confía en mí, esto es calidad top. ¿Quedamos a las ${hora}?`

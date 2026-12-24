@@ -54,10 +54,7 @@
   }
 
   function render() {
-    const body = el('coop-modal-body');
-    if (IC.Coop.isGuest()) body.innerHTML = guestHtml();
-    else if (IC.Net.getHost()) body.innerHTML = hostHtml(app.getState());
-    else body.innerHTML = soloHtml(app.getState());
+    IC.Paint.into(el('coop-modal-body'), IC.Coop.isGuest() ? guestHtml() : IC.Net.getHost() ? hostHtml(app.getState()) : soloHtml(app.getState()));
   }
 
   const nameField = () => `

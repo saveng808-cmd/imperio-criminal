@@ -575,7 +575,7 @@
     const msg = state.phone.messages.find((m) => m.id === msgId);
     if (!msg || !canShowMenu(state, msg)) return { ok: false, message: 'Ahora no puedes enseñarle lo que llevas.' };
     const ranked = rankLots(state, msg);
-    const first = String(msg.sender || '').split(' ')[0];
+    const first = IC.State.firstName(msg.sender);
     const lacks = wantsSpecific(msg) && !msg.denied && !msg.rounds && !ranked.some((r) => r.lot.strainId === msg.requestedStrainId);
     const text = msg.isOutgoing && !msg.rounds
       ? `Ey ${first}, mira lo que llevo hoy. ¿Te apunto algo?`

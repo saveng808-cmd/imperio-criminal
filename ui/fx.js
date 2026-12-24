@@ -8,6 +8,7 @@
   let audioCtx = null;
   let muted = false;
   let rainRaf = null;
+  let rainOn = null; // { canvas, resize } de la lluvia que está cayendo
 
   function ensureAudio() {
     if (muted) return null;
@@ -455,10 +456,12 @@
   }
 
   function startRainOnCanvas(canvas) {
+    if (canvas && rainRaf && rainOn && rainOn.canvas === canvas) return; // Ya está lloviendo ahí
     if (rainRaf) {
       cancelAnimationFrame(rainRaf);
       rainRaf = null;
     }
+    rainOn = null;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -485,12 +488,14 @@
     }
 
     resize();
+    rainOn = { canvas, resize };
 
     function frame() {
       if (!document.body.contains(canvas)) {
         rainRaf = null;
         return;
       }
+      if (!drops.length) resize(); // Al empezar podía estar todavía tapada por el menú
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.lineWidth = 1;
       for (let i = 0; i < drops.length; i++) {
@@ -513,6 +518,9 @@
 
     rainRaf = requestAnimationFrame(frame);
   }
+
+  // Al girar el móvil o cambiar el tamaño de la ventana, la lluvia se ajusta
+  global.addEventListener('resize', () => rainOn && rainOn.resize());
 
   IC.FX = {
     playSfx,

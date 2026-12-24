@@ -38,14 +38,17 @@
     el('main-menu').classList.add('hidden');
   }
 
-  function render() {
+  function html() {
     const screens = { main: mainHtml, new: newHtml, saves: savesHtml, join: joinHtml, connecting: connectingHtml, room: roomHtml };
-    el('menu-body').innerHTML = (error ? `<div class="menu-error" role="alert">${esc(error)}</div>` : '') + screens[screen]();
+    return (error ? `<div class="menu-error" role="alert">${esc(error)}</div>` : '') + screens[screen]();
+  }
+  function render() {
+    el('menu-body').innerHTML = html();
   }
 
-  // La sala cambia sola cuando entra alguien o le da a listo
+  // La sala cambia sola cuando entra alguien o le da a listo, y tú puedes estar pulsando justo entonces
   function refresh() {
-    if (visible && screen === 'room') render();
+    if (visible && screen === 'room') IC.Paint.into(el('menu-body'), html());
   }
 
   // --- PANTALLAS ---

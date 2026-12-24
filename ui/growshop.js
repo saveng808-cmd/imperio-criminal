@@ -215,11 +215,10 @@
         ${view.side || ''}
       </div>`;
     if (html === painted && isOpen()) return;
-    const old = root.querySelector('.gs-scroll');
-    const y = old && root.dataset.tab === tab && isOpen() ? old.scrollTop : 0;
-    root.innerHTML = painted = html;
+    if (root.dataset.tab === tab && isOpen()) IC.Paint.into(root, html);
+    else root.innerHTML = html;
+    painted = html;
     root.dataset.tab = tab;
-    root.querySelector('.gs-scroll').scrollTop = y;
     modal().classList.remove('hidden');
   }
 
