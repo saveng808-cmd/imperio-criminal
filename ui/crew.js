@@ -125,7 +125,7 @@
           </select>
           <button class="btn btn-amber" data-action="give-worker-drug" data-id="${h.id}">${lot ? 'Darle más' : 'Dárselo'}</button>
         </div>`
-        : `<p class="cw-none">${lot ? 'No llevas más de lo mismo en la mochila.' : 'No llevas hierba en la mochila para darle.'}</p>`;
+        : `<p class="cw-none">${lot ? 'No te queda más de lo mismo en el almacén.' : 'No tienes hierba en el almacén para darle.'}</p>`;
     }
     return `<section><h4>Lo que vende</h4>${html}<p>${salesLine(h, h.life.cut)}</p></section>`;
   }
@@ -252,7 +252,7 @@
     return `${head}
       <div class="cw-board" style="--rows:${list.length + 1}">
         ${list.map((h) => row(state, h) + (h.id === selected ? file(state, h, ts) : '')).join('')}
-        <p class="cw-room">${free > 0 ? (free === 1 ? 'Te cabe una persona más.' : `Te caben ${free} personas más.`) : 'No te cabe nadie más. Mejora El Garito para hacer sitio.'}</p>
+        <p class="cw-room">${free > 0 ? (free === 1 ? 'Te cabe una persona más.' : `Te caben ${free} personas más.`) : 'No te cabe nadie más. Amplía el local para hacer sitio.'}</p>
       </div>`;
   }
 

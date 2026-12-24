@@ -45,11 +45,32 @@
       <circle cx="312.500" cy="220.500" r="1.900" fill="${light}"/><circle cx="312.500" cy="220.500" r="6" fill="${light}" opacity="0.28"/>`;
   }
 
+  // Ventilador sujeto al poste de la izquierda. Con el clima controlado, además una pantalla con los grados
+  function fan(lvl) {
+    if (lvl < 1) return '';
+    const r = lvl >= 2 ? 20 : 16;
+    const rim = lvl >= 2 ? '#d9dee2' : '#aeb6bc';
+    return `
+      <g transform="translate(116 158)">
+        <path d="M${-r - 3} -7h9v14h-9z" fill="#3a3a3f" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+        <circle r="${r}" fill="#15161a" stroke="${INK}" stroke-width="4.6"/>
+        <g class="ga-fan"><path d="${[0, 120, 240].map((a) => {
+          const p = (deg, k) => `${(Math.cos(((a + deg) * Math.PI) / 180) * r * k).toFixed(1)} ${(Math.sin(((a + deg) * Math.PI) / 180) * r * k).toFixed(1)}`;
+          return `M0 0Q${p(-8, 0.62)} ${p(8, 0.86)}Q${p(52, 0.92)} ${p(66, 0.6)}Q${p(48, 0.34)} 0 0`;
+        }).join('')}" fill="${lvl >= 2 ? '#7f8a93' : '#5e676f'}" stroke="${INK}" stroke-width="1.4"/></g>
+        <circle r="${r}" fill="none" stroke="${rim}" stroke-width="2"/><circle r="${r * 0.62}" fill="none" stroke="${rim}" stroke-width="0.8" opacity="0.8"/>
+        <path d="M${-r} 0H${r}M0 ${-r}V${r}" stroke="${rim}" stroke-width="0.8" opacity="0.8"/><circle r="3.6" fill="${rim}" stroke="${INK}" stroke-width="1.6"/>
+        ${lvl >= 2 ? `<circle cx="${r - 2}" cy="${r - 2}" r="2.2" fill="#6ee7a0"/>` : ''}
+      </g>
+      ${lvl >= 3 ? `<g transform="translate(296 150)"><rect width="46" height="30" rx="4" fill="#1d2226" stroke="${INK}" stroke-width="3.4"/><rect x="5" y="5" width="36" height="14" rx="2" fill="#0d2a1b"/><text x="23" y="16" text-anchor="middle" font-family="Consolas,monospace" font-size="11" font-weight="700" fill="#7ff0a8">24°C</text><circle cx="12" cy="24.500" r="1.900" fill="#6ee7a0"/><circle cx="19" cy="24.500" r="1.900" fill="#facc15"/></g>` : ''}`;
+  }
+
   // El armario por dentro: pintura entera, con el foco del color de tus lámparas
   function indoorBack(o) {
     return `
       <image href="assets/cultivo/armario.jpg" x="-4" y="0" width="388" height="310" preserveAspectRatio="none"/>
       ${o.lampsLvl >= 2 ? `<rect width="380" height="310" fill="${LAMPS[Math.min(3, o.lampsLvl)]}" style="mix-blend-mode:color" opacity="0.32"/>` : ''}
+      ${fan(o.fanLvl || 0)}
       ${o.dryLvl >= 1 ? `<g transform="translate(-40 -6)">${dehumidifier(o.dryLvl)}</g>` : ''}`;
   }
 
@@ -62,10 +83,10 @@
            <path d="M 40 96 Q 190 118 340 96" fill="none" stroke="${INK}" stroke-width="4"/><path d="M 40 96 Q 190 118 340 96" fill="none" stroke="#c39a66" stroke-width="2.2"/>`
         : '';
     const cover =
-      o.soilLvl >= 3
+      o.coverLvl >= 2
         ? `<path d="M 24 250 L 46 66 L 190 26 L 334 66 L 356 250" fill="rgba(200,225,235,0.09)" stroke="${INK}" stroke-width="5"/>
            <path d="M 24 250 L 46 66 L 190 26 L 334 66 L 356 250 M 46 66 L 334 66 M 190 26 V 66" fill="none" stroke="#8fa3a8" stroke-width="2"/>`
-        : o.soilLvl === 2
+        : o.coverLvl === 1
         ? `<path d="M 0 30 Q 190 62 380 30 L 380 44 Q 190 78 0 44 Z" fill="#33402a" stroke="${INK}" stroke-width="2.4"/>${hatch(6, 40, 370, 16, 9, 5)}`
         : '';
     const SKY = { manana: ['#bcd6ea', 0.62], tarde: ['#ffb070', 0.42] }[o.phase];
@@ -125,6 +146,60 @@
     return `<svg viewBox="0 0 84 60" width="84" height="60" aria-hidden="true"><image href="${CANS[Math.min(3, Math.max(1, lvl))]}" width="84" height="60"/></svg>`;
   }
 
+  // =========================================================================
+  // UNA HABITACIÓN EN PEQUEÑO, para verlas todas a la vez. o: { indoor, batch, lights, pots, fan, cover, dryer, phase, off }
+  // =========================================================================
+  function room(o) {
+    const baseY = o.indoor ? 234 : 250;
+    const b = o.batch;
+    const hung = b && (b.status === 'drying' || b.status === 'ready_bag');
+    const back = o.indoor
+      ? indoorBack({ lampsLvl: o.lights, fanLvl: o.fan, dryLvl: o.dryer })
+      : outdoorBack({ coverLvl: o.cover, dryLvl: o.dryer, phase: o.phase });
+    let plant = '';
+    if (hung) {
+      const hangY = o.indoor ? 96 : 104;
+      plant = `<path d="M 62 ${hangY} Q 190 ${hangY + 14} 318 ${hangY}" fill="none" stroke="${o.indoor ? '#94a3b8' : '#d4a373'}" stroke-width="2.5"/>${IC.Plants.renderHanging(b, b.status === 'ready_bag' ? 1 : o.dry, hangY, 'buena', 0)}`;
+    } else if (b) {
+      const thirsty = b.status === 'growing' && (b.hydration || 0) < 30;
+      const svg = IC.Plants.renderPlant(b, IC.Actions.getGrowPct(b), 190, baseY, { detail: 0, still: true, thirsty }).svg;
+      plant = o.indoor ? `<g transform="translate(${190 * 0.18} ${baseY * 0.18}) scale(0.82)">${svg}</g>` : svg;
+    }
+    return `
+      <svg class="hq-art" viewBox="0 44 380 262" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>${DEFS}</defs>
+        ${back}
+        ${o.off || hung || !(o.indoor ? o.pots : true) ? '' : o.indoor ? pot(o.pots, baseY, false) : mound(false)}
+        ${plant}
+      </svg>`;
+  }
+
+  // =========================================================================
+  // EL EQUIPO, DIBUJADO: para la tienda y para las habitaciones
+  // =========================================================================
+  const ink = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+  const GEAR = {
+    lights: (l) => `<path d="M14 5v9M34 5v9" ${ink} fill="none"/><path d="M6 24l5 -11h26l5 11z" fill="${['#4a4a50', '#5a5a61', '#6b6b74', '#7c7c88'][l]}" ${ink}/><path d="M8 24h32v4H8z" fill="${LAMPS[l] || '#6b6157'}" ${ink}/>${l ? `<path d="M11 31L5 44M20 31L17 44M28 31L31 44M37 31L43 44" stroke="${LAMPS[l]}" stroke-width="2.600" stroke-linecap="round" opacity="0.85"/>` : ''}`,
+    fan: (l) => `<path d="M24 40v5M15 45h18" ${ink} fill="none"/><circle cx="24" cy="22" r="17" fill="#202329" ${ink}/><g fill="${l >= 2 ? '#9fb0bb' : '#77828b'}" ${ink} stroke-width="2"><path d="M24 22C20 12 27 7 32 10C34 15 30 20 24 22Z"/><path d="M24 22C20 12 27 7 32 10C34 15 30 20 24 22Z" transform="rotate(120 24 22)"/><path d="M24 22C20 12 27 7 32 10C34 15 30 20 24 22Z" transform="rotate(240 24 22)"/></g><circle cx="24" cy="22" r="3.600" fill="#dfe5e8" ${ink} stroke-width="2"/>${l >= 3 ? `<rect x="30" y="31" width="16" height="12" rx="2" fill="#0d2a1b" ${ink} stroke-width="2.400"/><path d="M34 37h8" stroke="#7ff0a8" stroke-width="2.600" stroke-linecap="round"/>` : ''}`,
+    soil: (l) => `<path d="M4 38C10 24 18 21 24 21S38 24 44 38C38 43 10 43 4 38Z" fill="${['#4b3a2b', '#5b4028', '#3f2a1a', '#2e1e13'][l]}" ${ink}/><path d="M12 35l5 -3M22 31l6 1M31 36l5 -2" stroke="#c79a66" stroke-width="2" stroke-linecap="round" opacity="0.75"/><path d="M33 3l6 6M36 6L24 20" ${ink} fill="none"/><path d="M36 6L24 20" stroke="#b98b5a" stroke-width="2"/><path d="M27 15l5 5 -4 7 -9 2 2 -9z" fill="#aab3b9" ${ink} stroke-width="2.400"/>${l >= 3 ? '<path d="M13 21c0 -5 -4 -7 -8 -7 0 5 3 8 8 7z" fill="#7fc36a" stroke="#0b0806" stroke-width="2"/>' : ''}`,
+    cover: (l) => (l >= 2
+      ? `<path d="M5 43V22L24 6 43 22V43Z" fill="#a9d3da" fill-opacity="0.35" ${ink}/><path d="M5 22H43M24 6V43M14.500 14V43M33.500 14V43M5 33H43" stroke="#cfe3e6" stroke-width="1.800" fill="none"/>`
+      : `<path d="M4 12Q24 22 44 12V30Q24 41 4 30Z" fill="${l ? '#4b5e3a' : '#544c43'}" ${ink}/><path d="M9 15v17M15 17v18M21 18v19M27 18v19M33 17v18M39 15v17M4 18Q24 29 44 18M4 24Q24 35 44 24" stroke="#0b0806" stroke-opacity="0.6" stroke-width="1.500" fill="none"/><path d="M4 12V44M44 12V44" ${ink}/>`),
+    ropes: (l) => `<path d="M7 5V45M41 5V45" stroke="#0b0806" stroke-width="6" stroke-linecap="round"/><path d="M7 5V45M41 5V45" stroke="#8a6238" stroke-width="2.800" stroke-linecap="round"/><path d="M7 12Q24 19 41 12" stroke="#0b0806" stroke-width="4" fill="none"/><path d="M7 12Q24 19 41 12" stroke="${l ? '#d8b074' : '#7a6b58'}" stroke-width="2" fill="none"/>${l ? '<path d="M17 16c-5 5 -4 13 0 17 4 -4 5 -12 0 -17zM30 16c-5 5 -4 13 0 17 4 -4 5 -12 0 -17z" fill="#7fae52" stroke="#0b0806" stroke-width="2.200" stroke-linejoin="round"/>' : ''}${l >= 2 ? '<path d="M2 9L24 1 46 9" stroke="#0b0806" stroke-width="5" fill="none" stroke-linejoin="round"/><path d="M2 9L24 1 46 9" stroke="#9aa3a8" stroke-width="2.200" fill="none" stroke-linejoin="round"/>' : ''}`,
+  };
+  const photo = (src, w, h) => `<image href="${src}" x="${24 - w / 2}" y="${24 - h / 2}" width="${w}" height="${h}"/>`;
+
+  function gear(kind, lvl, env) {
+    const l = Math.min(3, Math.max(0, lvl));
+    const one = Math.max(1, l);
+    const art =
+      kind === 'wateringCan' ? photo(CANS[one], 46, 33)
+      : kind === 'pots' ? photo(POTS[one].src, 42, 40)
+      : kind === 'dryer' ? (env === 'outdoor' ? GEAR.ropes(l) : photo('assets/cultivo/deshumidificador.png', 30, 42))
+      : GEAR[kind](l);
+    return `<svg class="hq-gear-ico ${l ? '' : 'none'}" viewBox="0 0 48 48" aria-hidden="true">${art}</svg>`;
+  }
+
   function preload() {
     IC.Plants.keep(['assets/cultivo/armario.jpg', 'assets/cultivo/parcela.jpg', POTS[1].src, POTS[2].src, POTS[3].src, CANS[1], CANS[2], CANS[3]]);
     IC.Plants.preload();
@@ -139,5 +214,7 @@
     ground: (indoor, potsLvl, baseY, dry) => (indoor ? pot(potsLvl, baseY, dry) : mound(dry)),
     lighting,
     wateringCan,
+    room,
+    gear,
   };
 })(window);

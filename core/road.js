@@ -187,10 +187,9 @@
       return { text: `+2 abonos completos y una semilla de ${IC.Catalog.WEED_STRAINS[id].name}` };
     },
     cosecha(state) {
-      const up = state.grow.upgrades;
-      const eq = ['lights', 'pots', 'wateringCan'].find((k) => (up[k] || 0) < 2);
+      const eq = ['lights', 'pots', 'wateringCan'].find((k) => IC.Rooms.level(state, k, 'indoor') < 2);
       if (eq) {
-        up[eq] = 2;
+        IC.Rooms.setLevel(state, eq, 'indoor', 2);
         return { text: `Nico te instala: ${IC.Catalog.GROW_EQUIPMENT[eq].tiers[2].name}` };
       }
       state.cash += 150;
@@ -205,7 +204,7 @@
     if (!r.got[id]) return fail('Todavía no la has cumplido.');
     if (r.paid[id]) return fail('Ese premio ya lo has recogido.');
     const p = PRIZES[id](state);
-    if (!p) return fail('No te cabe en la mochila. Haz hueco y vuelve a por ello.');
+    if (!p) return fail(IC.State.noRoom(state));
     r.paid[id] = vNow(state);
     IC.State.addLog(state, `Premio de «${g.title}»: ${p.text}.`, 'success');
     check(state);

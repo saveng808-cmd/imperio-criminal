@@ -400,8 +400,8 @@
     if (o.give && IC.Police.carriedGrams(state) < o.give) return 'No llevas nada encima';
     if (o.giveAll && IC.Police.carriedGrams(state) < d.g) return `No llevas ${d.g} g encima`;
     if ((salePrice(o) || o.win.swap) && IC.Police.carriedOf(state, d.strain, d.q) < d.g) return 'Ya no la llevas';
-    if (o.win.swap && !IC.State.canFitInventoryLot(state, d.strain2, d.q2)) return 'No te cabe en la mochila';
-    if (o.win.get && !IC.State.canFitInventoryLot(state, d.strain, d.q)) return 'No te cabe en la mochila';
+    if (o.win.swap && !IC.State.canFitInventoryLot(state, d.strain2, d.q2)) return `No te cabe ${IC.State.inStore(state)}`;
+    if (o.win.get && !IC.State.canFitInventoryLot(state, d.strain, d.q)) return `No te cabe ${IC.State.inStore(state)}`;
     return '';
   }
 

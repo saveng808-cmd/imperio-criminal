@@ -88,8 +88,8 @@
 
   // Desde la Era II solo dice qué falta para la siguiente
   function later(state) {
-    if (state.era === 1) return { text: 'Para la Era III: Garito de nivel 2 y 95 de respeto' };
-    if (state.era === 2) return { text: 'Para la Era IV: Garito de nivel 3 y 220 de respeto' };
+    if (state.era === 1) return { text: 'Para la Era III: tu local a nivel 2 y 95 de respeto' };
+    if (state.era === 2) return { text: 'Para la Era IV: tu local a nivel 3 y 220 de respeto' };
     return { text: `Has exportado ${state.exports.totalTonsExported.toFixed(1).replace('.', ',')} t por ${money(state.exports.totalExportRevenue)}` };
   }
 
@@ -133,7 +133,7 @@
     const out = st.atHome && st.location !== 'piso' ? `Encima llevas ${IC.State.formatWeight(IC.Police.carriedGrams(state))}, el resto está en casa` : IC.State.formatWeight(IC.State.getTotalGrams(state));
     return `
       <button class="card hm-bag" data-action="open-backpack">
-        <span class="hm-head"><strong>Tu mochila</strong><em>${out}</em></span>
+        <span class="hm-head"><strong>${state.era > 0 ? 'Almacén' : 'Tu mochila'}</strong><em>${out}</em></span>
         <span class="backpack-strip">${chips.slice(0, 4).join('')}${left > 0 ? `<em class="hm-more">y ${left} más</em>` : ''}</span>
       </button>`;
   }

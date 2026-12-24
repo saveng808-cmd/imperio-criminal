@@ -46,7 +46,7 @@
             b.status === 'drying' ? Math.floor((s.worldMinutes - b.dryStartV) / Math.max(1, (b.dryEndV - b.dryStartV) / 8)) : 0,
           ];
         }),
-        up: s.grow && s.grow.upgrades ? s.grow.upgrades : 0,
+        up: s.grow ? [s.grow.upgrades, s.grow.rooms] : 0,
         garden: s.garden ? [s.garden.lvl, Math.floor(s.garden.xp * 20), s.garden.tipDay] : 0,
         sup: s.grow && s.grow.supplies ? s.grow.supplies : 0,
         seeds: s.grow && s.grow.seeds ? s.grow.seeds : 0,
@@ -164,6 +164,7 @@
     IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.TrainUI.refresh(state);
     IC.HomeUI.refresh(state);
+    IC.HqUI.refresh(state);
     IC.BarrioUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
   }
@@ -265,6 +266,8 @@
       const btn = e.target.closest('.tab-btn');
       if (!btn) return;
       if (IC.FX) IC.FX.playSfx('click');
+      // Tocar «Barrio» desde dentro del local es salir a la calle
+      if (btn.dataset.tab === 'sede' && IC.View.getTab() === 'sede' && IC.View.isInsideHq()) IC.View.leaveHq(state);
       IC.View.setTab(btn.dataset.tab, state);
       IC.Phone.render(state);
     });
@@ -285,6 +288,9 @@
     });
     document.getElementById('modal-stash').addEventListener('click', (e) => {
       if (e.target.id === 'modal-stash') IC.HomeUI.closeStash();
+    });
+    document.getElementById('modal-bed').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-bed') IC.HqUI.closeBed();
     });
     document.getElementById('modal-growshop').addEventListener('click', (e) => {
       if (e.target.id === 'modal-growshop') IC.GrowShop.close();
@@ -312,6 +318,7 @@
         IC.GrowShop.close();
         IC.SkillsUI.close();
         IC.HomeUI.closeStash();
+        IC.HqUI.closeBed();
         IC.View.hideWeedTooltip();
       }
     });
@@ -435,7 +442,7 @@
           break;
         case 'travel-loc': {
           const there = state.street.location === id && !state.street.travelingTo;
-          IC.View.closeGrowRoom(state);
+          IC.View.leaveHq(state);
           IC.SkillsUI.close();
           if (there || btn.closest('.sk')) window.scrollTo({ top: 0, behavior: 'smooth' });
           IC.View.setTab('sede', state);
@@ -474,6 +481,7 @@
           handleActionResult(IC.Actions.restInApartment(state, now), 'upgrade', btn, `+${IC.Skills.restGain(state.stats.fuerza)}⚡ · +45m`, 'amber');
           break;
         case 'sleep-morning':
+          IC.HqUI.closeBed();
           handleActionResult(IC.Actions.sleepUntilMorning(state), 'upgrade', btn, '🌅 09:00', 'amber');
           break;
         case 'wait-meetup': {
@@ -595,7 +603,11 @@
         }
         case 'open-growshop':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.GrowShop.open(state, btn.dataset.tab);
+          IC.GrowShop.open(state, btn.dataset.tab, btn.dataset.plot);
+          break;
+        case 'gs-room':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.GrowShop.setRoom(state, id);
           break;
         case 'growshop-tab':
           if (IC.FX) IC.FX.playSfx('click');
@@ -611,12 +623,12 @@
           break;
         case 'gs-seed':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.setGrowStrain(btn.dataset.env, id);
+          IC.View.setGrowStrain(btn.dataset.plot, id);
           IC.View.renderActiveTab(state, now);
           break;
         case 'gs-fert':
           if (IC.FX) IC.FX.playSfx('click');
-          IC.View.setGrowFert(btn.dataset.env, id);
+          IC.View.setGrowFert(btn.dataset.plot, id);
           IC.View.renderActiveTab(state, now);
           break;
         case 'gs-all':
@@ -652,7 +664,10 @@
           handleActionResult(IC.Actions.askNico(state), 'upgrade', btn);
           break;
         case 'buy-grow-equip':
-          handleActionResult(IC.Actions.upgradeGrowEquipment(state, id, now), 'upgrade', btn, '🛠 EQUIPO', 'amber');
+          handleActionResult(IC.Actions.upgradeGrowEquipment(state, id, btn.dataset.plot || '', now), 'upgrade', btn, '🛠 EQUIPO', 'amber');
+          break;
+        case 'fit-out':
+          handleActionResult(IC.Actions.fitOutRoom(state, id, now), 'upgrade', btn, '🛠 MONTADO', 'amber');
           break;
         case 'apply-fert':
           handleActionResult(
@@ -673,6 +688,26 @@
         case 'close-grow-room':
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.closeGrowRoom(state);
+          break;
+        // El local por dentro
+        case 'enter-hq':
+        case 'leave-hq':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View[action === 'enter-hq' ? 'enterHq' : 'leaveHq'](state);
+          window.scrollTo({ top: 0 });
+          break;
+        case 'open-bed':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.HqUI.openBed(state);
+          break;
+        case 'close-bed':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.HqUI.closeBed();
+          break;
+        case 'goto-tab':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.setTab(id, state);
+          window.scrollTo({ top: 0 });
           break;
         case 'snip-bud': {
           whenDone(IC.Actions.snipPlantBud(state, id, Number(btn.dataset.bud), now), (res) =>
@@ -954,7 +989,7 @@
           break;
         }
 
-        // Mochila 9 slots (dividir / juntar)
+        // Mochila o almacén (dividir / juntar)
         case 'open-backpack':
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.openBackpackModal(state);
@@ -1164,7 +1199,7 @@
       }
     });
 
-    // Minijuego interactivo: Arrastrar la 💧 Regadera sobre la planta dentro del Armario / Parcela
+    // Minijuego interactivo: arrastrar la regadera sobre la planta
     let pourTimer = null;
     let pourProgress = 0;
 

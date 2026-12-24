@@ -233,7 +233,7 @@
       mins: 360,
       text: { any: ['Uno se quita de en medio y suelta {g} de {cepa} por {n} €. ¿Se lo compro?', 'Tengo a un tío con prisa: {g} de {cepa} por {n} €. Es media vida más barato.'] },
       opts: [
-        { id: 'comprar', label: 'Comprarlo', hint: 'Va directo a tu mochila', cost: 'n', say: 'Píllalo antes de que se arrepienta.', win: ['Ya está en la sede. Huele que alimenta.'], lose: ['Me la han colado, jefe. Esto es césped.'], loy: 5 },
+        { id: 'comprar', label: 'Comprarlo', hint: 'Va directo al almacén', cost: 'n', say: 'Píllalo antes de que se arrepienta.', win: ['Ya está en la sede. Huele que alimenta.'], lose: ['Me la han colado, jefe. Esto es césped.'], loy: 5 },
         { id: 'no', label: 'No me fío', say: 'Demasiado barato. Pasa.', win: ['Tú mandas.'], loy: 0 },
       ],
       late: { text: ['Ya se lo ha llevado otro.'], loy: -1 },

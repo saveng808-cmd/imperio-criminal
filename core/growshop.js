@@ -35,25 +35,29 @@
     return pool.find((id) => (r -= rarity(id).weight) <= 0) || pool[pool.length - 1];
   }
 
-  function deliver(shop, v) {
+  const lineageOf = (id) => IC.Catalog.WEED_STRAINS[id].lineage;
+
+  // indoorOnly: quien solo tiene un armario no saca nada de las que piden sol, así que trae como mucho una
+  function deliver(shop, v, indoorOnly) {
     const before = Object.keys(shop.seeds).filter((id) => shop.seeds[id] > 0);
     const goal = int(KINDS);
-    const kept = before.filter(() => Math.random() >= LEAVES);
+    let sun = 0;
+    const kept = before.filter((id) => Math.random() >= LEAVES && (!indoorOnly || lineageOf(id) !== 'sativa' || ++sun < 2));
     while (kept.length > goal - MIN_NEW) kept.splice(Math.floor(Math.random() * kept.length), 1);
     const seeds = {};
     kept.forEach((id) => (seeds[id] = shop.seeds[id]));
     const fresh = [];
     const add = (pool) => {
-      const free = pool.filter((id) => !seeds[id] && !before.includes(id));
+      const sunny = indoorOnly && Object.keys(seeds).some((id) => lineageOf(id) === 'sativa');
+      const free = pool.filter((id) => !seeds[id] && !before.includes(id) && !(sunny && lineageOf(id) === 'sativa'));
       if (!free.length) return;
       const id = draw(free);
       seeds[id] = int(rarity(id).n);
       fresh.push(id);
     };
-    // Que siempre haya algo de cada linaje, y así algo para el armario y algo para la parcela
-    const lineage = (lin) => seedIds().filter((id) => IC.Catalog.WEED_STRAINS[id].lineage === lin);
+    // Que siempre haya algo de cada linaje, y así algo para el armario y algo para el patio
     ['indica', 'sativa', 'hibrida'].forEach((lin) => {
-      if (!Object.keys(seeds).some((id) => IC.Catalog.WEED_STRAINS[id].lineage === lin)) add(lineage(lin));
+      if (!Object.keys(seeds).some((id) => lineageOf(id) === lin)) add(seedIds().filter((id) => lineageOf(id) === lin));
     });
     while (Object.keys(seeds).length < goal || fresh.length < MIN_NEW) {
       const had = fresh.length;
@@ -95,7 +99,7 @@
     const s = g.shop;
     if (!s || typeof s !== 'object' || !s.seeds || !s.supplies || !Number.isFinite(s.nextV)) {
       g.shop = { seeds: {}, supplies: {}, fresh: [], day: 0, cameV: 0, nextV: 0 };
-      deliver(g.shop, vNow(state));
+      deliver(g.shop, vNow(state), !state.era);
     }
     return g.shop;
   }
@@ -106,7 +110,7 @@
     if (!shop) return;
     const v = vNow(state);
     if (v >= shop.nextV) {
-      const fresh = deliver(shop, v);
+      const fresh = deliver(shop, v, !state.era);
       summary.growShop = fresh;
       IC.State.addLog(state, `Nico ha recibido género en el Grow Shop: ${namesOf(fresh)}.`, 'info');
       return;

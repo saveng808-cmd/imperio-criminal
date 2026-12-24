@@ -7,7 +7,7 @@
 
   const SAVE_KEY = 'imperio_criminal_rattle_save_v8'; // Partida única de versiones anteriores
   const SAVE_PREFIX = 'imperio_criminal_partida_';
-  const BACKPACK_SLOTS = 9;
+  const BACKPACK_SLOTS = 9; // Los huecos de la mochila. Con local propio, lo que cabe en el almacén: slotCount
 
   function formatWeight(grams) {
     const g = Math.max(0, Math.round(Number(grams) || 0));
@@ -29,18 +29,24 @@
     return new Array(BACKPACK_SLOTS).fill(null);
   }
 
+  // En la Era I llevas una mochila. Con local propio es un almacén, y crece con él
+  const slotCount = (state) => (state.era > 0 ? 6 + 6 * Math.max(1, (state.buildings && state.buildings.garito) || 1) : BACKPACK_SLOTS);
+  const storeName = (state) => (state.era > 0 ? 'almacén' : 'mochila');
+  const inStore = (state) => (state.era > 0 ? 'en el almacén' : 'en la mochila');
+  const noRoom = (state) => (state.era > 0 ? 'El almacén está lleno. Haz hueco o amplía el local.' : 'Tienes la mochila llena. Haz hueco antes.');
+
   function ensureSlots(state) {
     if (!state.street) state.street = {};
-    if (!Array.isArray(state.street.slots) || state.street.slots.length !== BACKPACK_SLOTS) {
-      const slots = createEmptySlots();
-      const legacy = Array.isArray(state.street.inventory) ? state.street.inventory : [];
-      legacy.forEach((lot, i) => {
-        if (i < BACKPACK_SLOTS && lot && lot.grams > 0) {
-          slots[i] = { strainId: lot.strainId, qualityId: lot.qualityId, grams: Math.round(lot.grams) };
-        }
-      });
-      state.street.slots = slots;
+    if (!Array.isArray(state.street.slots)) {
+      state.street.slots = (Array.isArray(state.street.inventory) ? state.street.inventory : [])
+        .filter((lot) => lot && lot.grams > 0)
+        .map((lot) => ({ strainId: lot.strainId, qualityId: lot.qualityId, grams: Math.round(lot.grams) }));
     }
+    const slots = state.street.slots;
+    const n = slotCount(state);
+    while (slots.length < n) slots.push(null);
+    // Sobran huecos: se quitan los del final, pero nunca uno con género dentro
+    while (slots.length > n && !(slots[slots.length - 1] && slots[slots.length - 1].grams > 0)) slots.pop();
     syncLegacyInventory(state);
     return state.street.slots;
   }
@@ -1043,6 +1049,7 @@
         if (typeof b.lastUpdateV !== 'number') b.lastUpdateV = vNowMig;
       });
     }
+    IC.Rooms.repair(parsed);
     // Migración transparente de variedades antiguas (sour_diesel -> white_widow, green_crack -> jack_herer)
     if (parsed.street && Array.isArray(parsed.street.slots)) {
       parsed.street.slots.forEach((sl) => {
@@ -1098,7 +1105,10 @@
 
   IC.State = {
     emptyMattress,
-    BACKPACK_SLOTS,
+    slotCount,
+    storeName,
+    inStore,
+    noRoom,
     nowSec,
     setClock,
     setClockScale,

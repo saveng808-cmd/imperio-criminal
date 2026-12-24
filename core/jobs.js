@@ -167,7 +167,7 @@
     else if (sale && !sale.ok) why = sale.total < def.grams && state.street.location !== 'piso' && IC.State.getTotalGrams(state) >= def.grams ? 'Te has dejado la hierba en casa' : `Necesitas ${def.grams} g`;
     else if (state.energy < energy) why = `Necesitas ${energy} de energía`;
     else if (def.stake && state.cash < def.stake) why = `Necesitas ${def.stake} € para sentarte`;
-    else if (f.msg && !IC.State.canFitContraband(state, f.msg.itemId)) why = 'No te cabe en la mochila';
+    else if (f.msg && !IC.State.canFitContraband(state, f.msg.itemId)) why = `No te cabe ${IC.State.inStore(state)}`;
     return {
       id, kind: f.kind, key: f.key, def, item: f.item || null, msg: f.msg || null, sale,
       title: def.title, place: placeOf(def), zone: def.zone || '', hours: hoursText(def), open,

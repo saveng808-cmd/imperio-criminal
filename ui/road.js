@@ -229,7 +229,7 @@
           <label for="chapter-name">¿Cómo se va a llamar tu cártel?</label>
           <div><input id="chapter-name" class="cartel-input" type="text" maxlength="28" value="${esc(state.cartelName)}" autocomplete="off" /><button class="btn btn-amber" type="submit">Abrir el local</button></div>
         </form>
-        <p class="rd-end-next">Empieza la Era II: ya puedes contratar gente, montar tu sede y comprar al por mayor.</p>
+        <p class="rd-end-next">Empieza la Era II: tienes un local con sitio para seis plantas, un almacén y la primera plaza libre para contratar a alguien.</p>
       </div>`;
     root().classList.remove('hidden');
     if (IC.FX) IC.FX.playSfx('upgrade');

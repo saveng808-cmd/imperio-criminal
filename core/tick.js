@@ -127,7 +127,7 @@
         const b = state.grow[plotId];
         if (!b) return;
         const envId = IC.Actions.getPlotEnv(plotId);
-        const plotLabel = IC.Actions.getPlotLabel(plotId);
+        const plotLabel = IC.Actions.getPlotLabel(plotId, state);
         const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
         const prevV = typeof b.lastUpdateV === 'number' ? b.lastUpdateV : vCurr;
         const deltaV = Math.max(0, vCurr - prevV);
@@ -136,8 +136,9 @@
         if (b.status === 'growing') {
           if (deltaV > 0) {
             const canTier = IC.Actions.getGrowEquipTier(state, 'wateringCan').current;
-            const potsTier = IC.Actions.getGrowEquipTier(state, 'pots').current;
-            const soilTier = IC.Actions.getGrowEquipTier(state, 'soil').current;
+            // Lo que protege de plagas: dentro, la maceta y el aire; fuera, lo que cubre el bancal
+            const shield = (envId === 'outdoor' ? ['cover'] : state.era > 0 ? ['pots', 'fan'] : ['pots'])
+              .reduce((m, kind) => m * (IC.Actions.getGrowEquipTier(state, kind, plotId).current.diseaseMult || 1), 1);
             const lvl = b.know || 1;
             const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0);
             const isBigJump = deltaV > 60;
@@ -176,8 +177,7 @@
               if (!b.diseaseId && progPct >= 0.16 && progPct <= 0.86) {
                 const basePerMin = envId === 'outdoor' ? 0.00042 : 0.00028;
                 const dryStress = (b.hydration < 28 ? 1.85 : 1.0) * ((b.deadLeaves || []).length >= 2 ? 1.5 : 1.0);
-                const envProt = (envId === 'outdoor' ? soilTier : potsTier).diseaseMult || 1.0;
-                const chance = Math.min(0.25, deltaV * basePerMin * IC.Garden.sickMult(lvl) * envProt * dryStress);
+                const chance = Math.min(0.25, deltaV * basePerMin * IC.Garden.sickMult(lvl) * shield * dryStress);
                 if (Math.random() < chance) {
                   const dIds = Object.keys(IC.Catalog.GROW_DISEASES || {});
                   if (dIds.length > 0) {
@@ -250,7 +250,7 @@
               summary.plantAlert = {
                 icon: '📦',
                 title: `¡Secado listo! (${plotLabel})`,
-                text: `Tu ${st.name} ya está seca y curada. Recógela para guardarla en tu mochila.`,
+                text: `Tu ${st.name} ya está seca y curada. Recógela y guárdala ${IC.State.inStore(state)}.`,
               };
               IC.State.addLog(
                 state,
@@ -970,14 +970,14 @@
       }
     }
 
-    // 3. Obras de La Sede finalizadas
+    // 3. Obras terminadas
     if (state.buildings.upgrading && now >= state.buildings.upgrading.endsAt) {
       const task = state.buildings.upgrading;
       state.buildings[task.buildingId] = task.targetLevel;
       state.buildings.upgrading = null;
-      const bName = IC.Catalog.BUILDINGS[task.buildingId].name;
-      summary.buildingCompleted = `${bName} Nv.${task.targetLevel}`;
-      IC.State.addLog(state, `¡Obra terminada! ${bName} sube a Nivel ${task.targetLevel}.`, 'success', now);
+      const bName = IC.Rooms.buildingName(state, task.buildingId);
+      summary.buildingCompleted = `${bName}, nivel ${task.targetLevel}`;
+      IC.State.addLog(state, `Obra terminada: ${bName} ya es de nivel ${task.targetLevel}.`, 'success', now);
       if (IC.Actions.checkEraAdvancement(state, now)) summary.eraUp = true;
     }
 

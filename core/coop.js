@@ -72,7 +72,7 @@
             sender: state.coop.hostName || 'Tu socio',
             roleTag: 'Tu socio',
             kind: 'boss_note',
-            text: 'Aquí tienes tu propio móvil. La pasta, la mochila y las plantas son de los dos. Puedes escribir a mis contactos, pero si uno de los dos le vende a alguien, el otro tiene que esperar. Los clientes nuevos que te lleguen son tuyos.',
+            text: 'Aquí tienes tu propio móvil. La pasta, el género y las plantas son de los dos. Puedes escribir a mis contactos, pero si uno de los dos le vende a alguien, el otro tiene que esperar. Los clientes nuevos que te lleguen son tuyos.',
             status: 'unread',
             ts: now,
             vMin: v,
@@ -237,8 +237,8 @@
     delete state.coop.profiles[pid];
   }
 
-  function placeName(era, locationId, travelingTo) {
-    if (era > 0 && !travelingTo && locationId === 'piso') return 'La Sede';
+  function placeName(state, locationId, travelingTo) {
+    if (state.era > 0 && !travelingTo && locationId === 'piso') return IC.Rooms.hqName(state);
     const loc = IC.Catalog.STREET_LOCATIONS[travelingTo ? travelingTo.locationId : locationId];
     return loc ? `${travelingTo ? '→ ' : ''}${loc.name.split(' /')[0]}` : 'La Ciudad';
   }
@@ -253,7 +253,7 @@
     const players = [
       {
         name: state.coop.hostName || 'Anfitrión',
-        place: placeName(state.era, state.street.location, state.street.travelingTo),
+        place: placeName(state, state.street.location, state.street.travelingTo),
         you: !forPid,
         sleeping: sleeping.has(HOST),
       },
@@ -262,7 +262,7 @@
       const p = state.coop.profiles[pid];
       players.push({
         name: p.name,
-        place: placeName(state.era, p.location, p.travelingTo),
+        place: placeName(state, p.location, p.travelingTo),
         you: pid === forPid,
         sleeping: sleeping.has(pid),
       });
@@ -300,7 +300,7 @@
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'buyEmployerSlot',
     'claimGoal', 'answerBoss', 'startShowdown', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'buyBulkWholesaleDrug', 'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
-    'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
+    'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'fitOutRoom', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'startLabProcessing', 'startContrabandLab', 'deliverContrabandToCartel', 'launchCityDelivery',
     'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'trainRep', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
@@ -313,7 +313,7 @@
   const deny = (message) => ({ ok: false, message });
 
   function sleepTogether(state, original) {
-    if (state.street.location !== 'piso') return deny('Solo puedes dormir en Tu Piso.');
+    if (state.street.location !== 'piso') return deny(`Para dormir tienes que estar en ${state.era > 0 ? 'el local' : 'Tu Piso'}.`);
     const me = getActorId();
     const awake = IC.War.keepsAwake(state);
     if (awake) return deny(awake);

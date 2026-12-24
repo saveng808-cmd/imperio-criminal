@@ -22,14 +22,14 @@
       key: 'banda',
       name: 'Era II · Banda de Barrio',
       subtitle: 'Tu propio nombre en la calle',
-      goalHint: 'Levanta tu Sede, recluta a tu primera gente y alcanza El Garito Nv.2 y 95 Respeto para entrar en la Guerra de Facciones.',
+      goalHint: 'Llena tu local de plantas, contrata a tu primera gente y llega a un local de nivel 2 y 95 de respeto para entrar en la Guerra de Facciones.',
     },
     {
       id: 2,
       key: 'cartel',
       name: 'Era III · Cártel Regional',
       subtitle: 'Dominio de ciudad y producción',
-      goalHint: 'Domina distritos, soborna mandos policiales y alcanza El Garito Nv.3 y 220 Respeto para abrir Rutas Internacionales.',
+      goalHint: 'Domina distritos, soborna mandos policiales y llega a un local de nivel 3 y 220 de respeto para abrir Rutas Internacionales.',
     },
     {
       id: 3,
@@ -73,16 +73,16 @@
     },
   };
 
-  // Edificios de La Sede (en Era 1 empiezas con El Garito Nv.1 y compras los demás uno a uno!)
+  // Los edificios de tu barrio. El primero es el local del cártel y se llama como él (IC.State.buildingName)
   const BUILDINGS = {
     garito: {
       id: 'garito',
-      name: 'El Garito (Sede Central)',
+      name: 'Tu local',
       icon: '🏛',
       maxLevel: 6,
       unlockCost: 0,
-      desc: 'Centro de tu cártel. Limita el nivel del resto de edificios, el cupo de sicarios (1-6) y desbloquea policía y rutas globales.',
-      effectText: (lvl) => `Tope edificios Nv.${lvl} · Cupo banda: ${lvl} · Policía rango ${Math.min(4, lvl)} · Prod. +${(lvl * 0.4).toFixed(1)} t/h`,
+      desc: 'Aquí se planta, se guarda y se reparte. Cuanto más grande, más da cada planta, más cabe en el almacén y más gente puedes tener. Los demás edificios no pueden pasar de su nivel.',
+      effectText: (lvl) => `Plantas de ${24 + lvl * 14} g · Almacén de ${6 + lvl * 6} huecos · Banda de ${lvl} · Policía hasta el rango ${Math.min(4, lvl)}`,
       upgradeCost: (lvl) => 950 * lvl * lvl,
       upgradeDuration: (lvl) => 60 * lvl * lvl,
     },
@@ -402,7 +402,7 @@
   const GROW_EQUIPMENT = {
     wateringCan: {
       id: 'wateringCan',
-      category: 'Regadera / Riego',
+      category: 'Regadera',
       icon: '💧',
       tiers: [
         { level: 0, name: 'Sin regadera', cost: 0, careBonus: 0, dryRateMult: 1.0, minHydFloor: 0, desc: 'Necesitas comprar al menos una regadera básica en el Grow Shop para poder cultivar.' },
@@ -413,7 +413,7 @@
     },
     pots: {
       id: 'pots',
-      category: 'Macetas (Interior)',
+      category: 'Maceta',
       icon: '🪴',
       tiers: [
         { level: 0, name: 'Sin macetas', cost: 0, yieldMult: 1.0, qualityPts: 0, diseaseMult: 1.0, desc: 'Necesitas macetas y tierra del Grow Shop para poder plantar en Interior.' },
@@ -424,24 +424,47 @@
     },
     lights: {
       id: 'lights',
-      category: 'Armario y Luces (Interior)',
+      category: 'Armario y luz',
       icon: '💡',
       tiers: [
-        { level: 0, name: 'Sin armario ni focos', cost: 0, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Aún no tienes armario de cultivo en Tu Piso. Cómpralo en el Grow Shop para instalarlo.' },
-        { level: 1, name: 'Armario + Lámpara LED', cost: 45, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Instala el armario de cultivo en Tu Piso y desbloquea el cultivo Interior.' },
-        { level: 2, name: 'Panel LED Full Spectrum', cost: 190, timeMult: 0.86, qualityPts: 4, heatMod: 0, desc: 'Caben 2 plantas en Interior, tardan un 14% menos y salen mejor.' },
-        { level: 3, name: 'Focos LED Pro + Filtro Carbón', cost: 680, timeMult: 0.76, qualityPts: 8, heatMod: -1, desc: 'Caben 3 plantas en Interior, tardan un 24% menos y salen bastante mejor. -1% Calor al plantar.' },
+        { level: 0, name: 'Sin armario ni focos', cost: 0, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Sin armario y sin luz no crece nada. Los tiene Nico en el Grow Shop.' },
+        { level: 1, name: 'Armario + Lámpara LED', cost: 45, timeMult: 1.0, qualityPts: 0, heatMod: 0, desc: 'Montas el armario y ya puedes plantar dentro.' },
+        { level: 2, name: 'Panel LED Full Spectrum', cost: 190, timeMult: 0.86, qualityPts: 4, heatMod: 0, desc: 'La planta tarda un 14% menos y sale mejor.' },
+        { level: 3, name: 'Focos LED Pro + Filtro Carbón', cost: 680, timeMult: 0.76, qualityPts: 8, heatMod: -1, desc: 'Tarda un 24% menos y sale bastante mejor. El filtro se come el olor: -1% Calor al plantar.' },
+      ],
+    },
+    // Desde aquí, lo que solo tiene sentido en un local propio
+    fan: {
+      id: 'fan',
+      category: 'Ventilador',
+      icon: '🌀',
+      tiers: [
+        { level: 0, name: 'Sin ventilador', cost: 0, timeMult: 1.0, qualityPts: 0, diseaseMult: 1.25, desc: 'Con tres armarios juntos el aire se carga. Sin ventilador no se puede plantar aquí.' },
+        { level: 1, name: 'Ventilador de pinza', cost: 35, timeMult: 1.0, qualityPts: 0, diseaseMult: 1.0, desc: 'Mueve el aire del armario. Lo justo para que la planta respire.' },
+        { level: 2, name: 'Extractor silencioso', cost: 140, timeMult: 1.0, qualityPts: 2, diseaseMult: 0.85, desc: 'Saca el aire caliente: -15% riesgo de plagas y sale algo mejor.' },
+        { level: 3, name: 'Clima controlado', cost: 420, timeMult: 0.95, qualityPts: 4, diseaseMult: 0.7, desc: 'Temperatura y humedad clavadas: -30% riesgo de plagas, sale mejor y tarda un 5% menos.' },
       ],
     },
     soil: {
       id: 'soil',
-      category: 'Sustrato y Mallas (Exterior)',
-      icon: '☀️',
+      category: 'Bancal y tierra',
+      icon: '⛏',
       tiers: [
-        { level: 0, name: 'Sin preparación exterior', cost: 0, yieldMult: 1.0, qualityPts: 0, heatMod: 0, diseaseMult: 1.0, desc: 'Necesitas sustrato y pala del Grow Shop para preparar tu parcela Exterior.' },
-        { level: 1, name: 'Pala y Sustrato Exterior', cost: 35, yieldMult: 1.0, qualityPts: 0, heatMod: 0, diseaseMult: 1.0, desc: 'Desbloquea el cultivo en Exterior (ideal para Sativas Puras).' },
-        { level: 2, name: 'Sustrato Coco + Malla Camuflaje', cost: 150, yieldMult: 1.35, qualityPts: 6, heatMod: -2, diseaseMult: 0.7, desc: 'Caben 2 plantas en Exterior. +35% cosecha, más calidad, -2% Calor y -30% plagas.' },
-        { level: 3, name: 'Invernadero Oculto Solar', cost: 560, yieldMult: 1.7, qualityPts: 13, heatMod: -3, diseaseMult: 0.42, desc: 'Caben 3 plantas en Exterior. +70% cosecha, mucha más calidad, -3% Calor y -58% plagas.' },
+        { level: 0, name: 'Sin preparar', cost: 0, yieldMult: 1.0, qualityPts: 0, desc: 'Aquí solo hay escombros. Hace falta una pala y tierra buena para poder plantar.' },
+        { level: 1, name: 'Bancal con tierra básica', cost: 35, yieldMult: 1.0, qualityPts: 0, desc: 'Preparas la tierra y ya puedes plantar al sol. Es el sitio de las sativas.' },
+        { level: 2, name: 'Tierra de coco', cost: 90, yieldMult: 1.25, qualityPts: 2, desc: 'La raíz corre más: +25% cosecha y algo más de calidad.' },
+        { level: 3, name: 'Tierra viva abonada', cost: 300, yieldMult: 1.5, qualityPts: 6, desc: 'La mejor tierra que hay: +50% cosecha y bastante más calidad.' },
+      ],
+    },
+    cover: {
+      id: 'cover',
+      category: 'Cubierta',
+      icon: '🕸',
+      optional: true,
+      tiers: [
+        { level: 0, name: 'A la vista', cost: 0, yieldMult: 1.0, qualityPts: 0, heatMod: 0, diseaseMult: 1.0, desc: 'Cualquiera que se asome al patio ve lo que tienes.' },
+        { level: 1, name: 'Malla de camuflaje', cost: 60, yieldMult: 1.08, qualityPts: 4, heatMod: -2, diseaseMult: 0.7, desc: 'Tapa las vistas y el sol fuerte: -2% Calor al plantar, -30% plagas y sale mejor.' },
+        { level: 2, name: 'Invernadero oculto', cost: 260, yieldMult: 1.13, qualityPts: 7, heatMod: -3, diseaseMult: 0.42, desc: 'Bajo techo y sin que se note: -3% Calor al plantar, -58% plagas, más cosecha y mejor.' },
       ],
     },
   };
@@ -460,7 +483,7 @@
     { minPct: 88, id: 'maduracion', icon: '✨', name: 'Maduración de Tricomas' },
   ];
 
-  // Huecos de cultivo: el primero es el de siempre; el 2 y el 3 llegan mejorando luces o sustrato
+  // Dónde se puede plantar. En la Era I solo el primero de dentro; con local propio, los seis (core/rooms.js)
   const GROW_PLOTS = {
     indoor: ['indoor', 'indoor2', 'indoor3'],
     outdoor: ['outdoor', 'outdoor2', 'outdoor3'],

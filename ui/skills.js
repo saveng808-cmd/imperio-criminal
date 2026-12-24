@@ -20,7 +20,7 @@
   const statName = (id) => IC.Catalog.STATS_META[id].name.split(' /')[0];
   const placeName = (id) => IC.Catalog.STREET_LOCATIONS[id].name.split(' /')[0];
   const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
-  const goTo = (state, id) => (id === 'piso' ? (state.era > 0 ? 'Ir a La Sede' : 'Ir a tu piso') : `Ir a ${placeName(id)}`).replace('Ir a El ', 'Ir al ');
+  const goTo = (state, id) => (id === 'piso' ? (state.era > 0 ? 'Ir a tu local' : 'Ir a tu piso') : `Ir a ${placeName(id)}`).replace('Ir a El ', 'Ir al ');
   const left = (state, act) => IC.View.util.formatVirtualDuration(act.endV - Math.floor(state.worldMinutes));
   const opensAt = (def) => `desde las ${def.open[0]}:00`;
 

@@ -128,7 +128,7 @@
       virtualMinutesCost: minsCost,
     };
     IC.State.saveState(state);
-    const destName = state.era > 0 && locationId === 'piso' ? 'La Sede' : loc.name;
+    const destName = state.era > 0 && locationId === 'piso' ? IC.Rooms.hqName(state) : loc.name;
     return ok(`Yendo a ${destName} (+${minsCost} min${energyCost > 0 ? ` · -${energyCost}⚡` : ''})...`);
   }
 
@@ -156,8 +156,10 @@
     return ok(`Esperas ${deltaV} min hasta las ${IC.State.formatVirtualHM(targetV)}. ¡${msg.sender} acaba de llegar!`);
   }
 
+  const home = (state) => (state.era > 0 ? 'el local' : 'Tu Piso');
+
   function sleepUntilMorning(state) {
-    if (state.street.location !== 'piso') return fail('Solo puedes dormir en Tu Piso.');
+    if (state.street.location !== 'piso') return fail(`Para dormir tienes que estar en ${home(state)}.`);
     const awake = IC.War.keepsAwake(state);
     if (awake) return fail(awake);
     const curMin = Math.floor(state.worldMinutes);
@@ -177,7 +179,7 @@
     }
     IC.State.addLog(
       state,
-      `🌙 Duermes ${sleptHours}h en Tu Piso. Amanece el Día ${IC.State.getVirtualDay(targetV)} (09:00) con Energía al 100% y -10% Calor.`,
+      `🌙 Duermes ${sleptHours}h en ${home(state)}. Amanece el Día ${IC.State.getVirtualDay(targetV)} (09:00) con Energía al 100% y -10% Calor.`,
       'success'
     );
     IC.State.saveState(state);
@@ -214,14 +216,14 @@
 
   function restInApartment(state, now) {
     const ts = now || IC.State.nowSec();
-    if (state.street.location !== 'piso') return fail('Solo puedes descansar en Tu Piso.');
+    if (state.street.location !== 'piso') return fail(`Para descansar tienes que estar en ${home(state)}.`);
     if (state.energy >= 100) return fail('Tu energía ya está al máximo.');
     IC.Skills.leave(state);
     const gain = IC.Skills.restGain(state.stats.fuerza);
     state.energy = IC.State.clamp(state.energy + gain, 0, 100);
     state.worldMinutes += 45; // Descansar gasta 45 min virtuales
     state.street.lastRestAt = ts;
-    IC.State.addLog(state, `Descansas 45 min en Tu Piso (+${gain} Energía · ahora son las ${IC.State.formatVirtualHM(state.worldMinutes)}).`, 'success', ts);
+    IC.State.addLog(state, `Descansas 45 min en ${home(state)} (+${gain} Energía · ahora son las ${IC.State.formatVirtualHM(state.worldMinutes)}).`, 'success', ts);
     IC.State.saveState(state);
     return ok(`Descansas 45 min (+${gain} Energía).`);
   }
@@ -780,7 +782,7 @@
     const g = Math.max(1, Math.floor(Number(grams) || 1));
     const p = Math.max(1, Math.round(Number(price) || 1));
     const lot = state.street.inventory.find((l) => l.strainId === strainId && l.qualityId === qualityId);
-    if (!lot || lot.grams < g) return fail(`No tienes ${g}g de esa variedad/calidad en la mochila.`);
+    if (!lot || lot.grams < g) return fail(`No tienes ${g}g de esa variedad y calidad.`);
 
     const stDef = IC.Catalog.WEED_STRAINS[strainId];
     const qDef = IC.Catalog.WEED_QUALITIES[qualityId];
@@ -1118,7 +1120,7 @@
     if (!msg || !msg.counterOffer || msg.status !== 'unread') return fail('No hay contraoferta activa.');
     const co = msg.counterOffer;
     const lot = state.street.inventory.find((l) => l.strainId === co.strainId && l.qualityId === co.qualityId);
-    if (!lot || lot.grams < co.grams) return fail('Ya no tienes esos gramos en la mochila.');
+    if (!lot || lot.grams < co.grams) return fail('Ya no tienes esos gramos.');
 
     IC.Chat.seal(msg, Object.assign({}, co, { pitchedAsPremium: !!co.pitchedAsPremium || !!msg.pitchedAsPremium }));
     IC.Chat.planFollowUp(state, msg, vCurr);
@@ -1136,7 +1138,7 @@
     const ts = now || IC.State.nowSec();
     const vCurr = Math.floor(state.worldMinutes || 570);
     if (IC.State.getTotalGrams(state) <= 0) {
-      return fail('No llevas hierba en la mochila para ofrecer.');
+      return fail('No te queda hierba que ofrecer.');
     }
     const contact = (state.phone.contacts || []).find((c) => c.id === contactId);
     if (!contact) return fail('Contacto no encontrado.');
@@ -1183,7 +1185,7 @@
       isTrap: false,
       meetAtV,
       expiresAtV: meetAtV + 90,
-      text: `Inicias conversación con ${contact.name} para ofrecerle mercancía de tu mochila.`,
+      text: `Inicias conversación con ${contact.name} para ofrecerle algo de lo que tienes.`,
       chatLog: [],
       status: 'unread',
       ts,
@@ -1336,7 +1338,7 @@
     const g = Math.max(1, Math.floor(Number(grams) || 5));
     if (slot.stockGrams < g) return fail(`Solo le quedan ${IC.State.formatWeight(slot.stockGrams)} de este lote.`);
     if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId)) {
-      return fail('Tus 9 slots de la mochila están llenos con otras variedades. Abre 🎒 Mochila para hacer hueco.');
+      return fail(IC.State.noRoom(state));
     }
 
     if (IC.Road.closed(state, def.id)) return fail(`${def.dealerName} ya no te vende nada.`);
@@ -1389,7 +1391,7 @@
     const isFirstTutorial = state.tutorialStep === 0 && def.id === 'tuerto';
     const g = isFirstTutorial ? 5 : Math.max(1, Math.min(slot.stockGrams, Math.floor(Number(grams) || 5)));
     if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId)) {
-      return fail('Tus 9 slots de la mochila están ocupados por otras variedades.');
+      return fail(IC.State.noRoom(state));
     }
 
     // Si ya tiene una deuda vencida sin pagar, rechaza en seco
@@ -1534,31 +1536,29 @@
     return state.grow;
   }
 
-  function getGrowEquipTier(state, equipId) {
-    const g = ensureGrowState(state);
-    const def = IC.Catalog.GROW_EQUIPMENT && IC.Catalog.GROW_EQUIPMENT[equipId];
+  // Una pieza del equipo de una habitación (core/rooms.js). Sin decir cuál, la primera donde tiene sentido
+  function getGrowEquipTier(state, equipId, plotId) {
+    ensureGrowState(state);
+    const def = IC.Catalog.GROW_EQUIPMENT[equipId];
     if (!def) return { def: null, lvl: 0, current: {}, next: null };
-    const lvl = IC.State.clamp(g.upgrades[equipId] || 0, 0, def.tiers.length - 1);
+    const lvl = IC.Rooms.level(state, equipId, plotId);
     return { def, lvl, current: def.tiers[lvl], next: def.tiers[lvl + 1] || null };
   }
 
   // --- HUECOS DE CULTIVO ('indoor', 'indoor2'...): cada uno guarda su planta en state.grow[plotId] ---
-  const isPlot = (plotId) => Object.values(IC.Catalog.GROW_PLOTS).some((ids) => ids.includes(plotId));
-  const getPlotEnv = (plotId) => (String(plotId).startsWith('outdoor') ? 'outdoor' : 'indoor');
+  const isPlot = (plotId) => IC.Rooms.isPlot(plotId);
+  const getPlotEnv = (plotId) => IC.Rooms.envOf(plotId);
   const getPlant = (state, plotId) => (isPlot(plotId) && state.grow && state.grow[plotId]) || null;
+  const getPlotLabel = (plotId, state) => IC.Rooms.label(state, plotId);
 
-  function getPlotLabel(plotId) {
-    const env = getPlotEnv(plotId);
-    const n = IC.Catalog.GROW_PLOTS[env].indexOf(plotId);
-    return `${IC.Catalog.GROW_ENVIRONMENTS[env].short}${n > 0 ? ` ${n + 1}` : ''}`;
-  }
-
+  // open: se puede plantar ahí. unlocked: se ve, aunque solo sea porque queda algo creciendo de antes
   function getGrowPlots(state, envId) {
-    const lvl = getGrowEquipTier(state, envId === 'indoor' ? 'lights' : 'soil').lvl;
+    ensureGrowState(state);
     return IC.Catalog.GROW_PLOTS[envId].map((id, i) => ({
       id,
       number: i + 1,
-      unlocked: i < Math.max(1, lvl) || !!state.grow[id],
+      open: IC.Rooms.isOpen(state, id),
+      unlocked: IC.Rooms.isOpen(state, id) || !!state.grow[id],
       batch: state.grow[id] || null,
     }));
   }
@@ -1573,43 +1573,46 @@
 
   const getTraining = (b) => IC.Catalog.GROW_TRAINING[b.training] || IC.Catalog.GROW_TRAINING.natural;
 
-  function getGrowDryingUpgrade(state, envId) {
-    const g = ensureGrowState(state);
-    const key = envId === 'indoor' ? 'indoorDryer' : 'outdoorRopes';
-    const lvl = g.upgrades[key] || 0;
-    const list = (IC.Catalog.GROW_DRYING_UPGRADES && IC.Catalog.GROW_DRYING_UPGRADES[envId]) || [];
-    const current = list[lvl] || list[0];
-    const next = list[lvl + 1] || null;
-    return { key, lvl, current, next };
+  function getGrowDryingUpgrade(state, plotId) {
+    ensureGrowState(state);
+    const id = IC.Rooms.plotOf('dryer', plotId);
+    const lvl = IC.Rooms.level(state, 'dryer', id);
+    const list = IC.Catalog.GROW_DRYING_UPGRADES[getPlotEnv(id)];
+    return { key: 'dryer', plotId: id, lvl, current: list[lvl] || list[0], next: list[lvl + 1] || null };
   }
 
   // Lo que se puede saber de cómo va a salir una planta (las reglas están en core/garden.js)
   const computeGrowExpectedQuality = (state, batch, skipDrying) => IC.Garden.forecast(state, batch, skipDrying);
 
-  function computeGrowPreview(state, envId, strainId, fertId) {
+  // Lo que da de sí una planta: en el piso, poco; en tu local, según lo grande que sea
+  const baseYield = (state) => (state.era === 0 ? 12 : 24 + Math.max(1, state.buildings.garito || 1) * 14);
+
+  function computeGrowPreview(state, plotId, strainId, fertId) {
     const g = ensureGrowState(state);
-    const env = IC.Catalog.GROW_ENVIRONMENTS[envId] || IC.Catalog.GROW_ENVIRONMENTS.indoor;
+    const envId = getPlotEnv(plotId);
+    const env = IC.Catalog.GROW_ENVIRONMENTS[envId];
     const st = IC.Catalog.WEED_STRAINS[strainId] || IC.Catalog.WEED_STRAINS.og_kush;
     const match = IC.Catalog.evaluateGrowMatch(st.id, env.id);
-    const pots = getGrowEquipTier(state, 'pots').current;
-    const lights = getGrowEquipTier(state, 'lights').current;
-    const soil = getGrowEquipTier(state, 'soil').current;
+    const gear = (id) => getGrowEquipTier(state, id, plotId).current;
+    const pots = gear('pots');
+    const lights = gear('lights');
+    const fan = gear('fan');
+    const soil = gear('soil');
+    const cover = gear('cover');
     const fert = fertId && IC.Catalog.GROW_FERTILIZERS[fertId] ? IC.Catalog.GROW_FERTILIZERS[fertId] : null;
 
-    const labLvl = state.era === 0 ? 0 : Math.max(1, state.buildings.enfermeria || 1);
-    const baseGrams = state.era === 0 ? 12 : 24 + labLvl * 14;
-    // Las macetas son del armario; en la parcela manda el sustrato
-    const envYieldMult = (envId === 'outdoor' ? soil : pots).yieldMult || 1.0;
-    const grams = Math.max(5, Math.round(baseGrams * match.yieldMult * envYieldMult * (fert ? fert.yieldMult : 1.0)));
+    // Dentro manda la maceta; en el patio, la tierra y lo que la cubre
+    const envYieldMult = envId === 'outdoor' ? soil.yieldMult * cover.yieldMult : pots.yieldMult;
+    const grams = Math.max(5, Math.round(baseYield(state) * match.yieldMult * envYieldMult * (fert ? fert.yieldMult : 1.0)));
 
     const baseVirtualMins = 3 * 1440;
-    const envTimeMult = envId === 'indoor' ? lights.timeMult || 1.0 : 1.0;
+    const envTimeMult = envId === 'indoor' ? lights.timeMult * fan.timeMult : 1.0;
     const durationVMins = Math.max(
       18 * 60,
       Math.round(baseVirtualMins * match.timeMult * envTimeMult * (fert ? fert.timeMult : 1.0))
     );
 
-    const heatMod = envId === 'indoor' ? lights.heatMod || 0 : soil.heatMod || 0;
+    const heatMod = (envId === 'indoor' ? lights : cover).heatMod || 0;
     const heatGain = Math.max(1, env.heatGain + heatMod);
     const seedsOwned = g.seeds[st.id] || 0;
 
@@ -1623,18 +1626,15 @@
       seedsOwned,
       seedPrice: IC.Catalog.getSeedPrice(st.id),
       fert,
-      quality: IC.Garden.preview(state, env.id, match.rating, fert ? fert.id : '', durationVMins),
+      quality: IC.Garden.preview(state, plotId, match.rating, fert ? fert.id : '', durationVMins),
     };
   }
 
-  function getMissingGrowGear(state, envId) {
-    const reqs =
-      envId === 'indoor'
-        ? ['lights', 'pots', 'wateringCan']
-        : ['soil', 'wateringCan'];
+  // Lo que falta para poder plantar ahí
+  function getMissingGrowGear(state, plotId) {
     const missing = [];
-    reqs.forEach((eqId) => {
-      const info = getGrowEquipTier(state, eqId);
+    IC.Rooms.needs(state, plotId).forEach((eqId) => {
+      const info = getGrowEquipTier(state, eqId, plotId);
       if (info.lvl < 1 && info.def && info.def.tiers[1]) {
         missing.push({
           id: eqId,
@@ -1690,21 +1690,47 @@
     return ok(`${item.icon} +1 ${item.name} (tienes ${g.supplies[item.id]}).`);
   }
 
-  function upgradeGrowEquipment(state, equipId, now) {
+  const LOCAL_ONLY = 'Eso es para cuando tengas tu propio local. En tu piso solo cabe un armario.';
+
+  // Una mejora de una habitación. plotId: de cuál; la regadera es la misma para todas
+  function upgradeGrowEquipment(state, equipId, plotId, now) {
     const ts = now || IC.State.nowSec();
     if (state.era === 0 && state.street.location !== 'growshop') {
       return fail('Ve primero al 🏪 Grow Shop en tu mapa del móvil para comprar equipo de cultivo.');
     }
-    const g = ensureGrowState(state);
-    const info = getGrowEquipTier(state, equipId);
-    if (!info.def || !info.next) return fail('Ya tienes este equipo al máximo nivel.');
+    const info = getGrowEquipTier(state, equipId, plotId);
+    if (!info.def) return fail('Eso no lo vende Nico.');
+    const shared = equipId === 'wateringCan';
+    const id = shared ? '' : IC.Rooms.plotOf(equipId, plotId);
+    if (!shared && (!IC.Rooms.isOpen(state, id) || (equipId === 'fan' && state.era === 0))) return fail(LOCAL_ONLY);
+    if (!info.next) return fail('Ya tienes este equipo al máximo nivel.');
     if (state.cash < info.next.cost) return fail(`Necesitas ${info.next.cost}€ para comprar ${info.next.name}.`);
 
     state.cash -= info.next.cost;
-    g.upgrades[equipId] = info.next.level;
-    IC.State.addLog(state, `🏪 Grow Shop: instalas ${info.def.icon} ${info.next.name} (-${info.next.cost}€).`, 'success', ts);
+    IC.Rooms.setLevel(state, equipId, id, info.next.level);
+    IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name}${shared ? '' : ` para ${IC.Rooms.place(state, id)}`} (-${info.next.cost}€).`, 'success', ts);
     IC.State.saveState(state);
-    return ok(`${info.def.icon} ¡Instalado ${info.next.name}!`);
+    return ok(`${info.next.name}: ${shared ? 'ya lo tienes' : `en ${IC.Rooms.place(state, id)}`}.`);
+  }
+
+  // Monta de una vez lo que le falta a una habitación para poder plantar
+  function fitOutRoom(state, plotId, now) {
+    ensureGrowState(state);
+    if (state.era === 0 && state.street.location !== 'growshop') {
+      return fail('Ve primero al 🏪 Grow Shop en tu mapa del móvil para comprar equipo de cultivo.');
+    }
+    if (!IC.Rooms.isOpen(state, plotId)) return fail(LOCAL_ONLY);
+    const missing = getMissingGrowGear(state, plotId);
+    if (!missing.length) return fail('Ya tiene todo lo que hace falta.');
+    const cost = missing.reduce((s, m) => s + m.cost, 0);
+    if (state.cash < cost) return fail(`Montarlo cuesta ${cost}€ y no te llega.`);
+
+    state.cash -= cost;
+    missing.forEach((m) => IC.Rooms.setLevel(state, m.id, plotId, 1));
+    const where = IC.Rooms.place(state, plotId);
+    IC.State.addLog(state, `🏪 Montas ${where}: ${missing.map((m) => m.name.toLowerCase()).join(', ')} (-${cost}€).`, 'success', now || IC.State.nowSec());
+    IC.State.saveState(state);
+    return ok(`Listo: ya puedes plantar en ${where}.`);
   }
 
   function startWeedGrow(state, plotId, strainId, fertId, now) {
@@ -1719,19 +1745,12 @@
     if (state.era === 0 && (state.tutorialStep || 0) < 3) {
       return fail('Completa primero el tutorial inicial (salda tu primera deuda con El Tuerto).');
     }
-    if (state.era === 0 && state.respect < (env.minRespect || 0)) {
-      return fail(`Necesitas ${env.minRespect} de Respeto para montar un cultivo en ${env.name}.`);
-    }
-    if (g[plotId]) {
-      return fail(`Ya tienes una planta activa en ${getPlotLabel(plotId)}. Termínala antes de plantar otra.`);
-    }
-    if (!getGrowPlots(state, envId).find((p) => p.id === plotId).unlocked) {
-      return fail(`Mejora ${envId === 'indoor' ? 'las luces' : 'el sustrato'} en el 🏪 Grow Shop para tener otra planta aquí.`);
-    }
-    const missingGear = getMissingGrowGear(state, envId);
+    if (!IC.Rooms.isOpen(state, plotId)) return fail('En tu piso solo cabe una planta. Cuando tengas tu propio local podrás poner más.');
+    const where = IC.Rooms.place(state, plotId);
+    if (g[plotId]) return fail(`Ya hay una planta en ${where}. Termínala antes de plantar otra.`);
+    const missingGear = getMissingGrowGear(state, plotId);
     if (missingGear.length > 0) {
-      const listTxt = missingGear.map((m) => `${m.icon} ${m.name}`).join(', ');
-      return fail(`No puedes plantar sin equipo básico. Ve al 🏪 Grow Shop y compra: ${listTxt}.`);
+      return fail(`Para plantar en ${where} te falta: ${missingGear.map((m) => m.name).join(', ')}. Lo tiene Nico.`);
     }
     if ((g.seeds[st.id] || 0) < 1) {
       return fail(`No tienes semillas de ${st.name}. Mira si le quedan a Nico en el Grow Shop.`);
@@ -1742,7 +1761,7 @@
       return fail(`No tienes botes de ${IC.Catalog.GROW_FERTILIZERS[useFert].name}. Cómpralo en el Grow Shop.`);
     }
 
-    const prev = computeGrowPreview(state, envId, strainId, useFert);
+    const prev = computeGrowPreview(state, plotId, strainId, useFert);
     g.seeds[st.id] -= 1;
     if (g.seeds[st.id] <= 0) delete g.seeds[st.id];
     if (useFert) g.supplies[useFert] = Math.max(0, (g.supplies[useFert] || 0) - 1);
@@ -1785,13 +1804,13 @@
     const linDef = IC.Catalog.WEED_LINEAGES[st.lineage] || IC.Catalog.WEED_LINEAGES.hibrida;
     IC.State.addLog(
       state,
-      `🌱 Plantas 1 semilla de ${st.name} (${linDef.short}) en ${getPlotLabel(plotId)}${fertNote}: ~${prev.grams}g en ${daysLabel} (+${prev.heatGain}% Calor).`,
+      `🌱 Plantas 1 semilla de ${st.name} (${linDef.short}) en ${where}${fertNote}: ~${prev.grams}g en ${daysLabel} (+${prev.heatGain}% Calor).`,
       prev.match.rating === 'bad' ? 'warning' : 'info',
       ts
     );
     const raid = checkAndTriggerRaid(state, ts);
     IC.State.saveState(state);
-    return ok(`🌱 Semilla de ${st.name} plantada en ${getPlotLabel(plotId)}${fertNote}.`, { raid });
+    return ok(`🌱 Semilla de ${st.name} plantada en ${where}${fertNote}.`, { raid });
   }
 
   function applyFertilizerToPlant(state, envId, fertId, now) {
@@ -1871,7 +1890,7 @@
     const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
     IC.State.addLog(
       state,
-      `💧 Riegas tu ${st.name} (${getPlotLabel(envId)}): ${note} (${gainText} → ${Math.round(b.careScore)}%).`,
+      `💧 Riegas tu ${st.name} (${getPlotLabel(envId, state)}): ${note} (${gainText} → ${Math.round(b.careScore)}%).`,
       'success',
       ts
     );
@@ -1881,7 +1900,7 @@
 
   function waterAllPlants(state, envId, now) {
     if (getGrowEquipTier(state, 'wateringCan').lvl < 2) return fail('Necesitas la Regadera de Ducha Fina para regar todas a la vez.');
-    const dry = (IC.Catalog.GROW_PLOTS[envId] || []).filter((id) => {
+    const dry = (envId === 'all' ? IC.Rooms.all() : IC.Catalog.GROW_PLOTS[envId] || []).filter((id) => {
       const b = getPlant(state, id);
       return b && b.status === 'growing' && (b.hydration || 0) < 82;
     });
@@ -1911,7 +1930,7 @@
     IC.Garden.touch(state, b);
     const up = IC.Garden.learn(state, IC.Garden.LEARN.train);
     const st = IC.Catalog.WEED_STRAINS[b.strainId];
-    IC.State.addLog(state, `${tr.icon} ${st.name} (${getPlotLabel(plotId)}): ${tr.name}. ${tr.desc}.`, 'info', now || IC.State.nowSec());
+    IC.State.addLog(state, `${tr.icon} ${st.name} (${getPlotLabel(plotId, state)}): ${tr.name}. ${tr.desc}.`, 'info', now || IC.State.nowSec());
     IC.State.saveState(state);
     return ok(up || `${tr.icon} ${tr.name}: hecho.`);
   }
@@ -1979,7 +1998,7 @@
       return collectDriedPlant(state, plotId, ts, true);
     }
 
-    const dryInfo = getGrowDryingUpgrade(state, envId);
+    const dryInfo = getGrowDryingUpgrade(state, plotId);
     const dryDef = dryInfo.current;
     b.status = 'drying';
     b.dryStartV = vCurr;
@@ -2012,7 +2031,7 @@
     const qDef = IC.Catalog.WEED_QUALITIES[qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
 
     if (!IC.State.canFitInventoryLot(state, st.id, qualityId)) {
-      return fail('Tus 9 slots de la mochila están llenos. Haz hueco en 🎒 Mochila antes de recoger la cosecha.');
+      return fail(IC.State.noRoom(state));
     }
 
     const dryYieldMult = forcedWetSkip ? 0.9 : (evalQ.dryDef && evalQ.dryDef.yieldMult) || 1.0;
@@ -2028,37 +2047,32 @@
 
     IC.State.addLog(
       state,
-      `📦 ¡Cosecha ${getPlotLabel(envId)} recogida! +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) · ${getRipeness(b).name} · Cuidado ${Math.round(b.careScore || 0)}%${forcedWetSkip ? ' (sin secar)' : ` + ${evalQ.dryDef.icon} ${evalQ.dryDef.name}`}.`,
+      `📦 Cosecha recogida (${getPlotLabel(envId, state)}): +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) · ${getRipeness(b).name} · Cuidado ${Math.round(b.careScore || 0)}%${forcedWetSkip ? ' (sin secar)' : ` + ${evalQ.dryDef.icon} ${evalQ.dryDef.name}`}.`,
       qDef.tier === 0 ? 'warning' : 'success',
       ts
     );
     IC.State.saveState(state);
-    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) en tu mochila.${up ? ` ${up}` : ''}`);
+    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) ${IC.State.inStore(state)}.${up ? ` ${up}` : ''}`);
   }
 
-  function upgradeGrowDrying(state, envId, now) {
+  function upgradeGrowDrying(state, plotId, now) {
     const ts = now || IC.State.nowSec();
     if (state.era === 0 && state.street.location !== 'growshop') {
       return fail('Ve primero al 🏪 Grow Shop en tu mapa del móvil para comprar mejoras de secado.');
     }
-    state.grow = state.grow || { indoor: null, outdoor: null, upgrades: { indoorDryer: 0, outdoorRopes: 0 } };
-    state.grow.upgrades = state.grow.upgrades || { indoorDryer: 0, outdoorRopes: 0 };
-    const info = getGrowDryingUpgrade(state, envId);
-    if (!info.next) return fail('Ya tienes el mejor sistema de secado en este entorno.');
+    const info = getGrowDryingUpgrade(state, plotId);
+    if (!IC.Rooms.isOpen(state, info.plotId)) return fail(LOCAL_ONLY);
+    if (!info.next) return fail('Ya tienes el mejor sistema de secado aquí.');
     if (state.cash < info.next.cost) {
       return fail(`Necesitas ${info.next.cost}€ para instalar ${info.next.name}.`);
     }
 
     state.cash -= info.next.cost;
-    state.grow.upgrades[info.key] = info.next.level;
-    IC.State.addLog(
-      state,
-      `🛠 Instalado ${info.next.icon} ${info.next.name} (${envId === 'indoor' ? 'Interior' : 'Exterior'}): -${info.next.cost}€.`,
-      'success',
-      ts
-    );
+    IC.Rooms.setLevel(state, 'dryer', info.plotId, info.next.level);
+    const where = IC.Rooms.place(state, info.plotId);
+    IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name} para ${where} (-${info.next.cost}€).`, 'success', ts);
     IC.State.saveState(state);
-    return ok(`🛠 ¡Instalado ${info.next.icon} ${info.next.name}!`);
+    return ok(`${info.next.name}: en ${where}.`);
   }
 
   function startLabProcessing(state, strainId, targetQualityId, now) {
@@ -2220,7 +2234,7 @@
     if (!ownedLot || ownedLot.grams < grams) {
       const stN = IC.Catalog.WEED_STRAINS[agreed.strainId]?.name || 'hierba';
       const qN = IC.Catalog.WEED_QUALITIES[qualityId]?.name || '';
-      return fail(`Te faltan ${grams}g de ${stN} (${qN}) en la mochila.`);
+      return fail(`Te faltan ${grams}g de ${stN} (${qN}).`);
     }
     if (IC.Police.carriedOf(state, agreed.strainId, qualityId) < grams) return fail('Eso lo has dejado en casa.');
 
@@ -2501,7 +2515,7 @@
   }
 
   // =========================================================================
-  // MOCHILA DE 9 SLOTS (STACKEABLE INFINITO, g -> kg, DIVIDIR Y JUNTAR)
+  // MOCHILA O ALMACÉN: DIVIDIR Y JUNTAR LO QUE HAY EN CADA HUECO
   // =========================================================================
 
   function splitInventorySlot(state, slotIdx, amountGrams) {
@@ -2516,7 +2530,7 @@
     }
     const emptyIdx = IC.State.getFirstEmptySlotIndex(state);
     if (emptyIdx === -1) {
-      return fail('No hay ningún slot libre en tu mochila (9/9 ocupados). Junta algún stack repetido primero.');
+      return fail('No queda ningún hueco libre. Junta antes lo que tengas repetido.');
     }
 
     slot.grams -= amt;
@@ -2527,7 +2541,7 @@
     }
     IC.State.syncLegacyInventory(state);
     IC.State.saveState(state);
-    return ok(`Separado: ${IC.State.formatSlotAmount(slot)} y ${IC.State.formatSlotAmount(slots[emptyIdx])} (Slot #${emptyIdx + 1}).`);
+    return ok(`Separado: ${IC.State.formatSlotAmount(slot)} y ${IC.State.formatSlotAmount(slots[emptyIdx])}.`);
   }
 
   function splitSlotHalf(state, slotIdx) {
@@ -2568,10 +2582,10 @@
         mergedCount += 1;
       }
     }
-    if (mergedCount === 0) return fail('No hay otros slots del mismo producto para juntar.');
+    if (mergedCount === 0) return fail('No hay más huecos con lo mismo para juntar.');
     IC.State.syncLegacyInventory(state);
     IC.State.saveState(state);
-    return ok(`Juntados ${mergedCount + 1} slots en ${IC.State.formatSlotAmount(target)}.`);
+    return ok(`Todo junto: ${IC.State.formatSlotAmount(target)}.`);
   }
 
   // --- ENTREGAR OTRAS DROGAS / JOYAS A UN CÁRTEL PARA QUE ELLOS LAS DISTRIBUYAN ---
@@ -2630,7 +2644,7 @@
       return fail(`Necesitas Laboratorio Nv.${itemDef.labLevelReq} para fabricar ${itemDef.name}.`);
     }
     if (state.lab && state.lab.activeBatch) return fail('Ya hay un lote procesándose en el Laboratorio.');
-    if (!IC.State.canFitContraband(state, itemId)) return fail('Tus 9 slots de la mochila están llenos.');
+    if (!IC.State.canFitContraband(state, itemId)) return fail(IC.State.noRoom(state));
 
     const grams = 15 + state.buildings.enfermeria * 10;
     const cost = Math.round(grams * itemDef.baseValue * 0.42);
@@ -2659,7 +2673,7 @@
     const method = IC.Catalog.CAMOUFLAGE_METHODS.find((m) => m.id === methodId) || IC.Catalog.CAMOUFLAGE_METHODS[0];
     const dist = IC.Catalog.DISTRICTS.find((d) => d.id === districtId) || IC.Catalog.DISTRICTS[0];
     if (!sl || sl.grams <= 0 || !method || !dist) {
-      return { valid: false, reason: 'Selecciona mercancía de tu mochila.' };
+      return { valid: false, reason: 'Elige qué quieres mandar.' };
     }
 
     const amt = Math.min(sl.grams, method.maxGrams, Math.max(1, Math.floor(Number(amountGrams) || sl.grams)));
@@ -2753,7 +2767,7 @@
     const g = Math.floor(Number(grams) || 0);
     if (!st || !q || g <= 0) return fail('Pedido inválido.');
     if (!IC.State.canFitInventoryLot(state, strainId, qualityId)) {
-      return fail('Tus 9 slots de la mochila están llenos con otras variedades. Libera o junta un slot.');
+      return fail(IC.State.noRoom(state));
     }
 
     const baseCost = IC.Catalog.getWholesaleCost(strainId, qualityId, g);
@@ -2765,7 +2779,7 @@
     IC.State.addInventoryLot(state, strainId, qualityId, g);
     IC.State.addLog(state, `📦 Compra mayorista: +${IC.State.formatWeight(g)} de ${st.name} (${q.name}) por ${cost.toLocaleString('es-ES')}€.`, 'success');
     IC.State.saveState(state);
-    return ok(`+${IC.State.formatWeight(g)} ${st.name} (${q.name}) en tu mochila.`);
+    return ok(`+${IC.State.formatWeight(g)} de ${st.name} (${q.name}) ${IC.State.inStore(state)}.`);
   }
 
   function unlockCartelEra(state, customName, viaBetrayal, now) {
@@ -2777,9 +2791,10 @@
     state.street.betrayed = !!viaBetrayal;
     state.cartelName = customName && customName.trim() ? customName.trim().slice(0, 28) : 'Cártel del Sur';
     state.buildings.garito = 1;
+    IC.Rooms.onFound(state);
     IC.State.addLog(
       state,
-      `🔥 ¡NACE "${state.cartelName.toUpperCase()}"! Has salido de la esquina. Controlas El Garito Nv.1 y ya puedes reclutar a tu propia gente.`,
+      `🔥 ¡NACE "${state.cartelName.toUpperCase()}"! Has salido de la esquina: ya tienes local propio, con sitio para seis plantas y un almacén, y puedes contratar a tu primera gente.`,
       'success',
       ts
     );
@@ -2835,26 +2850,27 @@
     const ts = now || IC.State.nowSec();
     const def = IC.Catalog.BUILDINGS[buildingId];
     if (!def) return fail('Edificio desconocido.');
-    if (state.buildings.upgrading) return fail('Ya hay una obra en marcha en La Sede.');
+    if (state.buildings.upgrading) return fail('Ya hay una obra en marcha.');
 
     const currentLevel = state.buildings[buildingId];
-    if (currentLevel >= def.maxLevel) return fail(`${def.name} ya está al nivel máximo.`);
+    const name = IC.Rooms.buildingName(state, buildingId);
+    if (currentLevel >= def.maxLevel) return fail(`${name} ya está al nivel máximo.`);
 
     // Compra inicial (Nv.0 -> Nv.1) instantánea para el edificio bloqueado
     if (currentLevel === 0) {
-      if (state.buildings.garito < 1) return fail('Primero necesitas fundar El Garito.');
-      if (state.cash < def.unlockCost) return fail(`Necesitas ${def.unlockCost.toLocaleString('es-ES')}€ para comprar ${def.name}.`);
+      if (state.buildings.garito < 1) return fail('Primero necesitas tu propio local.');
+      if (state.cash < def.unlockCost) return fail(`Necesitas ${def.unlockCost.toLocaleString('es-ES')}€ para comprar ${name}.`);
       state.cash -= def.unlockCost;
       state.buildings[buildingId] = 1;
       state.respect += 4;
-      IC.State.addLog(state, `¡Instalación adquirida! Has comprado ${def.name} (Nv.1).`, 'success', ts);
+      IC.State.addLog(state, `Compras ${name}.`, 'success', ts);
       checkEraAdvancement(state, ts);
       IC.State.saveState(state);
-      return ok(`Has comprado ${def.name} Nv.1.`);
+      return ok(`${name}: ya es tuyo.`);
     }
 
     if (buildingId !== 'garito' && currentLevel >= state.buildings.garito) {
-      return fail(`Sube primero El Garito (Nv.${state.buildings.garito}) para mejorar ${def.name}.`);
+      return fail(`Amplía antes tu local (ahora es de nivel ${state.buildings.garito}).`);
     }
 
     const cost = def.upgradeCost(currentLevel);
@@ -2868,9 +2884,9 @@
       startedAt: ts,
       endsAt: ts + duration,
     };
-    IC.State.addLog(state, `Obra iniciada: ${def.name} -> Nv.${currentLevel + 1} (${cost.toLocaleString('es-ES')}€).`, 'info', ts);
+    IC.State.addLog(state, `Empieza la obra: ${name} pasa a nivel ${currentLevel + 1} (-${cost.toLocaleString('es-ES')}€).`, 'info', ts);
     IC.State.saveState(state);
-    return ok(`Mejorando ${def.name} a Nv.${currentLevel + 1}.`);
+    return ok(`Empieza la obra: ${name}, nivel ${currentLevel + 1}.`);
   }
 
   function collectTapaderaVault(state) {
@@ -2994,7 +3010,7 @@
     const ts = now || IC.State.nowSec();
     const def = IC.Catalog.POLICE_CONTACTS.find((c) => c.id === contactId);
     if (!def) return fail('Contacto inválido.');
-    if (state.buildings.garito < def.requiredHq) return fail(`Requiere El Garito Nv.${def.requiredHq}.`);
+    if (state.buildings.garito < def.requiredHq) return fail(`Necesitas un local de nivel ${def.requiredHq}.`);
     if (state.cash < def.cost) return fail(`Necesitas ${def.cost.toLocaleString('es-ES')}€.`);
 
     state.cash -= def.cost;
@@ -3071,7 +3087,7 @@
 
   function recruitHenchman(state, candidateId) {
     const maxSlots = state.buildings.garito;
-    if (state.henchmen.length >= maxSlots) return fail('No te cabe nadie más. Mejora El Garito.');
+    if (state.henchmen.length >= maxSlots) return fail('No te cabe nadie más. Amplía el local.');
     const idx = state.recruitPool.findIndex((c) => c.id === candidateId);
     if (idx === -1) return fail('Candidato no disponible.');
     const cand = state.recruitPool[idx];
@@ -3110,7 +3126,7 @@
     const slots = IC.State.getSlots(state);
     const idx = Number(slotIdx);
     const slot = slots[idx];
-    if (!slot || slot.grams <= 0) return fail('Ese slot de tu mochila está vacío.');
+    if (!slot || slot.grams <= 0) return fail('Ahí ya no queda nada.');
 
     const amt = Math.min(slot.grams, Math.floor(Number(amountGrams) || slot.grams));
     if (amt <= 0) return fail('Cantidad inválida para entregar.');
@@ -3180,7 +3196,7 @@
     if (!h || !h.stash || h.stash.grams <= 0) return fail('No le queda nada sin vender.');
     if (h.life && h.life.off && h.life.off.why === 'jail') return fail(`${h.name} está en el calabozo.`);
     if (!IC.State.canFitInventoryLot(state, h.stash.strainId, h.stash.qualityId)) {
-      return fail('Tus 9 slots de la mochila están llenos. Libera un slot antes de recoger la mercancía.');
+      return fail(IC.State.noRoom(state));
     }
     const grams = h.stash.grams;
     const stN = IC.Catalog.WEED_STRAINS[h.stash.strainId]?.name || 'hierba';
@@ -3189,7 +3205,7 @@
     h.sellProgress = 0;
     IC.State.addLog(state, `↩ Recoges ${IC.State.formatWeight(grams)} sin vender de ${stN} que llevaba ${h.name}.`, 'info');
     IC.State.saveState(state);
-    return ok(`Recuperados ${IC.State.formatWeight(grams)} a tu mochila.`);
+    return ok(`Vuelven ${IC.State.formatWeight(grams)} ${IC.State.inStore(state).replace('en el', 'al').replace('en la', 'a la')}.`);
   }
 
   function refreshRecruitPool(state) {
@@ -3421,6 +3437,7 @@
     buyGrowSeed,
     buyGrowSupply,
     upgradeGrowEquipment,
+    fitOutRoom,
     startWeedGrow,
     applyFertilizerToPlant,
     treatPlantDisease,

@@ -20,7 +20,9 @@
     train: () => 'las ramas sin guiar',
     ripe: () => 'el momento del corte',
     room: (indoor) => (indoor ? 'la luz' : 'la tierra'),
-    pots: () => 'las macetas',
+    pots: () => 'la maceta',
+    air: () => 'el aire cargado',
+    cover: () => 'estar al descubierto',
     dry: () => 'el secado',
     sick: () => 'la plaga',
     red: () => 'el abono rojo',
@@ -35,6 +37,24 @@
     if (!fc.brakes.length) return 'No se le puede pedir más: lo que salga ya es cosa suya.';
     return `Lo que más la frena: ${fc.brakes.map((id) => BRAKES[id](envId === 'indoor')).join(' y ')}.`;
   }
+
+  // Cómo está un sitio, en dos palabras. rank: cuanto más alto, antes hay que ir. Los colores (t-…) están en hq.css
+  function status(state, plotId) {
+    const b = state.grow[plotId];
+    if (!b) {
+      const lack = IC.Actions.getMissingGrowGear(state, plotId).some((m) => m.id !== 'wateringCan');
+      return lack ? { rank: 0, tone: 'off', text: 'Por montar' } : { rank: 1, tone: 'free', text: 'Libre' };
+    }
+    if (b.diseaseId) return { rank: 9, tone: 'bad', text: 'Tiene plaga' };
+    if (b.status === 'ready_harvest') return { rank: 8, tone: 'hot', text: b.trimmed ? 'Para secar' : IC.Actions.getRipeness(b).id === 'late' ? 'Se está pasando' : 'Para cortar' };
+    if (b.status === 'growing' && (b.hydration || 0) <= 32) return { rank: 7, tone: 'thirst', text: 'Pide agua' };
+    if (b.status === 'ready_bag') return { rank: 6, tone: 'good', text: 'Para recoger' };
+    if ((b.deadLeaves || []).length >= 2) return { rank: 5, tone: 'warn', text: 'Hojas secas' };
+    if (b.status === 'drying') return { rank: 2, tone: 'calm', text: 'Secándose' };
+    return { rank: 3, tone: 'calm', text: `${Math.round(IC.Actions.getGrowPct(b))} %` };
+  }
+  // El sitio que pide atención antes
+  const urgent = (state) => IC.Rooms.seen(state).reduce((best, id) => (status(state, id).rank > status(state, best).rank ? id : best));
 
   // Qué puede salir. title: la frase de encima. b: la planta, si ya existe
   function odds(state, fc, envId, title, b) {
@@ -56,12 +76,10 @@
   // Ya recogida o a punto: por qué no ha salido mejor
   const why = (fc, envId) => (fc.brakes.length ? `<p class="card-desc gd-why">${brakesText(fc, envId).replace('la frena', 'la ha frenado')}</p>` : '');
 
-  // Lo que ganas con una compra del Grow Shop
+  // Lo que ganas con una compra del Grow Shop, en la habitación que sea
   const BOOST = { bad: 'Salen malas', good: 'Salen buenas o mejor', top: 'Salen excelentes' };
-  function boost(state, key) {
-    const inside = key === 'pots' || key === 'lights' || key === 'indoorDryer';
-    const up = state.grow.upgrades;
-    const b = IC.Garden.boost(state, key, inside || (key === 'wateringCan' && (up.lights > 0 || !up.soil)) ? 'indoor' : 'outdoor');
+  function boost(state, kind, plotId) {
+    const b = IC.Garden.boost(state, kind, plotId);
     if (!b) return '';
     return `<span class="own">${BOOST[b.kind]}: ${b.now} % → ${b.next} %</span>`;
   }
@@ -100,5 +118,5 @@
       </article>`;
   }
 
-  IC.GardenUI = { LEAF, odds, why, boost, panel, card, nameOf };
+  IC.GardenUI = { LEAF, status, urgent, odds, why, boost, panel, card, nameOf };
 })(window);

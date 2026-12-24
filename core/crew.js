@@ -257,7 +257,7 @@
       .map((o) => {
         const cost = o.cost ? issue.data[o.cost] || 0 : 0;
         let why = cost > state.cash ? `Te faltan ${money(cost - state.cash)} €` : '';
-        if (!why && issue.kind === 'negocio' && o.id === 'comprar' && !IC.State.canFitInventoryLot(state, issue.data.strainId, issue.data.qualityId)) why = 'No te cabe en la mochila';
+        if (!why && issue.kind === 'negocio' && o.id === 'comprar' && !IC.State.canFitInventoryLot(state, issue.data.strainId, issue.data.qualityId)) why = `No te cabe ${IC.State.inStore(state)}`;
         return { id: o.id, label: fill(state, h, issue.data, o.label), hint: o.hint ? fill(state, h, issue.data, o.hint) : '', cost, stat: o.stat || '', chance: o.stat ? chanceOf(state, h, o) : 0, why };
       });
   }

@@ -56,8 +56,6 @@
     if (state.policeStop === undefined) state.policeStop = null;
     if (!state.patrol || typeof state.patrol !== 'object' || !state.patrol.known) {
       state.patrol = { week: weekOf(vNow(state)), known: {}, record: 0, recordV: 0, stops: 0, taught: false, freeKey: '' };
-      // Quien ya tiene cártel guarda kilos en La Sede: que no los pasee por la calle
-      if (state.era > 0) state.street.light = true;
     }
     return state.patrol;
   }
@@ -177,13 +175,13 @@
     return lot ? lot.grams : 0;
   }
 
-  // Al salir de casa: con todo, o solo con lo de tus citas
+  // Al salir de casa: con todo, o solo con lo de tus citas. Del almacén del local no sale nada más
   function onLeave(state) {
     const st = state.street;
     st.hidden = null;
     st.handoff = null;
     if (st.location !== 'piso' || st.travelingTo) return;
-    if (!st.light) {
+    if (!st.light && !state.era) {
       st.atHome = null;
       return;
     }

@@ -4,21 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IMPERIO CRIMINAL — De la Esquina al Imperio Global</title>
-  <link rel="stylesheet" href="styles.css?v=202612240405" />
-  <link rel="stylesheet" href="phone.css?v=202612240405" />
-  <link rel="stylesheet" href="deal.css?v=202612240405" />
-  <link rel="stylesheet" href="skills.css?v=202612240405" />
-  <link rel="stylesheet" href="train.css?v=202612240405" />
-  <link rel="stylesheet" href="police.css?v=202612240405" />
-  <link rel="stylesheet" href="jobs.css?v=202612240405" />
-  <link rel="stylesheet" href="crew.css?v=202612240405" />
-  <link rel="stylesheet" href="war.css?v=202612240405" />
-  <link rel="stylesheet" href="growshop.css?v=202612240405" />
-  <link rel="stylesheet" href="garden.css?v=202612240405" />
-  <link rel="stylesheet" href="road.css?v=202612240405" />
-  <link rel="stylesheet" href="home.css?v=202612240405" />
-  <link rel="stylesheet" href="barrio.css?v=202612240405" />
-  <link rel="stylesheet" href="mobile.css?v=202612240405" />
+  <link rel="stylesheet" href="styles.css?v=202612240536" />
+  <link rel="stylesheet" href="phone.css?v=202612240536" />
+  <link rel="stylesheet" href="deal.css?v=202612240536" />
+  <link rel="stylesheet" href="skills.css?v=202612240536" />
+  <link rel="stylesheet" href="train.css?v=202612240536" />
+  <link rel="stylesheet" href="police.css?v=202612240536" />
+  <link rel="stylesheet" href="jobs.css?v=202612240536" />
+  <link rel="stylesheet" href="crew.css?v=202612240536" />
+  <link rel="stylesheet" href="war.css?v=202612240536" />
+  <link rel="stylesheet" href="growshop.css?v=202612240536" />
+  <link rel="stylesheet" href="garden.css?v=202612240536" />
+  <link rel="stylesheet" href="road.css?v=202612240536" />
+  <link rel="stylesheet" href="home.css?v=202612240536" />
+  <link rel="stylesheet" href="barrio.css?v=202612240536" />
+  <link rel="stylesheet" href="hq.css?v=202612240536" />
+  <link rel="stylesheet" href="mobile.css?v=202612240536" />
 </head>
 <body class="in-menu">
   <!-- Menú principal (partidas, unirse y sala cooperativa) -->
@@ -62,9 +63,9 @@
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/></svg>
           <span class="hud-num" id="res-cash">10€</span>
         </div>
-        <button class="hud-stat" id="btn-open-backpack" title="Abrir Mochila">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5A6 6 0 0 1 18 9.5V20H6z"/><path d="M9.5 4.6V3h5v1.6M8.5 14h7v6h-7zM10.5 9.5h3"/></svg>
-          <span><span class="hud-num" id="res-stock">0g</span><span class="hud-label" id="res-backpack-slots">0/9 slots</span></span>
+        <button class="hud-stat" id="btn-open-backpack" title="Tu mochila">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g class="ico-bag"><path d="M6 9.5A6 6 0 0 1 18 9.5V20H6z"/><path d="M9.5 4.6V3h5v1.6M8.5 14h7v6h-7zM10.5 9.5h3"/></g><path class="ico-store" d="M4 3v18M20 3v18M4 10h16M4 18h16M7 10V5.500h4V10M14 10V7h3.500v3M7 18v-5h5v5M14.500 18v-3.500h3V18"/></svg>
+          <span><span class="hud-num" id="res-stock">0g</span><span class="hud-label" id="res-backpack-slots">0/9 huecos</span></span>
         </button>
         <div class="hud-stat hud-meter" title="Energía: +1 cada 3 minutos">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></svg>
@@ -95,7 +96,7 @@
       <nav class="tabs-nav" id="tabs-nav" aria-label="Secciones del Imperio">
         <button class="tab-btn active" data-tab="sede">
           <span class="tab-icon">🏛</span>
-          <span>La Sede</span>
+          <span>Barrio</span>
           <span class="tab-badge hidden" id="badge-sede"></span>
         </button>
         <button class="tab-btn" data-tab="banda" id="tab-btn-banda">
@@ -164,15 +165,15 @@
   <!-- Notificaciones Toast -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Modal: Mochila de 9 Slots (Stackeable Infinito · g/kg · Dividir/Juntar) -->
-  <div id="modal-backpack" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <!-- La mochila de la Era I, que desde la Era II es el almacén del local -->
+  <div id="modal-backpack" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bp-title">
     <div class="modal-card dossier-modal backpack-modal-card">
       <div class="modal-header-row">
         <div>
-          <div class="stamp-amber" style="margin-bottom:4px">MOCHILA CLANDESTINA · 9 SLOTS · STACK INFINITO</div>
-          <h2 class="modal-title">🎒 Mochila (<span id="bp-slot-count">0/9</span> · <span id="bp-total-weight">0g</span>)</h2>
+          <h2 class="modal-title" id="bp-title">Tu mochila</h2>
+          <p class="bp-sum"><strong id="bp-total-weight">0g</strong>, <span id="bp-slot-count">0 de 9 huecos</span></p>
         </div>
-        <button class="btn btn-ghost btn-sm" id="btn-close-backpack">✕</button>
+        <button class="btn btn-ghost btn-sm" id="btn-close-backpack" aria-label="Cerrar">✕</button>
       </div>
       <div id="backpack-modal-body"></div>
     </div>
@@ -196,6 +197,17 @@
         <button class="btn btn-ghost btn-sm" data-action="close-stash" aria-label="Cerrar">✕</button>
       </div>
       <div id="stash-body"></div>
+    </div>
+  </div>
+
+  <!-- El cuarto del local: descansar y dormir (lo pinta ui/hq.js) -->
+  <div id="modal-bed" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bed-title">
+    <div class="modal-card stash-card">
+      <div class="modal-header-row">
+        <h2 id="bed-title">El cuarto de atrás</h2>
+        <button class="btn btn-ghost btn-sm" data-action="close-bed" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="bed-body"></div>
     </div>
   </div>
 
@@ -305,7 +317,7 @@
 
         <div class="tools-section">
           <h4>Probar Eras Avanzadas (Demo Rápida)</h4>
-          <p class="muted-sm">Salta directamente a la siguiente Era para probar La Sede, Facciones o Avionetas y Narcosubmarinos.</p>
+          <p class="muted-sm">Salta directamente a la siguiente Era para probar el local, los barrios o las avionetas y los narcosubmarinos.</p>
           <div class="btn-row">
             <button class="btn btn-green" id="btn-debug-era">⚡ Avanzar a siguiente Era</button>
           </div>
@@ -313,58 +325,60 @@
       </div>
     </div>
   </div>
-  <script src="data/catalog.js?v=202612240405"></script>
-  <script src="data/clients.js?v=202612240405"></script>
-  <script src="data/faces.js?v=202612240405"></script>
-  <script src="data/jobs.js?v=202612240405"></script>
-  <script src="data/crew.js?v=202612240405"></script>
-  <script src="data/war.js?v=202612240405"></script>
-  <script src="data/road.js?v=202612240405"></script>
-  <script src="data/barrio.js?v=202612240405"></script>
-  <script src="data/training.js?v=202612240405"></script>
-  <script src="core/state.js?v=202612240405"></script>
-  <script src="core/people.js?v=202612240405"></script>
-  <script src="core/supplier.js?v=202612240405"></script>
-  <script src="core/growshop.js?v=202612240405"></script>
-  <script src="core/garden.js?v=202612240405"></script>
-  <script src="core/skills.js?v=202612240405"></script>
-  <script src="core/police.js?v=202612240405"></script>
-  <script src="core/jobs.js?v=202612240405"></script>
-  <script src="core/crew.js?v=202612240405"></script>
-  <script src="core/war.js?v=202612240405"></script>
-  <script src="core/road.js?v=202612240405"></script>
-  <script src="core/barrio.js?v=202612240405"></script>
-  <script src="core/chat.js?v=202612240405"></script>
-  <script src="core/actions.js?v=202612240405"></script>
-  <script src="core/tick.js?v=202612240405"></script>
-  <script src="core/coop.js?v=202612240405"></script>
-  <script src="net/bridge.js?v=202612240405"></script>
-  <script src="net/coopnet.js?v=202612240405"></script>
-  <script src="ui/paint.js?v=202612240405"></script>
-  <script src="ui/fx.js?v=202612240405"></script>
-  <script src="ui/portraits.js?v=202612240405"></script>
-  <script src="ui/scenes.js?v=202612240405"></script>
-  <script src="ui/plants.js?v=202612240405"></script>
-  <script src="ui/growart.js?v=202612240405"></script>
-  <script src="ui/gymart.js?v=202612240405"></script>
-  <script src="ui/garden.js?v=202612240405"></script>
-  <script src="ui/growshop.js?v=202612240405"></script>
-  <script src="ui/skills.js?v=202612240405"></script>
-  <script src="ui/traingames.js?v=202612240405"></script>
-  <script src="ui/train.js?v=202612240405"></script>
-  <script src="ui/police.js?v=202612240405"></script>
-  <script src="ui/jobs.js?v=202612240405"></script>
-  <script src="ui/crew.js?v=202612240405"></script>
-  <script src="ui/war.js?v=202612240405"></script>
-  <script src="ui/road.js?v=202612240405"></script>
-  <script src="ui/home.js?v=202612240405"></script>
-  <script src="ui/barrio.js?v=202612240405"></script>
-  <script src="ui/view.js?v=202612240405"></script>
-  <script src="ui/media.js?v=202612240405"></script>
-  <script src="ui/phone.js?v=202612240405"></script>
-  <script src="ui/deal.js?v=202612240405"></script>
-  <script src="ui/coopui.js?v=202612240405"></script>
-  <script src="ui/menu.js?v=202612240405"></script>
-  <script src="main.js?v=202612240405"></script>
+  <script src="data/catalog.js?v=202612240536"></script>
+  <script src="data/clients.js?v=202612240536"></script>
+  <script src="data/faces.js?v=202612240536"></script>
+  <script src="data/jobs.js?v=202612240536"></script>
+  <script src="data/crew.js?v=202612240536"></script>
+  <script src="data/war.js?v=202612240536"></script>
+  <script src="data/road.js?v=202612240536"></script>
+  <script src="data/barrio.js?v=202612240536"></script>
+  <script src="data/training.js?v=202612240536"></script>
+  <script src="core/state.js?v=202612240536"></script>
+  <script src="core/rooms.js?v=202612240536"></script>
+  <script src="core/people.js?v=202612240536"></script>
+  <script src="core/supplier.js?v=202612240536"></script>
+  <script src="core/growshop.js?v=202612240536"></script>
+  <script src="core/garden.js?v=202612240536"></script>
+  <script src="core/skills.js?v=202612240536"></script>
+  <script src="core/police.js?v=202612240536"></script>
+  <script src="core/jobs.js?v=202612240536"></script>
+  <script src="core/crew.js?v=202612240536"></script>
+  <script src="core/war.js?v=202612240536"></script>
+  <script src="core/road.js?v=202612240536"></script>
+  <script src="core/barrio.js?v=202612240536"></script>
+  <script src="core/chat.js?v=202612240536"></script>
+  <script src="core/actions.js?v=202612240536"></script>
+  <script src="core/tick.js?v=202612240536"></script>
+  <script src="core/coop.js?v=202612240536"></script>
+  <script src="net/bridge.js?v=202612240536"></script>
+  <script src="net/coopnet.js?v=202612240536"></script>
+  <script src="ui/paint.js?v=202612240536"></script>
+  <script src="ui/fx.js?v=202612240536"></script>
+  <script src="ui/portraits.js?v=202612240536"></script>
+  <script src="ui/scenes.js?v=202612240536"></script>
+  <script src="ui/plants.js?v=202612240536"></script>
+  <script src="ui/growart.js?v=202612240536"></script>
+  <script src="ui/gymart.js?v=202612240536"></script>
+  <script src="ui/garden.js?v=202612240536"></script>
+  <script src="ui/growshop.js?v=202612240536"></script>
+  <script src="ui/skills.js?v=202612240536"></script>
+  <script src="ui/traingames.js?v=202612240536"></script>
+  <script src="ui/train.js?v=202612240536"></script>
+  <script src="ui/police.js?v=202612240536"></script>
+  <script src="ui/jobs.js?v=202612240536"></script>
+  <script src="ui/crew.js?v=202612240536"></script>
+  <script src="ui/war.js?v=202612240536"></script>
+  <script src="ui/road.js?v=202612240536"></script>
+  <script src="ui/home.js?v=202612240536"></script>
+  <script src="ui/barrio.js?v=202612240536"></script>
+  <script src="ui/hq.js?v=202612240536"></script>
+  <script src="ui/view.js?v=202612240536"></script>
+  <script src="ui/media.js?v=202612240536"></script>
+  <script src="ui/phone.js?v=202612240536"></script>
+  <script src="ui/deal.js?v=202612240536"></script>
+  <script src="ui/coopui.js?v=202612240536"></script>
+  <script src="ui/menu.js?v=202612240536"></script>
+  <script src="main.js?v=202612240536"></script>
 </body>
 </html>

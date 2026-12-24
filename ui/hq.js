@@ -1,0 +1,261 @@
+// Imperio Criminal — ui/hq.js
+// El local del cártel por dentro (de la Era II en adelante), como una casa cortada por la mitad: arriba tres armarios,
+// en medio el cuarto de atrás, el almacén y el despacho, y abajo los tres bancales del patio.
+// Aquí solo se pinta: los sitios son de core/rooms.js, los dibujos del cultivo de ui/growart.js y los estilos de hq.css.
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+
+  const INK = '#0b0806';
+  const esc = (s) => IC.View.util.esc(s);
+  const euros = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
+  const f1 = (n) => Math.round(n * 10) / 10;
+
+  // El dibujo de cada sitio cambia pocas veces y cuesta hacerlo: se guarda el último
+  const drawn = {};
+  function once(id, parts, make) {
+    const key = JSON.stringify(parts);
+    if (!drawn[id] || drawn[id].key !== key) drawn[id] = { key, svg: make() };
+    return drawn[id].svg;
+  }
+
+  // =========================================================================
+  // LOS SEIS SITIOS PARA PLANTAR
+  // =========================================================================
+  function roomArt(state, id, off) {
+    const b = state.grow[id];
+    const lvl = (kind) => IC.Rooms.level(state, kind, id);
+    const v = state.worldMinutes || 570;
+    const dry = b && b.status === 'drying' ? Math.round(Math.min(1, Math.max(0, (v - b.dryStartV) / Math.max(1, b.dryEndV - b.dryStartV))) * 8) / 8 : 0;
+    const o = {
+      indoor: IC.Rooms.envOf(id) === 'indoor',
+      off,
+      dry,
+      phase: IC.State.getDayPhase(v).id,
+      lights: lvl('lights'),
+      pots: lvl('pots'),
+      fan: lvl('fan'),
+      cover: lvl('cover'),
+      dryer: lvl('dryer'),
+    };
+    if (o.indoor) o.phase = ''; // Dentro da igual la hora
+    const look = b && [b.status, b.strainId, b.startedAtV, b.training, b.diseaseId, b.snippedBuds, b.deadLeaves, Math.round(IC.Actions.getGrowPct(b)), (b.hydration || 0) < 30];
+    return once(id, [o, look], () => IC.GrowArt.room(Object.assign({ batch: b }, o)));
+  }
+
+  function room(state, id) {
+    const b = state.grow[id];
+    const s = IC.GardenUI.status(state, id);
+    const off = s.tone === 'off';
+    const cost = off ? IC.Actions.getMissingGrowGear(state, id).reduce((n, m) => n + m.cost, 0) : 0;
+    const note = b ? IC.Catalog.WEED_STRAINS[b.strainId].name : off ? `Por ${euros(cost)}` : 'Planta algo';
+    const bar =
+      b && b.status === 'growing'
+        ? `<i class="hq-bar"><b data-vgrow-fill="${id}" style="width:${Math.round(IC.Actions.getGrowPct(b))}%"></b></i>`
+        : b && b.status === 'drying'
+        ? `<i class="hq-bar dry"><b data-vprogress-start="${b.dryStartV}" data-vprogress-end="${b.dryEndV}" style="width:${Math.min(100, Math.max(0, Math.round((((state.worldMinutes || 570) - b.dryStartV) / Math.max(1, b.dryEndV - b.dryStartV)) * 100)))}%"></b></i>`
+        : '';
+    return `
+      <button class="hq-room t-${s.tone} ${s.rank >= 5 ? 'now' : ''}" data-key="${id}" data-action="open-grow-room" data-id="${id}">
+        ${roomArt(state, id, off)}
+        <span class="hq-plate"><strong>${esc(IC.Rooms.label(state, id))}</strong><small>${esc(note)}</small></span>
+        <em>${esc(s.text)}</em>
+        ${bar}
+      </button>`;
+  }
+
+  // =========================================================================
+  // EL ALMACÉN: cada bolsa es un hueco ocupado. El color es el de su calidad, y el tamaño, lo que hay dentro
+  // =========================================================================
+  // Una bolsa, un saco o un montón de ladrillos, con la base en (0, 0)
+  function parcel(lot) {
+    const contra = IC.State.isContrabandSlot(lot);
+    const c = contra ? IC.Catalog.CONTRABAND_CATALOG[lot.itemId] : IC.Catalog.WEED_QUALITIES[lot.qualityId];
+    const color = (c && c.color) || '#e3d6c3';
+    const line = `stroke="${INK}" stroke-width="3" stroke-linejoin="round"`;
+    const shadow = '<ellipse cx="0" cy="0" rx="27" ry="4" fill="#000" opacity="0.45"/>';
+    if (contra) {
+      return `${shadow}<path d="M-19 0V-31H19V0Z" fill="#cfc6b6" ${line}/><path d="M-22 -31H22V-41H-22Z" fill="${color}" ${line}/><path d="M-19 -22H19V-8H-19Z" fill="${color}" stroke="${INK}" stroke-width="2"/><path d="M-13 -27V-5" stroke="#fff" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>`;
+    }
+    if (lot.grams >= 1000) {
+      const n = Math.min(3, Math.floor(lot.grams / 1000));
+      return (
+        shadow +
+        Array.from({ length: n }, (_, i) => {
+          const y = -i * 17;
+          const x = (i % 2 ? 2 : -1) * (n > 1 ? 1 : 0);
+          return `<path d="M${x - 26} ${y}V${y - 17}H${x + 26}V${y}Z" fill="#b48a55" ${line}/><path d="M${x - 7} ${y}V${y - 17}H${x + 7}V${y}Z" fill="${color}" stroke="${INK}" stroke-width="2"/><path d="M${x - 22} ${y - 13}H${x - 11}" stroke="#f1d6ab" stroke-width="2.400" stroke-linecap="round" opacity="0.7"/>`;
+        }).join('')
+      );
+    }
+    const big = lot.grams >= 100;
+    const w = big ? 24 : 16;
+    const h = big ? 50 : 36;
+    const src = IC.Plants.budSrc(lot.strainId);
+    const bud = (x, y, s) => `<image href="${src}" x="${f1(x - s / 2)}" y="${f1(y - s)}" width="${s}" height="${s}"/>`;
+    return `${shadow}
+      <path d="M${-w} 0C${-w - 3} ${-h * 0.4} ${-w - 2} ${-h * 0.7} ${-w + 1} ${-h}H${w - 1}C${w + 2} ${-h * 0.7} ${w + 3} ${-h * 0.4} ${w} 0C${w * 0.5} 3 ${-w * 0.5} 3 ${-w} 0Z" fill="#26302a" ${line}/>
+      ${big ? bud(-9, -2, 27) + bud(10, -3, 26) + bud(0, -17, 27) : bud(0, -3, 27)}
+      <path d="M${-w} 0C${-w - 3} ${-h * 0.4} ${-w - 2} ${-h * 0.7} ${-w + 1} ${-h}H${w - 1}C${w + 2} ${-h * 0.7} ${w + 3} ${-h * 0.4} ${w} 0C${w * 0.5} 3 ${-w * 0.5} 3 ${-w} 0Z" fill="#dff1ea" fill-opacity="0.16"/>
+      <path d="M${-w + 4} ${-h * 0.72}C${-w + 2} ${-h * 0.45} ${-w + 2} ${-h * 0.3} ${-w + 4} ${-h * 0.14}" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="2.200" stroke-linecap="round"/>
+      <path d="M${-w - 1} ${-h - 6}H${w + 1}V${-h + 1}H${-w - 1}Z" fill="${color}" ${line}/>`;
+  }
+
+  const WALL = 'assets/scene_piso_empty.jpg';
+  function storeArt(state) {
+    const slots = IC.State.getSlots(state);
+    const lots = slots.map((l) => (l && l.grams > 0 ? { strainId: l.strainId, qualityId: l.qualityId, itemId: l.itemId, type: l.type, kind: l.kind, grams: l.grams >= 1000 ? Math.min(3, Math.floor(l.grams / 1000)) * 1000 : l.grams >= 100 ? 100 : 1 } : 0));
+    return once('store', lots, () => {
+      const cols = Math.ceil(slots.length / 3);
+      const cell = 600 / cols;
+      const k = f1(Math.min(1, cell / 60) * 10) / 10;
+      const shelfY = [76, 148, 220];
+      const plank = (y) =>
+        `<path d="M8 ${y}H632V${y + 10}H8Z" fill="#6f4a2a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M14 ${y + 3}H626" stroke="#b07f4d" stroke-width="1.800" opacity="0.75"/><path d="M60 ${y + 7}h70M210 ${y + 6}h96M390 ${y + 7}h54M520 ${y + 6}h72" stroke="${INK}" stroke-width="1" opacity="0.5"/>`;
+      const post = (x) => `<path d="M${x} 0H${x + 11}V246H${x}Z" fill="#7a4632" stroke="${INK}" stroke-width="3"/>${Array.from({ length: 12 }, (_, i) => `<circle cx="${x + 5.5}" cy="${12 + i * 20}" r="1.700" fill="${INK}"/>`).join('')}`;
+      return `
+        <svg class="hq-art" viewBox="0 0 640 246" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <image href="${WALL}" x="-170" y="-96" width="1130" height="636" preserveAspectRatio="none"/>
+          <rect width="640" height="246" fill="#000" opacity="0.38"/>
+          ${post(8)}${post(314)}${post(621)}
+          ${shelfY.map(plank).join('')}
+          ${lots
+            .map((l, i) => (l ? `<g transform="translate(${f1(20 + cell * ((i % cols) + 0.5))} ${shelfY[Math.floor(i / cols)]}) scale(${k})">${parcel(l)}</g>` : ''))
+            .join('')}
+        </svg>`;
+    });
+  }
+
+  // Trozos de la pintura del piso: el catre y la mesa con la lámpara
+  const crop = (x, y, w) => `<svg class="hq-art" viewBox="0 0 300 246" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${WALL}" x="${x}" y="${y}" width="${w}" height="${f1((w * 756) / 1344)}"/></svg>`;
+  const BED = crop(-30, -232, 960);
+  const DESK = crop(-272, -96, 800);
+
+  function ground(state) {
+    const used = IC.State.getOccupiedSlotCount(state);
+    const total = IC.State.slotCount(state);
+    const full = used >= total;
+    const crew = state.henchmen || [];
+    const faces = crew.slice(0, 3).map((h) => IC.Portraits.renderPortrait(h.face, { size: 38, name: h.name })).join('');
+    return `
+      <button class="hq-room" data-key="bed" data-action="open-bed">
+        ${BED}
+        <span class="hq-plate"><strong>El cuarto</strong><small>Descansar</small></span>
+      </button>
+      <button class="hq-room ${full ? 't-warn now' : ''}" data-key="store" data-action="open-backpack">
+        ${storeArt(state)}
+        <span class="hq-plate"><strong>Almacén</strong><small>${used} de ${total} huecos</small></span>
+        <em>${full ? 'Lleno' : IC.State.formatWeight(IC.State.getTotalBackpackUnits(state))}</em>
+      </button>
+      <button class="hq-room" data-key="office" data-action="goto-tab" data-id="banda">
+        ${DESK}
+        ${faces ? `<span class="hq-faces">${faces}</span>` : ''}
+        <span class="hq-plate"><strong>Despacho</strong><small>${crew.length ? 'Tu gente' : 'Contratar'}</small></span>
+      </button>`;
+  }
+
+  // =========================================================================
+  // LA FICHA DEL LOCAL
+  // =========================================================================
+  // De qué sirve cada nivel, en lo que se nota
+  const perks = (lvl) => [
+    ['Cada planta da unos', `${24 + lvl * 14} g`],
+    ['Huecos en el almacén', String(6 + lvl * 6)],
+    ['Gente en la banda', String(lvl)],
+  ];
+
+  function localCard(state, ts) {
+    const def = IC.Catalog.BUILDINGS.garito;
+    const lvl = state.buildings.garito;
+    const max = lvl >= def.maxLevel;
+    const work = state.buildings.upgrading;
+    const mine = work && work.buildingId === 'garito';
+    const cost = max ? 0 : def.upgradeCost(lvl);
+    const now = perks(lvl);
+    const next = max ? [] : perks(lvl + 1);
+    const time = IC.View.util.formatDuration;
+    const foot = max
+      ? '<p class="hq-max">Ya no se puede ampliar más.</p>'
+      : mine
+      ? `<div class="hq-work"><span>Ampliando el local</span><b data-countdown="${work.endsAt}">${time(work.endsAt - ts)}</b>
+           <i class="hq-bar"><b data-progress-start="${work.startedAt}" data-progress-end="${work.endsAt}" style="width:${Math.min(100, Math.round(((ts - work.startedAt) / Math.max(1, work.endsAt - work.startedAt)) * 100))}%"></b></i></div>`
+      : `<button class="gs-main wide" data-action="upgrade-building" data-id="garito" ${work || state.cash < cost ? 'disabled' : ''}>${
+          work ? 'Hay otra obra en marcha' : state.cash < cost ? `Te faltan ${euros(cost - Math.floor(state.cash))}` : `Ampliar por ${euros(cost)}`
+        }</button><p class="hq-note">La obra dura ${time(def.upgradeDuration(lvl))}. Mientras, todo sigue funcionando.</p>`;
+    return `
+      <section class="card hq-local" id="hq-local">
+        <h3>El local <span>Nivel ${lvl}</span></h3>
+        <dl>${now.map(([k, v], i) => `<div><dt>${k}</dt><dd>${v}${next[i] ? `<em>${next[i][1]}</em>` : ''}</dd></div>`).join('')}</dl>
+        ${foot}
+      </section>`;
+  }
+
+  // =========================================================================
+  // TODO JUNTO
+  // =========================================================================
+  function render(state, ts) {
+    const dry = IC.Rooms.all().filter((id) => state.grow[id] && state.grow[id].status === 'growing' && (state.grow[id].hydration || 0) < 70).length;
+    const all = dry > 1 && IC.Rooms.level(state, 'wateringCan') >= 2;
+    const row = (env) => IC.Catalog.GROW_PLOTS[env].map((id) => room(state, id)).join('');
+    return `
+      <div class="home two hq">
+        <div class="hq-main">
+          <header class="hq-top">
+            <button class="btn btn-secondary" data-action="leave-hq">◀ <span>Volver al barrio</span><b>Barrio</b></button>
+            <h2 class="hq-sign">${esc(IC.Rooms.hqName(state))}</h2>
+            <button class="btn btn-secondary" data-action="open-growshop" data-tab="seeds">Grow Shop</button>
+          </header>
+          <div class="hq-house">
+            <div class="hq-floor">${row('indoor')}</div>
+            <div class="hq-floor hq-ground">${ground(state)}</div>
+            <div class="hq-floor">${row('outdoor')}</div>
+          </div>
+          ${all ? `<button class="btn btn-secondary hq-all" data-action="water-all" data-id="all">Regar las ${dry} que tienen sed</button>` : ''}
+          ${IC.SkillsUI.panel(state)}
+        </div>
+        <aside>
+          ${localCard(state, ts)}
+          ${IC.GardenUI.panel(state)}
+        </aside>
+      </div>`;
+  }
+
+  // Para saltar de un sitio a otro sin volver a la casa. Con un solo sitio no hace falta
+  function tabs(state, plotId) {
+    const list = IC.Rooms.seen(state);
+    if (list.length < 2) return '';
+    return `<nav class="hq-tabs" aria-label="Tus plantas">${list
+      .map((id) => {
+        const s = IC.GardenUI.status(state, id);
+        return `<button class="t-${s.tone} ${id === plotId ? 'on' : ''}" data-action="open-grow-room" data-id="${id}" ${id === plotId ? 'aria-current="page"' : ''}><strong>${esc(IC.Rooms.label(state, id))}</strong><small>${esc(s.text)}</small></button>`;
+      })
+      .join('')}</nav>`;
+  }
+
+  // =========================================================================
+  // EL CUARTO: descansar y dormir
+  // =========================================================================
+  const bed = () => document.getElementById('modal-bed');
+  const isBedOpen = () => !bed().classList.contains('hidden');
+  function renderBed(state) {
+    const gain = IC.Skills.restGain(state.stats.fuerza);
+    const full = state.energy >= 100;
+    IC.Paint.into(document.getElementById('bed-body'), `
+      <p>Un catre, una manta y la puerta cerrada. ${full ? 'Ahora tienes toda la energía.' : `Tienes ${state.energy} de energía.`}</p>
+      <button class="gs-main wide" data-action="rest-piso" ${full ? 'disabled' : ''}>Descansar 45 min<b>+${gain} de energía</b></button>
+      <button class="gs-more wide" data-action="sleep-morning">Dormir hasta las 09:00<b>Toda la energía y menos calor</b></button>`);
+  }
+  function openBed(state) {
+    renderBed(state);
+    bed().classList.remove('hidden');
+  }
+  const closeBed = () => bed().classList.add('hidden');
+  function refresh(state) {
+    if (!isBedOpen()) return;
+    if (state.era > 0 && state.street.location === 'piso') renderBed(state);
+    else closeBed();
+  }
+
+  IC.HqUI = { render, tabs, openBed, closeBed, refresh };
+})(window);

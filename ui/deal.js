@@ -393,7 +393,7 @@
           <button class="deal-x" data-deal="close" aria-label="Dejarlo para luego"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </section>
         <section class="deal-table">
-          <div class="deal-pack"><h3>Tu mochila</h3><div class="deal-slots"></div></div>
+          <div class="deal-pack"><h3>Lo que llevas</h3><div class="deal-slots"></div></div>
           <div class="deal-mid">
             <div class="deal-scale">
               <div class="deal-plate"></div>

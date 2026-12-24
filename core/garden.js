@@ -100,29 +100,34 @@
     const A = IC.Actions;
     const lvl = b.know || 1;
     const indoor = b.envId === 'indoor';
+    const at = b.plotId || b.envId; // La habitación: cada una tiene su equipo
     const growing = b.status === 'growing';
     const left = growing ? 1 - A.getGrowPct(b) / 100 : 0;
     const care = clamp((b.careScore || 0) + (growing ? expectedCare(state, b.envId, lvl, (b.durationVMins || 0) * left, left) + CARE.trim : 0), 0, 100);
     const drying = b.status === 'drying' || b.status === 'ready_bag';
     const dryList = IC.Catalog.GROW_DRYING_UPGRADES[b.envId];
-    const dry = dryList[drying && Number.isFinite(b.dryUpgradeLvl) ? b.dryUpgradeLvl : A.getGrowDryingUpgrade(state, b.envId).lvl] || dryList[0];
-    const room = A.getGrowEquipTier(state, indoor ? 'lights' : 'soil');
-    const pots = A.getGrowEquipTier(state, 'pots');
+    const dry = dryList[drying && Number.isFinite(b.dryUpgradeLvl) ? b.dryUpgradeLvl : A.getGrowDryingUpgrade(state, at).lvl] || dryList[0];
     const fert = IC.Catalog.GROW_FERTILIZERS[b.fertilizerId];
     const best = (tiers) => tiers[tiers.length - 1].qualityPts;
     const g = grip(lvl);
+    // Lo que suma una pieza del equipo y lo que sumaría la mejor
+    const gear = (id, kind) => {
+      const t = A.getGrowEquipTier(state, kind, at);
+      return { id, now: (t.current.qualityPts || 0) * g, top: best(t.def.tiers) * g };
+    };
     const list = [
       { id: 'care', now: (care / 100) * CARE_PTS, top: CARE_PTS },
       { id: 'know', now: know(lvl) * KNOW_PTS, top: KNOW_PTS },
       { id: 'site', now: SITE[b.rating] || 0, top: SITE.optimal },
       { id: 'train', now: A.getTraining(b).qualityPts, top: IC.Catalog.GROW_TRAINING.lst.qualityPts },
       { id: 'ripe', now: (growing ? IC.Catalog.GROW_RIPENESS.peak : A.getRipeness(b)).qualityPts, top: IC.Catalog.GROW_RIPENESS.peak.qualityPts },
-      { id: 'room', now: (room.current.qualityPts || 0) * g, top: best(room.def.tiers) * g },
+      gear('room', indoor ? 'lights' : 'soil'),
       { id: 'dry', now: wet ? WET : dry.qualityPts * g, top: best(dryList) * g },
       { id: 'sick', now: b.diseaseId ? SICK : 0, top: 0 },
       { id: 'wits', now: IC.Skills.cropBonus(IC.State.getEffectiveStats(state).astucia), top: 0 },
     ];
-    if (indoor) list.push({ id: 'pots', now: (pots.current.qualityPts || 0) * g, top: best(pots.def.tiers) * g });
+    if (indoor) list.push(gear('pots', 'pots'));
+    if (state.era > 0) list.push(indoor ? gear('air', 'fan') : gear('cover', 'cover')); // En el piso no hay más que una ventana
     if (fert && fert.qualityPts) list.push({ id: fert.qualityPts > 0 ? 'fert' : 'red', now: fert.qualityPts * (fert.qualityPts > 0 ? g : 1), top: 0 });
     const sum = BASE + list.reduce((s, p) => s + p.now, 0);
     return { list, dry, lvl, total: sum > HARD ? HARD + (sum - HARD) * HARD_RATE : sum };
@@ -176,24 +181,27 @@
       .map((x) => x.id);
 
   // Antes de plantar: qué saldría aquí con esta semilla, cuidándola bien
-  function preview(state, envId, rating, fertId, vMins) {
+  function preview(state, plotId, rating, fertId, vMins) {
     const lvl = ensure(state).lvl;
-    return forecast(state, { envId, rating, fertilizerId: fertId, status: 'growing', careScore: CARE.start, progressV: 0, durationVMins: vMins, know: lvl, luck: NaN });
+    return forecast(state, { envId: IC.Rooms.envOf(plotId), plotId, rating, fertilizerId: fertId, status: 'growing', careScore: CARE.start, progressV: 0, durationVMins: vMins, know: lvl, luck: NaN });
   }
 
   // Lo que mejora una compra: de lo que cambia (menos malas, más buenas o más excelentes), lo que más se nota
-  function boost(state, key, envId) {
+  function boost(state, kind, plotId) {
     const g = state.grow;
-    const at = (lvl) => {
-      const s = Object.assign({}, state, { grow: Object.assign({}, g, { upgrades: Object.assign({}, g.upgrades, { [key]: lvl }) }) });
-      const o = preview(s, envId, 'optimal', '', 3 * 1440).odds;
+    const shared = kind === 'wateringCan';
+    const lvl = IC.Rooms.level(state, kind, plotId);
+    const at = (n) => {
+      const grow = shared
+        ? { upgrades: Object.assign({}, g.upgrades, { wateringCan: n }) }
+        : { rooms: Object.assign({}, g.rooms, { [plotId]: Object.assign({}, g.rooms[plotId], { [kind]: n }) }) };
+      const o = preview(Object.assign({}, state, { grow: Object.assign({}, g, grow) }), plotId, 'optimal', '', 3 * 1440).odds;
       return { bad: o.mala, good: o.buena + o.excelente, top: o.excelente };
     };
-    const lvl = g.upgrades[key] || 0;
     const a = at(lvl);
     const b = at(lvl + 1);
-    const kind = ['top', 'good', 'bad'].sort((x, y) => Math.abs(b[y] - a[y]) - Math.abs(b[x] - a[x]))[0];
-    return b[kind] !== a[kind] ? { kind, now: a[kind], next: b[kind] } : null;
+    const main = ['top', 'good', 'bad'].sort((x, y) => Math.abs(b[y] - a[y]) - Math.abs(b[x] - a[x]))[0];
+    return b[main] !== a[main] ? { kind: main, now: a[main], next: b[main] } : null;
   }
 
   // Cómo ha salido la planta, si ya tienes ojo para verlo
@@ -267,6 +275,7 @@
     'Guíale las ramas cuando va por un cuarto de su vida. Le da luz a todo y sale mejor.',
     'La punta se poda para sacar más gramos, no para que salga más buena. No te líes.',
     'La índica, al armario. La sativa, al sol. Si las cambias, tiras la semilla.',
+    'Si te llevas una sativa y no tienes patio, guárdala. Una semilla aguanta años en un cajón.',
     'La mitad de la calidad se pierde secando en una caja. Lo de colgarla bien no es capricho.',
     'El abono rojo engorda y estropea. Para la esquina vale. Para gente fina, no.',
     'El verde guárdalo para una planta que haya salido fuerte. En una floja es tirar el dinero.',

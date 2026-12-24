@@ -347,7 +347,7 @@
       }
       const o = msg.lastOffer;
       const lot = lotOf(state, o);
-      if (!lot || lot.grams < o.grams) return { ok: false, message: 'Ya no tienes esos gramos en la mochila.' };
+      if (!lot || lot.grams < o.grams) return { ok: false, message: 'Ya no tienes esos gramos.' };
       const where = `Nos vemos a las ${hm(msg.meetAtV)} en ${(IC.Catalog.STREET_LOCATIONS[msg.locationId] || { name: '' }).name}.`;
       if (choice === 'credit') {
         const wallet = msg.ask.wallet;

@@ -7,18 +7,16 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   let activeTab = 'sede';
-  let selectedBuildingId = 'garito';
+  let selectedBuildingId = 'garaje';
   let selectedPoliceOpFaction = 'perros';
   let selectedExportDestId = 'miami';
   let selectedExportVehicleId = 'lancha';
   let selectedLabStrainId = 'og_kush';
   let selectedLabQualityId = 'neutra';
   let selectedLabContraId = 'purple_drank';
-  let selectedGrowIndoorStrain = 'northern_lights';
-  let selectedGrowOutdoorStrain = 'colombian_gold';
-  let selectedGrowIndoorFert = '';
-  let selectedGrowOutdoorFert = '';
+  const planting = {}; // Lo que vas a plantar en cada sitio: { strain, fert }
   let openGrowRoomEnv = null; // null | hueco de cultivo ('indoor', 'indoor2', 'outdoor'...)
+  let insideHq = false; // Desde la Era II: estás dentro de tu local
   let selectedCamoSlotIdx = -1;
   let selectedCamoMethodId = 'obra';
   let selectedCamoDistrictId = 'zona_industrial';
@@ -118,89 +116,6 @@
     return `${m}m`;
   }
 
-  // --- PLANTAS: estado resumido, miniatura y cuál pide atención antes ---
-  function getPlantStatus(b) {
-    if (!b) return { rank: 0, icon: '🌱', text: 'Libre', color: '#94a3b8' };
-    if (b.diseaseId) return { rank: 9, icon: IC.Catalog.GROW_DISEASES[b.diseaseId].icon, text: '¡Plaga!', color: '#ef4444' };
-    if (b.status === 'ready_harvest') return { rank: 8, icon: '✂️', text: IC.Actions.getRipeness(b).name, color: '#facc15' };
-    if (b.status === 'ready_bag') return { rank: 6, icon: '📦', text: 'Recoger', color: '#4ade80' };
-    if (b.status === 'drying') return { rank: 1, icon: '💨', text: 'Secando', color: '#f59e0b' };
-    if ((b.hydration || 0) <= 32) return { rank: 7, icon: '💧', text: 'Regar', color: '#38bdf8' };
-    if ((b.deadLeaves || []).length >= 2) return { rank: 5, icon: '🍂', text: 'Hojas secas', color: '#d6a52c' };
-    return { rank: 2, icon: '🌿', text: `${Math.round(IC.Actions.getGrowPct(b))}%`, color: '#86efac' };
-  }
-
-  function getUrgentPlot(plots) {
-    return plots.reduce((best, p) => (getPlantStatus(p.batch).rank > getPlantStatus(best.batch).rank ? p : best), plots[0]);
-  }
-
-  function renderPlotTile(plot, envId, active) {
-    if (!plot.unlocked) {
-      return `<div class="plot-tile locked" title="Se abre al mejorar ${envId === 'indoor' ? 'las luces' : 'el sustrato'} en el Grow Shop"><span class="plot-art">🔒</span><span class="plot-label">Mejora ${envId === 'indoor' ? 'luces' : 'sustrato'}</span></div>`;
-    }
-    const b = plot.batch;
-    const s = getPlantStatus(b);
-    const art = !b
-      ? '<span class="plot-empty">+</span>'
-      : b.status === 'drying' || b.status === 'ready_bag'
-      ? renderWeedIconSvg(b.strainId, 'buena', 44)
-      : `<svg viewBox="85 40 210 220" width="58" height="60" aria-hidden="true">${IC.Plants.renderPlant(b, IC.Actions.getGrowPct(b), 190, 252, { detail: 0, still: true, thirsty: (b.hydration || 0) < 30 && b.status === 'growing' }).svg}</svg>`;
-    return `
-      <button class="plot-tile ${active ? 'active' : ''}" style="--plot-color:${s.color}" data-action="open-grow-room" data-id="${plot.id}" title="${b ? esc(IC.Catalog.WEED_STRAINS[b.strainId].name) : 'Hueco libre'}">
-        <span class="plot-art">${art}</span>
-        <span class="plot-label" style="color:${s.color}">${s.icon} ${esc(s.text)}</span>
-      </button>
-    `;
-  }
-
-  function renderGrowCardHtml(state, ts) {
-    if (state.era === 0 && (state.tutorialStep || 0) < 3) return '';
-    const grow = state.grow || { indoor: null, outdoor: null, seeds: {}, supplies: {}, upgrades: {} };
-    const seedsMap = grow.seeds || {};
-    const totalSeeds = Object.values(seedsMap).reduce((s, n) => s + (n || 0), 0);
-
-    const envPanels = ['indoor', 'outdoor']
-      .map((envId) => {
-        const env = IC.Catalog.GROW_ENVIRONMENTS[envId];
-        const plots = IC.Actions.getGrowPlots(state, envId);
-        const locked = state.era === 0 && state.respect < (env.minRespect || 0);
-        const missing = IC.Actions.getMissingGrowGear(state, envId);
-        const body = locked
-          ? `<p class="muted-sm">🔒 Necesitas ${env.minRespect} de Respeto.</p>`
-          : missing.length > 0 && !plots.some((p) => p.batch)
-          ? `<p class="muted-sm">Te falta: ${missing.map((m) => `${m.icon} ${esc(m.name)} (${m.cost}€)`).join(', ')}.</p>`
-          : `<div class="plot-row">${plots.map((p) => renderPlotTile(p, envId, false)).join('')}</div>
-             <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" data-action="open-grow-room" data-id="${getUrgentPlot(plots).id}">Entrar a cuidarlas</button>`;
-        return `
-          <div class="grow-env-box">
-            <strong style="color:${env.color};font-size:0.86rem">${env.icon} ${esc(env.name)}</strong>
-            ${body}
-          </div>
-        `;
-      })
-      .join('');
-    const atShopNow = state.era >= 1 || state.street.location === 'growshop';
-    const goShopMins = IC.Actions.getTravelCostMins(state);
-    const goShopEn = IC.Actions.getTravelEnergyCost(state, 'growshop');
-    return `
-      <div class="card">
-        <div class="card-top">
-          <h4 class="card-title">🌿 Cultivo Clandestino: 🏠 Interior & ☀️ Exterior</h4>
-          <div class="inline-pair" style="gap:6px">
-            <span class="mono-tag">🌱 ${totalSeeds} sem.</span>
-            ${
-              atShopNow
-                ? `<button class="btn btn-amber btn-sm" data-action="open-growshop" data-tab="equip">🏪 Abrir Grow Shop</button>`
-                : `<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="growshop">🚶 Ir al 🏪 Grow Shop (+${goShopMins}m${goShopEn > 0 ? ` · -${goShopEn}⚡` : ''})</button>`
-            }
-          </div>
-        </div>
-        <p class="card-desc">Primero equípate en el <strong>🏪 Grow Shop</strong> (luces, macetas, regadera y semillas). Luego riega, cura plagas, corta y seca tus plantas para sacar calidad <strong>★★★★ Top+</strong>.</p>
-        <div class="grow-env-grid">${envPanels}</div>
-      </div>
-    `;
-  }
-
   // Convierte cualquier mención a las 25 variedades de hierba en una etiqueta con color de calidad + tooltip hover
   function formatRichChatText(rawText, fallbackQualityId) {
     const safe = esc(rawText || '');
@@ -267,14 +182,14 @@
         <span class="weed-bag-icon" style="--q-color:${accentColor}">${renderWeedIconSvg(strainId, qualityId || 'neutra')}</span>
         <div>
           <div class="whc-title">${esc(st.name)}</div>
-          <div class="whc-qual">${q ? `${q.stars} Calidad ${esc(q.name)} · ${st.prices[q.id]}€/g` : 'Cualquier calidad (elige de tu mochila)'}</div>
+          <div class="whc-qual">${q ? `${q.stars} Calidad ${esc(q.name)} · ${st.prices[q.id]}€/g` : 'Cualquier calidad, tú eliges'}</div>
           <div style="font-size:0.65rem;color:${lin.color};margin-top:2px">${lin.icon} ${esc(lin.name)} · ${envLabel}</div>
         </div>
       </div>
       <p class="whc-desc">${esc(st.desc)}</p>
       <div class="whc-prices">${priceBoxes}</div>
       <div class="whc-stock">
-        ${totalOwned > 0 ? `🎒 En tu mochila: <strong style="color:#4ade80">${IC.State.formatWeight(totalOwned)}</strong>` : '🎒 No tienes de esta variedad ahora mismo'}
+        ${totalOwned > 0 ? `Tienes ${IC.State.inStore(state)}: <strong style="color:#4ade80">${IC.State.formatWeight(totalOwned)}</strong>` : 'No tienes de esta variedad ahora mismo'}
       </div>
     `;
 
@@ -380,9 +295,11 @@
     const totalG = IC.State.getTotalBackpackUnits(state);
     const usedSlots = IC.State.getOccupiedSlotCount(state);
     if (stockValEl) stockValEl.textContent = IC.State.formatWeight(totalG);
-    if (bpSlotsEl) bpSlotsEl.textContent = `${usedSlots}/9 slots`;
+    const slotCount = IC.State.slotCount(state);
+    if (bpSlotsEl) bpSlotsEl.textContent = `${usedSlots}/${slotCount} huecos`;
     if (bpBtn) {
-      bpBtn.title = `Abrir Mochila (${usedSlots}/9 slots · ${IC.State.formatWeight(totalG)}${state.era >= 1 ? ` · Almacén global: ${state.exports.tonsStock.toFixed(2)}t` : ''})`;
+      bpBtn.title = `${state.era > 0 ? 'El almacén' : 'Tu mochila'}: ${IC.State.formatWeight(totalG)}, ${usedSlots} de ${slotCount} huecos`;
+      bpBtn.classList.toggle('store', state.era > 0);
     }
 
     document.getElementById('res-energy').textContent = `${state.energy}`;
@@ -516,13 +433,13 @@
   // PESTAÑA 1 (ERA 0): PIZARRA-MAPA EN TU PISO + PROVEEDORES CON SPRITES + ENCUENTROS
   // =========================================================================
   function renderPlantChamberVisual(state, plotId, batch, vCurr, qualityId) {
-    const envId = IC.Actions.getPlotEnv(plotId);
-    const isIndoor = envId === 'indoor';
-    const potsLvl = IC.Actions.getGrowEquipTier(state, 'pots').lvl;
-    const lightsLvl = IC.Actions.getGrowEquipTier(state, 'lights').lvl;
-    const soilLvl = IC.Actions.getGrowEquipTier(state, 'soil').lvl;
-    const canLvl = IC.Actions.getGrowEquipTier(state, 'wateringCan').lvl;
-    const dryInfo = IC.Actions.getGrowDryingUpgrade(state, envId);
+    const isIndoor = IC.Rooms.envOf(plotId) === 'indoor';
+    const lvlOf = (kind) => IC.Rooms.level(state, kind, plotId);
+    const potsLvl = lvlOf('pots');
+    const lightsLvl = lvlOf('lights');
+    const canLvl = lvlOf('wateringCan');
+    const dryInfo = IC.Actions.getGrowDryingUpgrade(state, plotId);
+    const bare = IC.GardenUI.status(state, plotId).tone === 'off'; // Aún por montar
     const pct = batch ? IC.Actions.getGrowPct(batch) : 0;
     const hyd = batch ? IC.State.clamp(Math.round(batch.hydration || 0), 0, 100) : 100;
     const isDry = batch && batch.status === 'growing' && hyd < 30;
@@ -531,14 +448,14 @@
     const baseY = isIndoor ? 234 : 250;
     // Dentro, la planta va algo más pequeña para que quepa bajo la lámpara
     const scale = isIndoor ? 0.82 : 1;
-    const backdropSvg = IC.GrowArt.backdrop(isIndoor, { lampsLvl: lightsLvl, soilLvl, dryLvl: dryInfo.lvl, phase: phase.id });
-    const potSvg = IC.GrowArt.ground(isIndoor, potsLvl, baseY, isDry);
-    const lightSvg = IC.GrowArt.lighting(isIndoor, lightsLvl, phase.id);
+    const backdropSvg = IC.GrowArt.backdrop(isIndoor, { lampsLvl: lightsLvl, fanLvl: state.era > 0 ? lvlOf('fan') : 0, coverLvl: lvlOf('cover'), dryLvl: dryInfo.lvl, phase: phase.id });
+    const potSvg = bare ? '' : IC.GrowArt.ground(isIndoor, potsLvl, baseY, isDry);
+    const lightSvg = bare ? '' : IC.GrowArt.lighting(isIndoor, lightsLvl, phase.id);
     let plantSvg = '';
     let overlayHtml = '';
     const at = (p) => `left:${(((190 + (p.x - 190) * scale) / 380) * 100).toFixed(1)}%;top:${(((baseY + (p.y - baseY) * scale) / 310) * 100).toFixed(1)}%`;
     if (!batch) {
-      plantSvg = `<text x="190" y="${baseY - 26}" text-anchor="middle" class="grow-note" fill="#f3e3c3">Hueco listo · Elige una semilla</text>`;
+      plantSvg = bare ? '' : `<text x="190" y="${baseY - 26}" text-anchor="middle" class="grow-note" fill="#f3e3c3">Todo listo. Elige una semilla</text>`;
     } else if (batch.status === 'drying' || batch.status === 'ready_bag') {
       const hangY = isIndoor ? 88 : 100;
       const dry = batch.status === 'ready_bag' ? 1 : IC.State.clamp((vCurr - batch.dryStartV) / Math.max(1, batch.dryEndV - batch.dryStartV), 0, 1);
@@ -601,7 +518,7 @@
     }
 
     return `
-      <div class="grow-chamber" id="grow-chamber" data-grow-env="${plotId}">
+      <div class="grow-chamber ${bare ? 'bare' : ''}" id="grow-chamber" data-grow-env="${plotId}">
         <svg class="grow-chamber-svg" viewBox="0 0 380 310" preserveAspectRatio="xMidYMid meet">
           ${backdropSvg}
           ${batch && (batch.status === 'drying' || batch.status === 'ready_bag') ? '' : potSvg}
@@ -659,58 +576,35 @@
   }
 
   function renderGrowRoomStage(state, ts, plotId) {
-    const envId = IC.Actions.getPlotEnv(plotId);
-    const plots = IC.Actions.getGrowPlots(state, envId);
-    if (!plots.find((p) => p.id === plotId).unlocked) return renderGrowRoomStage(state, ts, envId);
+    // Un sitio que ya no se puede usar y donde no queda nada: al armario de siempre
+    if (!IC.Rooms.seen(state).includes(plotId)) return renderGrowRoomStage(state, ts, (openGrowRoomEnv = 'indoor'));
+    const envId = IC.Rooms.envOf(plotId);
+    const hasLocal = state.era > 0;
     const vCurr = Math.floor(state.worldMinutes || 570);
     const grow = state.grow || { indoor: null, outdoor: null, seeds: {}, supplies: {}, upgrades: {} };
     const suppliesMap = grow.supplies || {};
-    const env = IC.Catalog.GROW_ENVIRONMENTS[envId] || IC.Catalog.GROW_ENVIRONMENTS.indoor;
     const batch = grow[plotId];
-    const hasIndoor = IC.Actions.getGrowEquipTier(state, 'lights').lvl >= 1 || !!grow.indoor;
-    const hasOutdoor = IC.Actions.getGrowEquipTier(state, 'soil').lvl >= 1 || !!grow.outdoor;
     const isAtShop = state.era >= 1 || state.street.location === 'growshop';
     const goShopMins = IC.Actions.getTravelCostMins(state);
     const goShopEn = IC.Actions.getTravelEnergyCost(state, 'growshop');
-    const dryInfo = IC.Actions.getGrowDryingUpgrade(state, envId);
+    const dryInfo = IC.Actions.getGrowDryingUpgrade(state, plotId);
     const stages = IC.Catalog.GROW_STAGES || [];
-
-    const selId = envId === 'indoor' ? selectedGrowIndoorStrain : selectedGrowOutdoorStrain;
-    const selFert = envId === 'indoor' ? selectedGrowIndoorFert : selectedGrowOutdoorFert;
+    const pick = planting[plotId] || {};
+    const goShop = `<button class="btn btn-amber" style="width:100%" data-action="travel-loc" data-id="growshop">Ir al Grow Shop (+${goShopMins} min${goShopEn > 0 ? `, -${goShopEn} de energía` : ''})</button>`;
 
     let controlsHtml = '';
     if (!batch) {
-      const missingGear = IC.Actions.getMissingGrowGear(state, envId);
-      if (missingGear.length > 0) {
-        const reqIds = envId === 'indoor' ? ['lights', 'pots', 'wateringCan'] : ['soil', 'wateringCan'];
-        const checklist = reqIds
-          .map((eqId) => {
-            const info = IC.Actions.getGrowEquipTier(state, eqId);
-            const okEq = info.lvl >= 1;
-            const t1 = info.def.tiers[1];
-            return `<div style="font-size:0.76rem;color:${okEq ? '#4ade80' : '#fca5a5'}">${okEq ? '✅' : '❌'} ${info.def.icon} ${esc(t1.name)} ${okEq ? '' : `(${t1.cost}€)`}</div>`;
-          })
-          .join('');
-        controlsHtml = `
-          <div class="grow-ctrl-block">
-            <h4 class="card-title" style="margin-bottom:6px">Falta equipo para plantar</h4>
-            <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px">${checklist}</div>
-            ${
-              isAtShop
-                ? `<button class="btn btn-amber btn-sm" style="width:100%" data-action="open-growshop" data-tab="equip">🏪 Comprar equipo en Grow Shop</button>`
-                : `<button class="btn btn-amber btn-sm" style="width:100%" data-action="travel-loc" data-id="growshop">🚶 Ir al 🏪 Grow Shop (+${goShopMins}m${goShopEn > 0 ? ` · -${goShopEn}⚡` : ''})</button>`
-            }
-          </div>
-        `;
+      if (IC.Actions.getMissingGrowGear(state, plotId).length > 0) {
+        controlsHtml = IC.GrowShop.fitOut(state, plotId, isAtShop ? '' : goShop);
       } else {
         controlsHtml = IC.GrowShop.planter(state, {
           plotId,
           env: envId,
-          strainId: selId,
-          fertId: selFert,
+          strainId: pick.strain,
+          fertId: pick.fert,
           getSeeds: isAtShop
             ? `<button class="btn btn-amber" style="width:100%" data-action="open-growshop" data-tab="seeds">Ver qué tiene Nico</button>`
-            : `<button class="btn btn-amber" style="width:100%" data-action="travel-loc" data-id="growshop">Ir al Grow Shop (+${goShopMins} min${goShopEn > 0 ? `, -${goShopEn} de energía` : ''})</button>`,
+            : goShop,
         });
       }
     } else {
@@ -874,55 +768,49 @@
           <div class="grow-ctrl-block">
             <h4 class="card-title" style="color:#4ade80;margin-bottom:6px">📦 ¡${esc(bSt.name)} curada y lista!</h4>
             <p class="card-desc">Ha salido <strong style="color:${qPrev.color}">${qPrev.stars} ${esc(IC.GardenUI.nameOf(evalQ.qualityId))}</strong>, con un ${Math.round(batch.careScore || 0)}% de cuidado. ${evalQ.qualityId === 'excelente' ? 'Esto no sale todos los días.' : ''}</p>\n            ${evalQ.qualityId === 'excelente' ? '' : IC.GardenUI.why(evalQ, envId)}
-            <button class="btn btn-green" style="width:100%" data-action="collect-grow" data-id="${plotId}">📦 Recoger cosecha a la Mochila</button>
+            <button class="btn btn-green" style="width:100%" data-action="collect-grow" data-id="${plotId}">Recoger y guardar ${IC.State.inStore(state)}</button>
           </div>
         `;
       }
     }
 
-    const eqSummary = [
-      IC.Actions.getGrowEquipTier(state, 'wateringCan'),
-      IC.Actions.getGrowEquipTier(state, 'pots'),
-      IC.Actions.getGrowEquipTier(state, envId === 'indoor' ? 'lights' : 'soil'),
-    ]
-      .map((e) => `<span class="tag" style="font-size:0.64rem">${e.def.icon} ${esc(e.current.name)}</span>`)
+    // En el piso el equipo se cambia yendo a la tienda, así que aquí solo se enseña. En el local se mejora desde cada cuarto
+    const gearNow = IC.Rooms.needs(state, plotId)
+      .concat('dryer')
+      .map((kind) => {
+        const g = kind === 'dryer' ? dryInfo : IC.Actions.getGrowEquipTier(state, kind, plotId);
+        return `<li>${IC.GrowArt.gear(kind, g.lvl, envId)}<span>${esc(g.current.name)}</span></li>`;
+      })
       .join('');
 
     return `
       <div class="grow-room-shell">
         <div class="grow-room-topbar">
-          <div class="inline-pair" style="gap:6px">
-            <button class="btn btn-secondary btn-sm" data-action="close-grow-room">◀ Volver a ${state.era === 0 ? 'Tu Piso' : 'La Sede'}</button>
-            ${hasIndoor ? `<button class="gta-pill-btn ${envId === 'indoor' ? 'active' : ''}" data-action="open-grow-room" data-id="indoor">🏠 Armario Interior</button>` : ''}
-            ${hasOutdoor ? `<button class="gta-pill-btn ${envId === 'outdoor' ? 'active' : ''}" data-action="open-grow-room" data-id="outdoor">☀️ Parcela Exterior</button>` : ''}
-          </div>
+          <button class="btn btn-secondary btn-sm" data-action="close-grow-room">◀ Volver ${hasLocal ? 'al local' : 'a Tu Piso'}</button>
           <div class="inline-pair" style="gap:6px">
             ${
               isAtShop
-                ? `<button class="btn btn-amber btn-sm" data-action="open-growshop" data-tab="supplies">🏪 Grow Shop</button>`
+                ? `<button class="btn btn-amber btn-sm" data-action="open-growshop" data-tab="supplies" data-plot="${plotId}">🏪 Grow Shop</button>`
                 : `<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="growshop">🚶 Ir al 🏪 Grow Shop (+${goShopMins}m${goShopEn > 0 ? ` · -${goShopEn}⚡` : ''})</button>`
             }
           </div>
         </div>
 
+        ${IC.HqUI.tabs(state, plotId)}
         <div class="grow-room-grid">
           <div class="grow-room-left">
-            <div class="plot-row" style="margin-bottom:8px">${plots.map((p) => renderPlotTile(p, envId, p.id === plotId)).join('')}</div>
             ${renderPlantChamberVisual(state, plotId, batch, vCurr, batch ? IC.Actions.computeGrowExpectedQuality(state, batch, false).qualityId : 'neutra')}
-            ${
-              IC.Actions.getGrowEquipTier(state, 'wateringCan').lvl >= 2 && plots.filter((p) => p.batch && p.batch.status === 'growing').length > 1
-                ? `<button class="btn btn-secondary btn-sm" style="width:100%;margin-top:8px" data-action="water-all" data-id="${envId}">💧 Regar todas</button>`
-                : ''
-            }
-            <div class="inline-pair" style="gap:5px;margin-top:8px">
-              ${eqSummary}
-              <span class="tag" style="font-size:0.64rem">${dryInfo.current.icon} ${esc(dryInfo.current.name)}</span>
-            </div>
+            ${hasLocal ? '' : `<ul class="hq-gear">${gearNow}</ul>`}
             ${IC.GardenUI.panel(state)}
           </div>
           <div class="grow-room-right">
             ${controlsHtml}
           </div>
+          ${
+            hasLocal
+              ? `<section class="hq-equip"><h3 class="gs-h">Lo que tiene ${esc(IC.Rooms.place(state, plotId))}</h3>${IC.GrowShop.gearList(state, plotId)}<h3 class="gs-h">Para todo el local</h3><ul class="gs-list">${IC.GrowShop.gearRow(state, 'wateringCan', plotId)}</ul></section>`
+              : ''
+          }
         </div>
       </div>
     `;
@@ -932,6 +820,16 @@
   function getGrowStageInfo(pct) {
     const stages = IC.Catalog.GROW_STAGES;
     return stages.reduce((cur, s) => (pct >= s.minPct ? s : cur), stages[0]);
+  }
+
+  // El armario en la escena del piso, con lo que pide
+  function plantPin(state, plotId, x, y) {
+    const s = IC.GardenUI.status(state, plotId);
+    const name = IC.Rooms.label(state, plotId);
+    return `
+      <button class="bldg-hotspot hq-pin t-${s.tone} ${s.rank >= 5 ? 'now' : ''}" style="left:${x}%;top:${y}%" data-action="open-grow-room" data-id="${plotId}" title="Abrir ${esc(IC.Rooms.place(state, plotId))}">
+        <div class="bldg-pin-card"><span class="bldg-lvl-shield">${IC.GardenUI.LEAF}</span><span class="bldg-pin-name">${esc(name)} <small>${esc(s.text)}</small></span></div>
+      </button>`;
   }
 
   function renderEra0Esquina(state, ts) {
@@ -945,9 +843,7 @@
       (m) => m.kind === 'client_order' && m.status === 'accepted' && m.locationId === locId
     );
 
-    const growObj = state.grow || { indoor: null, outdoor: null };
-    const hasIndoorTent = IC.Actions.getGrowEquipTier(state, 'lights').lvl >= 1 || !!growObj.indoor;
-    const hasOutdoorPlot = IC.Actions.getGrowEquipTier(state, 'soil').lvl >= 1 || !!growObj.outdoor;
+    const hasIndoorTent = IC.Rooms.level(state, 'lights', 'indoor') >= 1 || !!state.grow.indoor;
 
     const sceneArt =
       locId === 'piso'
@@ -964,46 +860,10 @@
     const vCurr = Math.floor(state.worldMinutes || 570);
     const vPhase = IC.State.getDayPhase(vCurr);
 
-    const getPlantPinBadge = (b, fallbackLabel) => {
-      if (!b) return { icon: '🌿', text: fallbackLabel, color: '#4ade80' };
-      if (b.diseaseId) return { icon: '🕷', text: '¡Plaga! Curar', color: '#ef4444' };
-      if (b.status === 'ready_harvest') return { icon: '✂️', text: '¡Cortar cogollos!', color: '#facc15' };
-      if (b.status === 'ready_bag') return { icon: '📦', text: '¡Cosecha lista!', color: '#4ade80' };
-      if (b.status === 'drying') return { icon: '💨', text: 'Secando...', color: '#f59e0b' };
-      if ((b.hydration || 0) <= 32) return { icon: '💧', text: `¡Regar! (${Math.round(b.hydration)}%)`, color: '#38bdf8' };
-      const pct = Math.round(((b.progressV || 0) / Math.max(1, b.durationVMins || 1)) * 100);
-      return { icon: '🌱', text: `${fallbackLabel} (${pct}%)`, color: '#c084fc' };
-    };
-
     let hotspotsHtml = '';
     if (locId === 'piso') {
-      const inPlot = getUrgentPlot(IC.Actions.getGrowPlots(state, 'indoor'));
-      const outPlot = getUrgentPlot(IC.Actions.getGrowPlots(state, 'outdoor'));
-      const inBadge = getPlantPinBadge(inPlot.batch, 'Armario Interior');
-      const outBadge = getPlantPinBadge(outPlot.batch, 'Parcela Exterior');
-      hotspotsHtml = `
-        ${IC.HomeUI.flatSpots(state)}
-        ${
-          hasIndoorTent
-            ? `<button class="bldg-hotspot" style="left:70%;top:54%" data-action="open-grow-room" data-id="${inPlot.id}" title="Entrar dentro del Armario de Cultivo">
-                 <div class="bldg-pin-card" style="border-color:${inBadge.color}">
-                   <span class="bldg-lvl-shield" style="background:${inBadge.color};color:#0b0b0c">${inBadge.icon}</span>
-                   <span class="bldg-pin-name">${esc(inBadge.text)}</span>
-                 </div>
-               </button>`
-            : ''
-        }
-        ${
-          hasOutdoorPlot
-            ? `<button class="bldg-hotspot" style="left:87%;top:34%" data-action="open-grow-room" data-id="${outPlot.id}" title="Ir a tu Parcela de Cultivo Exterior">
-                 <div class="bldg-pin-card" style="border-color:${outBadge.color}">
-                   <span class="bldg-lvl-shield" style="background:${outBadge.color};color:#0b0b0c">☀️</span>
-                   <span class="bldg-pin-name">${esc(outBadge.text)}</span>
-                 </div>
-               </button>`
-            : ''
-        }
-      `;
+      const plot = IC.GardenUI.urgent(state);
+      hotspotsHtml = IC.HomeUI.flatSpots(state) + (hasIndoorTent || state.grow[plot] ? plantPin(state, plot, 70, 54) : '');
     } else if (locId === 'growshop') {
       hotspotsHtml = `
         <button
@@ -1125,7 +985,7 @@
           </div>
           ${st.travelingTo ? '' : IC.BarrioUI.pills(state)}
           <div class="stage-actions-pill">
-            ${state.era > 0 ? '<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="piso">🏛 Volver a La Sede</button>' : ''}
+            ${state.era > 0 ? '<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="piso">Volver al barrio</button>' : ''}
           </div>
         </div>
         ${hotspotsHtml}
@@ -1146,11 +1006,13 @@
   }
 
   // =========================================================================
-  // PESTAÑA 1 (ERA 1+): LA SEDE — DIORAMA INTERACTIVO ILUSTRADO
+  // PESTAÑA 1 (ERA 1+): TU BARRIO, CON EL LOCAL DEL CÁRTEL Y LOS DEMÁS EDIFICIOS
   // =========================================================================
   function renderTabSede(state, ts) {
-    // Fuera de La Sede (citas con clientes, almacén...) se ve la calle en cualquier era
+    // Fuera del barrio (citas con clientes, proveedores...) se ve la calle en cualquier era
     if (state.era === 0 || state.street.location !== 'piso') return renderEra0Esquina(state, ts);
+    if (openGrowRoomEnv) return renderGrowRoomStage(state, ts, openGrowRoomEnv);
+    if (insideHq) return IC.HqUI.render(state, ts);
 
     const upg = state.buildings.upgrading;
     const vaultCap = IC.State.getVaultCap(state);
@@ -1167,12 +1029,14 @@
         const isSelected = selectedBuildingId === b.id;
         const isUpgradingThis = upg && upg.buildingId === b.id;
         const crew = state.henchmen.filter((h) => h.assignedBuilding === b.id);
+        const mine = b.id === 'garito'; // Tu local: al tocarlo se entra
+        const plot = mine ? IC.GardenUI.status(state, IC.GardenUI.urgent(state)) : null;
 
         return `
           <button
-            class="bldg-hotspot ${isSelected ? 'selected' : ''}"
+            class="bldg-hotspot ${mine ? `hq-door t-${plot.tone} ${plot.rank >= 5 ? 'now' : ''}` : isSelected ? 'selected' : ''}"
             style="left:${pos.left};top:${pos.top}"
-            data-action="select-building"
+            data-action="${mine ? 'enter-hq' : 'select-building'}"
             data-id="${b.id}"
           >
             ${
@@ -1182,7 +1046,7 @@
             }
             <div class="bldg-pin-card ${isLocked ? 'locked-bldg' : ''}">
               <span class="bldg-lvl-shield ${isLocked ? 'locked-shield' : ''}">${isLocked ? '🔒' : `Nv.${lvl}`}</span>
-              <span class="bldg-pin-name">${esc(b.name.split(' (')[0])}</span>
+              <span class="bldg-pin-name">${esc(IC.Rooms.buildingName(state, b.id))}${mine ? ` <small>${plot.rank >= 5 ? esc(plot.text) : 'Entrar'}</small>` : ''}</span>
               ${
                 crew.length > 0
                   ? `<span class="bldg-pin-crew">${crew.map((h) => IC.Portraits.renderPortrait(h.face, { size: 26, name: h.name })).join('')}</span>`
@@ -1203,12 +1067,13 @@
            >💵 +${vaultAmt.toLocaleString('es-ES')}€</button>`
         : '';
 
-    const selB = IC.Catalog.BUILDINGS[selectedBuildingId] || IC.Catalog.BUILDINGS.garito;
+    const selB = IC.Catalog.BUILDINGS[selectedBuildingId] || IC.Catalog.BUILDINGS.garaje;
+    const selName = IC.Rooms.buildingName(state, selB.id);
     const selLvl = state.buildings[selB.id];
     const isLocked = selLvl === 0;
     const isMax = selLvl >= selB.maxLevel;
     const isUpgThis = upg && upg.buildingId === selB.id;
-    const blockedByHq = !isLocked && selB.id !== 'garito' && selLvl >= state.buildings.garito;
+    const blockedByHq = !isLocked && selLvl >= state.buildings.garito;
     const cost = isLocked ? selB.unlockCost : isMax ? 0 : selB.upgradeCost(selLvl);
     const dur = isLocked || isMax ? 0 : selB.upgradeDuration(selLvl);
     const canUpgrade = !isMax && !upg && !blockedByHq && state.cash >= cost;
@@ -1243,10 +1108,6 @@
         </div>
       `;
     }
-
-      if (openGrowRoomEnv) {
-        return renderGrowRoomStage(state, ts, openGrowRoomEnv);
-      }
 
       const labHtml =
         state.buildings.enfermeria >= 1
@@ -1312,31 +1173,29 @@
       return `
       <div class="stage-wrap">
       <div class="scene-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
-        <img class="scene-stage-img" src="assets/scene_sede.jpg" alt="Diorama de La Sede" />
+        <img class="scene-stage-img" src="assets/scene_sede.jpg" alt="Tu barrio visto desde arriba" />
         <div class="scene-vignette"></div>
         <canvas class="rain-canvas" data-rain="1"></canvas>
         <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
-            <h2>${esc(state.cartelName.toUpperCase())} — SEDE</h2>
-            <span>Compra y sube tus 4 instalaciones tocándolas · Producción: +${tonsRate} t/h</span>
+            <h2>${esc(state.cartelName.toUpperCase())} <em>barrio</em></h2>
+            <span>Tu local es el de arriba a la izquierda. Producción: +${tonsRate} t/h</span>
           </div>
           <div class="stage-actions-pill">
-            <button class="btn btn-green btn-sm" data-action="open-grow-room" data-id="indoor">🌿 Armario / Parcela</button>
             <span class="tag">Banda: ${state.henchmen.length}/${state.buildings.garito}</span>
           </div>
         </div>
       </div>
       <div class="scene-pins">${lootBubbleHtml}${hotspotsHtml}</div>
-      <p class="stage-note">Toca un edificio para comprarlo o mejorarlo. Producción: +${tonsRate} t/h</p>
+      <p class="stage-note">Entra en tu local para plantar y guardar. Toca los demás edificios para comprarlos o mejorarlos.</p>
       ${IC.SkillsUI.panel(state)}
       </div>
 
-      ${renderGrowCardHtml(state, ts)}
       ${labHtml}
 
       <div class="card highlight-amber">
           <div class="card-top">
-            <h4 class="card-title">${selB.icon} ${esc(selB.name)}</h4>
+            <h4 class="card-title">${selB.icon} ${esc(selName)}</h4>
             <span class="level-badge">${isLocked ? 'Sin construir' : `Nv. ${selLvl} / ${selB.maxLevel}`}</span>
           </div>
           <p class="card-desc">${esc(selB.desc)}</p>
@@ -1355,7 +1214,7 @@
                 ? '<span class="tag tag-green">★ Nivel Máximo</span>'
                 : `<span class="mono-tag">${isLocked ? `Compra: ${cost.toLocaleString('es-ES')}€` : `Mejora: ${cost.toLocaleString('es-ES')}€ · ${formatDuration(dur)}`}</span>
                    <button class="btn btn-amber btn-sm" data-action="upgrade-building" data-id="${selB.id}" ${canUpgrade ? '' : 'disabled'}>
-                     ${isLocked ? `Comprar (${cost.toLocaleString('es-ES')}€)` : blockedByHq ? 'Sube El Garito' : upg ? 'Obra en curso' : `Mejorar a Nv.${selLvl + 1}`}
+                     ${isLocked ? `Comprar (${cost.toLocaleString('es-ES')}€)` : blockedByHq ? 'Amplía antes tu local' : upg ? 'Obra en curso' : `Mejorar a Nv.${selLvl + 1}`}
                    </button>`
             }
           </div>
@@ -1428,7 +1287,7 @@
           <select class="select-dark" id="select-camo-slot" style="flex:1;min-width:190px">
             ${
               occupiedBp.length === 0
-                ? '<option value="-1">Tu mochila está vacía (compra lotes o produce en Laboratorio)</option>'
+                ? '<option value="-1">No tienes nada en el almacén</option>'
                 : occupiedBp
                     .map((x) => {
                       const lbl = IC.State.isContrabandSlot(x.sl)
@@ -1458,7 +1317,7 @@
                  <button class="btn btn-amber btn-sm" data-action="launch-city-delivery" ${state.cash < camoPreview.cost || (state.cityDeliveries || []).length >= 3 ? 'disabled' : ''}>
                    ${camoPreview.method.icon} Enviar ${esc(camoPreview.amountText)} (${camoPreview.cost}€)
                  </button>`
-              : '<span class="muted-sm" style="margin:0">Carga hierba o drogas en tu mochila para lanzar un transporte camuflado.</span>'
+              : '<span class="muted-sm" style="margin:0">Cuando tengas algo en el almacén, podrás mandarlo camuflado.</span>'
           }
         </div>
       </div>
@@ -1523,7 +1382,7 @@
               <h4 class="card-title">${esc(c.name)}</h4>
             </div>
             <span class="tag ${active ? 'tag-green' : unlocked ? '' : 'tag-red'}">
-              ${active ? 'EN NÓMINA' : unlocked ? `Garito Nv.${c.requiredHq}` : `Requiere Nv.${c.requiredHq}`}
+              ${active ? 'EN NÓMINA' : unlocked ? 'Disponible' : `Local de nivel ${c.requiredHq}`}
             </span>
           </div>
           <p class="card-desc">${esc(c.benefit)}</p>
@@ -1610,7 +1469,7 @@
   // =========================================================================
   function renderTabMapa(state) {
     if (!isTabUnlocked(state, 'mapa')) {
-      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Los barrios (Era III)</h3><p class="card-desc">Sube <strong>El Garito a Nivel 2</strong> y llega a <strong>95 de Respeto</strong> para disputarles la ciudad a las otras cuatro bandas.</p></div>`;
+      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Los barrios (Era III)</h3><p class="card-desc">Amplía <strong>tu local a nivel 2</strong> y llega a <strong>95 de Respeto</strong> para disputarles la ciudad a las otras cuatro bandas.</p></div>`;
     }
     return IC.WarUI.tab(state);
   }
@@ -1638,7 +1497,7 @@
         <div class="card highlight-amber">
           <h3 class="section-title">🔒 Rutas Globales — Modo El Patrón (Era IV)</h3>
           <p class="card-desc">
-            Sube <strong>El Garito a Nivel 3</strong> (o alcanza <strong>90 de Respeto</strong>) para desbloquear la exportación intercontinental de <strong>toneladas</strong> en Lanchas Rápidas, Avionetas Cessna, Contenedores y <strong>Narcosubmarinos Artesanales</strong> hacia Miami, Nueva York, Madrid/Galicia, Róterdam, Ciudad de México y Tokio.
+            Amplía <strong>tu local a nivel 3</strong> (o alcanza <strong>90 de Respeto</strong>) para desbloquear la exportación intercontinental de <strong>toneladas</strong> en Lanchas Rápidas, Avionetas Cessna, Contenedores y <strong>Narcosubmarinos Artesanales</strong> hacia Miami, Nueva York, Madrid/Galicia, Róterdam, Ciudad de México y Tokio.
           </p>
         </div>
       `;
@@ -1823,7 +1682,8 @@
     const ts = now || IC.State.nowSec();
     const container = document.getElementById('tab-content');
     const html = TABS[activeTab](state, ts);
-    const view = [activeTab, openGrowRoomEnv || '', state.street.location, state.era > 0].join('|');
+    if (state.street.location !== 'piso' || state.era === 0) insideHq = false; // Al salir a la calle, fuera del local
+    const view = [activeTab, openGrowRoomEnv || '', insideHq, state.street.location, state.era > 0].join('|');
     if (view !== paintedView) container.innerHTML = html;
     else if (!quiet || html !== paintedHtml) IC.Paint.into(container, html, quiet);
     paintedView = view;
@@ -2026,7 +1886,9 @@
     const slots = IC.State.getSlots(state);
     const used = IC.State.getOccupiedSlotCount(state);
     const totalG = IC.State.getTotalBackpackUnits(state);
-    const hasEmpty = used < IC.State.BACKPACK_SLOTS;
+    const total = IC.State.slotCount(state);
+    const store = state.era > 0;
+    const hasEmpty = used < total;
     const totalValue = slots.reduce(
       (sum, sl) => sum + (sl && sl.grams > 0 ? sl.grams * IC.State.getSlotUnitValue(sl) : 0),
       0
@@ -2034,8 +1896,9 @@
 
     const countEl = document.getElementById('bp-slot-count');
     const weightEl = document.getElementById('bp-total-weight');
-    if (countEl) countEl.textContent = `${used}/9 slots`;
+    if (countEl) countEl.textContent = `${used} de ${total} huecos`;
     if (weightEl) weightEl.textContent = IC.State.formatWeight(totalG);
+    document.getElementById('bp-title').textContent = store ? 'Almacén' : 'Tu mochila';
 
     if (selectedBackpackSlot < 0 || !slots[selectedBackpackSlot]) {
       selectedBackpackSlot = slots.findIndex((s) => s && s.grams > 0);
@@ -2046,7 +1909,7 @@
         const numStr = String(idx + 1).padStart(2, '0');
         if (!sl || sl.grams <= 0) {
           return `
-            <div class="bp-slot empty" title="Compartimento ${numStr} libre">
+            <div class="bp-slot empty" title="Hueco ${numStr} libre">
               <span class="bp-slot-num">${numStr}</span>
               <span class="bp-empty-plus">+</span>
             </div>
@@ -2103,10 +1966,9 @@
 
     let inspectorHtml = `
       <div class="bp-inspector bp-inspector-empty">
-        <div style="font-size:2rem;opacity:0.6">🎒</div>
-        <strong style="color:#fde68a;font-size:0.9rem">Mochila Clandestina</strong>
+        <strong style="color:#fde68a;font-size:1rem">${store ? 'El almacén está vacío' : 'No llevas nada'}</strong>
         <p class="muted-sm" style="margin:0;text-align:center">
-          9 compartimentos con <strong>stack infinito</strong>. Al pasar de 999g se convierte automáticamente en <strong>kg</strong>. Selecciona cualquier bolsa para dividirla o juntarla.
+          ${store ? 'Aquí va lo que cosechas, lo que compras y lo que mueve tu gente.' : 'Cada variedad y cada calidad ocupa un hueco, y en cada hueco cabe lo que quieras.'}
         </p>
       </div>
     `;
@@ -2137,7 +1999,7 @@
           <div class="bp-insp-hero">
             <div class="bp-insp-icon">${isContra ? renderContrabandIconSvg(sel.itemId, 52) : renderWeedIconSvg(sel.strainId, sel.qualityId, 52)}</div>
             <div style="min-width:0;flex:1">
-              <div class="mono-tag" style="font-size:0.65rem">COMPARTIMENTO #${String(selectedBackpackSlot + 1).padStart(2, '0')}</div>
+              <div class="mono-tag" style="font-size:0.65rem">HUECO ${String(selectedBackpackSlot + 1).padStart(2, '0')}</div>
               <div class="bp-insp-title">${esc(titleStr)}</div>
               <div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap">
                 <span class="tag" style="color:${accentCol};border-color:${accentCol}">${esc(badgeStr)}</span>
@@ -2192,7 +2054,7 @@
                 ✂ Separar
               </button>
             </div>
-            ${!hasEmpty ? '<div class="muted-sm" style="margin:5px 0 0;color:#fca5a5;font-size:0.7rem">9/9 llenos: junta stacks iguales para hacer hueco.</div>' : ''}
+            ${!hasEmpty ? '<div class="muted-sm" style="margin:5px 0 0;color:#fca5a5;font-size:0.7rem">Todo lleno: junta las que sean iguales para hacer hueco.</div>' : ''}
           </div>
 
           <div class="btn-row" style="margin-top:auto">
@@ -2216,8 +2078,8 @@
         <div class="bp-leather-tray">
           <div class="backpack-grid">${gridHtml}</div>
           <div class="bp-tray-footer">
-            <span class="mono-tag">Espacio: <strong>${used}/9</strong> · Stack ∞</span>
-            <span class="mono-tag">Valor total mochila: <strong style="color:#4ade80">${totalValue.toLocaleString('es-ES')}€</strong></span>
+            <span class="mono-tag">Huecos: <strong>${used} de ${total}</strong></span>
+            <span class="mono-tag">En la calle vale: <strong style="color:#4ade80">${totalValue.toLocaleString('es-ES')}€</strong></span>
           </div>
         </div>
         ${inspectorHtml}
@@ -2547,8 +2409,20 @@
     renderDealerModal,
     openDealerModal,
     closeDealerModal,
+    enterHq: (state) => {
+      insideHq = true;
+      openGrowRoomEnv = null;
+      renderActiveTab(state, IC.State.nowSec());
+    },
+    leaveHq: (state) => {
+      insideHq = false;
+      openGrowRoomEnv = null;
+      renderActiveTab(state, IC.State.nowSec());
+    },
+    isInsideHq: () => insideHq,
     openGrowRoom: (state, envId) => {
       openGrowRoomEnv = envId || 'indoor';
+      insideHq = state.era > 0; // Al salir del cuarto sigues dentro del local
       renderHeader(state, IC.State.nowSec());
       renderActiveTab(state, IC.State.nowSec());
     },
@@ -2558,8 +2432,7 @@
       renderActiveTab(state, IC.State.nowSec());
     },
     getOpenGrowRoom: () => openGrowRoomEnv,
-    getUrgentPlotId: (state) =>
-      getUrgentPlot([...IC.Actions.getGrowPlots(state, 'indoor'), ...IC.Actions.getGrowPlots(state, 'outdoor')]).id,
+    getUrgentPlotId: (state) => IC.GardenUI.urgent(state),
     selectDealerSlot,
     setDealerOrderGrams,
     getActiveDealerId: () => activeDealerId,
@@ -2571,12 +2444,10 @@
     setLabContra: (c) => { selectedLabContraId = c; },
     getLabSelection: () => ({ strainId: selectedLabStrainId, qualityId: selectedLabQualityId, contraId: selectedLabContraId }),
     setGrowStrain: (plotId, s) => {
-      if (IC.Actions.getPlotEnv(plotId) === 'indoor') selectedGrowIndoorStrain = s;
-      else selectedGrowOutdoorStrain = s;
+      planting[plotId] = Object.assign({}, planting[plotId], { strain: s });
     },
     setGrowFert: (plotId, f) => {
-      if (IC.Actions.getPlotEnv(plotId) === 'indoor') selectedGrowIndoorFert = f;
-      else selectedGrowOutdoorFert = f;
+      planting[plotId] = Object.assign({}, planting[plotId], { fert: f });
     },
     pickDealerSlot: (slotId) => { selectedDealerSlotId = slotId; },
     setCamoSlot: (idx) => { selectedCamoSlotIdx = Number(idx); },

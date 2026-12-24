@@ -820,7 +820,7 @@
         const n = meets.filter((m) => m.locationId === loc.id).length;
         const here = cur === loc.id;
         const mark = here ? 'Tú' : n > 0 ? n : loc.id === 'trastero' && (state.tutorialStep === 0 || debt > 0) ? (debt > 0 ? '€' : '!') : '';
-        const name = state.era > 0 && loc.id === 'piso' ? 'La Sede' : placeName(loc.id);
+        const name = state.era > 0 && loc.id === 'piso' ? IC.Rooms.hqName(state) : placeName(loc.id);
         return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}${IC.PoliceUI.pinBadge(state, loc.id)}${IC.BarrioUI.pinBadge(state, loc.id)}</span><small>${esc(name)}</small></button>`;
       })
       .join('');

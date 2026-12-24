@@ -68,7 +68,7 @@
       ${nameField()}
       <div class="tools-section">
         <h4>Invitar a tu partida</h4>
-        <p class="muted-sm">Tus amigos entran donde tú estás ahora. Comparten contigo el dinero, la mochila y las plantas, y cada uno lleva su propio móvil.</p>
+        <p class="muted-sm">Tus amigos entran donde tú estás ahora. Comparten contigo el dinero, lo que tengas guardado y las plantas, y cada uno lleva su propio móvil.</p>
         <button class="btn btn-green" data-action="coop-host">👥 Abrir mi partida</button>
         <p class="muted-sm coop-gap">Para unirte a la partida de otro, sal al menú principal desde ⚙.</p>
       </div>
