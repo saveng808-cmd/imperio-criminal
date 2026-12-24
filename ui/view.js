@@ -2245,8 +2245,7 @@
     const tier = IC.Catalog.getTrustTierInfo(rel.trust);
     const eff = IC.State.getEffectiveStats(state);
     const maxCreditLimit = tier.maxCreditValue + Math.max(0, eff.labia - 3) * 8;
-    const restockDay = IC.State.getVirtualDay(rel.nextRestockV || 1440);
-    const restockHM = IC.State.formatVirtualHM(rel.nextRestockV || 1440);
+    const talk = IC.Supplier.view(state, id);
     const shut = IC.Road.closed(state, id); // El Tuerto, cuando ya no te vende
     const extra = IC.Road.priceMult(state, id);
     const stockList = !shut && Array.isArray(rel.stock) ? rel.stock : [];
@@ -2259,7 +2258,7 @@
 
     const invItemsHtml =
       stockList.length === 0
-        ? `<div class="muted-sm">${shut ? 'Ha tapado la mesa con una lona.' : 'Ahora mismo no tiene género en el mostrador.'}</div>`
+        ? `<div class="muted-sm">${shut ? 'Ha tapado la mesa con una lona.' : 'No le queda nada.'}</div>`
         : stockList
             .map((sl) => {
               if (IC.State.isContrabandSlot(sl)) {
@@ -2290,10 +2289,10 @@
               const isSel = selSlot && selSlot.slotId === sl.slotId;
               const unit5 = IC.Road.dealerPrice(state, def.id, sl.strainId, sl.qualityId, 5, rel.trust);
               const perG = (unit5 / 5).toFixed(1).replace('.0', '');
-              const empty = sl.stockGrams <= 0;
+              const note = talk.notes[sl.slotId];
               return `
                 <button
-                  class="dealer-inv-item ${isSel ? 'selected' : ''} ${empty ? 'empty-item' : ''}"
+                  class="dealer-inv-item ${isSel ? 'selected' : ''}"
                   style="--q-color:${q.color};--q-bg:${q.bg}"
                   data-action="dealer-select-slot"
                   data-id="${sl.slotId}"
@@ -2303,10 +2302,11 @@
                     <div>
                       <div style="font-weight:800;font-size:0.84rem">${esc(st.name)} <span style="font-size:0.65rem;color:${(IC.Catalog.WEED_LINEAGES[st.lineage] || {}).color || '#4ade80'}">${(IC.Catalog.WEED_LINEAGES[st.lineage] || {}).icon || ''}</span></div>
                       <div style="font-size:0.7rem;color:${q.color}">${q.stars} ${esc(q.name)} · ~${perG}€/g</div>
+                      ${note ? `<em class="dealer-note ${note.tone}">${note.text}</em>` : ''}
                     </div>
                   </div>
                   <div style="text-align:right">
-                    <div class="hotspot-stock-pill" style="margin:0">${empty ? 'Agotado' : `Stock: ${IC.State.formatWeight(sl.stockGrams)}`}</div>
+                    <div class="hotspot-stock-pill" style="margin:0">${IC.State.formatWeight(sl.stockGrams)}</div>
                     <div class="mono-tag" style="margin-top:2px;font-size:0.65rem">5g = ${unit5}€</div>
                   </div>
                 </button>
@@ -2315,19 +2315,18 @@
             .join('');
 
     // Hablar con él: si guarda algo más y si tiene lo que te han pedido
-    const talk = IC.Supplier.view(state, id);
     const askHtml = shut ? '' : `
       <div class="dealer-ask">
         ${talk.done ? '<p>Hoy no hay más. Mañana puedes preguntarle.</p>' : `<button data-action="dealer-ask-more">${talk.question}</button>`}
         ${talk.wanted
-          .map((w) => `<button data-action="dealer-ask-strain" data-id="${w.strainId}" ${w.refused ? 'disabled' : ''}>¿Tienes ${esc(w.name)}? <small>${w.refused ? 'Hoy no le queda' : `Te la ${w.who.length > 1 ? 'piden' : 'pide'} ${esc(w.who.join(' y '))}`}</small></button>`)
+          .map((w) => `<button data-action="dealer-ask-strain" data-id="${w.strainId}" ${w.refused ? 'disabled' : ''}>¿Tienes ${esc(w.name)}? <small>${w.coming ? 'Mañana intenta traerla' : w.refused ? 'Hoy no le queda' : `Te la ${w.who.length > 1 ? 'piden' : 'pide'} ${esc(w.who.join(' y '))}`}</small></button>`)
           .join('')}
       </div>`;
 
     const isTut0 = state.tutorialStep === 0 && def.id === 'tuerto';
     let tradeBoxHtml = shut
       ? '<div class="dealer-shut"><p>No te va a vender nada más. O fundas tu cártel por tu cuenta o vas a por él cuando cierre.</p><button class="btn btn-amber" data-action="goto-road">Ver cómo ir a por él</button></div>'
-      : '<div class="muted-sm" style="margin:0">Elige un lote con stock para negociar.</div>';
+      : '<div class="muted-sm" style="margin:0">Vuelve cuando traiga más.</div>';
 
     if (selSlot && selSlot.stockGrams > 0) {
       const g = Math.max(1, Math.min(selSlot.stockGrams, dealerOrderGrams || 5));
@@ -2445,10 +2444,11 @@
       <div class="dealer-split">
         <div class="dealer-inv-pane">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <strong style="font-size:0.84rem;color:#fde68a">📦 Inventario del Proveedor</strong>
-            <span class="mono-tag" style="font-size:0.66rem">Recarga: D${restockDay} ${restockHM}</span>
+            <strong style="font-size:0.95rem;color:#fde68a">En la mesa</strong>
+            ${shut ? '' : `<span class="dealer-next">Trae más ${talk.next}</span>`}
           </div>
           <div class="dealer-inv-grid">${invItemsHtml}</div>
+          ${talk.taken && !shut ? `<p class="dealer-taken">Otros se han llevado ${esc(talk.taken)}</p>` : ''}
         </div>
 
         <div class="dealer-talk-pane" style="--dealer-col:${def.color}">

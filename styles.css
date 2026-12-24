@@ -1984,16 +1984,18 @@ select.select-dark {
   gap: 8px;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
+.dealer-next { color: #c9beae; font-size: 0.86rem; }
+.dealer-taken { margin: 2px 2px 0; color: #c9beae; font-size: 0.92rem; line-height: 1.4; }
+.dealer-note { display: inline-block; margin-top: 4px; padding: 1px 8px 2px; border-radius: 5px; background: #3a332b; color: #f3e7d2; font-size: 0.8rem; font-style: normal; }
+.dealer-note.new { background: #1f5a37; color: #dcffe8; }
+.dealer-note.you { background: #d98a12; color: #1b1207; }
+.dealer-note.last { background: #8e2b22; color: #ffeae4; }
 .dealer-inv-item:hover {
   transform: translateX(2px);
 }
 .dealer-inv-item.selected {
   border-width: 2px;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32);
-}
-.dealer-inv-item.empty-item {
-  opacity: 0.45;
-  border-style: dashed;
 }
 .dealer-talk-pane {
   background: linear-gradient(180deg, #211d18, #141210);

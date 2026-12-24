@@ -68,22 +68,12 @@
     IC.Shop.tick(state, summary);
     IC.Road.tick(state, isOffline || !!(IC.Coop && IC.Coop.isActingAsGuest()), summary);
 
-    // 0a-bis. Reposición gradual y realista de proveedores (sin borrar su inventario previo) + vencimiento de deudas
+    // 0a-bis. Los proveedores venden a otros y traen género nuevo (core/supplier.js) + vencimiento de deudas
+    IC.Supplier.tick(state);
     if (state.street && state.street.employers) {
       Object.values(IC.Catalog.STREET_EMPLOYERS).forEach((empDef) => {
         const rel = state.street.employers[empDef.id];
         if (!rel) return;
-        if (!Array.isArray(rel.stock) || rel.stock.length === 0) {
-          rel.stock = IC.State.generateEmployerStock(empDef, false);
-        }
-        if (vCurr >= (rel.nextRestockV || 0)) {
-          IC.State.restockEmployerRealistically(empDef, rel);
-          const nextDay = Math.floor(vCurr / 1440) + 1;
-          rel.nextRestockV = nextDay * 1440 + 9 * 60;
-          if (state.era === 0 && state.respect >= empDef.minRespect) {
-            IC.State.addLog(state, `📦 ${empDef.dealerName} ha recibido género nuevo en el Almacén.`, 'info', now);
-          }
-        }
         // Vencimiento de plazo de deuda fiada con un proveedor
         if ((rel.debt || 0) > 0 && (rel.debtDueAtV || 0) > 0 && vCurr >= rel.debtDueAtV && !rel.debtOverdueNotified) {
           rel.debtOverdueNotified = true;

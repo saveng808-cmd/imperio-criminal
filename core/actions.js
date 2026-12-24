@@ -1327,7 +1327,7 @@
       return fail('Ve a 📦 Proveedores / Almacén para hablar con los proveedores.');
     }
     const slot = (rel.stock || []).find((s) => s.slotId === slotId);
-    if (!slot || slot.stockGrams <= 0) return fail('Ese lote se ha agotado.');
+    if (!slot || slot.stockGrams <= 0) return fail('Se lo acaba de llevar otro.');
     const g = Math.max(1, Math.floor(Number(grams) || 5));
     if (slot.stockGrams < g) return fail(`Solo le quedan ${IC.State.formatWeight(slot.stockGrams)} de este lote.`);
     if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId)) {
@@ -1357,10 +1357,7 @@
         ? `Trato hecho, ${g}g de ${stName} por ${cost}€. Contigo da gusto hacer negocios, te mantengo precio de socio.`
         : `Toma tus ${g}g de ${stName} (${cost}€). Sigue comprando al contado y pronto te bajaré el precio.`;
 
-    const remainingTotal = rel.stock.reduce((sum, s) => sum + s.stockGrams, 0);
-    if (remainingTotal <= 0) {
-      rel.nextRestockV = Math.min(rel.nextRestockV || 999999, Math.floor(state.worldMinutes) + 360);
-    }
+    IC.Supplier.clear(state, rel);
 
     IC.State.addLog(state, `🤝 Compras ${g}g de ${stName} (${qName}) a ${def.dealerName} por ${cost}€ (+${trustGain} Confianza).`, 'success', ts);
     IC.State.saveState(state);
@@ -1381,9 +1378,8 @@
 
     const slot =
       (rel.stock || []).find((s) => s.slotId === slotId && s.stockGrams > 0) ||
-      (rel.stock || []).find((s) => s.stockGrams >= 5) ||
-      (rel.stock || [])[0];
-    if (!slot || slot.stockGrams <= 0) return fail(`${def.dealerName} no tiene stock disponible para fiarte.`);
+      (slotId ? null : (rel.stock || []).find((s) => s.stockGrams >= 5) || (rel.stock || [])[0]);
+    if (!slot || slot.stockGrams <= 0) return fail(slotId ? 'Se lo acaba de llevar otro.' : `A ${def.dealerName} no le queda nada para fiarte.`);
 
     const isFirstTutorial = state.tutorialStep === 0 && def.id === 'tuerto';
     const g = isFirstTutorial ? 5 : Math.max(1, Math.min(slot.stockGrams, Math.floor(Number(grams) || 5)));
@@ -1425,6 +1421,7 @@
     const deadlineHours = isFirstTutorial ? 24 : tierInfo.creditHours;
     const dueV = vCurr + deadlineHours * 60;
     slot.stockGrams -= g;
+    IC.Supplier.clear(state, rel);
     IC.State.addInventoryLot(state, slot.strainId, slot.qualityId, g);
     rel.debt = (rel.debt || 0) + debtAdd;
     rel.debtDueAtV = rel.debtDueAtV > vCurr ? Math.min(rel.debtDueAtV, dueV) : dueV;
@@ -2462,7 +2459,7 @@
       sender: def.name.split(' (')[0],
       roleTag: 'Proveedor',
       kind: 'boss_note',
-      text: `Hoy tengo en el Almacén: ${stockSummary || 'Sin stock, reponemos pronto'}.${rel.debt > 0 ? ` Recuerda que me debes ${rel.debt}€.` : ''}`,
+      text: `${stockSummary ? `Hoy tengo en el Almacén: ${stockSummary}` : 'Hoy me lo han quitado todo de las manos. Pásate luego'}.${rel.debt > 0 ? ` Recuerda que me debes ${rel.debt}€.` : ''}`,
       status: 'read',
       ts,
       expiresAtV: 0,

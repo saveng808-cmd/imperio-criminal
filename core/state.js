@@ -190,46 +190,6 @@
     });
   }
 
-  // Reposición realista: NO borra el stock previo, sino que recarga gradualmente y reemplaza solo huecos agotados
-  function restockEmployerRealistically(empDef, rel) {
-    const maxPer = empDef.maxStockPerSlot || 50;
-    const addMin = empDef.restockAddMin || 8;
-    const addMax = empDef.restockAddMax || 18;
-    const current = Array.isArray(rel.stock) ? rel.stock.filter((s) => s && s.stockGrams > 0) : [];
-
-    // Recargar un poco lo que aún tiene sin pasarse de su límite realista de banda
-    current.forEach((s) => {
-      const add = addMin + Math.floor(Math.random() * (addMax - addMin + 1));
-      s.stockGrams = Math.min(maxPer, s.stockGrams + add);
-    });
-
-    // Mantener 3 variedades activas rotando del pool del cártel sin borrar stock previo
-    const pool = getEmployerStrainPool(empDef);
-    let guard = 0;
-    while (current.length < 3 && guard < 12) {
-      guard += 1;
-      const usedStrains = new Set(current.map((s) => s.strainId));
-      const candidates = pool.filter((id) => !usedStrains.has(id));
-      const strainId =
-        candidates.length > 0
-          ? candidates[Math.floor(Math.random() * candidates.length)]
-          : pool[Math.floor(Math.random() * pool.length)];
-      const qualityId = rollWeightedQuality(empDef.qualityWeights);
-      const stockGrams =
-        empDef.restockGramsMin +
-        Math.floor(Math.random() * (empDef.restockGramsMax - empDef.restockGramsMin + 1));
-      current.push({
-        slotId: `${empDef.id}_${strainId}_${qualityId}_${Date.now()}_${guard}`,
-        strainId,
-        qualityId,
-        stockGrams: Math.min(maxPer, stockGrams),
-      });
-    }
-
-    rel.stock = current;
-    return current;
-  }
-
   function getTotalGrams(state) {
     const slots = ensureSlots(state);
     return slots.reduce((sum, lot) => sum + (lot && !isContrabandSlot(lot) && lot.grams ? lot.grams : 0), 0);
@@ -556,7 +516,8 @@
         debtOverdueNotified: false,
         deals: 0,
         stock: generateEmployerStock(emp, emp.id === 'tuerto'),
-        nextRestockV: 1440 + 9 * 60, // Recarga gradual cada día a las 09:00 o en 6h si se queda seco
+        nextRestockV: 1440 + 9 * 60, // Cuándo trae género nuevo
+        rest: [],
         backroomAskedDay: {},
         lastDialogue: emp.greeting || '¿Qué buscas hoy?',
         lastMood: 'neutral',
@@ -1156,7 +1117,6 @@
     rollWeightedQuality,
     generateEmployerStock,
     getEmployerStrainPool,
-    restockEmployerRealistically,
     getTotalGrams,
     getTotalBackpackUnits,
     addInventoryLot,
