@@ -316,8 +316,7 @@
   // =========================================================================
   // LA PESTAÑA
   // =========================================================================
-  // more: lo que pinta ui/view.js para la vista de comprar
-  function tab(state, more) {
+  function tab(state) {
     IC.Crew.ensure(state);
     IC.Staff.ensure(state);
     const list = state.henchmen;
@@ -338,7 +337,7 @@
         <div class="cw-top">${list.length ? camsButton(state) : ''}${total ? `<button class="btn btn-green" data-action="collect-all-worker-cash">Cobrar todo<small>${euros(total)}</small></button>` : ''}</div>
       </header>
       <nav class="cw-views" aria-label="Secciones de la banda">${views.map(([id, t]) => `<button class="${id === view ? 'on' : ''}" data-action="crew-view" data-id="${id}" aria-pressed="${id === view}">${t}</button>`).join('')}</nav>
-      ${view === 'contratar' ? hire(state) : view === 'cuentas' ? IC.BooksUI.tab(state) : view === 'comprar' ? more : people(state)}`;
+      ${view === 'contratar' ? hire(state) : view === 'cuentas' ? IC.BooksUI.tab(state) : view === 'comprar' ? IC.HaggleUI.tab(state) : people(state)}`;
   }
 
   function select(id) {

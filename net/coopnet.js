@@ -573,9 +573,12 @@
   function onLinkLost(g) {
     clearInterval(g.ping);
     g.link = null;
+    const lost = [...g.pending.values()];
     g.pending.clear();
     if (guest !== g) return;
     g.cb.onStatus('Conexión perdida. Reintentando...');
+    // Lo que se quedó sin respuesta: que ninguna pantalla se quede esperando
+    lost.forEach((fns) => fns.forEach((fn) => fn({ ok: false, message: 'Se ha cortado la conexión. Cuando vuelva, mira cómo ha quedado.' })));
     setTimeout(() => guest === g && connectGuest(g), 2000);
   }
 

@@ -190,6 +190,7 @@
   function others(state, def, rel, v) {
     const hour = Math.floor(v / 60) % 24;
     if (hour > 1 && hour < 10) return;
+    if (rel.deal && rel.deal.run) return; // Mientras negociáis no atiende a nadie más
     const s = sizeOf(state, def);
     const most = Math.max(2, Math.round((s.min + s.max) / 11));
     rel.stock.forEach((l) => {
@@ -250,6 +251,7 @@
       rel.gone = rel.gone.filter((g) => v - g.v < DAY).slice(-8);
     });
     if (IC.Coop && IC.Coop.isActingAsGuest()) return;
+    IC.Haggle.tick(state);
     inherit(state, v, summary);
     introductions(state, v, summary);
   }
@@ -487,7 +489,8 @@
   }
 
   // Para saber cuándo hay que volver a pintar
-  const signature = (state) => list(state).map((d) => [d.id, relOf(state, d.id).meet ? 1 : 0, relOf(state, d.id).rank || 1]).join();
+  const signature = (state) =>
+    list(state).map((d) => [d.id, relOf(state, d.id).meet ? 1 : 0, relOf(state, d.id).rank || 1]).join() + (state.era > 0 ? IC.Haggle.signature(state) : '');
 
   IC.Supplier = { MAX_LOTS, FULL, tick, clear, askMore, askStrain, view, list, known, isBig, dealOf, sizeOf, titleOf, greet, signature, _test: { introduce, deliver, nextLoad } };
 })(window);

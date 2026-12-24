@@ -185,10 +185,11 @@
     IC.TrainUI.refresh(state);
     IC.HomeUI.refresh(state);
     IC.HqUI.refresh(state);
+    IC.HaggleUI.refresh(state);
     IC.BarrioUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy();
 
   function simulateTimeSkip(seconds) {
     if (IC.Coop.onlineCount() > 0) {
@@ -282,6 +283,7 @@
 
   function bindEvents() {
     bindTimeControls();
+    IC.HaggleUI.init({ state: () => state, whenDone, done: handleActionResult });
     document.getElementById('tabs-nav').addEventListener('click', (e) => {
       const btn = e.target.closest('.tab-btn');
       if (!btn) return;
@@ -1100,18 +1102,6 @@
           break;
 
         // Banda
-        case 'buy-bulk-drug': {
-          const sel = IC.View.getBulkSelection();
-          const g = Number(btn.dataset.grams);
-          handleActionResult(
-            IC.Actions.buyBulkWholesaleDrug(state, sel.strainId, sel.qualityId, g),
-            'cash',
-            btn,
-            `+${IC.State.formatWeight(g)}`,
-            'green'
-          );
-          break;
-        }
         case 'collect-worker-cash': {
           whenDone(IC.Actions.collectHenchmanCash(state, id), (res) =>
             handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
@@ -1231,12 +1221,6 @@
         IC.Phone.render(state);
       } else if (sel.dataset && (sel.dataset.action || '').startsWith('lab-')) {
         IC.LabUI.change(state, sel.dataset.action, sel, runLab);
-      } else if (sel.id === 'select-bulk-strain') {
-        IC.View.setBulkStrain(sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-bulk-quality') {
-        IC.View.setBulkQuality(sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
       } else if (sel.dataset && CREW_FIELDS[sel.dataset.action]) {
         CREW_FIELDS[sel.dataset.action](sel, sel.dataset.id);
       } else if (sel.dataset && sel.dataset.action === 'guard-pick') {
@@ -1554,6 +1538,7 @@
     IC.RoadUI.hide();
     IC.TrainUI.close();
     IC.CamsUI.close();
+    IC.HaggleUI.reset();
     IC.Phone.toggle(false);
   }
 

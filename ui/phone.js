@@ -944,13 +944,14 @@
         const open = state.respect >= emp.minRespect;
         const shut = IC.Road.closed(state, emp.id);
         const tier = IC.Catalog.getTrustTierInfo(rel.trust);
+        const done = state.era > 0 && open && !rel.meet && IC.Haggle.view(state, emp.id).done;
         return `
           <div class="ph-dealer ${open ? '' : 'dead'}">
             ${avatar(emp.id, emp.dealerName, 54)}
             <div><strong style="color:${emp.color}">${esc(emp.dealerName)}</strong>${emp.name.startsWith(emp.dealerName) ? '' : `<small>${esc(emp.name.split(' (')[0])}</small>`}
-            <small>${!open ? `Necesitas ${emp.minRespect} de respeto` : shut ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : `${esc(tier.label)}. ${esc(tier.priceModLabel)}`}</small>
+            <small>${!open ? `Necesitas ${emp.minRespect} de respeto` : shut ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : done ? 'Por hoy, no hay más tratos' : `${esc(tier.label)}. ${esc(tier.priceModLabel)}`}</small>
             ${rel.debt > 0 ? `<em>Le debes ${rel.debt}€</em>` : ''}</div>
-            ${open ? (here ? `<button class="ph-main" data-action="open-dealer" data-id="${emp.id}">${rel.meet ? 'Conocer' : 'Hablar'}</button>` : `<button class="ph-main" data-action="travel-loc" data-id="trastero">Ir</button>`) : ''}
+            ${open ? (here ? `<button class="ph-main" data-action="open-dealer" data-id="${emp.id}">${rel.meet ? 'Conocer' : state.era > 0 && !done ? 'Negociar' : 'Hablar'}</button>` : `<button class="ph-main" data-action="travel-loc" data-id="trastero">Ir</button>`) : ''}
           </div>`;
       })
       .join('');

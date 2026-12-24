@@ -16,8 +16,6 @@
   let insideHq = false; // Desde la Era II: estás dentro de tu local
   let insideLab = false; // O dentro del laboratorio (ui/lab.js)
   let selectedBackpackSlot = -1;
-  let selectedBulkStrainId = 'og_kush';
-  let selectedBulkQualityId = 'neutra';
   let activeDealerId = null;
   let selectedDealerSlotId = null;
   let dealerOrderGrams = 5;
@@ -84,24 +82,6 @@
 
   function escapeRegexStr(s) {
     return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function renderStrainOptgroups(selectedId, filterFn) {
-    const all = Object.values(IC.Catalog.WEED_STRAINS).filter((s) => (!filterFn ? true : filterFn(s)));
-    const groups = [
-      { key: 'indica', label: '🟣 Índicas Puras (🏠 Interior)' },
-      { key: 'sativa', label: '☀️ Sativas Puras (☀️ Exterior)' },
-      { key: 'hibrida', label: '🧬 Híbridas (⚖️ Interior / Exterior)' },
-    ];
-    return groups
-      .map((g) => {
-        const items = all.filter((s) => s.lineage === g.key);
-        if (items.length === 0) return '';
-        return `<optgroup label="${g.label}">${items
-          .map((s) => `<option value="${s.id}" ${selectedId === s.id ? 'selected' : ''}>${esc(s.name)} (${s.prices.neutra}–${s.prices.excelente}€/g)</option>`)
-          .join('')}</optgroup>`;
-      })
-      .join('');
   }
 
   function formatVirtualDuration(vMins) {
@@ -1188,30 +1168,7 @@
       return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero funda tu propio cártel, ahorrando 1.800 € con 45 de respeto o quitándole la esquina al Tuerto. Luego podrás contratar gente.</p></div>`;
     }
 
-    const bulk100 = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 100) * 0.85));
-    const bulk500 = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 500) * 0.78));
-    const bulk1kg = Math.max(20, Math.round(IC.Catalog.getWholesaleCost(selectedBulkStrainId, selectedBulkQualityId, 1000) * 0.72));
-
-    // Lo de comprar solo se ve en su sección
-    const buy = `
-      <div class="cw-what"><p>Hierba al por mayor, directa a tu almacén. Tu gente la vende en cuanto llega.</p><button class="btn btn-secondary" data-action="open-backpack">Almacén (${IC.State.formatWeight(IC.State.getTotalGrams(state))})</button></div>
-      <div class="card">
-        <div class="inline-pair">
-          <select class="select-dark" id="select-bulk-strain">
-            ${renderStrainOptgroups(selectedBulkStrainId)}
-          </select>
-          <select class="select-dark" id="select-bulk-quality">
-            ${Object.values(IC.Catalog.WEED_QUALITIES)
-              .map((q) => `<option value="${q.id}" ${selectedBulkQualityId === q.id ? 'selected' : ''}>${esc(q.name)} (${q.rangeLabel})</option>`)
-              .join('')}
-          </select>
-          <button class="btn btn-green btn-sm" data-action="buy-bulk-drug" data-grams="100" ${state.cash < bulk100 ? 'disabled' : ''}>+100g (${bulk100.toLocaleString('es-ES')}€)</button>
-          <button class="btn btn-green btn-sm" data-action="buy-bulk-drug" data-grams="500" ${state.cash < bulk500 ? 'disabled' : ''}>+500g (${bulk500.toLocaleString('es-ES')}€)</button>
-          <button class="btn btn-amber btn-sm" data-action="buy-bulk-drug" data-grams="1000" ${state.cash < bulk1kg ? 'disabled' : ''}>+1 kg (${bulk1kg.toLocaleString('es-ES')}€)</button>
-        </div>
-      </div>
-    `;
-    return IC.CrewUI.tab(state, buy);
+    return IC.CrewUI.tab(state);
   }
 
   // =========================================================================
@@ -1934,7 +1891,8 @@
     if (box && global.matchMedia('(max-width: 720px)').matches) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  function renderDealerModal(state, empId, speakNow) {
+  // quiet: lo pide el reloj, no algo que acabas de hacer
+  function renderDealerModal(state, empId, speakNow, quiet) {
     const modal = document.getElementById('modal-dealer');
     const body = document.getElementById('dealer-modal-body');
     if (!modal || !body) return;
@@ -2123,6 +2081,14 @@
           </div>
         `;
 
+    // Con tu propio local se compra por lotes y negociando (ui/haggle.js)
+    if (state.era > 0 && !shut) {
+      IC.HaggleUI.render(state, def, rel, talk, body, { ask: askHtml, goods: cartelDeliverHtml }, quiet);
+      modal.classList.remove('hidden');
+      speak(rel.lastDialogue || def.greeting);
+      return;
+    }
+
     body.innerHTML = `
       <div class="modal-header-row" style="margin-bottom:10px">
         <div>
@@ -2195,10 +2161,13 @@
     }
     selectedDealerSlotId = null;
     dealerOrderGrams = 5;
+    IC.HaggleUI.reset();
     renderDealerModal(state, empId, true);
   }
 
   function closeDealerModal() {
+    if (IC.HaggleUI.busy()) return; // A mitad de un trato no te puedes ir
+    IC.HaggleUI.reset();
     const modal = document.getElementById('modal-dealer');
     if (modal) modal.classList.add('hidden');
     activeDealerId = null;
@@ -2279,9 +2248,6 @@
       planting[plotId] = Object.assign({}, planting[plotId], { fert: f });
     },
     pickDealerSlot: (slotId) => { selectedDealerSlotId = slotId; },
-    setBulkStrain: (s) => { selectedBulkStrainId = s; },
-    setBulkQuality: (q) => { selectedBulkQualityId = q; },
-    getBulkSelection: () => ({ strainId: selectedBulkStrainId, qualityId: selectedBulkQualityId }),
     renderEventModal,
     showOfflineModal,
     showToast,

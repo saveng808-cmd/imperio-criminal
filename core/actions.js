@@ -1327,9 +1327,13 @@
     return { def: IC.Catalog.STREET_EMPLOYERS[id], rel: state.street.employers[id] };
   }
 
+  // De gramo en gramo solo se compra al principio: con un local se negocia por lotes (core/haggle.js)
+  const BY_LOTS = 'Ahora compras por lotes: dile cuánto te gastas y cuántos gramos quieres.';
+
   function buyFromDealer(state, empId, slotId, grams, now) {
     const ts = now || IC.State.nowSec();
     const { def, rel } = getDealerState(state, empId);
+    if (state.era > 0) return fail(BY_LOTS);
     if (state.respect < def.minRespect) {
       return fail(`Necesitas ${def.minRespect} de Respeto para tratar con ${def.dealerName}.`);
     }
@@ -1384,6 +1388,7 @@
     const ts = now || IC.State.nowSec();
     const vCurr = Math.floor(state.worldMinutes || 570);
     const { def, rel } = getDealerState(state, empId);
+    if (state.era > 0) return fail(BY_LOTS);
     if (state.respect < def.minRespect) {
       return fail(`Necesitas ${def.minRespect} de Respeto para pedirle fiado a ${def.dealerName}.`);
     }
@@ -2636,28 +2641,6 @@
     return ok(`${def.dealerName} te da ${paid} por ${what}.`, { netCash: deal.pay, dealerId: def.id, mood: 'happy' });
   }
 
-  function buyBulkWholesaleDrug(state, strainId, qualityId, grams) {
-    if (state.era < 1) return fail('Desbloquea la Era II (tu propio cártel) para comprar al por mayor en grandes kilos.');
-    const st = IC.Catalog.WEED_STRAINS[strainId];
-    const q = IC.Catalog.WEED_QUALITIES[qualityId];
-    const g = Math.floor(Number(grams) || 0);
-    if (!st || !q || g <= 0) return fail('Pedido inválido.');
-    if (!IC.State.canFitInventoryLot(state, strainId, qualityId)) {
-      return fail(IC.State.noRoom(state));
-    }
-
-    const baseCost = IC.Catalog.getWholesaleCost(strainId, qualityId, g);
-    const bulkMult = g >= 1000 ? 0.72 : g >= 500 ? 0.78 : 0.85;
-    const cost = Math.max(20, Math.round(baseCost * bulkMult));
-    if (state.cash < cost) return fail(`Necesitas ${cost.toLocaleString('es-ES')}€ (tienes ${Math.floor(state.cash).toLocaleString('es-ES')}€).`);
-
-    state.cash -= cost;
-    IC.State.addInventoryLot(state, strainId, qualityId, g);
-    IC.State.addLog(state, `📦 Compra mayorista: +${IC.State.formatWeight(g)} de ${st.name} (${q.name}) por ${cost.toLocaleString('es-ES')}€.`, 'success');
-    IC.State.saveState(state);
-    return ok(`+${IC.State.formatWeight(g)} de ${st.name} (${q.name}) ${IC.State.inStore(state)}.`);
-  }
-
   function unlockCartelEra(state, customName, viaBetrayal, now) {
     const ts = now || IC.State.nowSec();
     state.era = 1;
@@ -3129,12 +3112,14 @@
     askDealerForStrain: (state, empId, strainId, now) => IC.Supplier.askStrain(state, empId, strainId, now),
     askDealerForMore: (state, empId, now) => IC.Supplier.askMore(state, empId, now),
     greetDealer: (state, empId, optId) => IC.Supplier.greet(state, empId, optId),
+    haggleDeal: (state, empId, slotId, money, grams, credit) => IC.Haggle.deal(state, empId, slotId, money, grams, credit),
+    haggleStart: (state, empId, slotId, money, grams, mode, credit) => IC.Haggle.start(state, empId, slotId, money, grams, mode, credit),
+    haggleEnd: (state, empId, runId, ms) => IC.Haggle.finish(state, empId, runId, ms),
     getCreditLimit: (state, empId) => {
       const { def, rel } = getDealerState(state, empId);
       return creditLimit(state, def, rel);
     },
     buyEmployerSlot,
-    buyBulkWholesaleDrug,
     splitInventorySlot,
     splitSlotHalf,
     splitSlotKilosAndGrams,

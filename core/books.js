@@ -126,7 +126,7 @@
   // A qué apartado va el dinero de cada cosa que haces tú
   const BY_ACTION = {
     contactos: 'submitChatOffer acceptCounterOffer completePhoneMeetup collectClientDebt resolveClientDispute answerClient declinePhoneMessage',
-    genero: 'buyFromDealer payDealerDebt buyEmployerSlot buyBulkWholesaleDrug payBossDebt askDealerForStrain askDealerForMore',
+    genero: 'buyFromDealer haggleDeal haggleEnd payDealerDebt buyEmployerSlot payBossDebt askDealerForStrain askDealerForMore',
     cultivo: 'buyGrowSeed buyGrowSupply startWeedGrow treatPlantDisease applyFertilizerToPlant',
     obras: 'upgradeGrowEquipment fitOutRoom upgradeGrowDrying startBuildingUpgrade',
     mayor: 'deliverContrabandToCartel',
