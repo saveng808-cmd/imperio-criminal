@@ -22,9 +22,11 @@
     plantar: svg('<path d="M12 20v-8M12 12c0-4-2.600-6-7-6 0 4.200 2.500 6 7 6zM12 14.500c0-3 2.200-4.800 6.500-4.800 0 3.500-2.300 4.800-6.500 4.800zM7.500 20h9"/>'),
     rafa: svg('<path d="M4 5.500 8 8h8l4-2.500V13c0 4-3.500 7-8 7s-8-3-8-7z"/><path d="M8.500 12.500h.01M15.500 12.500h.01M10.500 16h3L12 17.500z"/>'),
     cosecha: svg('<circle cx="6.500" cy="6.500" r="2.500"/><circle cx="6.500" cy="17.500" r="2.500"/><path d="M8.700 7.800 20 16M8.700 16.200 20 8"/>'),
+    cosechas: svg('<path d="M4.500 13h15l-1.300 7H5.800z"/><path d="M8 13c-2.500-2-3-5-1.500-8 2 1.500 2.800 4.500 1.500 8zM12.500 13c-1.800-3-1.500-6.500 0-9.500 1.800 3 1.800 6.500 0 9.500zM16.500 13c-.8-3 .3-5.800 2.500-7.500.8 3 0 5.800-2.500 7.500z"/>'),
     cartel: svg('<path d="M4 18.500h16M4.500 16 3.500 7l5 4L12 5l3.500 6 5-4-1 9z"/>'),
   };
   const CHECK = svg('<path d="M5 12.500 10 17.500 19.500 7"/>');
+  const CROSS = svg('<path d="M7 7l10 10M17 7 7 17"/>');
   const GIFT = svg('<path d="M4.500 11.500h15V20h-15zM3.500 7.500h17v4h-17zM12 7.500V20M12 7.500C10 3 6 4 7.500 7.500M12 7.500C14 3 18 4 16.500 7.500"/>');
 
   let picked = ''; // La meta que has tocado para ver qué pide
@@ -64,7 +66,10 @@
             <div class="rd-two">
               <div><span>Dinero, contando lo escondido</span><strong>${money(f.have)} de ${money(f.need)} €</strong>${bar(Math.min(1, f.have / f.need))}</div>
               <div><span>Respeto</span><strong>${f.respect} de ${f.needRespect}</strong>${bar(Math.min(1, f.respect / f.needRespect))}</div>
+              <div><span>Cosechas decentes</span><strong>${f.crops} de ${f.needCrops}</strong>${bar(f.crops / f.needCrops)}</div>
+              <div><span>Equipo de casa</span><strong>${f.gear.filter((x) => x.have).length} de ${f.gear.length}</strong><ul class="rd-gear">${f.gear.map((x) => `<li class="${x.have ? 'have' : ''}">${x.have ? CHECK : CROSS}${esc(x.name)}</li>`).join('')}</ul></div>
             </div>
+            <p class="rd-why">${f.home.g ? `Tus plantas ya te han dado ${money(f.home.g)} g, unos ${money(f.home.worth)} € en la calle. ` : ''}En el local caben seis.</p>
           </div>
           <button class="btn btn-amber" data-action="found-cartel" ${f.ready && !IC.Coop.isGuest() ? '' : 'disabled'}>${f.ready && IC.Coop.isGuest() ? 'Lo funda el anfitrión' : 'Fundar tu cártel'}</button>
         </div>`;
@@ -198,6 +203,7 @@
     const i = IC.Road.foundInfo(state);
     // Con el cártel ya a la vista, lo que interesa es cuánto falta
     if (!g.last && i.have < i.need * 0.4) return Object.assign({ text: `${g.title}: ${progress(g)}` }, HERE);
+    if (i.have >= i.need && i.respect >= i.needRespect && i.lacks.length) return Object.assign({ text: `Para tu cártel solo falta una cosa: ${i.lacks[0]}` }, HERE);
     return Object.assign({ text: `Tu cártel: ${money(i.have)} de ${money(i.need)} €${i.respect < i.needRespect ? ` y ${i.respect} de ${i.needRespect} de respeto` : ''}` }, HERE);
   }
 
@@ -252,7 +258,7 @@
           <label for="chapter-name">¿Cómo se va a llamar tu cártel?</label>
           <div><input id="chapter-name" class="cartel-input" type="text" maxlength="28" value="${esc(state.cartelName)}" autocomplete="off" /><button class="btn btn-amber" type="submit">Abrir el local</button></div>
         </form>
-        <p class="rd-end-next">Empieza la Era II: tienes un local con sitio para seis plantas, un almacén y la primera plaza libre para contratar a alguien.</p>
+        <p class="rd-end-next">Empieza la Era II: en tu local caben seis plantas. El equipo del piso ya está montado en el Armario 1; los demás sitios se equipan uno a uno. También tienes almacén y plaza para contratar a alguien.</p>
       </div>`;
     root().classList.remove('hidden');
     if (IC.FX) IC.FX.playSfx('upgrade');

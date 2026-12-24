@@ -266,7 +266,7 @@
     document.getElementById('cartel-name-title').textContent =
       state.era === 0 ? 'IMPERIO CRIMINAL' : state.cartelName.toUpperCase();
     document.getElementById('era-badge').textContent = `Era ${['I', 'II', 'III', 'IV'][state.era] || 'I'}`;
-    document.getElementById('player-rank-badge').textContent = IC.State.getPlayerRank(state.respect);
+    document.getElementById('player-rank-badge').textContent = IC.State.getPlayerRank(state.respect, state.era);
     document.getElementById('res-cash').textContent = `${Math.floor(state.cash).toLocaleString('es-ES')}€`;
 
     const stockValEl = document.getElementById('res-stock');

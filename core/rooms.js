@@ -83,10 +83,20 @@
   // Lo que hace falta para poder plantar. En el piso basta con abrir la ventana
   const needs = (state, plotId) => (envOf(plotId) === 'outdoor' ? ['soil', 'wateringCan'] : hasLocal(state) ? ['lights', 'pots', 'fan', 'wateringCan'] : ['lights', 'pots', 'wateringCan']);
 
-  // Al abrir el local, el armario del piso se muda al primer cuarto, y ya viene con ventilador
+  // Al abrir el local, todo lo del piso se muda al primer armario, que ya viene con ventilador. Los demás sitios
+  // empiezan vacíos: cada uno se equipa aparte. Si en alguno aún crece algo de antes, se queda como está
   function onFound(state) {
     const rooms = ensure(state);
-    plotsOf('indoor').forEach((id) => {
+    ['indoor', 'outdoor'].forEach((env) => {
+      const [home, ...rest] = plotsOf(env);
+      rest.filter((id) => !state.grow[id]).forEach((id) => {
+        kindsOf(id).forEach((k) => {
+          rooms[home][k] = Math.max(rooms[home][k], rooms[id][k]);
+          rooms[id][k] = 0;
+        });
+      });
+    });
+    all().forEach((id) => {
       if (rooms[id].lights) rooms[id].fan = Math.max(1, rooms[id].fan);
     });
   }

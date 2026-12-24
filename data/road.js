@@ -67,8 +67,14 @@
       say: 'Oye, esto ya se puede vender. Con mejor equipo te saldría buena de verdad. Tengo una cosa en la tienda para ti.',
     },
     {
+      id: 'cosechas', who: 'nico_growshop', name: 'Nico', title: 'Vivir de lo que plantas', need: 3,
+      how: 'Recoge tres plantas de calidad Neutra o mejor. Con el equipo de secado pesan más y salen mejores.{cosechado}',
+      prize: '2 semillas de las caras', opens: 'Ya sabes llevar una planta: en un local caben seis',
+      say: 'Tres cosechas y ninguna a la basura. Tú con un armario sacas más que otros con una nave. Guárdate estas para cuando tengas sitio.',
+    },
+    {
       id: 'cartel', who: '', name: '', title: 'Tu propio cártel', need: 1800,
-      how: 'Junta 1.800 € y 45 de respeto y alquila tu primer local.',
+      how: 'Junta 1.800 € y 200 de respeto, aprende a cultivar en casa y alquila tu primer local.',
       prize: 'Empieza la Era II', opens: '', say: '',
     },
   ];

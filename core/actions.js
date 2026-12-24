@@ -46,7 +46,11 @@
     const ts = now || IC.State.nowSec();
     let promotedEra = null;
 
-    if (state.era === 1 && state.buildings.garito >= 2 && state.respect >= 95) {
+    const reached = (era) => {
+      const n = state.era === era && IC.Road.nextEra(state);
+      return !!n && state.buildings.garito >= n.local && state.respect >= n.respect;
+    };
+    if (reached(1)) {
       state.era = 2;
       state.districtControl.barrio_asfalto = Math.max(state.districtControl.barrio_asfalto || 0, 15);
       promotedEra = IC.Catalog.ERAS[2];
@@ -58,7 +62,7 @@
       );
     }
 
-    if (state.era === 2 && state.buildings.garito >= 3 && state.respect >= 220) {
+    if (reached(2)) {
       state.era = 3;
       state.exports.tonsStock = Number((state.exports.tonsStock + 1.0).toFixed(2));
       promotedEra = IC.Catalog.ERAS[3];
@@ -2066,7 +2070,8 @@
     const up = IC.Garden.onHarvest(state, b, !!forcedWetSkip);
     state.grow[envId] = null;
     state.respect += qDef.tier >= 3 ? 4 : qDef.tier >= 2 ? 2 : 1;
-    IC.Road.onHarvest(state, qDef.tier);
+    const worth = finalGrams * IC.Catalog.getStreetPricePerGram(st.id, qualityId);
+    IC.Road.onHarvest(state, qDef.tier, finalGrams, worth);
 
     IC.State.addLog(
       state,
@@ -2075,7 +2080,7 @@
       ts
     );
     IC.State.saveState(state);
-    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) ${IC.State.inStore(state)}.${up ? ` ${up}` : ''}`);
+    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) ${IC.State.inStore(state)}.${state.era === 0 ? ` En la calle valen unos ${Math.round(worth)} €.` : ''}${up ? ` ${up}` : ''}`);
   }
 
   function upgradeGrowDrying(state, plotId, now) {
@@ -2687,7 +2692,7 @@
     const ts = now || IC.State.nowSec();
     if (state.era === 0) {
       state.cash += 1800;
-      state.respect = Math.max(state.respect, 45);
+      state.respect = Math.max(state.respect, IC.Road.FOUND.respect);
       IC.State.addInventoryLot(state, 'og_kush', 'neutra', 1000);
       IC.State.addInventoryLot(state, 'white_widow', 'buena', 250);
       unlockCartelEra(state, 'Cártel del Sur', false, ts);
@@ -2697,12 +2702,12 @@
       state.buildings.tapadera = Math.max(state.buildings.tapadera, 1);
       state.buildings.enfermeria = Math.max(state.buildings.enfermeria, 1);
       state.cash += 4500;
-      state.respect = Math.max(state.respect, 95);
+      state.respect = Math.max(state.respect, IC.Road.nextEra(state).respect);
       checkEraAdvancement(state, ts);
     } else if (state.era === 2) {
       state.buildings.garito = Math.max(state.buildings.garito, 3);
       state.cash += 25000;
-      state.respect = Math.max(state.respect, 220);
+      state.respect = Math.max(state.respect, IC.Road.nextEra(state).respect);
       state.exports.tonsStock = Number((state.exports.tonsStock + 5.0).toFixed(2));
       checkEraAdvancement(state, ts);
     } else {

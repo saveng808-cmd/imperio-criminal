@@ -15,21 +15,21 @@
       key: 'esquina',
       name: 'Era I · La Esquina',
       subtitle: 'Menudeo por gramos (5€/g)',
-      goalHint: 'Compra barato, vende bien y cumple tus metas. Con 1.800 € y 45 de respeto montas tu propio cártel, si El Tuerto te deja.',
+      goalHint: 'Compra barato, vende bien y cumple tus metas. Con 1.800 €, 200 de respeto y tres cosechas tuyas montas tu propio cártel, si El Tuerto te deja.',
     },
     {
       id: 1,
       key: 'banda',
       name: 'Era II · Banda de Barrio',
       subtitle: 'Tu propio nombre en la calle',
-      goalHint: 'Llena tu local de plantas, contrata a tu primera gente y llega a un local de nivel 2 y 95 de respeto para entrar en la Guerra de Facciones.',
+      goalHint: 'Llena tu local de plantas, contrata a tu primera gente, amplía el local a nivel 2 y hazte respetar para entrar en la Guerra de Facciones.',
     },
     {
       id: 2,
       key: 'cartel',
       name: 'Era III · Cártel Regional',
       subtitle: 'Dominio de ciudad y producción',
-      goalHint: 'Domina distritos, soborna mandos policiales y llega a un local de nivel 3 y 220 de respeto para abrir Rutas Internacionales.',
+      goalHint: 'Domina distritos, soborna mandos policiales, amplía el local a nivel 3 y hazte respetar para abrir Rutas Internacionales.',
     },
     {
       id: 3,
@@ -42,12 +42,12 @@
 
   const RANKS = [
     { minRespect: 0, title: 'Camello de Esquina' },
-    { minRespect: 15, title: 'Pasador de Barrio' },
-    { minRespect: 45, title: 'Jefe de Bloque' },
-    { minRespect: 95, title: 'Capo Local' },
-    { minRespect: 160, title: 'Señor de la Frontera' },
-    { minRespect: 240, title: 'Patrón del Pacífico' },
-    { minRespect: 420, title: 'El Patrón (Zar Global)' },
+    { minRespect: 20, title: 'Pasador de Barrio' },
+    { minRespect: 90, title: 'Jefe de Bloque' },
+    { minRespect: 200, title: 'Capo Local', era: 1 }, // Desde esa era, como poco este
+    { minRespect: 400, title: 'Señor de la Frontera', era: 2 },
+    { minRespect: 800, title: 'Patrón del Pacífico', era: 3 },
+    { minRespect: 1400, title: 'El Patrón (Zar Global)' },
   ];
 
   const STATS_META = {

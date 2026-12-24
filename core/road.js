@@ -4,7 +4,8 @@
 // Los textos están en data/road.js, la pantalla en ui/road.js y el encuentro final se juega con core/jobs.js.
 //
 //   state.road = { got: { meta: minuto en que la cumples }, paid: { meta: minuto en que recoges el premio },
-//                  best: mejor calidad cosechada, boss, end: cómo acabó la Era I { how, v, seen, ... } }
+//                  best: mejor calidad cosechada, crops: cosechas decentes y home: lo que han dado { g, worth }, boss,
+//                  end: cómo acabó la Era I { how, v, seen, rules: con qué reglas se fundó, ... } }
 //   boss = { who: quién manda ('tuerto' o 'barbero'), mood: cuánto le molestas (0-100), step: por dónde va la
 //            historia, nextV: cuándo sigue,
 //            issue: lo que te ha preguntado { id, kind, n, untilV }, promiseV: hasta cuándo esperas para comprarle,
@@ -19,7 +20,12 @@
   const D = IC.RoadData;
 
   const DAY = 1440;
-  const FOUND = { cash: 1800, respect: 45, rent: 900, friend: 600 };
+  const FOUND = { cash: 1800, respect: 200, rent: 900, friend: 600, crops: 3 };
+  // El equipo de casa: sin él no se aprende a llevar un local
+  const GEAR = [['lights', 'Armario y luz'], ['pots', 'Maceta'], ['wateringCan', 'Regadera'], ['dryer', 'Secado']];
+  // Lo que hace falta para cada era siguiente. Quien fundó su cártel cuando se pedía menos sigue con lo de entonces
+  const NEXT = { 1: { local: 2, respect: 400 }, 2: { local: 3, respect: 800 } };
+  const NEXT_OLD = { 1: { local: 2, respect: 95 }, 2: { local: 3, respect: 220 } };
   const ENOUGH = 0.7; // Terreno que hay que ganarle para quedarse la esquina
   const FRIEND = 40; // Por debajo, El Tuerto se despide a buenas
   const HOSTILE = 55; // Por encima, prepara la encerrona
@@ -32,18 +38,19 @@
   const STEPS = {
     tuerto: [
       { kind: 'visto', respect: 14, gap: 0 },
-      { kind: 'parte', respect: 26, gap: GAP },
-      { kind: 'chispa', respect: 36, gap: GAP },
-      { kind: 'cita', respect: 45, gap: GAP },
+      { kind: 'parte', respect: 40, gap: GAP },
+      { kind: 'chispa', respect: 90, gap: GAP },
+      { kind: 'cita', respect: 150, gap: GAP },
     ],
     // El Barbero no espera a que le molestes: espera a que estés a punto de montar lo tuyo
     barbero: [
       { kind: 'planes', respect: 0, gap: 2 * DAY },
-      { kind: 'aviso', respect: 28, gap: 2 * DAY },
+      { kind: 'aviso', respect: 100, gap: 2 * DAY },
       { kind: 'llaves', respect: FOUND.respect, gap: DAY / 2, ready: true },
     ],
   };
   const AMBUSH = ['cita', 'llaves']; // Con estos te espera una encerrona
+  const FIGHT = 150; // Con menos respeto, quitarle el sitio no serviría de nada: nadie te seguiría
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
   const dayOf = (v) => Math.floor(v / DAY);
@@ -68,6 +75,9 @@
     if (!r || typeof r !== 'object') r = state.road = { got: {}, paid: {}, best: 0, boss: freshBoss(), end: null };
     if (!r.got || typeof r.got !== 'object') r.got = {};
     if (!r.paid || typeof r.paid !== 'object') r.paid = {};
+    // Antes no se contaban: valen las que ya hubieras recogido
+    if (!Number.isFinite(r.crops)) r.crops = r.best >= 2 ? Math.max(1, Object.values((state.garden && state.garden.grown) || {}).reduce((s, n) => s + n, 0)) : 0;
+    if (!r.home || typeof r.home !== 'object') r.home = { g: 0, worth: 0 };
     if (!r.boss || typeof r.boss !== 'object' || !Number.isFinite(r.boss.mood)) r.boss = freshBoss();
     if (r.boss.who === 'barbero' && !state.street.employers.barbero) r.boss.who = 'tuerto'; // Si no os han presentado, no puede mandar él
     return r;
@@ -87,6 +97,7 @@
     if (id === 'colchon') return Math.floor(state.street.mattressCash || 0);
     if (id === 'plantar') return ensure(state).best > 0 || Object.values(IC.Catalog.GROW_PLOTS).flat().some((p) => g[p]) || Object.keys((state.garden && state.garden.grown) || {}).length ? 1 : 0;
     if (id === 'cosecha') return ensure(state).best >= 2 ? 1 : 0;
+    if (id === 'cosechas') return ensure(state).crops;
     return saved(state);
   }
 
@@ -94,6 +105,13 @@
   function gearText(state) {
     const n = IC.Actions.getMissingGrowGear(state, 'indoor').reduce((sum, x) => sum + x.cost, 0);
     return n ? `te cuesta ${money(n)} €` : 'ya lo tienes';
+  }
+
+  // Lo que tienes en casa para plantar, y lo que ya le has sacado
+  const gear = (state) => GEAR.map(([id, name]) => ({ id, name, have: IC.Rooms.level(state, id, 'indoor') > 0 }));
+  function cropText(state) {
+    const h = ensure(state).home;
+    return h.g ? ` Hasta ahora te han dado ${money(h.g)} g: unos ${money(h.worth)} € en la calle.` : '';
   }
 
   function goals(state) {
@@ -106,7 +124,7 @@
       return Object.assign({}, g, {
         who: g.who || (friend ? friend.id : ''),
         name: friend ? friend.name : g.name,
-        how: fill(g.how, { equipo: gearText(state) }),
+        how: fill(g.how, { equipo: gearText(state), cosechado: cropText(state) }),
         now: n,
         share: clamp(n / g.need, 0, 1),
         done,
@@ -211,6 +229,12 @@
       state.cash += 150;
       return { text: '+150 € de Nico', gained: 150 };
     },
+    cosechas(state) {
+      const seeds = Object.keys(IC.Catalog.WEED_STRAINS).sort((a, b) => IC.Catalog.getSeedPrice(b) - IC.Catalog.getSeedPrice(a)).slice(0, 6);
+      const id = pick(seeds);
+      state.grow.seeds[id] = (state.grow.seeds[id] || 0) + 2;
+      return { text: `+2 semillas de ${IC.Catalog.WEED_STRAINS[id].name}` };
+    },
   };
 
   function claim(state, id) {
@@ -228,10 +252,15 @@
     return ok(p.text, { gained: p.gained || 0 });
   }
 
-  // De una cosecha recogida: 1 mala, 2 neutra, 3 buena, 4 excelente
-  function onHarvest(state, tier) {
+  // De una cosecha recogida: 1 mala, 2 neutra, 3 buena, 4 excelente. g y worth: los gramos y lo que valen en la calle
+  function onHarvest(state, tier, g, worth) {
     const r = ensure(state);
     r.best = Math.max(r.best || 0, tier + 1);
+    if (state.era === 0) {
+      if (tier >= 1) r.crops += 1;
+      r.home.g += Math.round(g || 0);
+      r.home.worth += Math.round(worth || 0);
+    }
     check(state);
   }
 
@@ -475,6 +504,8 @@
     else if (state.pendingEvent) why = 'Acaba antes lo que tienes a medias';
     else if (state.street.travelingTo) why = 'Vas de camino a otro sitio';
     else if (mode === 'cita' && v < b.meetV) why = `Te esperan ${dayOf(b.meetV) === dayOf(v) ? 'esta noche' : 'mañana'} a las ${IC.State.formatVirtualHM(b.meetV)}`;
+    else if (mode === 'ida' && lacks(state).length) why = `Antes: ${lacks(state)[0]}`;
+    else if (mode === 'ida' && state.respect < FIGHT) why = `Necesitas ${FIGHT} de respeto`;
     else if (mode === 'ida' && v < b.nextTryV) why = `Está sobre aviso. Espera ${waitText(b.nextTryV - v)}`;
     else if (mode === 'ida' && !(h >= 20 || h < 4)) why = `Cierra ${barber ? 'la barbería' : 'el almacén'} a partir de las 20:00`;
     else if (state.energy < ENERGY) why = `Necesitas ${ENERGY} de energía`;
@@ -593,23 +624,33 @@
   // =========================================================================
   // Con El Barbero de por medio, El Tuerto está de tu parte: el local te lo busca él
   const friendly = (state) => active(state) && (ensure(state).boss.who === 'barbero' || (!!ensure(state).boss.peace && ensure(state).boss.mood < FRIEND));
+  // Lo que te falta por aprender en casa antes de llevar un local
+  function lacks(state) {
+    const missing = gear(state).filter((x) => !x.have);
+    const left = FOUND.crops - ensure(state).crops;
+    return [missing.length ? `compra ${{ lights: 'el armario', pots: 'la maceta', wateringCan: 'la regadera', dryer: 'el secado' }[missing[0].id]}` : '', left > 0 ? `${left === 1 ? 'recoge otra cosecha decente' : `recoge ${left} cosechas decentes`}` : ''].filter(Boolean);
+  }
   function foundInfo(state) {
     const have = saved(state);
     const friend = friendly(state);
-    return { have, need: FOUND.cash, respect: Math.floor(state.respect), needRespect: FOUND.respect, rent: friend ? FOUND.friend : FOUND.rent, friend, ready: have >= FOUND.cash && state.respect >= FOUND.respect };
+    const less = lacks(state);
+    return { have, need: FOUND.cash, respect: Math.floor(state.respect), needRespect: FOUND.respect, gear: gear(state), crops: Math.min(FOUND.crops, ensure(state).crops), needCrops: FOUND.crops, home: ensure(state).home, lacks: less, rent: friend ? FOUND.friend : FOUND.rent, friend, ready: have >= FOUND.cash && state.respect >= FOUND.respect && !less.length };
   }
+  // Lo que pide la era siguiente: nivel del local y respeto
+  const nextEra = (state) => (state.road && state.road.end && state.road.end.rules === 2 ? NEXT : NEXT_OLD)[state.era] || null;
 
   function close(state, how) {
     const c = state.phone.contacts || [];
     // El Barbero desaparece del barrio. Su almacén lo hereda El Tuerto (core/supplier.js)
     if (D.BOSSES[ensure(state).boss.who] === D.BOSSES.barbero && state.street.employers.barbero) state.street.employers.barbero.out = vNow(state);
-    ensure(state).end = { how, v: vNow(state), day: IC.State.getVirtualDay(vNow(state)), deals: state.street.dealsDone || 0, contacts: c.filter((x) => !x.ghosted).length, money: saved(state), seen: false };
+    ensure(state).end = { how, v: vNow(state), day: IC.State.getVirtualDay(vNow(state)), deals: state.street.dealsDone || 0, contacts: c.filter((x) => !x.ghosted).length, money: saved(state), rules: 2, seen: false };
   }
 
   function found(state, name) {
     const i = foundInfo(state);
     if (i.have < i.need) return fail(`Te faltan ${money(i.need - i.have)} € para montar tu cártel.`);
     if (i.respect < i.needRespect) return fail(`Te faltan ${i.needRespect - i.respect} de respeto para que la gente trabaje para ti.`);
+    if (i.lacks.length) return fail(`Antes aprende a llevar un cultivo: ${i.lacks[0]}.`);
     const b = ensure(state).boss;
     if (b.who === 'barbero' && !b.war) return keys(state);
     close(state, b.who === 'barbero' ? 'navaja' : i.friend ? 'paz' : 'ahorro');
@@ -655,7 +696,7 @@
     // Cada día que creces le gusta un poco menos
     if (b.day !== dayOf(v)) {
       const before = b.mood;
-      if (b.day >= 0 && !b.war) annoy(state, clamp(Math.round((state.respect - 10) / 9), 0, 5));
+      if (b.day >= 0 && !b.war) annoy(state, clamp(Math.round((state.respect - 10) / 22), 0, 5));
       if (b.day >= 0 && b.who === 'tuerto' && before < 50 && b.mood >= 50) tell(state, 'subida', summary);
       b.day = dayOf(v);
     }
@@ -682,6 +723,7 @@
     if (!next || b.issue || b.war || b.meetV || state.op || state.respect < next.respect || v < b.nextV || h < 10 || h >= 21) return;
     if (AMBUSH.includes(next.kind) && h >= 19) return; // Con tiempo para contestar antes de las diez
     if (next.ready && !foundInfo(state).ready) return;
+    if (next.kind === 'cita' && lacks(state).length) return; // El local no te lo vas a jugar sin saber qué hacer con él
     if (b.who === 'barbero' && relOf(state).meet) return; // Aún no le conoces
     const quiet = (next.kind === 'chispa' && b.mood < HOSTILE - 10) || (next.kind === 'cita' && b.mood < HOSTILE);
     b.step += 1;
@@ -709,7 +751,7 @@
   IC.Road = {
     FOUND, ENOUGH, ensure, goals, current, waiting, check, claim, onHarvest,
     bossOf, moodOf, closed, dealerPrice, priceMult, calm, canHandOver, handOver, annoy, onBuy, onDebtPaid, options, answer, fight, startFight,
-    opDef, secured, opView, settle, foundInfo, strangers, addFriend, found, nameCartel, tick, signature,
+    opDef, secured, opView, settle, foundInfo, nextEra, strangers, addFriend, found, nameCartel, tick, signature,
     hasNeighbor: (state) => !!ensure(state).paid.colchon,
   };
 })(window);

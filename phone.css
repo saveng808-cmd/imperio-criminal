@@ -41,7 +41,8 @@
 @keyframes phUp {
   from { opacity: 0; transform: translateY(40px) rotate(1.5deg); }
 }
-.ph.buzzing { animation: phoneBuzz 0.45s ease-in-out; }
+/* phUp sigue en la lista para que al acabar de vibrar no se repita: parecía que el móvil se abría otra vez */
+.ph.buzzing { animation: phUp 0.24s cubic-bezier(0.22, 1, 0.36, 1), phoneBuzz 0.45s ease-in-out; }
 .ph-screen {
   position: relative;
   height: 100%;
@@ -472,7 +473,7 @@
   .ph-clock { padding: 4px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ph, .ph-msg.fresh, .ph-banner { animation: none; }
+  .ph, .ph.buzzing, .ph-msg.fresh, .ph-banner { animation: none; }
   .ph-typing i { animation-duration: 2.4s; }
   .ph-smoke { animation: none; }
 }

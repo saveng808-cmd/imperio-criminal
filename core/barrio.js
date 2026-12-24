@@ -205,7 +205,7 @@
 
   function rivalNumbers(state, zone, v, who) {
     const untilV = Math.ceil((v + between(200, 340)) / 30) * 30;
-    return { rival: who, p: round5(8 + state.respect * 0.2), untilV, other: otherZone(state, zone) };
+    return { rival: who, p: round5(8 + Math.min(110, state.respect) * 0.2), untilV, other: otherZone(state, zone) };
   }
 
   const friendName = (state, id) => plain((state.phone.contacts.find((c) => c.id === id) || {}).name) || 'Alguien';
@@ -542,7 +542,7 @@
     }
     if (r.stays || r.share || r.gone || r.peace) settle(state, ev, v, r);
     if (r.later && Math.random() < 0.55) {
-      const p = r.later === 'revancha' ? round5(14 + state.respect * 0.4) : Math.max(5, Math.round(d.g * IC.Catalog.getStreetPricePerGram(d.strain, d.q) * 1.2));
+      const p = r.later === 'revancha' ? round5(14 + Math.min(110, state.respect) * 0.4) : Math.max(5, Math.round(d.g * IC.Catalog.getStreetPricePerGram(d.strain, d.q) * 1.2));
       b.later.push({ id: r.later, v: v + between(700, 2400), who: r.later === 'revancha' ? d.rival : 'ba_bolsa', d: Object.assign({}, d, { p }) });
     }
     ev.got = got;

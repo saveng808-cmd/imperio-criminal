@@ -771,10 +771,10 @@
     return Number(base.toFixed(2));
   }
 
-  function getPlayerRank(respect) {
+  function getPlayerRank(respect, era) {
     let current = IC.Catalog.RANKS[0].title;
     for (const r of IC.Catalog.RANKS) {
-      if (respect >= r.minRespect) current = r.title;
+      if (respect >= r.minRespect || (r.era && era >= r.era)) current = r.title;
     }
     return current;
   }

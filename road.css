@@ -45,7 +45,13 @@
 .rd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; }
 .rd-two > div { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; align-items: baseline; }
 .rd-two span { color: #c9beae; font-size: 0.9rem; }
-.rd-two .rd-bar { grid-column: 1 / -1; }
+.rd-two .rd-bar, .rd-gear { grid-column: 1 / -1; }
+.rd-gear { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; margin: 0; padding: 0; list-style: none; }
+.rd-gear li { display: flex; align-items: center; gap: 6px; color: #b8ab99; font-size: 0.9rem; }
+.rd-gear .have { color: #f1e6d5; }
+.rd-gear svg { flex: none; width: 17px; height: 17px; fill: none; stroke: #8d8071; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.rd-gear .have svg { stroke: #86d3a0; }
+.rd-why { color: #c9beae !important; font-size: 0.92rem !important; }
 
 /* --- EL TUERTO --- */
 .rd-boss { display: flex; align-items: center; gap: 16px; }

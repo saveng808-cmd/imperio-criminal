@@ -88,8 +88,8 @@
 
   // Desde la Era II solo dice qué falta para la siguiente
   function later(state) {
-    if (state.era === 1) return { text: 'Para la Era III: tu local a nivel 2 y 95 de respeto' };
-    if (state.era === 2) return { text: 'Para la Era IV: tu local a nivel 3 y 220 de respeto' };
+    const n = IC.Road.nextEra(state);
+    if (n) return { text: `Para la Era ${state.era === 1 ? 'III' : 'IV'}: tu local a nivel ${n.local}${state.respect < n.respect ? ` y ${Math.floor(state.respect)} de ${n.respect} de respeto` : ''}` };
     return { text: `Has exportado ${state.exports.totalTonsExported.toFixed(1).replace('.', ',')} t por ${money(state.exports.totalExportRevenue)}` };
   }
 

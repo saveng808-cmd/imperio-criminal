@@ -74,7 +74,7 @@
         <div class="sk-me">
           <img src="assets/portrait_boss.jpg" alt="" />
           <div><h4>Tus habilidades</h4><p>Nadie te las vende: se ganan yendo un poco cada día. Puedes saltarte un día sin perder la racha.</p></div>
-          <strong>${esc(IC.State.getPlayerRank(state.respect))}</strong>
+          <strong>${esc(IC.State.getPlayerRank(state.respect, state.era))}</strong>
         </div>
         <div class="sk-grid">${IC.Skills.STATS.map((id) => statCard(state, id)).join('')}${IC.GardenUI.card(state)}</div>
       </section>`;
