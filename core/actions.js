@@ -453,7 +453,7 @@
     const isPremiumAsk = premiumPitch && !trusted;
 
     // Cantidad parcial: el cliente pidió más gramos de los que le ofreces
-    const isPartialGrams = !msg.isOutgoing && grams < reqGramsSafe;
+    const isPartialGrams = (!msg.isOutgoing || !!msg.picked) && grams < reqGramsSafe;
     const ownedForReq = wantsAny
       ? IC.State.getTotalGrams(state)
       : (state.street.inventory || [])
@@ -645,9 +645,9 @@
           );
         } else {
           // Pide mucho menos de la mitad (ej: 1g de 5g): alguien muy fumón puede quedarse corto
-          const shortPen = knowledge.id === 'entendido' && urgencyInfo.id === 'patient' ? 12 : 4;
+          const shortPen = Math.round((knowledge.id === 'entendido' && urgencyInfo.id === 'patient' ? 12 : 4) + (0.5 - gramsRatio) * 30);
           score -= shortPen;
-          reasons.push(`Menos de la mitad de lo que pidió (-${shortPen}%)`);
+          reasons.unshift(`Quería ${reqG}g, se le queda corto (-${shortPen}%)`);
         }
       } else if (gramsRatio < 0.5) {
         score -= 8;
@@ -701,6 +701,11 @@
     }
     const again = !!odds && !!odds.again;
     const chance = again || (life && life.block) ? 0 : IC.State.clamp(Math.round(score), 5, maxCap);
+    if (life && life.sore) {
+      const note = `La última vez no fuiste (-${life.sore.pen}%)`;
+      if (chance < 40) reasons.push(note);
+      else reasons.unshift(note);
+    }
     if (mem) {
       const note = `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${euroUnit(mem.unit)}€/g`;
       // El móvil enseña el principio de la lista si pinta bien y el final si pinta mal
@@ -797,10 +802,7 @@
     const reqStrainId = msg.requestedStrainId || 'og_kush';
     const wantsAny = !msg.picked && (reqStrainId === 'any' || !!msg.isOutgoing);
     const reqDef = wantsAny ? null : IC.Catalog.WEED_STRAINS[reqStrainId];
-    if (msg.promised) {
-      msg.meetAtV = IC.Chat.meetAt(msg, vCurr);
-      msg.expiresAtV = msg.meetAtV + 75;
-    }
+    IC.Chat.setMeet(msg, vCurr);
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
 
     if (!photo && IC.Chat.isFirm(msg, { strainId, qualityId, grams: g, price: p })) {
@@ -820,6 +822,7 @@
 
     // El cliente no sabe la calidad antes de recibir la bolsa:
     // si le ofreces menos gramos de los que pidió, le explicas por qué (verdad o excusa)
+    // msg.resume: esto ya se lo habías escrito, pero primero te ha echado en cara que no fueras a la última cita
     const myLine = buildOfferLine(msg, strainId, g, p, details, vCurr);
     msg.lastOfferedQualityId = qualityId;
     const line = { from: 'me', text: myLine, vMin: vCurr, qualityId };
@@ -827,7 +830,11 @@
       line.pic = IC.Chat.budPic({ strainId, qualityId, grams: g });
       IC.Chat.markSeen(state, msg, { strainId, qualityId });
     }
-    msg.chatLog.push(line);
+    if (!msg.resume) msg.chatLog.push(line);
+    if (!msg.resume && IC.Chat.sulk(state, msg, details.life, vCurr, { kind: 'offer', strainId, qualityId, grams: g, price: p, pitchTone: pitchTone || null, shortMode: shortMode || null, photo: !!photo })) {
+      IC.State.saveState(state);
+      return ok(`${msg.sender} no se ha olvidado de la última cita.`, { countered: msg.status === 'unread' });
+    }
     // Si entiende, la ha visto y la quiere igual, luego no puede decir que le vendiste humo
     msg.pitchedAsPremium = details.premiumPitch && !(qDef.tier < 2 && IC.Chat.knowsLot(msg, { strainId, qualityId }));
 
@@ -858,7 +865,7 @@
           details.clientTrust >= 60
             ? pickLine([
                 `Yo no entiendo nada de variedades, pero como tú sabes del tema y confío en ti me fío: ${g}g por ${p}€ a las ${horaStr} en ${locName}.`,
-                `Me suena carísimo porque soy novata en esto, pero si tú dices que merece tanto la pena venga, nos vemos a las ${horaStr} en ${locName}.`,
+                `Me suena carísimo, que yo de esto no entiendo, pero si tú dices que merece tanto la pena venga, nos vemos a las ${horaStr} en ${locName}.`,
               ])
             : pickLine([
                 `¿${p}€?! Pica bastante eh, pero venga, me doy el capricho por probar. Nos vemos a las ${horaStr} en ${locName}.`,
@@ -1107,7 +1114,7 @@
             ]);
     } else if (isPremium && details.clientTrust < 55) {
       rejectLine = pickLine([
-        `¿${p}€?! Tampoco te pases tío, sin conocerte casi ni loco te suelto esa pasta por ${g}g.`,
+        `¿${p}€?! Tampoco te pases tío, sin conocerte casi no te suelto esa pasta por ${g}g.`,
         `${p}€ por ${g}g es una clavada tío. Si algún día confío más en ti ya veremos.`,
       ]);
     } else if (isPremium) {
@@ -1146,6 +1153,7 @@
     const lot = state.street.inventory.find((l) => l.strainId === co.strainId && l.qualityId === co.qualityId);
     if (!lot || lot.grams < co.grams) return fail('Ya no tienes esos gramos.');
 
+    IC.Chat.setMeet(msg, vCurr);
     IC.Chat.seal(msg, Object.assign({}, co, { pitchedAsPremium: !!co.pitchedAsPremium || !!msg.pitchedAsPremium }));
     IC.Chat.planFollowUp(state, msg, vCurr);
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
@@ -1188,7 +1196,7 @@
     const phase = IC.State.getDayPhase(vCurr);
     const inPreferred = IC.People.isAwake(contact, vCurr);
     if (!inPreferred && phase.id === 'madrugada') return fail(`${contact.name} no contesta a estas horas.`);
-    const meetAtV = vCurr + 30;
+    const meetAtV = Math.ceil((vCurr + 30) / 5) * 5;
     const plan = IC.People.planOrder(contact, vCurr, 6);
     const msg = {
       id: `msg_out_${ts}_${contact.id}`,
@@ -1199,7 +1207,7 @@
       isOutgoing: true,
       locationId: contact.locationId || 'callejon',
       requestedStrainId: 'any',
-      requestedGrams: Math.max(1, Math.min(plan.grams, IC.State.getTotalGrams(state))),
+      requestedGrams: Math.max(1, plan.grams), // Lo que quiere él: lo que llevas encima no lo sabe
       clientBudget: plan.budget,
       urgency: inPreferred ? 'neutral' : 'patient',
       grams: 1,

@@ -486,3 +486,6 @@
 .is-jobs .jb-head h2 { font-size: 1.35rem; }
 .is-jobs .jb-head p { font-size: 0.93rem; }
 .is-jobs .jb-grid { grid-template-columns: 1fr; }
+/* Cuando te echa en cara que no fueras a la cita: lo seguro, a lo ancho, y lo demás debajo */
+.ph-replies.two { display: grid; grid-template-columns: 1fr 1fr; }
+.ph-replies.two > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }

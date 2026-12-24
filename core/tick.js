@@ -155,6 +155,7 @@
 
   const ANSWER_IN = 10 * 60; // Lo que espera a que le contestes a una queja
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const VOUCH = { gap: 2 * 1440, same: 5 * 1440, quiet: 150 }; // Minutos entre una presentación y otra
   const talkingTo = (state, c) => (state.phone.messages || []).some((m) => m.contactId === c.id && m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'));
 
   // Lo que te dice al reclamarte. fb.why: de dónde sacó lo que esperaba (core/people.js)
@@ -317,23 +318,37 @@
         if ((m.status === 'unread' || m.status === 'accepted') && (m.expiresAtV || 0) > 0 && vCurr >= m.expiresAtV) {
           const wasMeetup = m.status === 'accepted';
           const letDown = !wasMeetup && m.promised && !m.rounds;
+          // Con el juego cerrado no podías ir: eso no te lo tiene en cuenta
+          const noShow = wasMeetup && !isOffline && !m.isTrap && state.era === 0 && (state.tutorialStep || 0) >= 3;
           m.status = 'expired';
           m.ask = null;
           if (m.kind === 'client_order') {
             const waiting = (state.phone.contacts || []).find((c) => c.id === m.contactId);
-            if (waiting && !m.isOutgoing) IC.People.onMissed(waiting, vCurr);
+            const lost = waiting && noShow ? IC.People.onStoodUp(waiting, vCurr, m) : 0;
+            const times = lost ? waiting.stood.n : 1;
+            if (lost) m.ask = { kind: 'stood', n: 1 }; // Puedes contestarle aunque la cita ya no valga
+            else if (waiting && (wasMeetup || !m.isOutgoing)) IC.People.onMissed(waiting, vCurr);
             if (waiting && letDown) waiting.trust = IC.State.clamp((waiting.trust || 40) - 5, 0, 100);
             m.chatLog = m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }];
             if (!m.isOutgoing || wasMeetup) {
-              m.chatLog.push({ from: 'client', text: wasMeetup ? 'Llevo un buen rato aquí plantado. Me voy, ya pillo por otro lado.' : letDown ? 'Me dijiste que me avisabas y aquí sigo esperando. Muy bonito.' : 'Nada, ya me he buscado la vida. Otra vez será.', vMin: vCurr });
+              m.chatLog.push({ from: 'client', text: wasMeetup ? (times > 2 ? 'Otra vez igual. Conmigo no cuentes en unos días.' : times > 1 ? 'Otra vez me dejas aquí tirando el tiempo. Me voy a pillar por otro lado.' : noShow ? 'Más de una hora esperándote. Me voy, ya pillo por otro lado.' : 'Al final me he tenido que ir. Otro día hablamos.') : letDown ? 'Me dijiste que me avisabas y aquí sigo esperando. Muy bonito.' : 'Nada, ya me he buscado la vida. Otra vez será.', vMin: vCurr });
             }
-            IC.State.addLog(state, letDown ? `📱 No avisaste a ${m.sender} como le dijiste (-5 Confianza).` : `📱 ${m.sender} se cansó de esperar tras la hora acordada y se fue.`, 'info', now);
+            IC.State.addLog(state, letDown ? `📱 No avisaste a ${m.sender} como le dijiste (-5 Confianza).` : lost ? `📱 No fuiste a la cita con ${m.sender} (-${lost} Confianza).` : `📱 ${m.sender} se cansó de esperar tras la hora acordada y se fue.`, 'info', now);
           } else if (m.kind === 'client_dispute') {
             // No contestar también es contestar
             const upset = (state.phone.contacts || []).find((c) => c.id === m.contactId);
             if (upset) upset.trust = IC.State.clamp((upset.trust || 40) - 10, 0, 100);
             m.chatLog = (m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }]).concat({ from: 'client', text: pick(['Ni contestas. Ya veo de qué vas.', 'O sea, que encima pasas de mí. Tomo nota.']), vMin: vCurr });
             IC.State.addLog(state, `${m.sender} se cansa de esperar una explicación (-10 Confianza).`, 'warning', now);
+          }
+        }
+        // Lleva media hora esperándote: te mete prisa antes de irse
+        if (!isOffline && m.kind === 'client_order' && m.status === 'accepted' && !m.nudged && (state.tutorialStep || 0) >= 3 && vCurr >= (m.meetAtV || 0) + 30) {
+          m.nudged = true;
+          if (![state.street.location, state.street.travelingTo].includes(m.locationId)) {
+            const text = pick(['¿Vienes o qué? Llevo aquí media hora.', 'Ya estoy aquí. ¿Te falta mucho?', 'Oye, que sigo esperando. Un rato más y me voy.']);
+            m.chatLog = (m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }]).concat({ from: 'client', text, vMin: vCurr });
+            summary.newPhoneMsg = Object.assign({}, m, { text });
           }
         }
         // Con la cita hecha, a veces te escribe otra vez antes de bajar
@@ -422,18 +437,18 @@
               praiseTexts =
                 qDef.tier >= 3
                   ? [
-                      `Ostras, yo no entiendo de porros pero esa ${stName} me dejó pegada al sofá toda la tarde jaja. Al final tenías razón con los ${fb.paidNow}€, qué locura.`,
+                      `Ostras, yo no entiendo de porros pero esa ${stName} me dejó sin moverme del sofá toda la tarde jaja. Al final tenías razón con los ${fb.paidNow}€, qué locura.`,
                       `Madre mía, no sé qué lleva esa ${stName} pero nunca había sentido algo así. Ya me fío de ti a muerte.`,
                     ]
                   : [
-                      `Ey, muy suave y buena esa ${stName}, me sentó genial. Gracias por no timarme siendo novata jaja.`,
+                      `Ey, muy suave y buena esa ${stName}, me sentó genial. Gracias por no timarme, que yo de esto no entiendo jaja.`,
                       `Oye, me gustó muchísimo lo que me pasaste. Para la próxima te escribo seguro.`,
                     ];
             } else if (kId === 'entendido') {
               praiseTexts =
                 qDef.tier >= 3
                   ? [
-                      `Hermano, qué aroma, qué resina y qué pegada tenía esa ${stName}... cultivo top de verdad. Valió cada euro de los ${fb.paidNow}€, avísame el primero cuando entre otra así.`,
+                      `Hermano, qué aroma, qué resina y qué pegada tenía esa ${stName}... cultivo top de verdad. Valió cada euro de los ${fb.paidNow}€, avísame antes que a nadie cuando entre otra así.`,
                       `Brutal esa ${stName} tío, calidad de club privado. Se nota que sabes elegir género, me fío de tu palabra al 100%.`,
                     ]
                   : [
@@ -444,7 +459,7 @@
               praiseTexts =
                 qDef.tier >= 3
                   ? [
-                      `Hermano, acabo de probar esa ${stName}... qué absoluta locura. Tenías toda la razón, valió cada euro de los ${fb.paidNow}€. Si vuelves a traer crema así avísame el primero.`,
+                      `Hermano, acabo de probar esa ${stName}... qué absoluta locura. Tenías toda la razón, valió cada euro de los ${fb.paidNow}€. Si vuelves a traer crema así, avísame antes que a nadie.`,
                       `Tío, brutal la ${stName} que me pasaste. La mejor que he fumado en meses. A partir de ahora me fío de ti con los ojos cerrados.`,
                     ]
                   : [
@@ -539,32 +554,32 @@
       // Desbloqueo orgánico de contactos del Círculo Delincuente: solo cuando un contacto normal alcanza ALTA CONFIANZA (70+) te avala!
       if (!isOffline && (state.tutorialStep || 0) >= 3 && state.phone.contacts) {
         state.phone.underworldContacts = state.phone.underworldContacts || [];
-        const unlockedUwIds = new Set(state.phone.underworldContacts.map((x) => x.id));
+        const known = state.phone.underworldContacts;
+        known.forEach((x) => {
+          if (typeof x.metV !== 'number') x.metV = vCurr; // Partidas de antes: cuenta desde hoy
+        });
+        // Presentar a alguien así no es cosa de todos los días: uno cada par de días, a una hora normal, y no siempre la misma persona
+        const hour = Math.floor((vCurr % 1440) / 60);
+        const calm = hour >= 10 && hour < 22 && known.every((x) => vCurr - x.metV >= VOUCH.gap);
         // Además de sus avales de siempre, 1 de cada 4 clientes conoce a cada pez gordo (fijo según la seed)
         const worldSeed = (state.world && state.world.seed) || '';
         const canVouch = (uwDef, c) =>
-          uwDef.vouchedBy.includes(c.id) || (worldSeed && IC.State.hashString(`${worldSeed}|${uwDef.id}|${c.id}`) % 4 === 0);
-        const candidateUw = (IC.Catalog.UNDERWORLD_CONTACTS || []).find((uwDef) => {
-          if (unlockedUwIds.has(uwDef.id)) return false;
-          if (state.respect < uwDef.minRespect) return false;
-          return state.phone.contacts.some(
-            (c) =>
-              !c.ghosted &&
-              !c.blockedByPlayer &&
-              canVouch(uwDef, c) &&
-              (c.trust || 0) >= uwDef.minVouchTrust
-          );
-        });
+          !c.ghosted &&
+          !c.blockedByPlayer &&
+          (c.trust || 0) >= uwDef.minVouchTrust &&
+          (uwDef.vouchedBy.includes(c.id) || (worldSeed && IC.State.hashString(`${worldSeed}|${uwDef.id}|${c.id}`) % 4 === 0)) &&
+          !IC.People.grudge(c, vCurr) &&
+          !talkingTo(state, c) &&
+          !known.some((x) => x.vouchedByName === c.name && vCurr - x.metV < VOUCH.same) &&
+          !state.phone.messages.some((m) => m.contactId === c.id && vCurr - (m.vMin || 0) < VOUCH.quiet);
+        const waiting = calm ? (IC.Catalog.UNDERWORLD_CONTACTS || []).filter((d) => state.respect >= d.minRespect && !known.some((x) => x.id === d.id)) : [];
+        const candidateUw = waiting.find((d) => state.phone.contacts.some((c) => canVouch(d, c)));
         if (candidateUw) {
-          const voucher = state.phone.contacts.find(
-            (c) =>
-              !c.ghosted &&
-              !c.blockedByPlayer &&
-              canVouch(candidateUw, c) &&
-              (c.trust || 0) >= candidateUw.minVouchTrust
-          );
+          const could = state.phone.contacts.filter((c) => canVouch(candidateUw, c));
+          const voucher = could.find((c) => !known.some((x) => x.vouchedByName === c.name)) || could[0];
           if (voucher) {
             state.phone.underworldContacts.push({
+              metV: vCurr,
               id: candidateUw.id,
               name: candidateUw.name,
               roleTag: candidateUw.roleTag,

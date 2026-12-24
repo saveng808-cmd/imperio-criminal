@@ -3,6 +3,7 @@
 // Mientras hay una pregunta suya en el aire, msg.ask = { kind, n } y el móvil enseña las respuestas posibles.
 //   Antes de cerrar trato: other (¿no tienes otra cosa?), later (¿y más tarde?), price (¿me lo bajas?), credit (¿me fías?),
 //                          howmuch (ha elegido en la foto de todo y pregunta a cuánto está)
+//                          stood (no fuiste a la última cita: primero te lo echa en cara)
 //   Con la cita ya hecha:  hour (¿puede ser más tarde?), extra (¿me echas uno más?), good (¿está buena?), life (¿qué tal?)
 // Una línea del chat puede llevar foto: line.pic = { k: bud | scale | joint | menu, ... } (la pinta ui/media.js)
 
@@ -87,10 +88,86 @@
     return IC.People.isAwake(who, at) ? at : 0;
   }
 
-  // Al que te espera le vale en cuanto lo tengas, no hace falta apurar la hora
+  // Al que te espera le vale en cuanto lo tengas, no hace falta apurar la hora.
+  // Y si hablando se os ha pasado la hora que dijisteis, se queda para dentro de un rato
+  const five = (v) => Math.ceil(v / 5) * 5;
   function meetAt(msg, v) {
-    const at = msg.meetAtV || v + 30;
-    return msg.promised ? Math.min(at, Math.ceil((v + 30) / 5) * 5) : at;
+    const at = msg.meetAtV || five(v + 30);
+    if (msg.promised) return Math.min(at, five(v + 30));
+    return at < v + 10 ? five(v + 20) : at;
+  }
+
+  // Deja apuntada la hora a la que quedáis de verdad
+  function setMeet(msg, v) {
+    const at = meetAt(msg, v);
+    if (at === msg.meetAtV && !msg.promised) return;
+    msg.meetAtV = at;
+    msg.expiresAtV = at + 75;
+  }
+
+  // --- LE DEJASTE ESPERANDO: antes de hablar de negocios, te lo echa en cara ---
+  function peace(state, c) {
+    const labia = IC.State.getEffectiveStats(state).labia;
+    const again = (c.stood.n - 1) * 0.2;
+    const trust = c.trust || 25;
+    return { sorry: clamp(0.5 + trust * 0.004 + (labia - 3) * 0.04 - again, 0.15, 0.95), excuse: clamp(0.2 + trust * 0.002 + (labia - 3) * 0.07 - again, 0.05, 0.85) };
+  }
+
+  // Le escribes como si nada. Devuelve true si no entra en lo que le propones hasta que le contestes.
+  // then: lo que le habías mandado, para retomarlo después: { kind: 'menu' } o { kind: 'offer', ... }
+  function sulk(state, msg, life, v, then) {
+    const c = contactOf(state, msg);
+    const sore = msg.isOutgoing && !msg.isTrap ? IC.People.grudge(c, v) : null;
+    if (!sore || !sore.open) return false;
+    const where = (IC.Catalog.STREET_LOCATIONS[sore.loc] || { name: 'la calle' }).name;
+    const days = IC.State.getVirtualDay(v) - IC.State.getVirtualDay(sore.at);
+    const when = days <= 0 ? `A las ${hm(sore.at)}` : days === 1 ? `Ayer a las ${hm(sore.at)}` : 'El otro día';
+    if (life && life.block) {
+      say(msg, 'client', life.block === 'servido' ? `${when} te estuve esperando en ${where} y no viniste. Ya pillé por otro lado, voy servido.` : `${when} te estuve esperando en ${where} y no viniste. Y hoy tampoco puedo.`, v);
+      drop(state, msg, v, 180);
+      return true;
+    }
+    ask(msg, 'stood', pick([`¿Ahora me escribes? ${when} te estuve esperando en ${where} y no viniste.`, `Anda, si das señales de vida. ${when} estuve en ${where} más de una hora, esperándote.`]), v);
+    msg.asks -= 1; // No es de las que cansan
+    msg.then = then;
+    return true;
+  }
+
+  function makeUp(state, msg, c, choice, v) {
+    const s = c.stood;
+    const won = choice === 'gift' || Math.random() < peace(state, c)[choice];
+    const where = (IC.Catalog.STREET_LOCATIONS[s.loc] || { name: 'la calle' }).name;
+    say(msg, 'me', { sorry: 'Perdona, de verdad. Se me complicó la cosa y no pude ni avisarte.', gift: 'Tienes razón. En la próxima te pongo un gramo de más y en paz.', excuse: `Pero si fui a ${where} y no te vi. ¿Seguro que estabas?` }[choice], v);
+    say(
+      msg,
+      'client',
+      pick(
+        {
+          sorry: won ? ['Venga, va. Pero la próxima avisa, que me tuviste ahí como una farola.', 'Vale, a cualquiera le pasa. No me lo hagas otra vez.'] : ['Ya. Siempre se complica algo.', 'Con un mensaje me habría valido. En fin.'],
+          gift: ['Mira, así sí se piden disculpas. Olvidado.', 'Eso ya me gusta más. Hecho.'],
+          excuse: won ? ['¿En serio? Pues no sé cómo no te vi. Bueno, olvidado.', 'Igual estaba en la otra esquina... Va, no pasa nada.'] : ['Más de una hora estuve allí y no apareciste. Encima no me mientas.', `Mentira. No me moví de ${where} en todo el rato.`],
+        }[choice]
+      ),
+      v
+    );
+    msg.ask = null;
+    Object.assign(s, { open: false, ok: won, gift: choice === 'gift' ? 1 : s.gift || 0 });
+    addTrust(c, won ? (choice === 'excuse' ? 5 : 3) : choice === 'excuse' ? -5 : 0);
+    IC.Skills.practice(state, 'labia', 0.06);
+    if (msg.status !== 'unread') return {};
+    // Seguís por donde ibais
+    const then = msg.then || {};
+    msg.then = null;
+    if (choice === 'excuse' && !won) {
+      drop(state, msg, v, 240);
+      return {};
+    }
+    if (then.kind === 'menu') return answerMenu(state, msg, v, '');
+    if (then.kind !== 'offer') return {};
+    msg.resume = true; // Lo que le ofreciste ya está escrito
+    const res = IC.Actions.submitChatOffer(state, msg.id, then.strainId, then.qualityId, then.grams, then.price, null, then.pitchTone, then.shortMode, then.photo);
+    msg.resume = false;
+    return res.ok ? res : {};
   }
 
   // --- LE DICES QUE NO ---
@@ -99,6 +176,7 @@
     if (prev === 'later') return pick(['Hoy ya no creo que me entre nada, no te quiero hacer esperar.', 'No te lo puedo asegurar, mejor no me esperes.']);
     if (prev === 'price') return pick(['No puedo bajártelo más. Lo dejamos para otro día.', 'Menos de eso no puedo, lo siento.']);
     if (prev === 'credit') return pick(['Esta vez no te puedo fiar, lo siento.', 'Ahora no puedo ir fiando, tío. Otro día.']);
+    if (prev === 'stood') return 'Ya hablamos en otro momento.';
     if (prev === 'howmuch') return pick(['Ahora que lo miro, esa la tengo apalabrada. Otro día.', 'Esa al final no la puedo soltar. Otro día hablamos.']);
     if (msg.rounds > 0) return pick(['Pues entonces lo dejamos. Otro día será.', 'Nada, así no me sale. Lo dejamos.']);
     if (msg.promised) return 'Al final no me ha entrado nada. Perdona por la espera.';
@@ -108,6 +186,7 @@
   }
 
   function goodbye(msg, prev) {
+    if (prev === 'stood') return pick(['Ya. Pues nada.', 'Vale, tú mismo.']);
     if (prev === 'credit') return pick(['Vale, vale. Lo entiendo.', 'Bueno, tenía que intentarlo. Ya te escribo cuando cobre.']);
     if (prev === 'price' || msg.rounds > 0) return pick(['Vale, como quieras. Otro día.', 'Pues nada, miro por ahí. Hablamos.']);
     if (msg.promised) return pick(['Bueno, al menos avisas.', 'Vaya... vale, gracias por decírmelo.']);
@@ -275,6 +354,14 @@
   // --- CON LA CITA HECHA: a veces te escribe otra vez antes de bajar ---
   function planFollowUp(state, msg, v) {
     msg.followUpAtV = 0;
+    // El gramo que le prometiste por no ir a la última cita
+    const s = (contactOf(state, msg) || {}).stood;
+    const lot = s && s.gift && msg.agreed ? lotOf(state, msg.agreed) : null;
+    if (lot && lot.grams > msg.agreed.grams) {
+      s.gift = 0;
+      msg.grams = msg.agreed.grams += 1;
+      say(msg, 'client', pick(['Y el gramo de regalo, que me acuerdo 😏', `Con el de regalo son ${msg.agreed.grams}g, ¿eh?`]), v);
+    }
     if (msg.isTrap || inTutorial(state) || (msg.meetAtV || 0) - v < 24 || Math.random() >= 0.42) return;
     msg.followUpAtV = v + 4 + Math.floor(Math.random() * Math.min(12, msg.meetAtV - v - 18));
   }
@@ -325,6 +412,17 @@
     if (!msg || !msg.ask) return [];
     const v = vNow(state);
     const kind = msg.ask.kind;
+    if (kind === 'stood') {
+      const c = contactOf(state, msg);
+      const sore = IC.People.grudge(c, v);
+      if (state.era > 0 || !sore || !sore.open || !['unread', 'expired'].includes(msg.status)) return [];
+      const p = peace(state, c);
+      return [
+        { id: 'gift', label: 'Te lo compenso', hint: 'Un gramo de regalo en la próxima', tone: 'go' },
+        { id: 'sorry', label: 'Perdona, se me complicó', hint: `${Math.round(p.sorry * 100)}% de que te perdone` },
+        { id: 'excuse', label: 'Fui y no te vi', hint: `${Math.round(p.excuse * 100)}% de que cuele. Si no, -5 de confianza` },
+      ].concat(msg.status === 'unread' ? { id: 'no', label: 'Ya hablamos' } : []);
+    }
     if (AFTER_DEAL.includes(kind) !== (msg.status === 'accepted') || (msg.status !== 'accepted' && msg.status !== 'unread')) return [];
     if (msg.status === 'accepted' && v >= (msg.meetAtV || 0)) return [];
     const a = msg.agreed;
@@ -389,6 +487,10 @@
       return Object.assign({ ok: true, message: '' }, extra);
     };
 
+    if (kind === 'stood' && choice !== 'no') {
+      const res = makeUp(state, msg, c, choice, v);
+      return done(res.accepted ? { accepted: true, message: res.message } : null);
+    }
     if (msg.status === 'unread') {
       if (choice === 'no') {
         decline(state, msg, v);
@@ -407,6 +509,7 @@
       const o = msg.lastOffer;
       const lot = lotOf(state, o);
       if (!lot || lot.grams < o.grams) return { ok: false, message: 'Ya no tienes esos gramos.' };
+      setMeet(msg, v);
       const where = `Nos vemos a las ${hm(msg.meetAtV)} en ${(IC.Catalog.STREET_LOCATIONS[msg.locationId] || { name: '' }).name}.`;
       if (choice === 'credit') {
         const wallet = msg.ask.wallet;
@@ -514,7 +617,7 @@
       msg.expiresAtV = (msg.expiresAtV || at + 60) + at - msg.meetAtV;
       msg.meetAtV = at;
       addTrust(c, 1);
-      say(msg, 'client', pick([`Uf, gracias por avisar. A las ${hm(at)} entonces.`, `Vale, a las ${hm(at)}. Ni loco me acerco con la poli ahí.`]), v);
+      say(msg, 'client', pick([`Uf, gracias por avisar. A las ${hm(at)} entonces.`, `Vale, a las ${hm(at)}. Con la poli ahí no me acerco.`]), v);
     } else {
       say(msg, 'client', pick(['A esa hora no puedo. O a la que dijimos o nada.', 'Qué va, luego ya no puedo. Vente con cuidado y ya está.']), v);
     }
@@ -583,6 +686,7 @@
       if (last && o.price < last.price) return pick([`Venga, ${o.price}€ y no se hable más. ${where}`, `Vale, ni para ti ni para mí: ${o.price}€. ${where}`]);
       return pick([`Joder, cómo eres... Venga, ${o.price}€. ${where}`, `No hay quien te baje, eh. Vale, ${o.price}€. ${where}`]);
     }
+    if (msg.picked === o.strainId && o.grams < (msg.requestedGrams || 0) && !sameDeal(msg, last, o)) return pick([`¿Solo ${o.grams}g? Bueno, menos da una piedra. ${where}`, `Se me queda corto, pero vale: ${o.grams}g por ${o.price}€. ${where}`]);
     // Le acabas de decir a cuánto está la que eligió
     if (msg.picked === o.strainId && !sameDeal(msg, last, o)) return pick([`Me cuadra: ${o.grams}g por ${o.price}€. ${where}`, `Hecho, guárdame ${o.grams}g por ${o.price}€. ${where}`, `Vale, ${o.price}€ me parece bien. ${where}`]);
     if (sameDeal(msg, last, o) && o.price / o.grams < last.price / last.grams) return pick([`Así sí. ${o.grams}g por ${o.price}€, hecho. ${where}`, `Mucho mejor. Me quedo esos ${o.grams}g por ${o.price}€. ${where}`]);
@@ -661,10 +765,11 @@
   const canShowMenu = (state, msg) =>
     !inTutorial(state) && msg.kind === 'client_order' && msg.status === 'unread' && !msg.menu && !msg.counterOffer && !(msg.ask && msg.ask.kind === 'credit') && new Set((state.street.inventory || []).filter((l) => l.grams > 0).map((l) => l.strainId)).size >= 2;
 
-  // r: la que elige, con su mejor bolsa. asked: la que venía buscando
-  function askPrice(state, msg, r, g, asked) {
+  // r: la que elige, con su mejor bolsa. asked: la que venía buscando. g: lo que quiere él, que lo que te queda no lo sabe
+  function askPrice(state, msg, r, g, asked, denied) {
     const st = strain(r.strainId).name;
     const much = g === 1 ? 'un gramo' : `${g}g`;
+    if (denied && asked === r.strainId) return pick([`¿No decías que no te quedaba ${st}? Pues esa. ¿Cuánto por ${much}?`, `Anda, si al final sí tienes ${st}. ¿A cuánto me dejas ${much}?`]);
     if (IC.People.paidFor(contactOf(state, msg), r.strainId)) return pick([`¡Anda, la ${st}! ¿Sigue al precio de la otra vez? Me llevaría ${much}.`, `La ${st}, que ya sé cómo es. ¿A cuánto me dejas ${much}?`]);
     if (asked === r.strainId) return pick([`¡Ahí está la ${st}! ¿Cuánto por ${much}?`, `La ${st}, claro. ¿A cuánto me dejas ${much}?`]);
     if (msg.sharp) {
@@ -689,16 +794,25 @@
       ? `Ey ${first}, mira lo que llevo hoy. ¿Te apunto algo?`
       : lacks
       ? `${strain(asked).name} no me queda, pero mira todo lo que llevo. ¿Cuál te mola?`
+      : asked && msg.denied && rows.some((r) => r.strainId === asked)
+      ? `Espera, que mirando bien sí me queda ${strain(asked).name}. Esto es lo que llevo hoy, ¿cuál te mola?`
       : 'Mira, esto es lo que llevo hoy. ¿Cuál te mola?';
-    if (msg.promised) {
-      msg.meetAtV = meetAt(msg, v);
-      msg.expiresAtV = msg.meetAtV + 75;
-    }
+    setMeet(msg, v);
     say(msg, 'me', text, v, { k: 'menu', lots: rows.map((r) => [r.strainId, r.best.qualityId]) });
     rows.forEach((r) => markSeen(state, msg, r.best));
     msg.menu = true;
     msg.ask = null;
     msg.rounds = (msg.rounds || 0) + 1;
+    if (sulk(state, msg, IC.People.judge(state, msg, 1, 1), v, { kind: 'menu' })) {
+      IC.State.saveState(state);
+      return { ok: true, message: `${msg.sender} no se ha olvidado de la última cita.`, countered: msg.status === 'unread' };
+    }
+    return answerMenu(state, msg, v, asked);
+  }
+
+  // Lo que te contesta a la foto de todo
+  function answerMenu(state, msg, v, asked) {
+    const rows = byStrain(state, msg).slice(0, 9).map((r) => Object.assign(r, { best: r.lots[0] }));
     const done = (message, extra) => {
       IC.State.saveState(state);
       return Object.assign({ ok: true, message }, extra);
@@ -723,14 +837,14 @@
     if (life && life.soft && msg.isOutgoing && Math.random() * 100 > rankLots(state, msg, [fit.best])[0].chance + 20) {
       return no(life.soft === 'queda' ? 'Qué pinta todo, pero aún me queda algo. Escríbeme cuando se me acabe.' : 'Qué buena pinta... pero a estas horas no bajo. Escríbeme en otro rato.');
     }
-    const was = Math.max(1, msg.requestedGrams || 2);
-    const g = Math.max(1, Math.min(was, Math.max(...fit.lots.map((l) => l.grams))));
-    if (msg.clientBudget) msg.clientBudget = Math.max(1, Math.round((msg.clientBudget * g) / was));
+    // Pide lo que quiere: si de esa te queda menos, se lo tienes que decir tú
+    const g = Math.max(1, msg.requestedGrams || 2);
+    const denied = msg.denied;
     msg.picked = msg.requestedStrainId = fit.strainId;
     msg.requestedGrams = g;
     msg.denied = msg.askedOther = false;
     msg.ask = { kind: 'howmuch', n: (msg.asks || 0) + 1 };
-    say(msg, 'client', askPrice(state, msg, fit, g, asked), v);
+    say(msg, 'client', askPrice(state, msg, fit, g, asked, denied), v);
     return done(`${msg.sender} te pregunta a cuánto está la ${strain(fit.strainId).name}.`, { countered: true });
   }
 
@@ -762,7 +876,7 @@
     if (msg.ask && msg.ask.kind === 'howmuch') {
       const hour = hm(meetAt(msg, v));
       if (strainId !== msg.picked) return `Mejor llévate la ${st}: ${g}g por ${p}€. ¿A las ${hour}?`;
-      if (g < (msg.requestedGrams || g)) return `De esa te puedo pasar ${g}g por ${p}€. ¿A las ${hour}?`;
+      if (g < (msg.requestedGrams || g)) return details.isActuallyShort ? `De esa solo me quedan ${g}g. Te los dejo en ${p}€, ¿a las ${hour}?` : `De esa te puedo pasar ${g}g por ${p}€. ¿A las ${hour}?`;
       if (top) return `Es de las buenas: ${g}g de ${st} por ${p}€. ¿A las ${hour}?`;
       return vary([`${g === 1 ? 'El gramo te lo' : `Los ${g}g te los`} dejo en ${p}€. ¿A las ${hour}?`, `${g}g de ${st}, ${p}€. ¿A las ${hour}?`]);
     }
@@ -780,5 +894,5 @@
     return '';
   }
 
-  IC.Chat = { seal, drop, decline, saidNo, noteNo, afterNo, stillNo, sameDeal, isFirm, taste, byStrain, afterReject, askCredit, planFollowUp, followUp, options, answer, moveTo, moveMeet, offerLine, meetAt, lastOffer, haggle, haggleOdds, holdFirm, dealLine, budPic, sharp, hasSeen, knowsLot, markSeen, photoOdds, rankLots, bestLot, canShowMenu, showMenu };
+  IC.Chat = { seal, drop, decline, saidNo, noteNo, afterNo, stillNo, sameDeal, isFirm, taste, byStrain, afterReject, askCredit, planFollowUp, followUp, options, answer, moveTo, moveMeet, offerLine, meetAt, setMeet, sulk, lastOffer, haggle, haggleOdds, holdFirm, dealLine, budPic, sharp, hasSeen, knowsLot, markSeen, photoOdds, rankLots, bestLot, canShowMenu, showMenu };
 })(window);

@@ -333,7 +333,7 @@
           m.kind === 'client_order'
             ? {
                 done: a ? `Entregado: ${a.grams}g de ${strainName(a.strainId)} por ${a.price}€` : 'Entregado',
-                expired: a ? 'No llegaste a la cita' : m.isOutgoing ? 'No contestó' : 'Se le acabó la paciencia',
+                expired: a ? 'No llegaste a la cita' : m.isOutgoing ? (log.length ? 'No le contestaste' : '') : 'Se le acabó la paciencia',
                 declined: 'No hubo trato',
               }[m.status]
             : { debt_repay: { done: `Te pagó ${m.payout || 0}€` }, client_dispute: { expired: 'No le contestaste a tiempo' }, side_errand: { done: 'Golpe terminado', declined: 'Pasaste del golpe' } }[m.kind]?.[m.status];
@@ -431,7 +431,7 @@
   function replies(state, m) {
     const list = IC.Chat.options(state, m);
     if (!list.length) return '';
-    return `<div class="ph-replies">${list
+    return `<div class="ph-replies ${m.ask.kind === 'stood' ? 'two' : ''}">${list
       .map((o) => `<button class="${o.tone || ''}" data-action="phone-answer" data-id="${m.id}" data-choice="${o.id}">${esc(o.label)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`)
       .join('')}</div>`;
   }
@@ -473,8 +473,8 @@
     const inv = state.street.inventory || [];
     const block = `<button data-action="phone-block" data-id="${id}">Bloquear</button>`;
     const quick = replies(state, m);
-    // Pedirte fiado se contesta sí o no
-    if (m.ask && m.ask.kind === 'credit') return `<div class="ph-comp">${quick}</div>`;
+    // Pedirte fiado se contesta sí o no, y a que no fueras a la cita hay que decirle algo
+    if (m.ask && ['credit', 'stood'].includes(m.ask.kind) && quick) return `<div class="ph-comp">${quick}</div>`;
     if (m.vetResult === 'trap') {
       return `<div class="ph-comp"><p class="ph-warn">Es una trampa: o es un secreta o te quieren dar el palo.</p><button class="ph-main danger" data-action="phone-block" data-id="${id}">Bloquear a ${esc(m.sender)}</button></div>`;
     }
@@ -719,7 +719,7 @@
         ? composer(state, order)
         : `${replies(state, order)}${IC.PoliceUI.meetWarn(state, order)}${meetBar(state, order)}`
       : who.client && !msgs.some((m) => m.kind === 'client_dispute' && m.status === 'unread')
-      ? writeBar(state, who.client)
+      ? `${replies(state, msgs.find((m) => m.status === 'expired' && m.ask && m.ask.kind === 'stood'))}${writeBar(state, who.client)}`
       : '';
     return { cls: 'is-thread', head, body: `<div class="ph-thread">${renderItems(state, items, now)}${typing}</div>`, foot, count: items.length + (typing ? 1 : 0) };
   }

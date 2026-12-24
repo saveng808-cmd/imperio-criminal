@@ -4,7 +4,7 @@
 //
 // Lo fijo de cada persona sale de data/clients.js (getClientLife). Lo que cambia se guarda en contact.life:
 // { wallet: € para hierba, stash: gramos que le quedan, at: minuto virtual de la última actualización }.
-// Solo se escribe cuando pasa algo (compra, deuda, plantón); entre medias se calcula con peek().
+// Solo se escribe cuando pasa algo (compra, deuda, plantón: contact.stood); entre medias se calcula con peek().
 
 (function (global) {
   'use strict';
@@ -30,7 +30,7 @@
     },
     malo: {
       label: 'Está con fiebre',
-      lines: ['Estoy en la cama con fiebre, no me muevo de aquí ni loco.', 'Qué va, estoy con la garganta fatal. Cuando se me pase te digo.'],
+      lines: ['Estoy en la cama con fiebre, no me muevo de aquí.', 'Qué va, estoy con la garganta fatal. Cuando se me pase te digo.'],
     },
     fuera: {
       label: 'Está fuera de la ciudad',
@@ -205,6 +205,11 @@
   }
 
   function orderText(contact, plan, strainName, liked, hour, v) {
+    const line = orderLine(contact, plan, strainName, liked, hour, v);
+    return grudge(contact, v) ? `${pick(['Esta vez ven, eh.', 'A ver si hoy sí apareces.', 'No me dejes esperando otra vez, ¿vale?'])} ${line}` : line;
+  }
+
+  function orderLine(contact, plan, strainName, liked, hour, v) {
     const g = `${plan.grams}g`;
     const p = `${plan.budget}€`;
     const lastDays = contact.lastBuy ? Math.max(1, Math.round((v - contact.lastBuy.v) / DAY)) : 0;
@@ -316,6 +321,8 @@
     let score = 0;
     let block = null; // 'dinero' | 'servido' | 'dia' | 'horario'
     let soft = ''; // Lo que le frena sin cerrarle la puerta: 'horas' | 'queda'
+    const sore = grudge(who, v);
+    if (sore) score -= sore.pen;
 
     // Solo cuando escribes tú: si te ha escrito él, es que quiere y puede quedar
     if (msg.isOutgoing) {
@@ -384,6 +391,7 @@
       daysLeft: n.daysLeft,
       maxGrams: Math.floor((wallet * 0.98) / Math.max(0.5, unit)),
       away: msg.isOutgoing ? awayToday(state, who, v) : null,
+      sore,
     };
   }
 
@@ -391,6 +399,7 @@
 
   function refusal(j, price) {
     if (j.block === 'dia') return pick(j.away.lines);
+    if (j.block === 'servido' && j.sore) return `Ya pillé por otro lado cuando no viniste. Me queda para ${formatDays(j.daysLeft)}.`;
     if (j.block === 'servido') {
       return pick([
         `Voy servido, me queda para ${formatDays(j.daysLeft)}. Cuando se me acabe te escribo yo.`,
@@ -408,6 +417,7 @@
   function onSale(contact, grams, paid, v) {
     commit(contact, v, { stash: grams, wallet: -paid });
     contact.lastBuy = { grams, v };
+    if (contact.stood) Object.assign(contact.stood, { open: false, ok: true }); // Esta vez sí has ido
   }
 
   // Si no le sirves tú, tira de otro para salir del paso y no te insiste cada hora
@@ -415,6 +425,28 @@
     const n = peek(contact, v);
     const g = Math.min(n.p.avgG * 0.6, n.wallet / 5);
     commit(contact, v, { stash: g, wallet: -g * 5 });
+  }
+
+  // --- LE DEJASTE ESPERANDO ---
+  // contact.stood = { v, n: veces seguidas, at y loc: la cita, open: aún no le has dicho nada, ok: ya está olvidado, gift: gramo que le debes }
+  const STOOD = { forget: 4 * DAY, again: 7 * DAY };
+  function onStoodUp(contact, v, msg) {
+    const a = msg.agreed || { grams: msg.grams || 1, price: msg.payout || 5 };
+    const was = contact.stood;
+    const n = was && v - was.v < STOOD.again ? was.n + 1 : 1;
+    const lost = n > 1 ? 10 : 6;
+    commit(contact, v, { stash: a.grams, wallet: -a.price }); // Lo que dice es verdad: pilla por otro lado
+    contact.trust = IC.State.clamp((contact.trust || 40) - lost, 0, 100);
+    contact.cooldownUntilV = Math.max(contact.cooldownUntilV || 0, v + (n > 2 ? 2 * DAY : 60));
+    contact.stood = { v, n, at: msg.meetAtV || v, loc: msg.locationId || '', open: true, ok: false, gift: 0 };
+    return lost;
+  }
+
+  // Lo que le dura el mosqueo, si le dura
+  function grudge(contact, v) {
+    const s = contact && contact.stood;
+    if (!s || s.ok || v - s.v >= STOOD.forget) return null;
+    return { n: s.n, at: s.at, loc: s.loc, open: !!s.open, pen: Math.max(6, 10 + s.n * 5 - Math.floor((v - s.v) / DAY) * 3) };
   }
 
   function onDebtPaid(contact, amount, v) {
@@ -455,6 +487,7 @@
     else if (meet) now = { text: `Cita a las ${IC.State.formatVirtualHM(meet.meetAtV)}`, tone: 'hot' };
     // Solo si te ha escrito él. Si le ofreces tú, lo que manda es cómo anda de hierba
     else if (open.some((m) => !m.isOutgoing)) now = { text: 'Quiere pillar', tone: 'hot' };
+    else if ((grudge(contact, v) || {}).open) now = { text: 'Está de morros contigo', tone: 'hot' };
     else if (away && deals >= 1) now = { text: away.label, tone: 'off' };
     else if (deals < 1) now = { text: isAwake(n.p, v) ? 'Por el barrio' : 'No son sus horas', tone: isAwake(n.p, v) ? 'ok' : 'off' };
     else if (n.daysLeft < LOW_DAYS) now = { text: n.wallet < n.p.minG * 3 ? 'Seco y sin dinero' : 'Se le acaba', tone: n.wallet < n.p.minG * 3 ? 'off' : 'hot' };
@@ -462,5 +495,5 @@
     return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
-  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, usualUnit, orderText, judge, refusal, onSale, onMissed, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
+  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
 })(window);

@@ -96,7 +96,9 @@
 
   // Convierte cualquier mención a las 25 variedades de hierba en una etiqueta con color de calidad + tooltip hover
   function formatRichChatText(rawText, fallbackQualityId) {
-    const safe = esc(rawText || '');
+    const safe = esc(rawText || '')
+      .replace(/([Ee])sos 1g\b/g, '$1se gramo')
+      .replace(/([Ss]olo (?:me|te) queda)n 1g\b/g, '$1 1g');
     const allStrains = Object.values(IC.Catalog.WEED_STRAINS);
     const byLower = {};
     allStrains.forEach((s) => {
