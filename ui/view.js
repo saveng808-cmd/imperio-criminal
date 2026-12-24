@@ -11,12 +11,10 @@
   let selectedPoliceOpFaction = 'perros';
   let selectedExportDestId = 'miami';
   let selectedExportVehicleId = 'lancha';
-  let selectedLabStrainId = 'og_kush';
-  let selectedLabQualityId = 'neutra';
-  let selectedLabContraId = 'purple_drank';
   const planting = {}; // Lo que vas a plantar en cada sitio: { strain, fert }
   let openGrowRoomEnv = null; // null | hueco de cultivo ('indoor', 'indoor2', 'outdoor'...)
   let insideHq = false; // Desde la Era II: estás dentro de tu local
+  let insideLab = false; // O dentro del laboratorio (ui/lab.js)
   let selectedBackpackSlot = -1;
   let selectedBulkStrainId = 'og_kush';
   let selectedBulkQualityId = 'neutra';
@@ -31,30 +29,33 @@
   function renderWeedIconSvg(strainId, qualityId, size) {
     return IC.Plants.renderBudIcon(strainId, qualityId, size || 26);
   }
-  function renderContrabandIconSvg(itemId, size) {
-    const item = IC.Catalog.CONTRABAND_CATALOG[itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
-    const sz = size || 24;
-    return `
-      <div class="contra-icon-box" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz * 0.56)}px;border-color:${item.color};background:${item.bg}">
-        ${item.icon}
-      </div>
-    `;
+  const comma = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+  // Cómo se enseña lo que hay en un hueco: hierba, algo del laboratorio o lo que trajiste de un encargo
+  function look(state, sl, size) {
+    const price = IC.State.getSlotUnitValue(sl);
+    const worth = Math.round(sl.grams * price);
+    if (!IC.State.isContrabandSlot(sl)) {
+      const st = IC.Catalog.WEED_STRAINS[sl.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
+      const q = IC.Catalog.WEED_QUALITIES[sl.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
+      return { name: st.name, q, color: q.color, bg: q.bg, art: renderWeedIconSvg(sl.strainId, sl.qualityId, size), each: `${comma(price)} €/g`, worth };
+    }
+    const item = IC.Catalog.CONTRABAND_CATALOG[sl.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
+    const q = IC.LabData.GOODS[sl.itemId] ? IC.Catalog.WEED_QUALITIES[IC.State.gradeOf(sl)] : null; // Unas joyas no tienen calidad
+    return { name: item.name, q, color: (q || item).color, bg: (q || item).bg, art: IC.LabArt.icon(sl.itemId, size, state.lab && state.lab.stamp), each: `${comma(price)} ${item.unit === 'u' ? '€ la unidad' : '€/g'}`, worth };
   }
 
-  function renderSlotChip(sl) {
-    if (IC.State.isContrabandSlot(sl)) {
-      const item = IC.Catalog.CONTRABAND_CATALOG[sl.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
-      return `
-        <div class="weed-chip" style="--q-color:${item.color};--q-bg:${item.bg}" title="${esc(item.name)} · Tier ${item.tier} · ~${item.baseValue}€/${item.unit}">
-          ${renderContrabandIconSvg(sl.itemId, 24)}
-          <div class="weed-chip-info">
-            <span class="weed-chip-name">${esc(item.name)} <strong>(${IC.State.formatSlotAmount(sl)})</strong></span>
-            <span class="weed-chip-sub">Tier ${item.tier} · ~${item.baseValue}€/${item.unit}</span>
-          </div>
+  function renderSlotChip(state, sl) {
+    if (!IC.State.isContrabandSlot(sl)) return renderWeedChip(sl.strainId, sl.qualityId, sl.grams);
+    const x = look(state, sl, 28);
+    return `
+      <div class="weed-chip" style="--q-color:${x.color};--q-bg:${x.bg}" title="${esc(x.name)}, ${x.each}">
+        ${x.art}
+        <div class="weed-chip-info">
+          <span class="weed-chip-name">${esc(x.name)} <strong>(${IC.State.formatSlotAmount(sl)})</strong></span>
+          <span class="weed-chip-sub">${x.q ? `${esc(x.q.name)}, ` : ''}${x.each}</span>
         </div>
-      `;
-    }
-    return renderWeedChip(sl.strainId, sl.qualityId, sl.grams);
+      </div>
+    `;
   }
 
   function renderWeedChip(strainId, qualityId, grams) {
@@ -969,7 +970,7 @@
       : '';
 
     const slots = IC.State.getSlots(state);
-    const chips = slots.filter((s) => s && s.grams > 0).map(renderSlotChip);
+    const chips = slots.filter((s) => s && s.grams > 0).map((s) => renderSlotChip(state, s));
 
     return `
       <div class="home ${state.era === 0 ? 'two' : ''}">
@@ -1013,6 +1014,7 @@
     if (state.era === 0 || state.street.location !== 'piso') return renderEra0Esquina(state, ts);
     if (openGrowRoomEnv) return renderGrowRoomStage(state, ts, openGrowRoomEnv);
     if (insideHq) return IC.HqUI.render(state, ts);
+    if (insideLab && IC.Lab.isOpen(state)) return IC.LabUI.render(state, ts);
 
     const upg = state.buildings.upgrading;
     const vaultCap = IC.State.getVaultCap(state);
@@ -1028,14 +1030,16 @@
         const isLocked = lvl === 0;
         const isSelected = selectedBuildingId === b.id;
         const isUpgradingThis = upg && upg.buildingId === b.id;
-        const mine = b.id === 'garito'; // Tu local: al tocarlo se entra
-        const plot = mine ? IC.GardenUI.status(state, IC.GardenUI.urgent(state)) : null;
+        // En tu local y en el laboratorio se entra; en los demás se ve su ficha
+        const plot = b.id === 'garito' ? IC.GardenUI.status(state, IC.GardenUI.urgent(state)) : null;
+        const lab = b.id === 'enfermeria' ? IC.LabUI.pin(state) : null;
+        const door = plot ? { go: 'enter-hq', tone: plot.tone, now: plot.rank >= 5, text: plot.text } : lab ? { go: 'enter-lab', tone: lab.tone, now: lab.now, text: lab.text } : null;
 
         return `
           <button
-            class="bldg-hotspot ${mine ? `hq-door t-${plot.tone} ${plot.rank >= 5 ? 'now' : ''}` : isSelected ? 'selected' : ''}"
+            class="bldg-hotspot ${door ? `hq-door t-${door.tone} ${door.now ? 'now' : ''}` : isSelected ? 'selected' : ''}"
             style="left:${pos.left};top:${pos.top}"
-            data-action="${mine ? 'enter-hq' : 'select-building'}"
+            data-action="${door ? door.go : 'select-building'}"
             data-id="${b.id}"
           >
             ${
@@ -1045,7 +1049,7 @@
             }
             <div class="bldg-pin-card ${isLocked ? 'locked-bldg' : ''}">
               <span class="bldg-lvl-shield ${isLocked ? 'locked-shield' : ''}">${isLocked ? '🔒' : `Nv.${lvl}`}</span>
-              <span class="bldg-pin-name">${esc(IC.Rooms.buildingName(state, b.id))}${mine ? ` <small>${plot.rank >= 5 ? esc(plot.text) : 'Entrar'}</small>` : ''}</span>
+              <span class="bldg-pin-name">${esc(IC.Rooms.buildingName(state, b.id))}${door ? ` <small>${door.now ? esc(door.text) : 'Entrar'}</small>` : ''}</span>
             </div>
           </button>
         `;
@@ -1088,6 +1092,8 @@
       `;
     }
 
+    if (selB.id === 'enfermeria' && selLvl > 0) selExtraHtml = '<button class="btn btn-green btn-sm" data-action="enter-lab">Entrar</button>';
+
     if (isUpgThis) {
       const total = Math.max(1, upg.endsAt - upg.startedAt);
       const pct = Math.min(100, Math.round(((ts - upg.startedAt) / total) * 100));
@@ -1101,67 +1107,6 @@
         </div>
       `;
     }
-
-      const labHtml =
-        state.buildings.enfermeria >= 1
-          ? (() => {
-              const ab = state.lab && state.lab.activeBatch;
-              const gramsOut = 10 + state.buildings.enfermeria * 5;
-              const qCost = Math.round(IC.Catalog.getWholesaleCost(selectedLabStrainId, selectedLabQualityId, gramsOut) * 0.55);
-              return `
-                <div class="card highlight-amber">
-                  <div class="card-top">
-                    <h4 class="card-title">🧪 Procesado de Laboratorio (Forzar Variedad y Calidad)</h4>
-                    <span class="tag">Lab Nv.${state.buildings.enfermeria}</span>
-                  </div>
-                  <p class="card-desc">Ahora produces y fuerzas tu propia calidad: Nv.1 Neutra (Azul), Nv.2 Buena (Morada), Nv.3+ Excelente+ (Amarilla).</p>
-                  ${
-                    ab
-                      ? `<div class="progress-wrap">
-                           <div class="progress-labels">
-                             <span>Procesando ${ab.grams}g ${esc(IC.Catalog.WEED_STRAINS[ab.strainId]?.name)} (${esc(IC.Catalog.WEED_QUALITIES[ab.qualityId]?.name)})...</span>
-                             <span data-countdown="${ab.endsAt}">${formatDuration(ab.endsAt - ts)}</span>
-                           </div>
-                           <div class="progress-bar"><div class="progress-fill green" data-progress-start="${ab.startedAt}" data-progress-end="${ab.endsAt}" style="width:${IC.State.clamp(Math.round(((ts - ab.startedAt) / Math.max(1, ab.endsAt - ab.startedAt)) * 100), 0, 100)}%"></div></div>
-                         </div>`
-                      : `<div class="inline-pair">
-                           <select class="select-dark" id="select-lab-strain">
-                             ${renderStrainOptgroups(selectedLabStrainId)}
-                           </select>
-                           <select class="select-dark" id="select-lab-quality">
-                             ${Object.values(IC.Catalog.WEED_QUALITIES)
-                               .map((q) => {
-                                 const reqL = q.tier >= 3 ? 3 : q.tier >= 2 ? 2 : 1;
-                                 return `<option value="${q.id}" ${selectedLabQualityId === q.id ? 'selected' : ''} ${state.buildings.enfermeria < reqL ? 'disabled' : ''}>${esc(q.name)} (${q.rangeLabel})${state.buildings.enfermeria < reqL ? ` · Lab Nv.${reqL}` : ''}</option>`;
-                               })
-                               .join('')}
-                           </select>
-                           <button class="btn btn-green btn-sm" data-action="start-lab" ${state.cash < qCost ? 'disabled' : ''}>🧪 Hierba ${gramsOut}g (${qCost}€)</button>
-                         </div>
-                         <div class="inline-pair" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-subtle)">
-                           <span class="mono-tag">Drogas Tier 1–3:</span>
-                           <select class="select-dark" id="select-lab-contra">
-                             ${Object.values(IC.Catalog.CONTRABAND_CATALOG)
-                               .filter((c) => c.labLevelReq <= 6)
-                               .map((c) => {
-                                 const locked = state.buildings.enfermeria < c.labLevelReq;
-                                 return `<option value="${c.id}" ${selectedLabContraId === c.id ? 'selected' : ''} ${locked ? 'disabled' : ''}>${c.icon} ${esc(c.name)} (Tier ${c.tier}${locked ? ` · Lab Nv.${c.labLevelReq}` : ''})</option>`;
-                               })
-                               .join('')}
-                           </select>
-                           ${(() => {
-                             const cDef = IC.Catalog.CONTRABAND_CATALOG[selectedLabContraId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
-                             const cGrams = 15 + state.buildings.enfermeria * 10;
-                             const cCost = Math.round(cGrams * cDef.baseValue * 0.42);
-                             const cDisabled = state.buildings.enfermeria < cDef.labLevelReq || state.cash < cCost;
-                             return `<button class="btn btn-amber btn-sm" data-action="start-contra-lab" ${cDisabled ? 'disabled' : ''}>⚗ Sintetizar ${cGrams}g (${cCost.toLocaleString('es-ES')}€)</button>`;
-                           })()}
-                         </div>`
-                  }
-                </div>
-              `;
-            })()
-          : '';
 
       return `
       <div class="stage-wrap">
@@ -1180,11 +1125,9 @@
         </div>
       </div>
       <div class="scene-pins">${lootBubbleHtml}${hotspotsHtml}</div>
-      <p class="stage-note">Entra en tu local para plantar y guardar. Toca los demás edificios para comprarlos o mejorarlos.</p>
+      <p class="stage-note">Entra en tu local para plantar y guardar${IC.Lab.isOpen(state) ? ', y en el laboratorio para hacer lo demás' : ''}. Toca los demás edificios para comprarlos o mejorarlos.</p>
       ${IC.SkillsUI.panel(state)}
       </div>
-
-      ${labHtml}
 
       <div class="card highlight-amber">
           <div class="card-top">
@@ -1590,8 +1533,10 @@
     const ts = now || IC.State.nowSec();
     const container = document.getElementById('tab-content');
     const html = TABS[activeTab](state, ts);
-    if (state.street.location !== 'piso' || state.era === 0) insideHq = false; // Al salir a la calle, fuera del local
-    const view = [activeTab, openGrowRoomEnv || '', insideHq, state.street.location, state.era > 0].join('|');
+    // Al salir a la calle, fuera del local y del laboratorio
+    if (state.street.location !== 'piso' || state.era === 0) insideHq = insideLab = false;
+    if (insideLab && !IC.Lab.isOpen(state)) insideLab = false;
+    const view = [activeTab, openGrowRoomEnv || '', insideHq, insideLab ? IC.LabUI.key() : '', state.street.location, state.era > 0].join('|');
     if (view !== paintedView) container.innerHTML = html;
     else if (!quiet || html !== paintedHtml) IC.Paint.into(container, html, quiet);
     paintedView = view;
@@ -1797,10 +1742,10 @@
     const total = IC.State.slotCount(state);
     const store = state.era > 0;
     const hasEmpty = used < total;
-    const totalValue = slots.reduce(
-      (sum, sl) => sum + (sl && sl.grams > 0 ? sl.grams * IC.State.getSlotUnitValue(sl) : 0),
-      0
-    );
+    const totalValue = Math.round(slots.reduce((sum, sl) => sum + (sl && sl.grams > 0 ? sl.grams * IC.State.getSlotUnitValue(sl) : 0), 0));
+    // Lo reservado no lo toca tu gente. Unas joyas no las vende nadie de la banda
+    const keyOf = (sl) => (store && (!IC.State.isContrabandSlot(sl) || IC.LabData.GOODS[sl.itemId]) ? IC.Staff.lotKey(sl) : '');
+    const isHeld = (sl) => !!(state.staff && state.staff.hold[keyOf(sl)]);
 
     const countEl = document.getElementById('bp-slot-count');
     const weightEl = document.getElementById('bp-total-weight');
@@ -1812,7 +1757,11 @@
       selectedBackpackSlot = slots.findIndex((s) => s && s.grams > 0);
     }
 
+    // En el almacén se ve una fila libre después de lo último; el resto se cuenta
+    const last = slots.reduce((n, sl, i) => (sl && sl.grams > 0 ? i + 1 : n), 0);
+    const show = store ? Math.min(total, Math.ceil(last / 3) * 3 + 3) : total;
     const gridHtml = slots
+      .slice(0, Math.max(show, last))
       .map((sl, idx) => {
         const numStr = String(idx + 1).padStart(2, '0');
         if (!sl || sl.grams <= 0) {
@@ -1823,48 +1772,22 @@
             </div>
           `;
         }
-        if (IC.State.isContrabandSlot(sl)) {
-          const item = IC.Catalog.CONTRABAND_CATALOG[sl.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
-          const isSel = selectedBackpackSlot === idx;
-          return `
-            <button
-              class="bp-slot occupied ${isSel ? 'selected' : ''}"
-              style="--q-color:${item.color};--q-bg:${item.bg}"
-              data-action="select-bp-slot"
-              data-id="${idx}"
-            >
-              <span class="bp-slot-num">${numStr}</span>
-              <span class="bp-slot-qdot" style="background:${item.color}" title="Tier ${item.tier}"></span>
-              <div class="bp-slot-art">${renderContrabandIconSvg(sl.itemId, 40)}</div>
-              <div class="bp-slot-footer">
-                <div class="bp-slot-name">${esc(item.name)}</div>
-                <div class="bp-slot-weight-row">
-                  <span class="bp-weight-pill">${IC.State.formatSlotAmount(sl)}</span>
-                  <span class="bp-val-mini">~${(sl.grams * item.baseValue).toLocaleString('es-ES')}€</span>
-                </div>
-              </div>
-            </button>
-          `;
-        }
-        const st = IC.Catalog.WEED_STRAINS[sl.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-        const q = IC.Catalog.WEED_QUALITIES[sl.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-        const ppg = IC.Catalog.getStreetPricePerGram(sl.strainId, sl.qualityId);
-        const isSel = selectedBackpackSlot === idx;
+        const x = look(state, sl, 40);
         return `
           <button
-            class="bp-slot occupied ${isSel ? 'selected' : ''} ${store && state.staff && state.staff.hold[IC.Staff.lotKey(sl)] ? 'held' : ''}"
-            style="--q-color:${q.color};--q-bg:${q.bg}"
+            class="bp-slot occupied ${selectedBackpackSlot === idx ? 'selected' : ''} ${isHeld(sl) ? 'held' : ''}"
+            style="--q-color:${x.color};--q-bg:${x.bg}"
             data-action="select-bp-slot"
             data-id="${idx}"
           >
             <span class="bp-slot-num">${numStr}</span>
-            <span class="bp-slot-qdot" style="background:${q.color}" title="${esc(q.name)}"></span>
-            <div class="bp-slot-art">${renderWeedIconSvg(sl.strainId, sl.qualityId, 40)}</div>
+            <span class="bp-slot-qdot" style="background:${x.color}" title="${x.q ? esc(x.q.name) : ''}"></span>
+            <div class="bp-slot-art">${x.art}</div>
             <div class="bp-slot-footer">
-              <div class="bp-slot-name">${esc(st.name)}</div>
+              <div class="bp-slot-name">${esc(x.name)}</div>
               <div class="bp-slot-weight-row">
-                <span class="bp-weight-pill">${IC.State.formatWeight(sl.grams)}</span>
-                <span class="bp-val-mini">~${(sl.grams * ppg).toLocaleString('es-ES')}€</span>
+                <span class="bp-weight-pill">${IC.State.formatSlotAmount(sl).replace('pastillas', 'uds')}</span>
+                <span class="bp-val-mini">~${x.worth.toLocaleString('es-ES')}€</span>
               </div>
             </div>
           </button>
@@ -1884,37 +1807,36 @@
     const sel = selectedBackpackSlot >= 0 ? slots[selectedBackpackSlot] : null;
     if (sel && sel.grams > 0) {
       const isContra = IC.State.isContrabandSlot(sel);
-      const itemDef = isContra ? IC.Catalog.CONTRABAND_CATALOG[sel.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank : null;
-      const st = !isContra ? IC.Catalog.WEED_STRAINS[sel.strainId] || IC.Catalog.WEED_STRAINS.og_kush : null;
-      const q = !isContra ? IC.Catalog.WEED_QUALITIES[sel.qualityId] || IC.Catalog.WEED_QUALITIES.neutra : null;
-      const accentCol = isContra ? itemDef.color : q.color;
-      const accentBg = isContra ? itemDef.bg : q.bg;
-      const titleStr = isContra ? itemDef.name : st.name;
-      const badgeStr = isContra ? `Tier ${itemDef.tier} · Contrabando` : `${q.stars} ${q.name}`;
-      const ppg = IC.State.getSlotUnitValue(sel);
-      const unitStr = isContra ? itemDef.unit : 'g';
-      const dupCount = slots.filter((s) =>
-        isContra
-          ? IC.State.isContrabandSlot(s) && s.itemId === sel.itemId
-          : s && !IC.State.isContrabandSlot(s) && s.strainId === sel.strainId && s.qualityId === sel.qualityId
-      ).length;
+      const x = look(state, sel, isContra ? 48 : 52);
+      const unitStr = isContra ? (IC.Catalog.CONTRABAND_CATALOG[sel.itemId] || {}).unit || 'g' : 'g';
+      const lotId = IC.Staff.lotKey(sel);
+      const dupCount = slots.filter((s) => s && s.grams > 0 && IC.Staff.lotKey(s) === lotId).length;
+      const made = isContra && IC.LabData.GOODS[sel.itemId];
+      const how = !isContra
+        ? ''
+        : state.era === 0
+        ? 'Tú no tienes a quién vendérselo. Llévaselo a un proveedor.'
+        : !made
+        ? 'Tu gente no vende esto. Llévaselo a un proveedor.'
+        : made.night
+        ? 'Lo venden tus chavales de noche. También lo puede llevar un repartidor a otros barrios.'
+        : 'En tu calle no se puede vender. Que lo lleve un repartidor a otros barrios, o véndeselo a un proveedor.';
       const remGrams = sel.grams % 1000;
       const wholeKgs = Math.floor(sel.grams / 1000);
       const canSplit = hasEmpty && sel.grams >= 2;
-      // Lo reservado no lo toca tu gente
-      const holdKey = store && !isContra ? IC.Staff.lotKey(sel) : '';
-      const held = !!(holdKey && state.staff && state.staff.hold[holdKey]);
+      const holdKey = keyOf(sel);
+      const held = isHeld(sel);
 
       inspectorHtml = `
-        <div class="bp-inspector" style="--q-color:${accentCol};--q-bg:${accentBg}">
+        <div class="bp-inspector" style="--q-color:${x.color};--q-bg:${x.bg}">
           <div class="bp-insp-hero">
-            <div class="bp-insp-icon">${isContra ? renderContrabandIconSvg(sel.itemId, 52) : renderWeedIconSvg(sel.strainId, sel.qualityId, 52)}</div>
+            <div class="bp-insp-icon">${x.art}</div>
             <div style="min-width:0;flex:1">
               <div class="mono-tag" style="font-size:0.65rem">HUECO ${String(selectedBackpackSlot + 1).padStart(2, '0')}</div>
-              <div class="bp-insp-title">${esc(titleStr)}</div>
+              <div class="bp-insp-title">${esc(x.name)}</div>
               <div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap">
-                <span class="tag" style="color:${accentCol};border-color:${accentCol}">${esc(badgeStr)}</span>
-                <span class="mono-tag">${ppg}€/${unitStr}</span>
+                ${x.q ? `<span class="tag" style="color:${x.color};border-color:${x.color}">${x.q.stars} ${esc(x.q.name)}</span>` : ''}
+                <span class="mono-tag">${x.each}</span>
               </div>
             </div>
           </div>
@@ -1927,13 +1849,14 @@
             </div>
             <div class="bp-metric-box">
               <span class="mono-tag">VALOR EST.</span>
-              <strong style="color:#4ade80;font-size:1rem">${(sel.grams * ppg).toLocaleString('es-ES')}€</strong>
+              <strong style="color:#4ade80;font-size:1rem">${x.worth.toLocaleString('es-ES')}€</strong>
             </div>
           </div>
 
+          ${how ? `<p class="bp-how">${how}</p>` : ''}
           ${
-            isContra && state.era === 0
-              ? `<div class="muted-sm" style="margin:0;color:#fde68a;font-size:0.72rem">💡 Aún no tienes compradores propios para ${esc(titleStr)}: llévaselo a un cártel en <strong>📦 Proveedores</strong> para que ellos lo distribuyan.</div>`
+            holdKey
+              ? `<button class="btn btn-sm bp-hold ${held ? 'btn-amber' : 'btn-secondary'}" data-action="store-hold" data-id="${esc(holdKey)}" aria-pressed="${held}">${held ? 'En reserva: que se pueda vender' : 'Reservar: que no se venda'}</button>`
               : ''
           }
 
@@ -1956,7 +1879,7 @@
           <div class="bp-insp-section">
             <div class="mono-tag" style="margin-bottom:6px">SEPARAR CANTIDAD EXACTA</div>
             <div class="bp-split-form">
-              <input type="number" id="bp-split-amount" class="bp-num-input" min="0.001" step="any" placeholder="Ej: 5" ${canSplit ? '' : 'disabled'} />
+              <input type="number" id="bp-split-amount" data-key="${selectedBackpackSlot}|${sel.grams}" class="bp-num-input" min="0.001" step="any" placeholder="Ej: 5" ${canSplit ? '' : 'disabled'} />
               <select id="bp-split-unit" class="select-dark" ${canSplit ? '' : 'disabled'}>
                 <option value="g">${unitStr === 'u' ? 'uds' : 'g'}</option>
                 ${unitStr === 'g' ? '<option value="kg">kg</option>' : ''}
@@ -1968,26 +1891,16 @@
             ${!hasEmpty ? '<div class="muted-sm" style="margin:5px 0 0;color:#fca5a5;font-size:0.7rem">Todo lleno: junta las que sean iguales para hacer hueco.</div>' : ''}
           </div>
 
-          <div class="btn-row" style="margin-top:auto">
-            ${
-              dupCount > 1
-                ? `<button class="btn btn-green btn-sm" style="flex:1" data-action="bp-merge-slot" data-id="${selectedBackpackSlot}">🔗 Juntar iguales (${dupCount})</button>`
-                : ''
-            }
-            ${
-              store && !isContra
-                ? `<button class="btn btn-sm ${held ? 'btn-amber' : 'btn-secondary'}" style="flex:1" data-action="store-hold" data-id="${esc(holdKey)}" aria-pressed="${held}">${held ? 'Reservada: que se pueda vender' : 'Reservarla: que no la vendan'}</button>`
-                : ''
-            }
-          </div>
+          ${dupCount > 1 ? `<button class="btn btn-green btn-sm" data-action="bp-merge-slot" data-id="${selectedBackpackSlot}">🔗 Juntar iguales (${dupCount})</button>` : ''}
         </div>
       `;
     }
 
-    body.innerHTML = `
+    // Cambiando solo lo que cambia, la bandeja no vuelve arriba cada vez que tocas algo
+    IC.Paint.into(body, `
       <div class="bp-case-layout">
         <div class="bp-leather-tray">
-          <div class="backpack-grid">${gridHtml}</div>
+          <div class="backpack-grid">${gridHtml}${show < total ? `<p class="bp-more">Y ${total - show} huecos libres más</p>` : ''}</div>
           <div class="bp-tray-footer">
             <span class="mono-tag">Huecos: <strong>${used} de ${total}</strong></span>
             <span class="mono-tag">En la calle vale: <strong style="color:#4ade80">${totalValue.toLocaleString('es-ES')}€</strong></span>
@@ -1995,7 +1908,7 @@
         </div>
         ${inspectorHtml}
       </div>
-    `;
+    `);
   }
 
   function openBackpackModal(state) {
@@ -2013,6 +1926,9 @@
   function selectBackpackSlot(idx, state) {
     selectedBackpackSlot = Number(idx);
     renderBackpackModal(state);
+    // En el móvil lo que puedes hacer con ello queda debajo de los huecos: que se vea
+    const box = document.querySelector('#backpack-modal-body .bp-inspector');
+    if (box && global.matchMedia('(max-width: 720px)').matches) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function renderDealerModal(state, empId, speakNow) {
@@ -2043,30 +1959,7 @@
         ? `<div class="muted-sm">${shut ? 'Ha tapado la mesa con una lona.' : 'No le queda nada.'}</div>`
         : stockList
             .map((sl) => {
-              if (IC.State.isContrabandSlot(sl)) {
-          const item = IC.Catalog.CONTRABAND_CATALOG[sl.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
-          const isSel = selectedBackpackSlot === idx;
-          return `
-            <button
-              class="bp-slot occupied ${isSel ? 'selected' : ''}"
-              style="--q-color:${item.color};--q-bg:${item.bg}"
-              data-action="select-bp-slot"
-              data-id="${idx}"
-            >
-              <span class="bp-slot-num">${numStr}</span>
-              <span class="bp-slot-qdot" style="background:${item.color}" title="Tier ${item.tier}"></span>
-              <div class="bp-slot-art">${renderContrabandIconSvg(sl.itemId, 40)}</div>
-              <div class="bp-slot-footer">
-                <div class="bp-slot-name">${esc(item.name)}</div>
-                <div class="bp-slot-weight-row">
-                  <span class="bp-weight-pill">${IC.State.formatSlotAmount(sl)}</span>
-                  <span class="bp-val-mini">~${(sl.grams * item.baseValue).toLocaleString('es-ES')}€</span>
-                </div>
-              </div>
-            </button>
-          `;
-        }
-        const st = IC.Catalog.WEED_STRAINS[sl.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
+              const st = IC.Catalog.WEED_STRAINS[sl.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
               const q = IC.Catalog.WEED_QUALITIES[sl.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
               const isSel = selSlot && selSlot.slotId === sl.slotId;
               const unit5 = IC.Road.dealerPrice(state, def.id, sl.strainId, sl.qualityId, 5, rel.trust);
@@ -2185,27 +2078,31 @@
       `;
     }
 
-    // Entrega de otras drogas / joyas al cártel para que su red las distribuya
-    const contraSlots = IC.State.getContrabandSlots(state);
+    // Lo que no es hierba también te lo compra: lo de los encargos y, con laboratorio, lo que hagas en él
+    const loads = IC.State.getContrabandSlots(state);
+    const cash = (n) => `+${n.toLocaleString('es-ES')} €`;
     const cartelDeliverHtml =
-      contraSlots.length === 0
+      loads.length === 0
         ? ''
         : `
-          <div class="dealer-action-box" style="border-color:rgba(168,85,247,0.55)">
-            <div style="font-size:0.76rem;font-weight:800;color:#e9d5ff">📤 Entregar mercancía para que la distribuya este cártel</div>
-            <div class="muted-sm" style="margin:0;font-size:0.68rem">Aún no tienes compradores propios para esto: dáselo a ${esc(def.dealerName)} y cobra al instante (+Confianza).</div>
-            ${contraSlots
-              .map((x) => {
-                const it = IC.Catalog.CONTRABAND_CATALOG[x.sl.itemId];
+          <div class="dealer-take">
+            <h3>Que te compre lo demás</h3>
+            <p>${state.era === 0 ? `Tú no tienes a quién vendérselo, y ${esc(def.dealerName)} sí. Además, se fía más de ti.` : 'Paga al momento, pero menos que en la calle. Si le llevas mucho seguido, cada vez paga peor.'}</p>
+            ${loads
+              .map(({ sl, idx }) => {
+                const it = IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
                 if (!it) return '';
-                const pay = IC.Actions.getCartelContrabandOffer(def.id, x.sl.itemId, x.sl.grams, rel.trust);
-                const pref = it.preferredCartel === def.id;
+                const x = look(state, sl, 42);
+                const all = IC.Actions.getCartelContrabandOffer(state, def.id, sl, sl.grams);
+                const half = sl.grams >= 20 ? IC.Actions.getCartelContrabandOffer(state, def.id, sl, Math.ceil(sl.grams / 2)) : null;
+                const fact = all.drop < 0.75 ? '<em class="mid">Es mucho de una vez: paga menos</em>' : it.preferredCartel === def.id ? '<em>Es lo que mejor vende su gente</em>' : '';
                 return `
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span style="font-size:0.74rem">${it.icon} <strong>${esc(it.name)}</strong> (${IC.State.formatSlotAmount(x.sl)})${pref ? ' <span class="tag tag-green" style="font-size:0.6rem">★ +20%</span>' : ''}</span>
-                    <button class="btn btn-green btn-sm" data-action="dealer-deliver-contra" data-id="${x.idx}">📤 Entregar (+${pay.toLocaleString('es-ES')}€)</button>
-                  </div>
-                `;
+                  <div class="dealer-load">
+                    ${x.art}
+                    <p><strong>${esc(x.name)}</strong><small>${IC.State.formatSlotAmount(sl)}${x.q ? `, calidad ${esc(x.q.name.toLowerCase().replace('+', ''))}` : ''}</small>${fact}</p>
+                    ${half ? `<button data-action="dealer-deliver-contra" data-id="${idx}" data-grams="${half.n}">La mitad<b>${cash(half.pay)}</b></button>` : ''}
+                    <button data-action="dealer-deliver-contra" data-id="${idx}">${half ? 'Todo' : 'Vendérselo'}<b>${cash(all.pay)}</b></button>
+                  </div>`;
               })
               .join('')}
           </div>
@@ -2322,18 +2219,31 @@
     closeDealerModal,
     enterHq: (state) => {
       insideHq = true;
+      insideLab = false;
       openGrowRoomEnv = null;
       renderActiveTab(state, IC.State.nowSec());
     },
-    leaveHq: (state) => {
+    // desk: la mesa que se abre nada más entrar, o -1 para verlo entero
+    enterLab: (state, desk) => {
+      insideLab = true;
       insideHq = false;
       openGrowRoomEnv = null;
+      activeTab = 'sede';
+      IC.LabUI.reset();
+      if (desk >= 0) IC.LabUI.open(desk);
       renderActiveTab(state, IC.State.nowSec());
     },
-    isInsideHq: () => insideHq,
+    // A la calle desde el local o el laboratorio
+    leaveHq: (state) => {
+      insideHq = insideLab = false;
+      openGrowRoomEnv = null;
+      renderActiveTab(state, IC.State.nowSec());
+    },
+    isInside: () => insideHq || insideLab,
     openGrowRoom: (state, envId) => {
       openGrowRoomEnv = envId || 'indoor';
       insideHq = state.era > 0; // Al salir del cuarto sigues dentro del local
+      insideLab = false;
       renderHeader(state, IC.State.nowSec());
       renderActiveTab(state, IC.State.nowSec());
     },
@@ -2350,10 +2260,6 @@
     showWeedTooltip,
     positionWeedTooltip,
     hideWeedTooltip,
-    setLabStrain: (s) => { selectedLabStrainId = s; },
-    setLabQuality: (q) => { selectedLabQualityId = q; },
-    setLabContra: (c) => { selectedLabContraId = c; },
-    getLabSelection: () => ({ strainId: selectedLabStrainId, qualityId: selectedLabQualityId, contraId: selectedLabContraId }),
     setGrowStrain: (plotId, s) => {
       planting[plotId] = Object.assign({}, planting[plotId], { strain: s });
     },

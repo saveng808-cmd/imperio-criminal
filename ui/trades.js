@@ -1,6 +1,6 @@
 // Imperio Criminal — ui/trades.js
 // Lo que se manda a cada oficio desde la ficha de tu gente: los sitios que cuida un jardinero, los clientes de un chaval,
-// los viajes de un repartidor, los pagos del contable... Las reglas están en core/staff.js, los estilos en crew.css y la
+// los viajes de un repartidor, los pagos del contable, la mesa de un químico... Las reglas están en core/staff.js, los estilos en crew.css y la
 // ficha la monta ui/crew.js.
 
 (function (global) {
@@ -18,7 +18,8 @@
   const comma = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
   const strain = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'Hierba' }).name;
   const quality = (id) => IC.Catalog.WEED_QUALITIES[id] || IC.Catalog.WEED_QUALITIES.neutra;
-  const lotName = (l) => `${strain(l.strainId)}, ${quality(l.qualityId).short.toLowerCase()}`;
+  // Hierba o algo del laboratorio, con su calidad
+  const lotName = (l) => `${l.itemId ? IC.Lab.nameOf(l.itemId) : strain(l.strainId)}, ${quality(l.qualityId).short.toLowerCase()}`;
 
   // Tres datos de un vistazo
   const tiles = (list) => `<dl class="cw-tiles">${list.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
@@ -132,13 +133,14 @@
   const short = { barrio_asfalto: 'Asfalto', mercado_viejo: 'Mercado', zona_industrial: 'Industrial', muelles_sur: 'Muelles', suburbio_digital: 'Tecnológico', distrito_financiero: 'Financiero' };
 
   function planOf(state, h) {
-    const lots = S.lots(state, true);
+    const lots = S.goods(state, true);
     if (!lots.length) return null;
     const p = (plans[h.id] = Object.assign({ lot: '', grams: 0, dest: 'barrio_asfalto', method: 'mochila', again: false }, plans[h.id]));
     const lot = lots.find((l) => l.key === p.lot) || lots[0];
     p.lot = lot.key;
     if (S.methodLock(state, p.method)) p.method = 'mochila';
-    p.max = Math.min(Math.floor(lot.grams), S.maxLoad(state, S.methodOf(p.method)));
+    p.max = Math.min(Math.floor(lot.grams), S.maxLoad(state, S.methodOf(p.method), lot));
+    p.item = lot.itemId || '';
     p.grams = Math.max(1, Math.min(p.max, p.grams || 200));
     return Object.assign({ lots }, p);
   }
@@ -151,7 +153,7 @@
       <div class="cw-road">
         <p><strong>${cap(IC.Crew.ZONES[t.dest])}</strong><span>Vuelve a las ${hm(t.endV)}</span></p>
         <div class="cw-way" style="--p:${pct.toFixed(1)}%"><i></i></div>
-        <p>Lleva ${weight(t.grams)} de ${esc(lotName(t))}. Si todo va bien, trae ${euros(t.gross - t.cut)}.</p>
+        <p>Lleva ${S.lotAmount(t, t.grams)} de ${esc(lotName(t))}. Si todo va bien, trae ${euros(t.gross - t.cut)}.</p>
       </div>`;
   }
 
@@ -159,22 +161,24 @@
     const p = planOf(state, h);
     if (!p) return none('No tienes nada en el almacén que mandar.');
     const go = S.previewTrip(state, h.id, p.lot, p.grams, p.dest, p.method);
+    const lab = !!p.item;
+    const unit = lab && IC.Lab.unitOf(p.item) === 'u' ? '€/ud' : '€/g';
     const cards = Object.keys(S.DESTS).map((id) => {
       const t = S.previewTrip(state, h.id, p.lot, p.grams, id, p.method);
-      const own = S.satOf(state, id) > S.DESTS[id].room * 0.35;
-      return `<button data-action="trip-dest" data-id="${h.id}" data-choice="${id}" class="${id === p.dest ? 'on' : ''}" aria-pressed="${id === p.dest}"><strong>${short[id]}</strong><span>${comma(t.unit)} €/g</span><small>${own ? 'Ya van servidos' : `${Math.round(t.hours)} h`}</small></button>`;
+      const own = S.satOf(state, id, lab) > S.roomOf(state, id, lab) * 0.27;
+      return `<button data-action="trip-dest" data-id="${h.id}" data-choice="${id}" class="${id === p.dest ? 'on' : ''}" aria-pressed="${id === p.dest}"><strong>${short[id]}</strong><span>${comma(t.unit)} ${unit}</span><small>${own ? 'Ya van servidos' : `${Math.round(t.hours)} h`}</small></button>`;
     });
     const risk = Math.round(go.risk * 100);
     const why = state.cash < go.cost ? `Prepararlo cuesta ${euros(go.cost)}` : '';
     const step = p.max > 1000 ? 25 : p.max > 200 ? 10 : p.max > 40 ? 5 : 1;
     return `
       <div class="cw-form">
-        <label>Qué lleva<select data-action="trip-set" data-key="trip-lot" data-id="${h.id}" data-field="lot">${p.lots.map((l) => `<option value="${esc(l.key)}" ${l.key === p.lot ? 'selected' : ''}>${esc(lotName(l))} (${weight(l.grams)})</option>`).join('')}</select></label>
+        <label>Qué lleva<select data-action="trip-set" data-key="trip-lot" data-id="${h.id}" data-field="lot">${p.lots.map((l) => `<option value="${esc(l.key)}" ${l.key === p.lot ? 'selected' : ''}>${esc(lotName(l))} (${S.lotAmount(l, l.grams)})</option>`).join('')}</select></label>
         <label>Cómo lo lleva<select data-action="trip-set" data-key="trip-how" data-id="${h.id}" data-field="method">${IC.Catalog.CAMOUFLAGE_METHODS.map((m) => {
           const lock = S.methodLock(state, m.id);
-          return `<option value="${m.id}" ${m.id === p.method ? 'selected' : ''} ${lock ? 'disabled' : ''}>${esc(m.name.split(' (')[0])} (${lock || `hasta ${weight(S.maxLoad(state, m))}, ${m.cost ? `${m.cost} €` : 'gratis'}`})</option>`;
+          return `<option value="${m.id}" ${m.id === p.method ? 'selected' : ''} ${lock ? 'disabled' : ''}>${esc(m.name.split(' (')[0])} (${lock || `hasta ${S.lotAmount(go.lot, S.maxLoad(state, m, go.lot))}, ${m.cost ? `${m.cost} €` : 'gratis'}`})</option>`;
         }).join('')}</select></label>
-        <label class="wide">Cuánto<output>${weight(p.grams)}</output><input type="range" min="${Math.min(step, p.max)}" max="${p.max}" step="${step}" value="${p.grams}" data-action="trip-set" data-key="trip-g" data-id="${h.id}" data-field="grams"></label>
+        <label class="wide">Cuánto<output>${S.lotAmount(go.lot, p.grams)}</output><input type="range" min="${Math.min(step, p.max)}" max="${p.max}" step="${step}" value="${p.grams}" data-action="trip-set" data-key="trip-g" data-id="${h.id}" data-field="grams"></label>
       </div>
       <div class="cw-dests">${cards.join('')}</div>
       <div class="cw-deal">
@@ -183,6 +187,7 @@
           <li>Vuelve a las ${hm(vNow(state) + go.hours * 60)}</li>
           <li class="${risk >= 25 ? 'bad' : risk >= 15 ? 'mid' : ''}">Riesgo del ${risk} %</li>
           ${go.drop < 0.85 ? '<li class="mid">Es mucha carga para ese barrio: pagan menos</li>' : ''}
+          ${go.taste >= 1.1 ? '<li class="good">Es lo que más buscan por allí</li>' : go.taste <= 0.75 ? '<li class="mid">Por allí eso no gusta mucho</li>' : ''}
           ${go.ideal ? '<li class="good">Por allí pasa sin llamar la atención</li>' : ''}
         </ul>
         ${h.work.lvl >= 3 ? `<label class="cw-check"><input type="checkbox" data-action="trip-set" data-id="${h.id}" data-key="trip-again" data-field="again" ${p.again ? 'checked' : ''}><span>Que repita el viaje mientras haya carga</span></label>` : ''}
@@ -195,6 +200,27 @@
     const again = w.again ? `<div class="cw-foot"><span>Repite el viaje a ${esc(IC.Crew.ZONES[w.again.dest])} mientras haya carga</span><button class="btn btn-secondary" data-action="trip-stop" data-id="${h.id}">Que pare</button></div>` : '';
     const held = Math.floor(h.pendingCash || 0) ? cash(h) : '';
     return `${held}${w.trip ? onRoad(state, h) + again : again + planner(state, h)}`;
+  }
+
+  // =========================================================================
+  // QUÍMICO: su especialidad y su mesa. Lo que hace en ella se manda desde el laboratorio (ui/lab.js)
+  // =========================================================================
+  function quimico(state, h) {
+    const L = IC.Lab;
+    const d = L.deskOf(state, h.id);
+    const i = d ? state.lab.desks.indexOf(d) : -1;
+    const s = d ? L.status(state, i) : null;
+    const b = d && d.batch;
+    const free = L.isOpen(state) && state.lab.desks.slice(0, L.deskCount(state)).some((x) => !L.chemistOf(state, x));
+    const seat = d
+      ? `<button class="hq-room lb-room t-${s.tone} ${s.now ? 'now' : ''}" data-action="goto-lab" data-id="${i}">${IC.LabUI.scene(state, i, 'ficha', 130)}<span class="hq-plate"><strong>Mesa ${i + 1}</strong><small>${b ? `${L.amount(b.item, L.outOf(b))} de ${esc(L.inText(b.item))}` : 'Sin nada que hacer'}</small></span><em>${esc(s.text)}</em></button>`
+      : !L.isOpen(state)
+      ? `${none('Sin laboratorio no puede trabajar. Está en venta en tu barrio.')}<button class="btn btn-secondary" data-action="goto-lab">Ver el laboratorio</button>`
+      : `${none(free ? 'No tiene mesa, y hay una libre.' : 'No le queda mesa. Con otro nivel del laboratorio habrá una más.')}<button class="btn btn-secondary" data-action="goto-lab">Ir al laboratorio</button>`;
+    return `
+      ${IC.LabUI.skills(state, h)}
+      <p>${esc(IC.LabData.BONDS[S.bondOf(h)])}</p>
+      ${seat}`;
   }
 
   // =========================================================================
@@ -247,12 +273,13 @@
       ${guardPick(state, h)}`;
   }
 
-  const PANELS = { jardinero, chaval, conductor, contable, maton, hacker };
-  const TITLES = { jardinero: 'Sus plantas', chaval: 'Lo que vende', conductor: 'Sus viajes', contable: 'Las cuentas', maton: 'Lo que hace', hacker: 'Lo que hace' };
+  const PANELS = { jardinero, chaval, conductor, quimico, contable, maton, hacker };
+  const TITLES = { jardinero: 'Sus plantas', chaval: 'Lo que vende', conductor: 'Sus viajes', quimico: 'En el laboratorio', contable: 'Las cuentas', maton: 'Lo que hace', hacker: 'Lo que hace' };
   const AWAY = {
     jardinero: 'Mientras no está, sus plantas son cosa tuya.',
     chaval: 'Mientras no está, sus clientes se quedan sin servir.',
     conductor: 'No puede salir de viaje.',
+    quimico: 'Mientras no está, su mesa está parada.',
     contable: 'Mientras no está, el dinero lo recoges tú.',
     maton: 'Los chavales están sin protección.',
     hacker: 'Las cámaras no las mira nadie.',

@@ -26,7 +26,7 @@
     cartas: '<rect x="7" y="11" width="20" height="28" rx="3" fill="#fff" transform="rotate(-13 17 25)"/><rect x="20" y="9" width="20" height="28" rx="3" fill="#fff" transform="rotate(11 30 23)"/><path d="M30 17l4.500 6-4.500 6-4.500-6z" fill="#d03a30" stroke-width="1.500"/>',
   };
   const icon = (id) => `<svg class="cm-ico k-${id}" viewBox="0 0 48 48" aria-hidden="true">${ICONS[id]}</svg>`;
-  const ART = { jardinero: 'trastero', chaval: 'esquina', conductor: 'desguace', contable: 'mesa', quimico: 'mesa', maton: 'puerta', hacker: 'mesa' };
+  const ART = { jardinero: 'trastero', chaval: 'esquina', conductor: 'desguace', contable: 'mesa', quimico: 'lab', maton: 'puerta', hacker: 'mesa' };
 
   // { hooks, people: [{ id, h, slack, until, textAt, hits, miss, risk }], left, mode, last, raf, next, helper }
   // mode: ready | play | pause | wait | end

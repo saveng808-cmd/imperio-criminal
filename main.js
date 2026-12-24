@@ -25,7 +25,7 @@
       grams: IC.State.getTotalGrams(s),
       slotsSig: JSON.stringify(s.street.slots || []),
       empSig: JSON.stringify(s.street.employers),
-      labEnd: s.lab && s.lab.activeBatch ? s.lab.activeBatch.endsAt : 0,
+      lab: IC.Lab.signature(s),
       growSig: JSON.stringify({
         plants: Object.values(IC.Catalog.GROW_PLOTS).flat().map((id) => {
           const b = s.grow && s.grow[id];
@@ -99,6 +99,13 @@
     if (res && res.pending) res.onDone(fn);
     else fn(res);
   }
+
+  // Lo que se manda desde el laboratorio. after: lo que se queda a medias en su pantalla y ya no hace falta
+  const runLab = (res, sfx, after) =>
+    whenDone(res, (real) => {
+      if (real.ok && after) after();
+      handleActionResult(real, sfx);
+    });
 
   // Escribes en un chat: tu frase sale al momento y la respuesta tarda un poco, como en cualquier móvil
   function replyLater(msgId, action, args, sfx, face) {
@@ -180,7 +187,7 @@
     IC.BarrioUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.CamsUI.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen();
 
   function simulateTimeSkip(seconds) {
     if (IC.Coop.onlineCount() > 0) {
@@ -278,8 +285,8 @@
       const btn = e.target.closest('.tab-btn');
       if (!btn) return;
       if (IC.FX) IC.FX.playSfx('click');
-      // Tocar «Barrio» desde dentro del local es salir a la calle
-      if (btn.dataset.tab === 'sede' && IC.View.getTab() === 'sede' && IC.View.isInsideHq()) IC.View.leaveHq(state);
+      // Tocar «Barrio» desde dentro del local o del laboratorio es salir a la calle
+      if (btn.dataset.tab === 'sede' && IC.View.getTab() === 'sede' && IC.View.isInside()) IC.View.leaveHq(state);
       IC.View.setTab(btn.dataset.tab, state);
       IC.Phone.render(state);
     });
@@ -614,14 +621,9 @@
           );
           break;
         case 'dealer-deliver-contra': {
-          whenDone(IC.Actions.deliverContrabandToCartel(state, IC.View.getActiveDealerId(), Number(id), now), (res) =>
+          whenDone(IC.Actions.deliverContrabandToCartel(state, IC.View.getActiveDealerId(), Number(id), Number(btn.dataset.grams) || 0), (res) =>
             handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
           );
-          break;
-        }
-        case 'start-contra-lab': {
-          const sel = IC.View.getLabSelection();
-          handleActionResult(IC.Actions.startContrabandLab(state, sel.contraId, now), 'upgrade', btn, '⚗ SINTETIZANDO', 'amber');
           break;
         }
         case 'dealer-ask-more':
@@ -736,6 +738,32 @@
           if (IC.FX) IC.FX.playSfx('click');
           IC.View[action === 'enter-hq' ? 'enterHq' : 'leaveHq'](state);
           window.scrollTo({ top: 0 });
+          break;
+        // El laboratorio por dentro. Mientras no sea tuyo, la tarjeta donde se compra
+        case 'enter-lab':
+        case 'goto-lab':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false);
+          if (state.street.location !== 'piso') IC.View.showToast('Estás fuera. Vuelve al barrio para entrar en el laboratorio.', 'info');
+          if (IC.Lab.isOpen(state)) IC.View.enterLab(state, id && action === 'goto-lab' ? Number(id) : -1);
+          else {
+            IC.View.leaveHq(state);
+            IC.View.setTab('sede', state);
+            IC.View.selectBuilding('enfermeria', state);
+          }
+          window.scrollTo({ top: 0 });
+          break;
+        case 'leave-lab':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.View.leaveHq(state);
+          window.scrollTo({ top: 0 });
+          break;
+        case 'lab-check':
+          IC.Phone.toggle(false);
+          IC.BeltUI.open(
+            { state: () => state, send: (i, bad, hits, wrong) => IC.Actions.labCheck(state, i, bad, hits, wrong), whenDone, done: (res) => handleActionResult(Object.assign({}, res, res.ok ? { message: '' } : {}), 'click') },
+            Number(id)
+          );
           break;
         case 'open-bed':
           if (IC.FX) IC.FX.playSfx('click');
@@ -860,11 +888,6 @@
         case 'buy-slot':
           handleActionResult(IC.Actions.buyEmployerSlot(state, id, Number(btn.dataset.grams)), 'cash', btn, `+${btn.dataset.grams}g`, 'green');
           break;
-        case 'start-lab': {
-          const sel = IC.View.getLabSelection();
-          handleActionResult(IC.Actions.startLabProcessing(state, sel.strainId, sel.qualityId, now), 'upgrade', btn, '🧪 PROCESANDO', 'amber');
-          break;
-        }
         case 'switch-employer':
           handleActionResult(IC.Actions.switchStreetEmployer(state, id), 'click', btn, 'PROVEEDOR CAMBIADO', 'amber');
           break;
@@ -1179,6 +1202,13 @@
             'green'
           );
           break;
+
+        // Los demás botones del laboratorio los entiende su pantalla
+        default:
+          if (action.startsWith('lab-') && IC.LabUI.click(state, action, btn, runLab)) {
+            if (IC.FX) IC.FX.playSfx('click');
+            IC.View.renderActiveTab(state, now);
+          }
       }
     });
 
@@ -1187,15 +1217,8 @@
       if (sel.dataset && sel.dataset.action === 'op-lot') {
         IC.JobsUI.setLot(sel.dataset.id, sel.value);
         IC.Phone.render(state);
-      } else if (sel.id === 'select-lab-strain') {
-        IC.View.setLabStrain(sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-lab-quality') {
-        IC.View.setLabQuality(sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
-      } else if (sel.id === 'select-lab-contra') {
-        IC.View.setLabContra(sel.value);
-        IC.View.renderActiveTab(state, IC.State.nowSec());
+      } else if (sel.dataset && (sel.dataset.action || '').startsWith('lab-')) {
+        IC.LabUI.change(state, sel.dataset.action, sel, runLab);
       } else if (sel.id === 'select-bulk-strain') {
         IC.View.setBulkStrain(sel.value);
         IC.View.renderActiveTab(state, IC.State.nowSec());

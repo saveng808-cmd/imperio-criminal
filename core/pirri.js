@@ -32,7 +32,7 @@
   function fill(text, d) {
     const map = Object.assign({}, d, { o: d.nombre && IC.Crew.isFemale(d.nombre) ? 'a' : 'o' });
     if (d.n !== undefined) map.n = money(d.n);
-    if (d.g !== undefined) map.g = weight(d.g);
+    if (typeof d.g === 'number') map.g = weight(d.g);
     return text
       .replace(/\{(\w+)\}/g, (_, k) => (map[k] === undefined ? '' : map[k]))
       .replace(/ de el /g, ' del ')
@@ -55,7 +55,7 @@
     if (state.era < 2) return PIRRI;
     const here = state.henchmen.filter((h) => h.id !== not && h.life && !h.life.off);
     const h = here.find((x) => x.role === 'contable') || here.sort((a, b) => b.loyalty - a.loyalty)[0];
-    return h ? { id: h.id, name: h.name, tag: IC.Crew.roleName(h) } : null;
+    return h ? { id: h.face || h.id, name: h.name, tag: IC.Crew.roleName(h) } : null;
   }
 
   // from: quién escribe; only: a qué móviles (si no se dice, a todos)
@@ -154,8 +154,11 @@
       ['jardinero', !has('jardinero') && plants >= 2, { k: plants }],
       ['contable', !has('contable') && pending >= 400, { n: pending }],
       ['conductor', !has('conductor') && store >= 250, { g: store }],
+      ['quimico', IC.Lab.isOpen(state) && !has('quimico')],
+      ['party', IC.Lab.isParty(vNow(state)) && S.labLots(state).length > 0 && has('chaval')],
       ['maton', S.count(state, 'chaval') >= 3 && !has('maton')],
       ['rooms', bare >= 2 && state.cash > 800, { k: bare }],
+      ['lab', !IC.Lab.isOpen(state) && state.cash >= IC.Catalog.BUILDINGS.enfermeria.unlockCost && state.era < 3],
       ['local', team.length >= S.capacity(state)],
     ].filter(([id, on]) => on && id !== state.pirri.tip);
     const best = list[0];
@@ -179,6 +182,26 @@
       });
   }
 
+  // Lo que más se ha vendido de lo que sale del laboratorio
+  function best(units) {
+    const list = Object.entries(units || {}).sort((a, b) => b[1] * IC.State.getSlotUnitValue({ kind: 'contraband', itemId: b[0] }) - a[1] * IC.State.getSlotUnitValue({ kind: 'contraband', itemId: a[0] }));
+    return list.length > 1 ? say(D.REPORT.best, { cosa: IC.Lab.inText(list[0][0]) }) : '';
+  }
+
+  // Los lotes de ayer y las mesas que están paradas
+  function labLines(state, t) {
+    const R = D.REPORT;
+    const done = t.batches || [];
+    const q = (x) => IC.Catalog.WEED_QUALITIES[x.q].name.toLowerCase().replace('+', '');
+    const out = [];
+    if (done.length) out.push(done.slice(-2).map((x) => say(R.batch, { nombre: x.who, g: IC.Lab.amount(x.item, x.n), cosa: IC.Lab.inText(x.item), nivel: q(x) })).join(' '));
+    if (!IC.Lab.isOpen(state)) return out;
+    const L = state.lab;
+    const idle = L.desks.slice(0, IC.Lab.deskCount(state)).map((d) => (d.batch ? null : IC.Lab.chemistOf(state, d))).filter((h) => h && !h.life.off);
+    if (idle.length) out.push(say(L.mat.base + L.mat.fine < 2 && !L.order ? R.boxes : R.idle, { nombre: first(idle[0]) }));
+    return out;
+  }
+
   function report(state, days) {
     const R = D.REPORT;
     const st = state.staff;
@@ -191,9 +214,11 @@
     // Lo vendido por los chavales
     if (IC.Staff.count(state, 'chaval')) {
       const net = t.contactos + t.barrio;
+      // De noche, lo del laboratorio
+      if (t.lab > 0) list.push([say(R.night, { n: t.lab }), best(t.units)].filter(Boolean).join(' '));
       if (t.grams > 0) add(say(R.sold, { g: t.grams, n: net }), t.grams > 25 && t.contactos > t.barrio * 1.6 ? say(R.clients) : t.grams > 25 && t.barrio > t.contactos * 1.6 ? say(R.street) : '');
       else if (st.dryV) add(say(R.dry));
-      else if (IC.Staff.onDuty(state, 'chaval').length) add(say(R.slow));
+      else if (IC.Staff.onDuty(state, 'chaval').length && !t.lab) add(say(R.slow));
     }
     // Cosechas y viajes
     const grams = t.harvest.reduce((n, x) => n + x.g, 0);
@@ -202,6 +227,7 @@
       t.harvest.length === 1 ? say(R.harvest, { g: grams, cepa: strain(t.harvest[0].strainId) }) : t.harvest.length ? say(R.harvests, { k: t.harvest.length, g: grams }) : '',
       good.length === 1 ? say(R.trip, { nombre: good[0].who, zona: IC.Crew.ZONES[good[0].dest], n: good[0].n }) : good.length ? say(R.trips, { k: good.length, n: good.reduce((n, x) => n + x.n, 0) }) : ''
     );
+    labLines(state, t).forEach((text) => add(text));
     // La gente
     const late = t.unpaid;
     add(
@@ -233,8 +259,10 @@
   // =========================================================================
   function onTrip(state, h, res, summary) {
     if (!D.ALERT[res.kind]) return;
-    post(state, [say(D.ALERT[res.kind], { nombre: res.who, zona: IC.Crew.ZONES[res.dest], g: res.lost, n: res.n })], summary);
+    post(state, [say(D.ALERT[res.kind], { nombre: res.who, zona: IC.Crew.ZONES[res.dest], g: res.lostText || res.lost, n: res.n })], summary);
   }
+  // Acabas de comprar el laboratorio
+  const onLab = (state) => post(state, D.LAB.map((t) => fill(t, {})), null);
   const onBurnt = (state, h, summary) => post(state, [say(D.ALERT.burnt, { nombre: first(h) })], summary, null, null, voice(state, h.id));
 
   // Va con el reloj de tu gente (core/staff.js)
@@ -277,5 +305,5 @@
 
   const signature = (state) => (state.pirri ? [state.pirri.metV ? 1 : 0, state.pirri.byeV ? 1 : 0, Math.round(state.pirri.rel)].join() : '');
 
-  IC.Pirri = { ensure, tick, post, onTrip, onBurnt, signature, _test: { hello, report, advice } };
+  IC.Pirri = { ensure, tick, post, onTrip, onBurnt, onLab, signature, _test: { hello, report, advice } };
 })(window);

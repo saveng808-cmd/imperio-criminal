@@ -154,6 +154,7 @@
       q: d.q,
       g: d.g,
       cepa: d.cepa,
+      cosa: d.cosa,
       dia: d.dia,
       banda: D.FACTION_SAY[d.banda],
       zona: ZONES[d.zona],
@@ -247,6 +248,9 @@
     return clamp(o.base + (eff[o.stat] - 5) * 0.06, 0.1, 0.95);
   }
 
+  // Lo que depende de quien lo hace y no de ti
+  const luckOf = (h, o) => clamp(o.luck + ((h.work ? h.work.lvl : 1) - 1) * 0.08, 0.05, 0.95);
+
   const WHEN = { sargento: (state) => (state.police.sargentoUntil || 0) > IC.State.nowSec() };
 
   // Lo que puedes contestar a un asunto, con lo que cuesta y lo probable que es
@@ -259,7 +263,7 @@
         const cost = o.cost ? issue.data[o.cost] || 0 : 0;
         let why = cost > state.cash ? `Te faltan ${money(cost - state.cash)} €` : '';
         if (!why && issue.kind === 'negocio' && o.id === 'comprar' && !IC.State.canFitInventoryLot(state, issue.data.strainId, issue.data.qualityId)) why = `No te cabe ${IC.State.inStore(state)}`;
-        return { id: o.id, label: fill(state, h, issue.data, o.label), hint: o.hint ? fill(state, h, issue.data, o.hint) : '', cost, stat: o.stat || '', chance: o.stat ? chanceOf(state, h, o) : 0, why };
+        return { id: o.id, label: fill(state, h, issue.data, o.label), hint: o.hint ? fill(state, h, issue.data, o.hint) : '', cost, stat: o.stat || '', luck: o.luck !== undefined, chance: o.stat ? chanceOf(state, h, o) : o.luck !== undefined ? luckOf(h, o) : 0, why };
       });
   }
 
@@ -309,35 +313,37 @@
     const view = o && options(state, issue).find((x) => x.id === optId);
     if (!view) return fail('No puedes contestar eso.');
     if (view.why) return fail(view.why);
-    state.cash -= view.cost;
+    if (view.cost) IC.Books.move(state, def.lab ? 'lab' : 'gente', -view.cost);
     let win = true;
-    if (o.stat) {
-      win = Math.random() < view.chance;
-      IC.Skills.practice(state, o.stat, win ? 0.3 : 0.15);
-    }
+    if (o.stat || view.luck) win = Math.random() < view.chance;
+    if (o.stat) IC.Skills.practice(state, o.stat, win ? 0.3 : 0.15);
     shift(h, win ? o.loy : o.loyLose);
     const run = DO[issue.kind] && DO[issue.kind][o.id];
-    const extra = (run && run(state, h, issue, win, false)) || {};
+    const extra = (def.lab ? IC.Lab.onAnswer(state, h, issue, o, win) : run && run(state, h, issue, win, false)) || {};
     const reply = extra.text || say(state, h, issue.data, (!win || extra.lose) && o.lose ? o.lose : o.win);
     finish(state, issue, [{ from: 'me', text: fill(state, h, issue.data, o.say) }, { from: 'client', text: reply }]);
     const who = def.from === 'lawyer' ? D.LAWYER.name : first(h.name);
-    IC.State.addLog(state, `${first(h.name)}: contestas "${view.label}"${view.cost ? ` (-${money(view.cost)} €)` : ''}.${o.stat ? (win ? ' Ha salido bien.' : ' Ha salido mal.') : ''}`, win && !extra.lose ? 'info' : 'warning');
+    IC.State.addLog(state, `${first(h.name)}: contestas "${view.label}"${view.cost ? ` (-${money(view.cost)} €)` : ''}.${o.stat || view.luck ? (win ? ' Ha salido bien.' : ' Ha salido mal.') : ''}`, win && !extra.lose ? 'info' : 'warning');
     return ok(`${who}: ${reply}`, { win: win && !extra.lose, gained: extra.gained || 0, cost: view.cost });
   }
 
   function expire(state, issue, summary) {
     const h = byId(state, issue.who);
-    const late = D.ASKS[issue.kind].late;
+    const def = D.ASKS[issue.kind];
+    const late = def.late;
     if (!h) {
       state.crew.issues = state.crew.issues.filter((i) => i !== issue);
       return;
     }
     shift(h, late.loy);
-    const run = late.as && DO[issue.kind][late.as];
-    if (run) run(state, h, issue, true, true, summary);
+    if (def.lab) {
+      // Si no contestas, decide por su cuenta
+      const o = def.opts.find((x) => x.id === late.as);
+      if (o) IC.Lab.onAnswer(state, h, issue, o, o.luck === undefined || Math.random() < luckOf(h, o));
+    } else if (late.as && DO[issue.kind][late.as]) DO[issue.kind][late.as](state, h, issue, true, true, summary);
     const text = say(state, h, issue.data, late.text);
     finish(state, issue, [{ from: 'client', text }]);
-    IC.State.addLog(state, `No contestaste a ${D.ASKS[issue.kind].from === 'lawyer' ? D.LAWYER.name : first(h.name)}: "${text}"`, 'warning');
+    IC.State.addLog(state, `No contestaste a ${def.from === 'lawyer' ? D.LAWYER.name : first(h.name)}: "${text}"`, 'warning');
   }
 
   // --- LO QUE PASA AL CONTESTAR (además de dinero y lealtad) ---
@@ -543,15 +549,15 @@
   // --- DETENCIONES ---
   function arrest(state, h, why, summary) {
     const zone = zoneOf(h, vNow(state));
-    const g = IC.Staff.seize(state, h); // Lo que llevaba encima se pierde
-    const n = round10((480 + Math.min(900, g * 2.2)) * scaleOf(state));
+    const got = IC.Staff.seize(state, h); // Lo que llevaba encima se pierde
+    const n = round10((480 + Math.min(900, got.g * 2.2)) * scaleOf(state));
     h.pendingCash = Math.floor((h.pendingCash || 0) * 0.5);
     state.crew.issues.filter((i) => i.who === h.id).forEach((i) => finish(state, i, []));
     jail(state, h, nextMorning(vNow(state), 4), 'dentro');
     h.life.off.open = true;
     h.life.riskV = 0;
-    const issue = open(state, 'detenido', h, { zona: zone, g: g ? IC.State.formatWeight(g) : '', variant: g ? '' : 'nada', n, m: round10(n * 0.35) }, summary);
-    IC.State.addLog(state, `Detienen a ${h.name}${g ? ` con ${IC.State.formatWeight(g)}` : ''}${why === 'raid' ? ' en la redada' : ` en ${ZONES[zone]}`}. Quiroga espera instrucciones.`, 'danger');
+    const issue = open(state, 'detenido', h, { zona: zone, g: got.text, variant: got.g ? '' : 'nada', n, m: round10(n * 0.35) }, summary);
+    IC.State.addLog(state, `Detienen a ${h.name}${got.g ? ` con ${got.text}` : ''}${why === 'raid' ? ' en la redada' : ` en ${ZONES[zone]}`}. Quiroga espera instrucciones.`, 'danger');
     return issue;
   }
   function riskOf(state, h, base) {
@@ -567,6 +573,7 @@
     ensure(state);
     const list = state.henchmen.filter((h) => isFree(h) && !(h.work && h.work.trip));
     if (list.length && Math.random() < 0.6) arrest(state, pick(list), 'raid');
+    IC.Lab.onRaid(state);
   }
 
   // Minutos de calle entre dos momentos: de 4:00 a 10:00 no vende nadie
@@ -859,7 +866,7 @@
     if (v >= c.nextV && !summary.newPhoneMsg) {
       const n = Math.max(1, state.henchmen.length);
       c.nextV = v + Math.round(rnd(900, 1500) / (1 + 0.14 * (n - 1)));
-      if (c.issues.filter((i) => i.kind !== 'detenido').length < 2) somethingHappens(state, summary);
+      if (c.issues.filter((i) => i.kind !== 'detenido' && !D.ASKS[i.kind].lab).length < 2) somethingHappens(state, summary);
     }
   }
 
@@ -998,6 +1005,7 @@
     ZONES,
     shift,
     arrest,
+    open, // Un asunto nuevo que espera respuesta
     zoneName: (h, v) => ZONES[zoneOf(h, v)],
     tell: note, // Alguien de tu gente te cuenta algo
     injure: hurt,

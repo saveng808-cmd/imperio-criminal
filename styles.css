@@ -1392,6 +1392,16 @@ select.select-dark {
   .bp-case-layout { grid-template-columns: 1fr; }
 }
 
+/* Con muchos huecos se desliza la bandeja, y lo que has elegido se queda al lado */
+@media (min-width: 721px) {
+  .backpack-modal-card { display: flex; flex-direction: column; overflow: hidden; }
+  #backpack-modal-body { display: flex; min-height: 0; }
+  .bp-case-layout { flex: 1; min-width: 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .bp-leather-tray { min-height: 0; }
+  .backpack-grid { min-height: 0; margin: -3px; padding: 3px; overflow-y: auto; }
+  .bp-inspector { align-self: start; max-height: 100%; overflow-y: auto; }
+}
+
 .bp-leather-tray {
   background: linear-gradient(160deg, #1b1714, #100e0d);
   border: 1.5px dashed rgba(180, 134, 72, 0.35);
@@ -1420,7 +1430,7 @@ select.select-dark {
 
 .bp-slot {
   position: relative;
-  height: 104px;
+  min-height: 104px;
   border-radius: 10px;
   padding: 8px;
   background: linear-gradient(180deg, #171513, #0e0d0c);
@@ -1510,9 +1520,11 @@ select.select-dark {
 
 .bp-slot-weight-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 1px 4px;
+  white-space: nowrap;
 }
 
 .bp-weight-pill {
@@ -1626,16 +1638,6 @@ select.select-dark {
 .phone-screen-body::-webkit-scrollbar { width: 5px; }
 .phone-screen-body::-webkit-scrollbar-track { background: #0f0e0d; }
 .phone-screen-body::-webkit-scrollbar-thumb { background: #3a342c; border-radius: 4px; }
-
-/* Bandeja de entrada compacta estilo WhatsApp */
-.contra-icon-box {
-  border-radius: 8px;
-  border: 1.5px solid var(--amber);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
 
 /* --- SPRITES PROCEDIMENTALES (PAPERS, PLEASE x GTA CHINATOWN WARS) --- */
 .npc-sprite-frame {

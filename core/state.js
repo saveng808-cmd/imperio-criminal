@@ -55,11 +55,15 @@
     return !!(sl && sl.kind === 'contraband' && sl.itemId);
   }
 
+  // Lo que sale de un laboratorio tiene calidad. Lo que no la dice (joyas, encargos de antes) es normal
+  const gradeOf = (sl) => sl.qualityId || 'neutra';
+  const sameItem = (sl, itemId, qualityId) => isContrabandSlot(sl) && sl.itemId === itemId && gradeOf(sl) === (qualityId || 'neutra');
+
   function formatSlotAmount(sl) {
     if (!sl) return '0g';
     if (isContrabandSlot(sl)) {
       const def = IC.Catalog.CONTRABAND_CATALOG && IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
-      if (def && def.unit === 'u') return `${Math.round(sl.grams || 0)} uds`;
+      if (def && def.unit === 'u') return `${Math.round(sl.grams || 0).toLocaleString('es-ES')} ${def.unitName || 'uds'}`;
     }
     return formatWeight(sl.grams || 0);
   }
@@ -68,7 +72,7 @@
     if (!sl) return 0;
     if (isContrabandSlot(sl)) {
       const def = IC.Catalog.CONTRABAND_CATALOG && IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
-      return def ? def.baseValue : 20;
+      return def ? def.baseValue * (IC.LabData.WORTH[gradeOf(sl)] || 1) : 20;
     }
     return IC.Catalog.getStreetPricePerGram(sl.strainId, sl.qualityId);
   }
@@ -120,11 +124,12 @@
     return slots.some((s) => !s || s.grams <= 0);
   }
 
-  function canFitContraband(state, itemId) {
+  function canFitContraband(state, itemId, qualityId) {
     const slots = ensureSlots(state);
-    if (slots.some((s) => isContrabandSlot(s) && s.itemId === itemId)) return true;
-    return slots.some((s) => !s || s.grams <= 0);
+    return slots.some((s) => sameItem(s, itemId, qualityId)) || slots.some((s) => !s || s.grams <= 0);
   }
+
+  const getContrabandGrams = (state, itemId, qualityId) => ensureSlots(state).reduce((sum, s) => sum + (sameItem(s, itemId, qualityId) ? s.grams : 0), 0);
 
   function getGramsOf(state, strainId, qualityId) {
     return ensureSlots(state).reduce(
@@ -207,9 +212,10 @@
     return slots.reduce((sum, lot) => sum + (lot && !isContrabandSlot(lot) && lot.grams ? lot.grams : 0), 0);
   }
 
+  // Todo lo que hay, en gramos. Lo que va por unidades pesa lo suyo
+  const UNIT_WEIGHT = { extasis: 0.3, joyas: 40 };
   function getTotalBackpackUnits(state) {
-    const slots = ensureSlots(state);
-    return slots.reduce((sum, lot) => sum + (lot && lot.grams ? lot.grams : 0), 0);
+    return Math.round(ensureSlots(state).reduce((sum, lot) => sum + (lot && lot.grams ? lot.grams * (UNIT_WEIGHT[lot.itemId] || 1) : 0), 0));
   }
 
   function addInventoryLot(state, strainId, qualityId, grams) {
@@ -229,18 +235,32 @@
     return true;
   }
 
-  function addContrabandLot(state, itemId, grams) {
+  function addContrabandLot(state, itemId, grams, qualityId) {
     const g = Math.floor(Number(grams) || 0);
     if (g <= 0) return false;
     const slots = ensureSlots(state);
-    const existingIdx = slots.findIndex((s) => isContrabandSlot(s) && s.itemId === itemId);
+    const existingIdx = slots.findIndex((s) => sameItem(s, itemId, qualityId));
     if (existingIdx !== -1) {
       slots[existingIdx].grams += g;
       return true;
     }
     const emptyIdx = slots.findIndex((s) => !s || s.grams <= 0);
     if (emptyIdx === -1) return false;
-    slots[emptyIdx] = { kind: 'contraband', itemId, grams: g };
+    slots[emptyIdx] = { kind: 'contraband', itemId, qualityId: qualityId || 'neutra', grams: g };
+    return true;
+  }
+
+  function removeContrabandLot(state, itemId, qualityId, grams) {
+    let left = Math.floor(Number(grams) || 0);
+    if (left <= 0) return true;
+    if (getContrabandGrams(state, itemId, qualityId) < left) return false;
+    ensureSlots(state).forEach((s, i, slots) => {
+      if (left <= 0 || !sameItem(s, itemId, qualityId)) return;
+      const n = Math.min(left, s.grams);
+      s.grams -= n;
+      left -= n;
+      if (s.grams <= 0) slots[i] = null;
+    });
     return true;
   }
 
@@ -1094,6 +1114,7 @@
     }
     // La gente de la banda y su trabajo (Era II+). Va lo último: necesita el almacén y los contactos ya en orden
     IC.Staff.ensure(parsed);
+    IC.Lab.ensure(parsed);
     IC.Pirri.ensure(parsed);
     return parsed;
   }
@@ -1138,6 +1159,8 @@
     getFirstEmptySlotIndex,
     canFitInventoryLot,
     canFitContraband,
+    getContrabandGrams,
+    gradeOf,
     getGramsOf,
     rollWeightedQuality,
     generateEmployerStock,
@@ -1146,6 +1169,7 @@
     getTotalBackpackUnits,
     addInventoryLot,
     addContrabandLot,
+    removeContrabandLot,
     removeInventoryLot,
     rollHenchmanIQ,
     getHenchmanSalesProfile,

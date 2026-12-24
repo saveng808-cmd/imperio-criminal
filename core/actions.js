@@ -2075,39 +2075,6 @@
     return ok(`${info.next.name}: en ${where}.`);
   }
 
-  function startLabProcessing(state, strainId, targetQualityId, now) {
-    const ts = now || IC.State.nowSec();
-    if (state.buildings.enfermeria < 1) return fail('Necesitas construir Enfermería / Laboratorio Nv.1.');
-    if (state.lab && state.lab.activeBatch) return fail('Ya hay un lote procesándose en el Laboratorio.');
-
-    const st = IC.Catalog.WEED_STRAINS[strainId];
-    const q = IC.Catalog.WEED_QUALITIES[targetQualityId];
-    if (!st || !q) return fail('Variedad o calidad inválida.');
-
-    const reqLabLevel = q.tier >= 3 ? 3 : q.tier >= 2 ? 2 : 1;
-    if (state.buildings.enfermeria < reqLabLevel) {
-      return fail(`Necesitas Laboratorio Nv.${reqLabLevel} para forzar calidad ${q.name}.`);
-    }
-
-    const grams = 10 + state.buildings.enfermeria * 5;
-    const cost = Math.round(IC.Catalog.getWholesaleCost(strainId, targetQualityId, grams) * 0.55);
-    if (state.cash < cost) return fail(`Necesitas ${cost}€ en insumos para procesar ${grams}g de ${st.name} (${q.name}).`);
-
-    state.cash -= cost;
-    const duration = 45 + q.tier * 35;
-    state.lab = state.lab || {};
-    state.lab.activeBatch = {
-      strainId,
-      qualityId: targetQualityId,
-      grams,
-      startedAt: ts,
-      endsAt: ts + duration,
-    };
-    IC.State.addLog(state, `🧪 Laboratorio procesando ${grams}g de ${st.name} (${q.name}) — ${duration}s.`, 'info', ts);
-    IC.State.saveState(state);
-    return ok(`Procesando ${grams}g de ${st.name} (${q.name}).`);
-  }
-
   function vetReferralMessage(state, msgId, now) {
     const ts = now || IC.State.nowSec();
     const msg = state.phone.messages.find((m) => m.id === msgId);
@@ -2535,7 +2502,7 @@
 
     slot.grams -= amt;
     if (IC.State.isContrabandSlot(slot)) {
-      slots[emptyIdx] = { kind: 'contraband', itemId: slot.itemId, grams: amt };
+      slots[emptyIdx] = { kind: 'contraband', itemId: slot.itemId, qualityId: IC.State.gradeOf(slot), grams: amt };
     } else {
       slots[emptyIdx] = { kind: 'weed', strainId: slot.strainId, qualityId: slot.qualityId, grams: amt };
     }
@@ -2574,7 +2541,7 @@
       const other = slots[i];
       if (!other) continue;
       const match = isContra
-        ? IC.State.isContrabandSlot(other) && other.itemId === target.itemId
+        ? IC.State.isContrabandSlot(other) && other.itemId === target.itemId && IC.State.gradeOf(other) === IC.State.gradeOf(target)
         : !IC.State.isContrabandSlot(other) && other.strainId === target.strainId && other.qualityId === target.qualityId;
       if (match) {
         target.grams += other.grams;
@@ -2588,81 +2555,59 @@
     return ok(`Todo junto: ${IC.State.formatSlotAmount(target)}.`);
   }
 
-  // --- ENTREGAR OTRAS DROGAS / JOYAS A UN CÁRTEL PARA QUE ELLOS LAS DISTRIBUYAN ---
-  function getCartelContrabandOffer(empId, itemId, amount, trust) {
-    const itemDef = IC.Catalog.CONTRABAND_CATALOG[itemId];
-    if (!itemDef) return 0;
-    // El cártel se queda su comisión de intermediario por distribuirla (0.52x -> 0.72x según confianza, +15% si es su especialidad)
-    const trustMult = 0.52 + (Math.max(0, Math.min(100, trust || 0)) / 100) * 0.2;
-    const prefMult = itemDef.preferredCartel === empId ? 1.15 : 1.0;
-    return Math.max(8, Math.round(amount * itemDef.baseValue * trustMult * prefMult));
+  // --- VENDERLE A UN PROVEEDOR LO QUE NO ES HIERBA: lo de los encargos y, desde la Era II, lo del laboratorio ---
+  const LOAD_DAYS = 4;
+  // Lo que ya le has llevado estos días, en euros de la calle: se le va olvidando
+  const loadOf = (state, rel) => (rel.load ? Math.max(0, rel.load.n * (1 - (state.worldMinutes - rel.load.v) / (LOAD_DAYS * 1440))) : 0);
+  function getCartelContrabandOffer(state, empId, sl, amount) {
+    const item = IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
+    if (!item) return { pay: 0, drop: 1 };
+    const { def, rel } = getDealerState(state, empId);
+    const n = Math.max(1, Math.min(sl.grams, Math.floor(Number(amount) || 0) || Infinity));
+    const value = n * IC.State.getSlotUnitValue(sl);
+    // Se queda su parte por moverlo: menos cuanto más se fía de ti, y paga más por lo que mejor vende
+    const share = (0.52 + (IC.State.clamp(rel.trust || 0, 0, 100) / 100) * 0.2) * (item.preferredCartel === def.id ? 1.15 : 1);
+    const room = 600 + 500 * state.era + 300 * (state.buildings.garito || 0);
+    const drop = IC.State.clamp(1 - (0.45 * (loadOf(state, rel) + value * 0.5)) / room, 0.35, 1);
+    return { n, value, drop, pay: Math.max(8, Math.round(value * share * drop)) };
   }
 
-  function deliverContrabandToCartel(state, empId, slotIdx, now) {
-    const ts = now || IC.State.nowSec();
+  function deliverContrabandToCartel(state, empId, slotIdx, amount) {
     const { def, rel } = getDealerState(state, empId);
     if (state.respect < def.minRespect) return fail(`Necesitas ${def.minRespect} de Respeto para tratar con ${def.dealerName}.`);
     const slots = IC.State.getSlots(state);
     const idx = Number(slotIdx);
     const sl = slots[idx];
-    if (!sl || !IC.State.isContrabandSlot(sl) || sl.grams <= 0) return fail('Ese slot no contiene mercancía especial.');
+    if (!sl || !IC.State.isContrabandSlot(sl) || sl.grams <= 0) return fail('Eso ya no está ahí.');
+    const item = IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
+    if (!item) return fail('Producto inválido.');
 
-    const itemDef = IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
-    if (!itemDef) return fail('Producto inválido.');
-    const payout = getCartelContrabandOffer(def.id, sl.itemId, sl.grams, rel.trust);
-    const amtTxt = IC.State.formatSlotAmount(sl);
-    const isPref = itemDef.preferredCartel === def.id;
-
-    slots[idx] = null;
-    state.cash += payout;
-    const trustGain = Math.min(18, 6 + itemDef.tier * 3 + (isPref ? 4 : 0));
+    const deal = getCartelContrabandOffer(state, def.id, sl, amount);
+    const what = `${IC.State.formatSlotAmount({ ...sl, grams: deal.n })} de ${IC.Lab.inText(sl.itemId)}`;
+    const pref = item.preferredCartel === def.id;
+    sl.grams -= deal.n;
+    if (sl.grams <= 0) slots[idx] = null;
+    state.cash += deal.pay;
+    rel.load = { n: loadOf(state, rel) + deal.value, v: state.worldMinutes };
+    // Al empezar, llevarle algo así es un detalle enorme. Con un laboratorio, es un negocio más
+    const trustGain = state.era === 0 ? Math.min(18, 6 + item.tier * 3 + (pref ? 4 : 0)) : Math.min(6, Math.round(deal.pay / 250) + (pref ? 1 : 0));
     rel.trust = IC.State.clamp((rel.trust || 0) + trustGain, 0, 100);
     rel.deals = (rel.deals || 0) + 1;
-    state.respect += itemDef.tier + (isPref ? 2 : 1);
+    state.respect += state.era === 0 ? item.tier + (pref ? 2 : 1) : Math.floor(deal.pay / 400);
 
+    const paid = `${deal.pay.toLocaleString('es-ES')} €`;
     rel.lastMood = 'happy';
-    rel.lastDialogue = isPref
-      ? `¡Justo lo que nuestra red mueve mejor! ${amtTxt} de ${itemDef.name}... nosotros lo distribuimos hoy mismo. Toma ${payout.toLocaleString('es-ES')}€ (+${trustGain} Confianza).`
-      : `Buen golpe, chaval. Tú aún no tienes contactos para mover ${itemDef.name}, así que nuestra gente se encarga. Aquí tienes ${payout.toLocaleString('es-ES')}€ (+${trustGain} Confianza).`;
-
-    IC.State.addLog(
-      state,
-      `📤 Entregas ${amtTxt} de ${itemDef.icon} ${itemDef.name} a ${def.dealerName} para su distribución: +${payout.toLocaleString('es-ES')}€ (+${trustGain} Confianza).`,
-      'success',
-      ts
-    );
+    rel.lastDialogue =
+      deal.drop < 0.7
+        ? `Me traes más de lo que puedo mover. ${paid}, y no me traigas más en unos días.`
+        : pref
+        ? `Justo lo que mejor vende mi gente. ${what}... Esta misma noche está en la calle. Toma, ${paid}.`
+        : state.era === 0
+        ? `Buen golpe. Tú no tienes a quién vendérselo, así que se encarga mi gente. Toma, ${paid}.`
+        : `No es lo que más se mueve por aquí, pero lo colocaré. ${paid}.`;
+    IC.State.addLog(state, `Le vendes ${what} a ${def.dealerName}: +${paid}.`, 'success');
     IC.State.saveState(state);
-    return ok(`Entregado ${amtTxt} de ${itemDef.name}: +${payout.toLocaleString('es-ES')}€ (+${trustGain} Confianza).`, { netCash: payout, dealerId: def.id, mood: 'happy' });
-  }
-
-  // --- ERA II+: FABRICACIÓN DE DROGAS DE TIER SUPERIOR EN EL LABORATORIO ---
-  function startContrabandLab(state, itemId, now) {
-    const ts = now || IC.State.nowSec();
-    const itemDef = IC.Catalog.CONTRABAND_CATALOG[itemId];
-    if (!itemDef || itemDef.labLevelReq > 6) return fail('Este producto no se fabrica en laboratorio.');
-    if (state.buildings.enfermeria < itemDef.labLevelReq) {
-      return fail(`Necesitas Laboratorio Nv.${itemDef.labLevelReq} para fabricar ${itemDef.name}.`);
-    }
-    if (state.lab && state.lab.activeBatch) return fail('Ya hay un lote procesándose en el Laboratorio.');
-    if (!IC.State.canFitContraband(state, itemId)) return fail(IC.State.noRoom(state));
-
-    const grams = 15 + state.buildings.enfermeria * 10;
-    const cost = Math.round(grams * itemDef.baseValue * 0.42);
-    if (state.cash < cost) return fail(`Necesitas ${cost.toLocaleString('es-ES')}€ en precursores químicos.`);
-
-    state.cash -= cost;
-    const duration = 50 + itemDef.tier * 35;
-    state.lab = state.lab || {};
-    state.lab.activeBatch = {
-      kind: 'contraband',
-      itemId,
-      grams,
-      startedAt: ts,
-      endsAt: ts + duration,
-    };
-    IC.State.addLog(state, `🧪 Laboratorio sintetizando ${IC.State.formatWeight(grams)} de ${itemDef.icon} ${itemDef.name} (${duration}s).`, 'info', ts);
-    IC.State.saveState(state);
-    return ok(`Fabricando ${IC.State.formatWeight(grams)} de ${itemDef.name}.`);
+    return ok(`${def.dealerName} te da ${paid} por ${what}.`, { netCash: deal.pay, dealerId: def.id, mood: 'happy' });
   }
 
   function buyBulkWholesaleDrug(state, strainId, qualityId, grams) {
@@ -2699,6 +2644,7 @@
     IC.Rooms.onFound(state);
     IC.Books.ensure(state);
     IC.Staff.ensure(state);
+    IC.Lab.ensure(state);
     IC.State.addLog(
       state,
       `🔥 ¡NACE "${state.cartelName.toUpperCase()}"! Has salido de la esquina: ya tienes local propio, con sitio para seis plantas y un almacén, y puedes contratar a tu primera gente.`,
@@ -2771,6 +2717,7 @@
       state.buildings[buildingId] = 1;
       state.respect += 4;
       IC.State.addLog(state, `Compras ${name}.`, 'success', ts);
+      if (buildingId === 'enfermeria') IC.Lab.onBuy(state);
       checkEraAdvancement(state, ts);
       IC.State.saveState(state);
       return ok(`${name}: ya es tuyo.`);
@@ -3189,8 +3136,6 @@
     cutAndDryPlant,
     collectDriedPlant,
     upgradeGrowDrying,
-    startLabProcessing,
-    startContrabandLab,
     getCartelContrabandOffer,
     deliverContrabandToCartel,
     askEmployerStock,

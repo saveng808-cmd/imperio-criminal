@@ -43,6 +43,13 @@
     'El parte de cada mañana te lo dará tu gente. Y si un día me necesitas, sabes dónde estoy.',
   ];
 
+  // --- AL COMPRAR EL LABORATORIO ---
+  const LAB = [
+    'Bonita clínica. Los de la puerta ya preguntan por el médico.',
+    'Ahora búscate a alguien que sepa. A cada uno se le da bien una cosa, y los hay muy suyos: cómo salga un lote depende de cómo os llevéis.',
+    'Te he dejado seis cajas de material para empezar. Las siguientes, a la Droguería Paqui.',
+  ];
+
   // --- EL PARTE DE CADA MAÑANA ---
   const REPORT = {
     open: {
@@ -56,6 +63,11 @@
     street: ['Casi todo en la calle, que paga menos.', 'Mucha calle y pocos clientes fijos.'],
     dry: ['No se vendió nada: el almacén está vacío.', 'Los chavales, de brazos cruzados. No había nada que vender.'],
     slow: ['Ayer no se vendió ni un gramo. Algo pasa con los chavales.'],
+    night: ['De noche, lo del laboratorio dejó {n} €.', 'Lo del laboratorio: {n} € en una noche.'],
+    best: ['Lo que más pidieron, {cosa}.', 'Se vendió sobre todo {cosa}.'],
+    batch: ['{nombre} acabó un lote: {g} de {cosa}, calidad {nivel}.', 'Del laboratorio salieron {g} de {cosa}, calidad {nivel}.'],
+    idle: ['{nombre} está de brazos cruzados en el laboratorio. Dile qué hacer.', 'En el laboratorio hay una mesa parada: la de {nombre}.'],
+    boxes: ['{nombre} no tiene material para seguir. Hay que pedir cajas.'],
     harvest: ['Cosecha: {g} de {cepa}.', 'Se cortaron {g} de {cepa}.'],
     harvests: ['{k} cosechas, {g} en total.'],
     trip: ['{nombre} fue a {zona} y volvió con {n} €.'],
@@ -80,6 +92,9 @@
     jardinero: 'Hay {k} plantas y dos manos: las tuyas. Yo buscaría un jardinero.',
     contable: 'Tienes {n} € repartidos en bolsillos ajenos. Un contable los traería cada día.',
     conductor: 'Con {g} en el almacén, el barrio se queda pequeño. Busca un repartidor.',
+    quimico: 'El laboratorio está vacío. Una mesa sin nadie es un mueble.',
+    party: 'Hoy hay fiesta. De noche se va a vender todo lo del laboratorio.',
+    lab: 'Con lo que tienes en la caja podrías comprar el laboratorio. La hierba da para vivir; lo otro, para crecer.',
     maton: 'Demasiados chavales solos por ahí. Un matón cerca les quitaría sustos.',
     local: 'Ya no cabe nadie más. Toca ampliar el local.',
     rooms: 'Tienes {k} sitios sin montar. Cada uno es una cosecha que se pierde.',
@@ -96,5 +111,5 @@
     dry: ['El almacén está vacío y los chavales, mirando al techo. Hace falta hierba.', 'No queda nada que vender. O cortas algo o compras, pero así no entra un euro.'],
   };
 
-  IC.PirriData = { ID: 'el_pirri', NAME: 'El Pirri', TAG: 'Tu mano derecha', AWAY: 'Con sus negocios', HELLO, BYE, REPORT, TIPS, ALERT };
+  IC.PirriData = { ID: 'el_pirri', NAME: 'El Pirri', TAG: 'Tu mano derecha', AWAY: 'Con sus negocios', HELLO, BYE, LAB, REPORT, TIPS, ALERT };
 })(window);

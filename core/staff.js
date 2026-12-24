@@ -1,7 +1,7 @@
 // Imperio Criminal — core/staff.js
 // El trabajo de tu gente desde la Era II: cuánto rinde cada uno según el trato, la presión y la disciplina, lo que hace
-// cada oficio (jardinero, chaval del barrio, repartidor, contable, matón y hacker), los sueldos, los fichajes y los
-// tonos con los que puedes hablarles. Su vida fuera del trabajo está en core/crew.js y los textos en data/staff.js.
+// cada oficio (jardinero, chaval del barrio, repartidor, contable, matón y hacker; los químicos, en core/lab.js), los
+// sueldos, los fichajes y los tonos con los que puedes hablarles. Su vida fuera del trabajo está en core/crew.js y los textos en data/staff.js.
 //
 // h.work = lo que se guarda de cada uno (ver settle). El trato es h.loyalty, el mismo número de siempre.
 // state.staff = lo de todos: { keeper: quién lleva cada sitio, plan: qué se planta en él, hold: lo reservado del
@@ -77,7 +77,7 @@
     const T = D.TEMPERS[temper];
     h.work = {
       temper,
-      known: false, // ¿Sabes ya cómo es?
+      known: h.completedJobs > 1, // ¿Sabes ya cómo es? A quien lleva tiempo contigo, sí
       lvl,
       xp: XP[lvl],
       press: T.press,
@@ -93,7 +93,7 @@
       busyV: 0,
       act: '',
       sell: 0, // Gramos que le da tiempo a mover
-      split: { contactos: 0, barrio: 0 },
+      split: { contactos: 0, barrio: 0, lab: 0 },
       today: 0, // Gramos que lleva hoy
       trip: null,
       again: null,
@@ -114,7 +114,7 @@
     h.sellProgress = 0;
   }
 
-  const fresh = () => ({ grams: 0, contactos: 0, barrio: 0, harvest: [], trips: [], slips: [], ups: [], wages: 0, unpaid: [], bribes: 0, cash: 0, short: 0, friends: [], burnt: [] });
+  const fresh = () => ({ grams: 0, contactos: 0, barrio: 0, lab: 0, batches: [], harvest: [], trips: [], slips: [], ups: [], wages: 0, unpaid: [], bribes: 0, cash: 0, short: 0, friends: [], burnt: [] });
 
   function ensure(state) {
     if (!(state.era > 0)) return null;
@@ -168,6 +168,14 @@
     return clamp(base * (1.15 - care(h)) * (w.press >= BURN ? 1.7 : 1) * (w.temper === 'nervioso' && w.press >= 60 ? 1.4 : 1) * (T.fine ? 0.35 : 1), 0, 0.9);
   }
 
+  // Cómo os lleváis, juntando el trato y la presión. Cambia lo que rinde un químico y lo que te cuenta (core/lab.js)
+  function bondOf(h) {
+    const hard = h.work.press >= 60;
+    if (h.loyalty < 42) return hard ? 'miedo' : 'distancia';
+    if (!h.work.known) return 'nuevo'; // La confianza no llega el primer día
+    return h.loyalty < 65 ? 'trabajo' : hard ? 'equipo' : 'amigos';
+  }
+
   const levelName = (h) => (IC.Crew.isFemale(h.name) ? D.LEVELS_F : D.LEVELS)[h.work.lvl];
   function wageOf(h) {
     const base = roleOf(h).wage || 0;
@@ -185,7 +193,7 @@
   }
   // Lo que ha pasado hoy, para que El Pirri te lo cuente por la mañana
   function noted(state, what, data) {
-    const list = state.staff.now[what];
+    const list = state.staff.now[what] || (state.staff.now[what] = []);
     if (list.length < 20) list.push(data);
   }
 
@@ -549,7 +557,7 @@
   // CHAVALES DEL BARRIO
   // =========================================================================
   // Lo que se puede vender del almacén, junto por variedad y calidad. Lo reservado no se toca
-  const lotKey = (l) => (l.itemId ? `x|${l.itemId}` : `${l.strainId}|${l.qualityId}`);
+  const lotKey = (l) => (l.itemId ? `x|${l.itemId}|${IC.State.gradeOf(l)}` : `${l.strainId}|${l.qualityId}`);
   function lots(state, all) {
     const hold = (state.staff && state.staff.hold) || {};
     const by = {};
@@ -563,6 +571,24 @@
     return Object.values(by).sort((a, b) => b.grams - a.grams);
   }
   const street = (l) => IC.Catalog.getStreetPricePerGram(l.strainId, l.qualityId);
+
+  // Lo que ha salido del laboratorio (o te trajeron de un encargo), junto por producto y calidad
+  function labLots(state, all) {
+    const hold = (state.staff && state.staff.hold) || {};
+    const by = {};
+    IC.State.getContrabandSlots(state).forEach(({ sl }) => {
+      const key = lotKey(sl);
+      if (!IC.LabData.GOODS[sl.itemId] || (!all && hold[key])) return;
+      if (!by[key]) by[key] = { key, itemId: sl.itemId, qualityId: IC.State.gradeOf(sl), grams: 0, held: !!hold[key] };
+      by[key].grams += sl.grams;
+    });
+    return Object.values(by).sort((a, b) => b.grams * IC.Lab.priceOf(state, b) - a.grams * IC.Lab.priceOf(state, a));
+  }
+  const goods = (state, all) => lots(state, all).concat(labLots(state, all));
+  const worth = (state, l) => (l.itemId ? IC.Lab.priceOf(state, l) : street(l));
+  const lotName = (l) => (l.itemId ? IC.Lab.inText(l.itemId) : strainName(l.strainId));
+  const lotAmount = (l, n) => (l.itemId ? IC.Lab.amount(l.itemId, n) : weight(n));
+  const removeLot = (state, l, n) => (l.itemId ? IC.State.removeContrabandLot(state, l.itemId, l.qualityId, n) : IC.State.removeInventoryLot(state, l.strainId, l.qualityId, n));
 
   const wit = (h) => 0.85 + ((clamp(h.iq || 95, 65, 140) - 65) / 75) * 0.35;
   const rateOf = (h) => 4.6 * output(h) * skill(h) * wit(h); // gramos por hora de calle
@@ -617,31 +643,39 @@
   function toggleHold(state, key) {
     const st = ensure(state);
     if (!st) return fail('Aún no tienes banda.');
-    const lot = lots(state, true).find((l) => l.key === key);
+    const lot = goods(state, true).find((l) => l.key === key);
     if (!lot && !st.hold[key]) return fail('Eso ya no está en el almacén.');
     if (st.hold[key]) delete st.hold[key];
     else st.hold[key] = true;
-    const name = lot ? strainName(lot.strainId) : 'Eso';
-    return ok(st.hold[key] ? `${name}: reservada. No la toca nadie.` : `${name}: se puede vender.`);
+    const name = lot ? (lot.itemId ? IC.Lab.nameOf(lot.itemId) : strainName(lot.strainId)) : 'Eso';
+    return ok(st.hold[key] ? `${name}: en reserva. No lo toca nadie.` : `${name}: se puede vender.`);
   }
 
   // Lo que saca de un pase: su parte se la queda y el resto te lo guarda
   function take(state, h, lot, grams, paid, where, v) {
     if (lot) {
-      IC.State.removeInventoryLot(state, lot.strainId, lot.qualityId, grams);
+      removeLot(state, lot, grams);
       lot.grams -= grams;
     }
     const net = paid * (1 - cutOf(h) / 100);
+    const now = state.staff.now;
     h.pendingCash = (h.pendingCash || 0) + net;
-    h.work.split[where] += net;
+    h.work.split[where] = (h.work.split[where] || 0) + net;
+    now[where] = (now[where] || 0) + net;
+    if (lot && lot.itemId) {
+      // Lo del laboratorio no va en gramos de hierba: se cuenta por lo que vale
+      const night = now.units || (now.units = {});
+      night[lot.itemId] = (night[lot.itemId] || 0) + grams;
+      h.totalEarned = (h.totalEarned || 0) + net;
+      gain(state, h, paid * 0.08, v);
+      return;
+    }
     h.work.today += grams;
     const before = Math.floor((h.totalSoldGrams || 0) / 100);
     h.totalSoldGrams = (h.totalSoldGrams || 0) + grams;
     h.totalEarned = (h.totalEarned || 0) + net;
     state.respect += Math.floor(h.totalSoldGrams / 100) - before;
-    const now = state.staff.now;
     now.grams += grams;
-    now[where] += net;
     gain(state, h, grams * 0.7, v);
   }
 
@@ -675,9 +709,18 @@
     if (hour >= 4 && hour < 10) return;
     const w = h.work;
     w.sell = Math.min(9, w.sell + (rateOf(h) * STEP) / 60);
+    // De noche, primero lo del laboratorio
+    const spent = w.sell >= 1 ? IC.Lab.nightSale(state, h, v, ctx.summary) : 0;
+    if (spent) {
+      w.sell -= spent;
+      IC.Crew.onSales(state, h, (STEP / 60) * cover(state), ctx.summary);
+      return;
+    }
     const stock = lots(state);
     if (!stock.length) {
-      if (!state.staff.dryV) state.staff.dryV = v;
+      // Con algo del laboratorio para esta noche no se ha quedado sin nada
+      if (labLots(state).length) state.staff.dryV = 0;
+      else if (!state.staff.dryV) state.staff.dryV = v;
       return;
     }
     state.staff.dryV = 0;
@@ -728,34 +771,45 @@
   const GARAGE = { coche_alquilado: 1, furgoneta_frio: 2, ambulancia: 4 };
   const methodOf = (id) => IC.Catalog.CAMOUFLAGE_METHODS.find((m) => m.id === id);
   const methodLock = (state, id) => (GARAGE[id] && (state.buildings.garaje || 0) < GARAGE[id] ? `Garaje de nivel ${GARAGE[id]}` : '');
-  const maxLoad = (state, m) => Math.round(m.maxGrams * (1 + 0.08 * (state.buildings.garaje || 0)));
-  function satOf(state, destId) {
-    const s = state.staff && state.staff.sat[destId];
+  // Las pastillas abultan poco: caben más
+  const maxLoad = (state, m, lot) => Math.round(m.maxGrams * (1 + 0.08 * (state.buildings.garaje || 0)) * (lot && lot.itemId && IC.Lab.unitOf(lot.itemId) === 'u' ? 3 : 1));
+  // La hierba y lo del laboratorio van a clientes distintos: lo primero se cuenta en gramos y lo segundo en euros
+  const LAB_ROOM = 5.2;
+  const satKey = (destId, lab) => (lab ? `${destId}|lab` : destId);
+  function satOf(state, destId, lab) {
+    const s = state.staff && state.staff.sat[satKey(destId, lab)];
     return s ? Math.max(0, s.g * (1 - (vNow(state) - s.v) / (SAT_DAYS * DAY))) : 0;
   }
+
+  // Lo que traga un barrio de una vez sin bajar el precio
+  const roomOf = (state, destId, lab) => DESTS[destId].room * (0.7 + 0.3 * (state.buildings.garito || 1)) * (lab ? LAB_ROOM : 1);
 
   function previewTrip(state, id, key, grams, destId, methodId) {
     const h = byId(state, id);
     const dest = DESTS[destId];
     const m = methodOf(methodId);
-    const lot = lots(state, true).find((l) => l.key === key);
+    const lot = goods(state, true).find((l) => l.key === key);
     if (!h || !h.work || !dest || !m || !lot) return null;
-    const lvl = state.buildings.garito || 1;
-    const g = Math.max(1, Math.min(Math.floor(lot.grams), maxLoad(state, m), Math.floor(Number(grams) || 0) || Infinity));
-    const room = dest.room * (0.7 + 0.3 * lvl);
+    const lab = !!lot.itemId;
+    const max = Math.min(Math.floor(lot.grams), maxLoad(state, m, lot));
+    const g = Math.max(1, Math.min(max, Math.floor(Number(grams) || 0) || Infinity));
+    const price = worth(state, lot);
+    const room = roomOf(state, destId, lab);
+    const taste = lab ? (IC.LabData.TASTE[destId] || {})[lot.itemId] || 1 : 1;
     const ideal = m.bestDistricts.includes(destId);
     const own = (state.districtControl && state.districtControl[destId]) || 0;
-    const drop = clamp(1 - (0.42 * (satOf(state, destId) + g * 0.5)) / room, 0.35, 1);
-    const unit = street(lot) * dest.price * drop * (1 + own * 0.0015) * (h.trait === 'codicioso' ? 1.04 : 1) * (0.95 + wit(h) * 0.05);
+    const drop = clamp(1 - (0.42 * (satOf(state, destId, lab) + g * (lab ? price : 1) * 0.5)) / room, 0.35, 1);
+    const unit = price * dest.price * taste * drop * (1 + own * 0.0015) * (h.trait === 'codicioso' ? 1.04 : 1) * (0.95 + wit(h) * 0.05);
     const gross = Math.round(g * unit);
     const cut = Math.round((gross * cutOf(h)) / 100);
     const now = IC.State.nowSec();
     let risk = (dest.risk + m.baseRisk * 0.5 - (ideal ? 0.04 : 0)) * (1.12 - 0.09 * (h.work.lvl - 1)) * (1.2 - 0.35 * care(h)) * (1 + state.heat * 0.006) * ({ impulsivo: 1.3, ex_policia: 0.6 }[h.trait] || 1);
     if (state.police.patrulleroUntil > now) risk -= 0.03;
     if (state.police.sargentoUntil > now) risk -= 0.03;
+    if (lab) risk += 0.02;
     risk = clamp(risk, 0.02, 0.6);
     const hours = (dest.hours * (1 - 0.05 * (state.buildings.garaje || 0))) / (pace(h) * (0.75 + 0.25 * care(h)));
-    return { h, lot, dest, m, grams: g, unit, gross, cut, cost: m.cost, net: gross - cut - m.cost, risk, hours: Math.max(1.5, hours), ideal, drop, max: Math.min(Math.floor(lot.grams), maxLoad(state, m)), full: Math.round(g * street(lot)) };
+    return { h, lot, dest, m, grams: g, unit, gross, cut, cost: m.cost, net: gross - cut - m.cost, risk, hours: Math.max(1.5, hours), ideal, drop, taste, max, full: Math.round(g * price) };
   }
 
   function sendTrip(state, id, key, grams, destId, methodId, again) {
@@ -770,11 +824,12 @@
     if (state.cash < p.cost) return fail(`Prepararlo cuesta ${money(p.cost)} € y no te llega.`);
     const v = vNow(state);
     pay(state, 'repartos', -p.cost);
-    IC.State.removeInventoryLot(state, p.lot.strainId, p.lot.qualityId, p.grams);
-    h.work.trip = { key, strainId: p.lot.strainId, qualityId: p.lot.qualityId, grams: p.grams, dest: destId, method: methodId, startV: v, endV: Math.round(v + p.hours * 60), gross: p.gross, cut: p.cut, cost: p.cost, risk: Math.round(p.risk * 1000) / 1000 };
+    removeLot(state, p.lot, p.grams);
+    h.work.trip = { key, strainId: p.lot.strainId, itemId: p.lot.itemId, qualityId: p.lot.qualityId, grams: p.grams, dest: destId, method: methodId, startV: v, endV: Math.round(v + p.hours * 60), gross: p.gross, cut: p.cut, cost: p.cost, risk: Math.round(p.risk * 1000) / 1000 };
     h.work.again = again && h.work.lvl >= 3 ? { key, grams: p.grams, dest: destId, method: methodId } : null;
-    st.sat[destId] = { g: satOf(state, destId) + p.grams, v };
-    IC.State.addLog(state, `${first(h)} sale hacia ${IC.Crew.ZONES[destId]} con ${weight(p.grams)} de ${strainName(p.lot.strainId)}.`, 'info');
+    const lab = !!p.lot.itemId;
+    st.sat[satKey(destId, lab)] = { g: satOf(state, destId, lab) + (lab ? p.full : p.grams), v };
+    IC.State.addLog(state, `${first(h)} sale hacia ${IC.Crew.ZONES[destId]} con ${lotAmount(p.lot, p.grams)} de ${lotName(p.lot)}.`, 'info');
     return ok(`${first(h)} sale hacia ${IC.Crew.ZONES[destId]}. Vuelve a las ${IC.State.formatVirtualHM(h.work.trip.endV)}.`);
   }
 
@@ -793,7 +848,7 @@
       // Quien ya sabe repite viaje mientras haya carga. De noche descansa
       const a = w.again;
       if (!a || hourOf(v) < 9 || hourOf(v) > 21 || v < w.busyV) return;
-      const lot = lots(state).find((l) => l.key === a.key);
+      const lot = goods(state).find((l) => l.key === a.key);
       if (!lot || lot.grams < a.grams * 0.5) return;
       as(state, null, () => sendTrip(state, h.id, a.key, a.grams, a.dest, a.method, true));
       return;
@@ -804,6 +859,8 @@
     w.trips = (w.trips || 0) + 1;
     const where = IC.Crew.ZONES[t.dest];
     const res = { who: first(h), id: h.id, dest: t.dest, g: t.grams, strainId: t.strainId, kind: 'bien', n: 0, lost: 0 };
+    // Lo del laboratorio, en gramos de hierba que valdrían lo mismo
+    const like = t.itemId ? Math.round(t.gross / 5) : t.grams;
     let due = t.gross - t.cut;
     if (Math.random() < t.risk) {
       const roll = Math.random();
@@ -822,7 +879,8 @@
         res.lost = Math.round(t.grams * (0.3 + Math.random() * 0.35));
         due *= 1 - res.lost / t.grams;
         state.heat = clamp(state.heat + 4, 0, 100);
-        bad(state, h, v, `lo de los ${res.lost} g tirados en ${where}`);
+        res.lostText = lotAmount(t, res.lost);
+        bad(state, h, v, t.itemId ? `lo de tirar ${res.lostText} en ${where}` : `lo de los ${res.lost} g tirados en ${where}`);
       } else {
         res.kind = 'timo';
         res.lost = 0;
@@ -831,17 +889,17 @@
       }
     } else {
       state.heat = clamp(state.heat + 0.8, 0, 100);
-      state.respect += 1 + Math.floor(t.grams / 250);
+      state.respect += 1 + Math.floor(like / 250);
       good(h, v, `lo del viaje a ${where}`);
     }
     res.n = Math.round(due);
     pay(state, 'repartos', res.n);
-    h.totalSoldGrams = (h.totalSoldGrams || 0) + t.grams;
+    h.totalSoldGrams = (h.totalSoldGrams || 0) + like;
     h.totalEarned = (h.totalEarned || 0) + res.n;
     if (state.era >= 2) state.exports.tonsStock = Number((state.exports.tonsStock + 0.1).toFixed(2));
     noted(state, 'trips', res);
     gain(state, h, 16 + (t.endV - t.startV) / 30, v);
-    IC.State.addLog(state, contract(`${first(h)} vuelve de ${where} con ${money(res.n)} €.${res.lost ? ` Ha perdido ${weight(res.lost)} por el camino.` : ''}`), res.kind === 'bien' ? 'success' : 'warning');
+    IC.State.addLog(state, contract(`${first(h)} vuelve de ${where} con ${money(res.n)} €.${res.lost ? ` Ha perdido ${res.lostText} por el camino.` : ''}`), res.kind === 'bien' ? 'success' : 'warning');
     if (!ctx.isOffline) IC.Pirri.onTrip(state, h, res, ctx.summary);
   }
 
@@ -857,12 +915,14 @@
       if ((only && h !== only) || (h.life.off && h.life.off.why === 'jail')) return;
       const n = Math.floor(h.pendingCash || 0);
       if (n < 1) return;
-      const s = (h.work && h.work.split) || { contactos: 0, barrio: 0 };
-      const known = Math.min(n, Math.floor(s.contactos));
+      const s = (h.work && h.work.split) || {};
+      const known = Math.min(n, Math.floor(s.contactos || 0));
+      const lab = Math.min(n - known, Math.floor(s.lab || 0));
       if (known > 0) pay(state, 'contactos', known);
-      if (n > known) pay(state, 'barrio', n - known);
+      if (lab > 0) pay(state, 'lab', lab);
+      if (n > known + lab) pay(state, 'barrio', n - known - lab);
       h.pendingCash -= n;
-      if (h.work) h.work.split = { contactos: 0, barrio: 0 };
+      if (h.work) h.work.split = { contactos: 0, barrio: 0, lab: 0 };
       total += n;
     });
     return total;
@@ -1012,6 +1072,7 @@
       if (!h.work || !JOBS[h.role]) return;
       if (h.work.trip ? IC.Crew.isFree(h) : present(h)) JOBS[h.role](state, h, v, ctx);
     });
+    IC.Lab.step(state, v, ctx);
   }
 
   // grow: hace crecer las plantas hasta esa hora. En los saltos largos (dormir, volver a entrar) todo va por tramos:
@@ -1028,7 +1089,7 @@
     const jump = v - st.atV > 2 * STEP;
     const real = state.worldMinutes;
     const ctx = { summary, isOffline };
-    const sold = () => [st.now.grams, st.now.contactos + st.now.barrio];
+    const sold = () => [st.now.grams, st.now.contactos + st.now.barrio + (st.now.lab || 0)];
     const was = sold();
     try {
       while (st.atV + STEP <= v) {
@@ -1048,7 +1109,7 @@
   // =========================================================================
   // FICHAR
   // =========================================================================
-  const openRoles = (state) => Object.keys(IC.Catalog.HENCHMAN_ROLES).filter((r) => r !== 'quimico' || IC.Lab);
+  const openRoles = () => Object.keys(IC.Catalog.HENCHMAN_ROLES);
   const TRAITS_OF = { jardinero: ['leal', 'leal', 'codicioso', 'impulsivo'], chaval: ['leal', 'codicioso', 'impulsivo'], quimico: ['leal', 'codicioso', 'impulsivo'] };
 
   function candidate(state, role, person, opt) {
@@ -1079,10 +1140,15 @@
     const used = new Set(taken.concat(keep.map((c) => c.name)));
     (role ? [role] : openRoles(state)).forEach((r) => {
       let pool = IC.CrewData.PEOPLE.filter((p) => (p.trades || []).includes(r) && !used.has(p.name));
+      if (r === 'quimico') pool = pool.filter((p) => IC.Lab.useful(state, p.id));
       const other = pool.filter((p) => !old.includes(p.name));
       if (other.length) pool = other;
+      const does = new Set(); // Químicos que saquen cosas distintas, mientras los haya
       for (let i = 0; i < 3 && pool.length; i++) {
-        const p = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        const fresh = r === 'quimico' ? pool.filter((p) => !does.has(IC.LabData.SPECS[p.id][0])) : pool;
+        const p = pick(fresh.length ? fresh : pool);
+        pool.splice(pool.indexOf(p), 1);
+        if (r === 'quimico') does.add(IC.LabData.SPECS[p.id][0]);
         used.add(p.name);
         keep.push(candidate(state, r, p));
       }
@@ -1116,6 +1182,7 @@
     IC.Crew.onRecruit(state, h);
     if (h.role === 'jardinero') handRooms(state, h);
     if (h.role === 'chaval') shareContacts(state);
+    if (h.role === 'quimico') IC.Lab.seatFree(state, h);
     return h;
   }
 
@@ -1188,9 +1255,10 @@
       const n = list.filter((id) => state.grow[id]).length;
       return { text: n ? `Pendiente de ${n === 1 ? 'una planta' : `${n} plantas`}` : 'Preparando la tierra', tone: 'ok' };
     }
+    if (h.role === 'quimico') return IC.Lab.doing(state, h);
     if (h.role === 'chaval') {
       if (hour >= 4 && hour < 10) return null;
-      if (!lots(state).length) return { text: 'No tiene nada que vender', tone: 'bad' };
+      if (!goods(state).length) return { text: 'No tiene nada que vender', tone: 'bad' };
       return { text: w.act && v - (w.actV || 0) < 45 ? w.act : `Vendiendo en ${IC.Crew.zoneName(h, v)}`, tone: 'ok' };
     }
     if (night) return null;
@@ -1201,8 +1269,18 @@
     return null;
   }
 
-  // Lo que lleva encima cuando le paran
+  // Lo que lleva encima cuando le paran: { g: en gramos de hierba, text: cómo se cuenta }
   function seize(state, h) {
+    const w = h.work;
+    if (w && w.trip && w.trip.itemId) {
+      const t = w.trip;
+      w.trip = null;
+      return { g: Math.round(t.gross / 5), text: `${lotAmount(t, t.grams)}${IC.Lab.unitOf(t.itemId) === 'u' ? '' : ` de ${lotName(t)}`}` };
+    }
+    const g = seizeGrams(state, h);
+    return { g, text: g ? weight(g) : '' };
+  }
+  function seizeGrams(state, h) {
     const w = h.work;
     if (h.stash && h.stash.grams > 0) {
       const g = Math.min(h.stash.grams, Math.max(5, Math.round(h.stash.grams * (0.25 + Math.random() * 0.35))));
@@ -1229,6 +1307,7 @@
     Object.keys(st.keeper).forEach((id) => st.keeper[id] === h.id && delete st.keeper[id]);
     contacts(state).forEach((c) => c.by === h.id && (c.by = ''));
     shareContacts(state);
+    IC.Lab.onLeave(state, h);
   }
 
   function signature(state) {
@@ -1270,12 +1349,12 @@
     DESTS, REFRESH, BURN, TOP, XP,
     ensure, tick, settle, signature, fresh, isWorking: () => working,
     capacity, count, openRoles, bring, renewPool, onLeave, seize, doing,
-    temperOf, levelName, wageOf, pace, care, output, perDay, cutOf,
+    temperOf, levelName, wageOf, pace, care, output, skill, slipChance, bondOf, perDay, cutOf, present, good, bad, gain, noted, take,
     guess, effect, whyNoTone, lastOf,
     inspectLeft, watchable,
     maxRooms, roomsOf, keeperOf, isKept, planOf, seedFor, lackIn, setKeeper,
-    lots, lotKey, contacts, clientsOf, sellerOf, maxContacts, shareContacts,
-    previewTrip, satOf, methodOf, methodLock, maxLoad,
+    lots, labLots, goods, worth, lotKey, lotName, lotAmount, contacts, clientsOf, sellerOf, maxContacts, shareContacts,
+    previewTrip, satOf, roomOf, methodOf, methodLock, maxLoad,
     canBribe, onDuty, crewOf,
     _test: { step, morning, payday, tend, sell, drive, account, serve, chores, gain, bad, good, burnOut, join, candidate, as },
   };

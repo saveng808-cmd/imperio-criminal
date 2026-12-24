@@ -57,6 +57,8 @@
     ['crew_cristal', 'Ingrid "Cristal"', 1, 45, 'quimico'],
     ['crew_farmacia', 'Benito "Farmacia"', 0, 55, 'quimico'],
     ['crew_neon', 'Kaori "Neón"', 1, 30, 'quimico'],
+    ['crew_nieve', 'Anselmo "Nieve"', 0, 51, 'quimico'],
+    ['crew_prisma', 'Irina "Prisma"', 1, 36, 'quimico'],
   ];
 
   // Los de siempre (data/crew.js): su edad y lo que saben hacer
@@ -304,5 +306,15 @@
   const LEVELS = ['', 'Nuevo en esto', 'Ya se defiende', 'Con oficio', 'De los buenos', 'De lo mejor que hay'];
   const LEVELS_F = ['', 'Nueva en esto', 'Ya se defiende', 'Con oficio', 'De las buenas', 'De lo mejor que hay'];
 
-  IC.StaffData = { TEMPERS, TONES, YOU, BACK, BURNT, UNFAIR, HOLA, DOING, SLACK, CAUGHT, INNOCENT, LEVELS, LEVELS_F };
+  // Cómo os lleváis, juntando el trato y la presión (core/staff.js, bondOf)
+  const BONDS = {
+    equipo: 'Se deja la piel por ti',
+    amigos: 'Casi sois amigos',
+    trabajo: 'Lo vuestro es solo trabajo',
+    nuevo: 'Os estáis conociendo',
+    distancia: 'Va a lo suyo',
+    miedo: 'Te tiene miedo',
+  };
+
+  IC.StaffData = { BONDS, TEMPERS, TONES, YOU, BACK, BURNT, UNFAIR, HOLA, DOING, SLACK, CAUGHT, INNOCENT, LEVELS, LEVELS_F };
 })(window);

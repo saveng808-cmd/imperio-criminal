@@ -435,8 +435,8 @@
       <div class="ph-replies ph-crew">
         ${IC.Crew.options(state, issue)
           .map((o) => {
-            const side = o.why ? '' : o.cost ? `<b>-${o.cost.toLocaleString('es-ES')} €</b>` : o.stat ? `<b>${Math.round(o.chance * 100)}%</b>` : '';
-            const sub = o.why || [o.stat ? `Depende de tu ${IC.Catalog.STATS_META[o.stat].name.split(' /')[0]}` : '', o.hint].filter(Boolean).join('. ');
+            const side = o.why ? '' : o.cost ? `<b>-${o.cost.toLocaleString('es-ES')} €</b>` : o.stat || o.luck ? `<b>${Math.round(o.chance * 100)}%</b>` : '';
+            const sub = o.why || [o.stat ? `Depende de tu ${IC.Catalog.STATS_META[o.stat].name.split(' /')[0]}` : o.luck ? 'Depende de su oficio' : '', o.hint].filter(Boolean).join('. ');
             return `<button data-action="crew-answer" data-id="${issue.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
           })
           .join('')}

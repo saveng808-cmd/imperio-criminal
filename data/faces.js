@@ -215,6 +215,8 @@
     crew_cristal: 'fina pixie platino maquillados delicada tensa traje palido',
     crew_farmacia: 'cuadrada entradas canoso pasta barbudo normales gorda media cuello claro',
     crew_neon: 'fina bob azul rasgados menuda pequeña cuero palido',
+    crew_nieve: 'cuadrada engominado canoso bigote serenos recta seria traje tostado',
+    crew_prisma: 'fina pixie pelirrojo redondas afilados puntiaguda tensa cuello claro',
     abogado_quiroga: 'huesuda engominado canoso redondas traje finos afilados claro',
     // Primeros contactos
     javi_bmx: 'ovalada revuelto castaño gorro sudadera normales picara claro',

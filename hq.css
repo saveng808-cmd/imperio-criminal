@@ -117,6 +117,8 @@
 /* --- MOCHILA Y ALMACÉN --- */
 .bp-sum { margin: 2px 0 0; color: #cdc1b0; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
 .bp-sum strong { color: #fff0d8; }
+.backpack-grid .bp-more { grid-column: 1 / -1; margin: 1px 0 2px; color: #b8ab99; font-size: 0.9rem; text-align: center; }
+.bp-hold { justify-content: center; min-height: 40px; font-size: 0.92rem; }
 .ico-store, .store .ico-bag { display: none; }
 .store .ico-store { display: inline; }
 
