@@ -243,13 +243,15 @@
   }
 
   // --- LO QUE YA TE HA PAGADO ---
-  // contact.paid[variedad] = { unit: €/g más alto que ha pagado a gusto, q: la calidad que le diste a ese precio }
+  // contact.paid[variedad] = { unit: €/g más alto que ha pagado a gusto, q: la calidad que probó por ese dinero }
   const tierOf = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
+  const CHEAPER = 0.7; // Si se la dejas mucho más barata que la otra vez, ya no espera que sea la misma
 
   function remember(contact, strainId, qualityId, unit) {
     const was = (contact.paid = contact.paid || {})[strainId];
     if (!was || unit > was.unit + 0.01) contact.paid[strainId] = { unit: Math.round(unit * 100) / 100, q: qualityId };
-    else if (unit > was.unit - 0.01 && tierOf(qualityId) < tierOf(was.q)) was.q = qualityId;
+    // Si le cuelas otra peor sin que se entere, se acostumbra a esa
+    else if (unit >= was.unit * CHEAPER && tierOf(qualityId) < tierOf(was.q)) was.q = qualityId;
   }
 
   const forget = (contact, strainId) => {
@@ -264,6 +266,44 @@
 
   const topPaid = (contact) => Math.max(0, ...Object.values(contact.paid || {}).map((p) => p.unit || 0));
   const usualUnit = (contact) => MONEY[getProfile(contact).money].unit * 1.3;
+
+  // --- LO QUE ESPERA ENCONTRAR EN LA BOLSA ---
+  // La calidad solo la sabes tú. Él se guía por la que probó la otra vez, por lo que le prometiste, por lo que paga y,
+  // si entiende mucho, por la foto que le mandaste. A simple vista solo nota el cambio quien entiende mucho; los demás,
+  // si acaso, al probarla
+  const EYE = { novato: 0.25, habitual: 0.45, entendido: 0.85 };
+
+  function expects(contact, msg, a) {
+    if (msg.told) return { tier: tierOf(msg.told), why: 'promise' };
+    const seen = Object.keys(IC.Catalog.WEED_QUALITIES).filter((q) => IC.Chat.knowsLot(msg, { strainId: a.strainId, qualityId: q }));
+    if (seen.length) return { tier: seen.includes(a.qualityId) ? tierOf(a.qualityId) : Math.max(...seen.map(tierOf)), why: 'photo' };
+    const unit = a.price / Math.max(1, a.grams);
+    const had = paidFor(contact, a.strainId);
+    const worth = Object.keys(IC.Catalog.WEED_QUALITIES).filter((q) => IC.Catalog.getStreetPricePerGram(a.strainId, q) <= unit * 1.1);
+    return [
+      had && unit >= had.unit * CHEAPER ? { tier: tierOf(had.q), why: 'before' } : null,
+      a.pitchedAsPremium || msg.pitchedAsPremium ? { tier: 2, why: 'promise' } : null,
+      { tier: Math.max(0, ...worth.map(tierOf)), why: 'price' },
+    ].filter(Boolean).reduce((x, y) => (y.tier > x.tier ? y : x));
+  }
+
+  // Lo que te juegas si en la bolsa va qualityId. gap: cuánto peor es de lo que espera; spot y home: probabilidad de que
+  // lo vea al dársela o de que lo note al probarla; p: la de que te pille, de una forma o de otra
+  function risk(state, msg, a, qualityId) {
+    const contact = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
+    const want = expects(contact, msg, a);
+    const gap = want.tier - tierOf(qualityId);
+    if (gap <= 0) return { gap: 0, why: '', spot: 0, home: 0, p: 0 };
+    const trust = contact ? contact.trust || 0 : 25;
+    const knows = IC.Actions.getContactKnowledge(state, msg.contactId, msg).id;
+    const eye = (EYE[knows] || EYE.habitual) + Math.min(0.3, ((contact && contact.burnt) || 0) * 0.15) - (trust - 50) * 0.002;
+    const rough = tierOf(qualityId) === 0 ? 0.25 : 0; // La mala sabe a rayos
+    const notes = IC.State.clamp(eye * [0.85, 1.1, 1.3][Math.min(3, gap) - 1] + rough, 0.08, 0.97);
+    const sees = knows === 'entendido';
+    const spot = sees ? notes * 0.8 : 0;
+    const home = notes * (sees ? 0.5 : 0.75);
+    return { gap, why: want.why, spot, home, p: 1 - (1 - spot) * (1 - home) };
+  }
 
   // --- QUÉ PUEDE Y QUÉ QUIERE GASTAR EN TU OFERTA ---
   // mem: lo que te pagó por esa misma hierba, si la conoce ({ unit, ok: el precio de hoy le cuadra })
@@ -405,10 +445,12 @@
     if (deals >= 3 || (contact.toldPay && n.p.payEvery > 1)) facts.push({ icon: 'calendar', text: n.p.payEvery === 1 ? 'Saca algo de dinero cada día' : `Cobra cada ${n.p.payEvery} días. La próxima, ${payText(n.next)}` });
     const away = awayToday(state, contact, v);
     const open = (state.phone.messages || []).filter((m) => m.contactId === contact.id && m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'));
+    const upset = (state.phone.messages || []).some((m) => m.contactId === contact.id && m.kind === 'client_dispute' && m.status === 'unread');
     const waiting = open.find((m) => m.promised && m.status === 'unread');
     const meet = open.find((m) => m.status === 'accepted');
     let now = null;
     if (contact.blockedByPlayer || contact.ghosted) now = null;
+    else if (upset) now = { text: 'Espera una explicación', tone: 'hot' };
     else if (waiting) now = { text: `Te espera hasta las ${IC.State.formatVirtualHM(waiting.meetAtV)}`, tone: 'hot' };
     else if (meet) now = { text: `Cita a las ${IC.State.formatVirtualHM(meet.meetAtV)}`, tone: 'hot' };
     // Solo si te ha escrito él. Si le ofreces tú, lo que manda es cómo anda de hierba
@@ -420,5 +462,5 @@
     return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
-  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, usualUnit, orderText, judge, refusal, onSale, onMissed, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
+  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, usualUnit, orderText, judge, refusal, onSale, onMissed, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
 })(window);

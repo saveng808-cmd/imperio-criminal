@@ -34,6 +34,7 @@
     camera: '<path d="M3.500 8h4L9 5.500h6L16.500 8h4v11h-17z"/><circle cx="12" cy="13" r="3.500"/>',
     grid: '<path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/>',
     lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
+    eye: '<path d="M3 12c2.500-4 5.500-6 9-6s6.500 2 9 6c-2.500 4-5.500 6-9 6s-6.500-2-9-6z"/><circle cx="12" cy="12" r="2.600"/>',
     heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11z"/>',
   };
   const ico = (name) => `<svg class="ph-ico" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
@@ -126,7 +127,7 @@
     const q = msg.ask ? msg.ask.n : 0;
     const co = msg.counterOffer;
     // Te ha contestado algo nuevo: la oferta que preparas parte de ahí, no de la que ya le mandaste
-    const turn = q || co ? `${q}/${co ? msg.rounds : 0}` : '';
+    const turn = q || co ? `${q ? msg.ask.kind + q : 0}/${co ? msg.rounds : 0}` : '';
     if (d && turn && d.turn !== turn) d = null;
     const lot = d && inv.find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId);
     if (lot) {
@@ -140,10 +141,15 @@
     const fresh = inv.filter((l) => !tried.includes(l.strainId));
     const last = IC.Chat.lastOffer(msg);
     const same = (co || (q && msg.ask.kind === 'price')) && last && inv.find((l) => l.strainId === last.strainId && l.qualityId === last.qualityId);
-    const match = same || IC.Chat.bestLot(state, msg, q && fresh.length ? fresh : !msg.isOutgoing && wanted.length ? wanted : inv) || inv[0];
+    const chose = !!msg.picked && wanted.length > 0 && !IC.Chat.saidNo(msg, asked); // Te ha preguntado por esa
+    const match = same || IC.Chat.bestLot(state, msg, chose ? wanted : q && fresh.length ? fresh : !msg.isOutgoing && wanted.length ? wanted : inv) || inv[0];
     d = { turn, strainId: match.strainId, qualityId: match.qualityId, grams: Math.max(1, Math.min(match.grams, msg.requestedGrams || 2)), pitchTone: toneFor(match.qualityId), shortMode: 'white_lie', photo: withPhoto(msg, match) };
     if (same) d.grams = Math.min(same.grams, co ? co.grams : last.grams);
-    d.price = !same
+    // Si lo único que llevas es lo que te ha rechazado, de entrada se lo dejas mejor
+    const no = !same && last && IC.Chat.saidNo(msg, d.strainId) && last.strainId === d.strainId;
+    d.price = no
+      ? Math.max(1, Math.round((last.price / last.grams) * d.grams * 0.8))
+      : !same
       ? Math.max(2, d.grams * unitPrice(d))
       : !co
       ? Math.max(1, Math.round(last.price * 0.85))
@@ -330,7 +336,7 @@
                 expired: a ? 'No llegaste a la cita' : m.isOutgoing ? 'No contestó' : 'Se le acabó la paciencia',
                 declined: 'No hubo trato',
               }[m.status]
-            : { debt_repay: { done: `Te pagó ${m.payout || 0}€` }, side_errand: { done: 'Golpe terminado', declined: 'Pasaste del golpe' } }[m.kind]?.[m.status];
+            : { debt_repay: { done: `Te pagó ${m.payout || 0}€` }, client_dispute: { expired: 'No le contestaste a tiempo' }, side_errand: { done: 'Golpe terminado', declined: 'Pasaste del golpe' } }[m.kind]?.[m.status];
         if (note) items.push({ note, good: m.status === 'done', v });
         if (m.status === 'blocked') items.push({ note: 'Lo bloqueaste', v });
         if (m.status === 'unread' && EXTRA[m.kind]) items.push({ card: m, v });
@@ -347,13 +353,14 @@
   }
 
   // Mensajes que se contestan con botones en vez de con una oferta
+  const WHY_UPSET = { before: 'la que probó la otra vez era mejor', photo: 'no era la de la foto', promise: 'le dijiste que era de la buena', price: 'para lo que pagó, era floja' };
   const EXTRA = {
     client_dispute(state, m) {
       const refund = m.refundAmt || 3;
       return `
         <div class="ph-card">
-          <p>${m.missing ? `Tiene razón: le diste ${m.missing} g de menos.` : m.wasRealScam ? 'Tiene razón: la calidad era floja.' : 'El trato fue justo, pero está paranoico.'}</p>
-          <button data-action="resolve-dispute" data-id="${m.id}" data-choice="calm">Tranquilizarlo<small>Depende de tu Labia y su confianza</small></button>
+          <p>Tiene razón: ${m.missing ? `le diste ${m.missing} g de menos` : WHY_UPSET[m.why] || WHY_UPSET.price}. Espera tu respuesta hasta las ${IC.State.formatVirtualHM(m.expiresAtV || vNow(state) + 600)}.</p>
+          <button data-action="resolve-dispute" data-id="${m.id}" data-choice="calm">Darle una excusa<small>Depende de tu Labia y su confianza</small></button>
           <button data-action="resolve-dispute" data-id="${m.id}" data-choice="compensate" ${state.cash >= refund ? '' : 'disabled'}>Devolverle ${refund}€<small>Sube su confianza seguro</small></button>
           <button class="danger" data-action="resolve-dispute" data-id="${m.id}" data-choice="tough">Ponerte serio<small>Puede que no vuelva a escribirte</small></button>
         </div>`;
@@ -409,7 +416,8 @@
   }
 
   // Cómo ves la cosa antes de enviar
-  function readOdds(chance, block) {
+  function readOdds(chance, block, again) {
+    if (again) return ['Ya te ha dicho que no', '#d9776a'];
     if (block === 'dinero') return ['No le llega el dinero', '#d9776a'];
     if (block) return ['Hoy no te va a comprar', '#d9776a'];
     if (chance >= 85) return ['Lo coge seguro', '#7fc79a'];
@@ -496,8 +504,8 @@
     }
 
     const det = IC.Actions.computeNegotiationDetails(state, m, d.strainId, d.qualityId, d.grams, d.price, d.pitchTone, d.shortMode, d.photo);
-    const [oddsText, oddsColor] = readOdds(det.chance, det.life && det.life.block);
-    const asked = m.isOutgoing || m.requestedStrainId === 'any' ? null : m.requestedStrainId || 'og_kush';
+    const [oddsText, oddsColor] = readOdds(det.chance, det.life && det.life.block, det.again);
+    const asked = !m.picked && (m.isOutgoing || m.requestedStrainId === 'any') ? null : m.requestedStrainId || 'og_kush';
     const fair = Math.max(2, d.grams * unitPrice(d));
     const step = d.price >= 80 ? 5 : d.price >= 30 ? 2 : 1;
     const mine = IC.Catalog.WEED_QUALITIES[d.qualityId];
@@ -506,10 +514,10 @@
       <div class="ph-lotbar">
         <button class="ph-lot on" style="--q:${mine.color}" data-action="neg-pick" data-id="${id}" ${others ? '' : 'disabled'}>
           ${IC.Plants.renderBudIcon(d.strainId, d.qualityId, 38)}
-          <span><strong>${esc(strainName(d.strainId))}</strong><small>${asked === d.strainId ? `${m.denied ? 'Le has dicho que no' : 'La que pide'}, ` : ''}${esc(mine.name)}, ${IC.State.formatWeight((inv.find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId) || d).grams)}</small></span>
+          <span><strong>${esc(strainName(d.strainId))}</strong><small>${asked === d.strainId ? `${m.denied ? 'Le has dicho que no' : m.picked ? 'La que ha elegido' : 'La que pide'}, ` : ''}${esc(mine.name)}, ${IC.State.formatWeight((inv.find((l) => l.strainId === d.strainId && l.qualityId === d.qualityId) || d).grams)}</small></span>
           ${others ? `<u>${others} más ${ico('back')}</u>` : ''}
         </button>
-        ${IC.Chat.canShowMenu(state, m) ? `<button class="ph-all" data-action="show-menu" data-id="${id}" title="Le mandas una foto de todo lo que llevas y elige">${ico('grid')}<small>Que elija</small></button>` : ''}
+        ${IC.Chat.canShowMenu(state, m) ? `<button class="ph-all" data-action="show-menu" data-id="${id}" title="Le mandas una foto de todo lo que llevas, sin precios. Elige y te pregunta">${ico('grid')}<small>Que elija</small></button>` : ''}
       </div>`;
     const cam = IC.Chat.hasSeen(m, d)
       ? ''
@@ -523,7 +531,7 @@
          </div>`
       : '';
     // Si pinta mal interesa lo que resta, que va al final de la lista
-    const why = det.chance < 40 && !deal && !(det.life && det.life.block) ? det.reasons.slice(-2) : det.reasons.slice(0, 2);
+    const why = det.again ? det.reasons.slice(0, 1) : det.chance < 40 && !deal && !(det.life && det.life.block) ? det.reasons.slice(-2) : det.reasons.slice(0, 2);
     const co = deal && deal.co;
     const line = IC.Actions.buildOfferLine(m, d.strainId, d.grams, d.price, det, vNow(state));
     return `
@@ -532,7 +540,7 @@
         ${co ? `<button class="ph-main go" data-action="accept-counter" data-id="${id}">Aceptar ${co.grams}g por ${co.price}€</button>` : ''}
         ${lotBar}
         <div class="ph-steps">
-          <div class="ph-step"><button data-action="neg-grams" data-id="${id}" data-delta="-1" aria-label="Un gramo menos" ${d.grams <= 1 ? 'disabled' : ''}>−</button><span><strong>${d.grams} g</strong><small>${m.isOutgoing ? 'le ofreces' : `pide ${m.requestedGrams || 2} g`}</small></span><button data-action="neg-grams" data-id="${id}" data-delta="1" aria-label="Un gramo más">+</button></div>
+          <div class="ph-step"><button data-action="neg-grams" data-id="${id}" data-delta="-1" aria-label="Un gramo menos" ${d.grams <= 1 ? 'disabled' : ''}>−</button><span><strong>${d.grams} g</strong><small>${m.isOutgoing && !m.picked ? 'le ofreces' : `pide ${m.requestedGrams || 2} g`}</small></span><button data-action="neg-grams" data-id="${id}" data-delta="1" aria-label="Un gramo más">+</button></div>
           <div class="ph-step"><button data-action="neg-price" data-id="${id}" data-delta="-${step}" aria-label="Bajar el precio">−</button><span><strong>${d.price} €</strong><small>${(d.price / d.grams).toFixed(1).replace('.0', '').replace('.', ',')} €/g</small></span><button data-action="neg-price" data-id="${id}" data-delta="${step}" aria-label="Subir el precio">+</button></div>
         </div>
         <div class="ph-tones with-top">
@@ -548,30 +556,44 @@
       </div>`;
   }
 
-  // Todo lo que llevas, lo que más le encaja primero
+  // Todo lo que llevas, junto por variedad. Lo que opina va por el nombre: la calidad y lo que vale solo lo sabes tú
+  const TASTE = { good: '#7fc79a', mid: '#e9b949', low: '#e08b5a', bad: '#d9776a' };
   function pickScreen(state, m) {
     const id = m.id;
     const d = getOrInitDraft(state, m);
-    const asked = m.isOutgoing || m.requestedStrainId === 'any' ? null : m.requestedStrainId;
-    const rows = IC.Chat.rankLots(state, m)
-      .map(({ lot, unit, chance, block }) => {
-        const q = IC.Catalog.WEED_QUALITIES[lot.qualityId];
-        const [text, color] = readOdds(chance, block);
-        const on = lot.strainId === d.strainId && lot.qualityId === d.qualityId;
-        return `
+    const asked = !m.picked && (m.isOutgoing || m.requestedStrainId === 'any') ? null : m.requestedStrainId;
+    const eye = IC.Chat.sharp(state, m);
+    const life = IC.People.judge(state, m, 1, 1);
+    const pickBtn = (lot, name, right) => {
+      const q = IC.Catalog.WEED_QUALITIES[lot.qualityId];
+      const on = lot.strainId === d.strainId && lot.qualityId === d.qualityId;
+      const what = `<em>${esc(q.name)}</em>, ${IC.State.formatWeight(lot.grams)}${IC.Chat.hasSeen(m, lot) ? ', la ha visto' : ''}`;
+      return `
           <button class="ph-pick ${on ? 'on' : ''}" style="--q:${q.color}" data-action="neg-lot" data-id="${id}" data-lot="${lot.strainId}|${lot.qualityId}" aria-pressed="${on}">
             ${IC.Plants.renderBudIcon(lot.strainId, lot.qualityId, 44)}
-            <span><strong>${esc(strainName(lot.strainId))}</strong><small>${asked === lot.strainId ? '<i>La que pide</i> ' : ''}<em>${esc(q.name)}</em>, ${IC.State.formatWeight(lot.grams)}</small></span>
-            <span class="r"><strong>${unit} €/g</strong><small style="color:${color}">${text}</small></span>
+            <span>${name ? `<strong>${esc(name)}</strong><small>${what}</small>` : what}</span>
+            <span class="r"><strong>${unitPrice(lot)} €/g</strong>${right}</span>
           </button>`;
+    };
+    const rows = IC.Chat.byStrain(state, m)
+      .map(({ strainId, taste, lots }) => {
+        const says = `<small style="color:${TASTE[taste.tone]}">${taste.text}</small>`;
+        if (lots.length === 1) return pickBtn(lots[0], strainName(strainId), says);
+        // Dos bolsas con el mismo nombre: solo quien entiende mucho puede distinguirlas
+        return `
+          <section class="ph-strain">
+            <h3>${esc(strainName(strainId))}${says}</h3>
+            ${lots.map((l) => pickBtn(l, '', '')).join('')}
+            <p>${!eye ? 'Se llaman igual: cuál es cuál solo lo sabes tú.' : lots.some((l) => IC.Chat.knowsLot(m, l)) ? 'Se llaman igual, pero entiende mucho y ya ha visto una en foto.' : 'Se llaman igual, pero entiende mucho: en mano verá cuál es.'}</p>
+          </section>`;
       })
       .join('');
-    const wants = m.isOutgoing ? `Suele gastarse unos ${m.clientBudget || 10}€` : `Pide ${m.requestedGrams || 2}g${asked ? ` de ${esc(strainName(asked))}` : ' de lo que sea'}${m.clientBudget ? ` y lleva unos ${m.clientBudget}€` : ''}`;
+    const wants = m.picked ? `Te pregunta por ${m.requestedGrams || 2}g de ${esc(strainName(asked))}` : m.isOutgoing ? `Suele gastarse unos ${m.clientBudget || 10}€` : `Pide ${m.requestedGrams || 2}g${asked ? ` de ${esc(strainName(asked))}` : ' de lo que sea'}${m.clientBudget ? ` y lleva unos ${m.clientBudget}€` : ''}`;
     return {
       cls: 'is-pick',
       view: 'pick',
       head: `<header class="ph-head thread"><button class="ph-back" data-action="neg-pick" data-id="${id}" aria-label="Volver al chat">${ico('back')}</button><div class="ph-pick-head"><strong>¿Qué le ofreces a ${esc(firstName(m.sender))}?</strong><small>${wants}</small></div></header>`,
-      body: `${IC.Chat.canShowMenu(state, m) ? `<button class="ph-pick all" data-action="show-menu" data-id="${id}"><span class="ico">${ico('camera')}</span><span><strong>Mandarle foto de todo</strong><small>Ve lo que llevas con sus precios y elige</small></span></button>` : ''}${rows}`,
+      body: `${life && life.block ? `<p class="ph-warn">${readOdds(0, life.block)[0]}: ${esc(life.reasons[0].toLowerCase())}.</p>` : ''}${IC.Chat.canShowMenu(state, m) ? `<button class="ph-pick all" data-action="show-menu" data-id="${id}"><span class="ico">${ico('camera')}</span><span><strong>Mandarle foto de todo</strong><small>${eye ? 'Sin precios. Entiende mucho: verá lo buena que es cada una' : 'Sin precios. Elige una y te pregunta a cuánto está'}</small></span></button>` : ''}${rows}`,
     };
   }
 
@@ -716,6 +738,7 @@
     const deals = c.deals || 0;
     const facts = info.facts
       .concat([
+        { icon: 'eye', text: know.id === 'entendido' ? 'Entiende mucho: ve la calidad a simple vista' : 'A simple vista no distingue la buena de la mala' },
         { icon: 'pin', text: `${state.era > 0 ? 'Suele estar' : 'Queda contigo'} en ${placeName(c.locationId)}` },
         c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId] ? { icon: 'heart', text: `Le gustó tu ${strainName(c.liked.strainId)}${paysFor(c, c.liked.strainId)}` } : null,
       ])

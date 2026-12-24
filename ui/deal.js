@@ -12,6 +12,14 @@
   const LOUD_SECS = 30; // Y a partir de aquí das el cante (los mismos límites que en core/actions.js)
   const MAX_BUDS = 22; // Cogollos que se dibujan en el plato
 
+  // Lo que él cree que lleva la bolsa cuando le das algo peor
+  const EXPECTS = {
+    before: 'La última era mejor.',
+    photo: 'No es la de la foto.',
+    promise: 'No es lo que prometiste.',
+    price: 'Por ese dinero espera algo mejor.',
+  };
+
   let d = null; // Pase abierto
   const startedAt = {}; // Cuándo sacaste la mochila con cada cliente: cerrar y abrir no reinicia el tiempo
 
@@ -109,15 +117,14 @@
         plate.append(bud);
       }
     }
-    const promised = quality(d.agreed.qualityId);
-    const given = d.lot ? quality(d.lot.split('|')[1]) : promised;
+    const risk = d.lot ? IC.People.risk(d.state, findMsg() || {}, d.agreed, d.lot.split('|')[1]) : { gap: 0 };
     const note =
       d.grams === 0
         ? 'Arrastra la bolsa a la báscula y aguántala encima. O tócala y se llena sola.'
         : diff < 0
         ? `Le faltan ${-diff} g. A ver si cuela.`
-        : given.tier < promised.tier
-        ? `No es la calidad que hablasteis (${promised.name.toLowerCase()}).`
+        : risk.gap > 0
+        ? `${EXPECTS[risk.why]} ${risk.spot ? 'Entiende mucho: te pilla' : 'No lo ve; al probarla lo nota'} ${Math.round(risk.p * 100)} de cada 100 veces.`
         : diff > 0
         ? `Le regalas ${diff} g. Se va a acordar.`
         : 'Clavado.';
@@ -354,6 +361,8 @@
           ${o.owed > 0 ? chip(`Te debe ${o.owed} €`, 'warn') : ''}
           ${o.trust ? chip(`${sign(o.trust)} de confianza`, o.trust > 0 ? 'good' : 'bad') : ''}
           ${chip(`+${o.heat} de calor`, o.heat <= 1 ? 'good' : '')}
+          ${o.fooled ? chip('No se ha dado cuenta', 'warn') : ''}
+          ${o.waits ? chip('Te dirá qué tal') : ''}
           ${o.lasts ? chip(`Tiene para ${o.lasts}`) : ''}
           ${o.isNew ? chip('Nuevo en tu agenda', 'good') : ''}
         </ul>

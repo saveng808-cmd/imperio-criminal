@@ -43,10 +43,9 @@
     if (pic.k === 'menu') {
       const lots = (Array.isArray(pic.lots) ? pic.lots : []).slice(0, 9);
       const cells = lots
-        .map(([s, q, unit]) => {
+        .map(([s, q]) => {
           const id = strainOf(s);
-          const ql = qualityOf(q);
-          return `<span style="--q:${IC.Catalog.WEED_QUALITIES[ql].color}">${bud(id, ql, 58)}<b>${esc(IC.Catalog.WEED_STRAINS[id].name)}</b><i>${grams(unit)} €/g</i></span>`;
+          return `<span>${bud(id, qualityOf(q), 58)}<b>${esc(IC.Catalog.WEED_STRAINS[id].name)}</b></span>`;
         })
         .join('');
       return `<span class="ph-photo is-menu ${lots.length === 2 || lots.length === 4 ? 'two' : ''}">${cells}</span>`;

@@ -399,7 +399,8 @@
   function computeNegotiationDetails(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo) {
     const weigh = (mem) => weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem);
     const who = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
-    const seen = photo || IC.Chat.hasSeen(msg, { strainId, qualityId });
+    // Por foto solo sabe la calidad quien entiende mucho
+    const seen = IC.Chat.sharp(state, msg) && (photo || IC.Chat.hasSeen(msg, { strainId, qualityId }));
     const paid = IC.People.paidFor(who, strainId, seen ? qualityId : null);
     if (!paid) return weigh(null);
     if (price <= Math.ceil(paid.unit * grams - 0.01)) return weigh({ unit: paid.unit, q: paid.q, ok: true, same: true });
@@ -414,7 +415,7 @@
   function weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem) {
     const eff = IC.State.getEffectiveStats(state);
     const reqStrainId = msg.requestedStrainId || 'og_kush';
-    const wantsAny = reqStrainId === 'any' || !!msg.isOutgoing;
+    const wantsAny = !msg.picked && (reqStrainId === 'any' || !!msg.isOutgoing);
     const sameStrain = wantsAny || strainId === reqStrainId;
     const urgencyInfo = URGENCY_META[msg.urgency] || URGENCY_META.neutral;
 
@@ -423,10 +424,15 @@
     const contact = (state.phone && state.phone.contacts ? state.phone.contacts : []).find(
       (c) => c.id === msg.contactId
     );
+    // Que te pregunte qué más llevas no abre la puerta a la que te acaba de rechazar
+    const wantsOther = !!msg.askedOther && !IC.Chat.saidNo(msg, strainId);
     const dealsWithClient = contact ? contact.deals || 0 : 0;
     const clientTrust = contact ? contact.trust || 40 : 25;
     const isNewClient = !!msg.isReferral || dealsWithClient === 0;
     const knowledge = getContactKnowledge(state, msg.contactId, msg);
+    const eye = knowledge.id === 'entendido';
+    // La ha elegido en la foto de todo y te acaba de preguntar a cuánto está
+    const asksPrice = !!msg.ask && msg.ask.kind === 'howmuch';
 
     const baseNeutraUnit = IC.Catalog.getStreetPricePerGram(strainId, 'neutra');
     const topRefUnit = IC.Catalog.getStreetPricePerGram(strainId, 'excelente');
@@ -479,7 +485,7 @@
     const trustPriceExp = clientTrust >= 75 ? 1.45 : clientTrust >= 55 ? 1.2 : 1.0;
     const expectedUnit = Math.max(baseNeutraUnit, Math.round(baseNeutraUnit * trustPriceExp), trusted);
     // Si te ha preguntado qué más llevas, lo que traía para gastar vale también para otra variedad
-    const refUnit = sameStrain || msg.askedOther || msg.haggling ? Math.max(expectedUnit, statedUnitBudget) : expectedUnit;
+    const refUnit = sameStrain || wantsOther || msg.haggling ? Math.max(expectedUnit, statedUnitBudget) : expectedUnit;
     const fairTotal = refUnit * grams;
 
     const baseBudget = msg.clientBudget ? statedUnitBudget * reqGramsSafe : Math.max(6, reqGramsSafe * refUnit);
@@ -496,7 +502,10 @@
 
     if (sameStrain) {
       score = (msg.isOutgoing ? 78 : 86) + urgencyInfo.sameMod;
-      if (msg.isOutgoing) reasons.push('Le escribes tú primero');
+      if (msg.picked) {
+        score += 8;
+        reasons.push('La ha elegido en tu foto (+8%)');
+      } else if (msg.isOutgoing) reasons.push('Le escribes tú primero');
       if (dealsWithClient > 0) score += Math.min(12, dealsWithClient * 3);
 
       if (isPremiumAsk) {
@@ -558,7 +567,7 @@
       }
 
       score += urgencyInfo.subMod;
-      if (msg.askedOther) {
+      if (wantsOther) {
         score += 16;
         reasons.unshift('Te ha preguntado qué más llevas (+16%)');
       }
@@ -648,21 +657,22 @@
 
     // Seguir la conversación: ceder ayuda, marear cansa
     const last = IC.Chat.lastOffer(msg);
-    if (last && !msg.counterOffer && last.strainId === strainId && last.qualityId === qualityId && grams >= last.grams && price < last.price) {
+    if (last && !msg.counterOffer && IC.Chat.sameDeal(msg, last, { strainId, qualityId, photo: photo && eye }) && grams >= last.grams && price < last.price) {
       // Si el regateo lo ha pedido él, una rebaja de verdad casi siempre le vale
       const begged = msg.ask && msg.ask.kind === 'price';
       const eased = Math.min(begged ? 40 : 24, Math.round((1 - price / last.price) * (begged ? 200 : 90)));
       score += eased;
       reasons.unshift(`Le has bajado el precio (+${eased}%)`);
     }
-    if ((msg.rounds || 0) >= 2) {
-      score -= (msg.rounds - 1) * 8;
+    const tries = (msg.rounds || 0) - (msg.menu ? 1 : 0); // Enseñarle lo que llevas no cuenta como darle vueltas
+    if (tries >= 2 && !asksPrice) {
+      score -= (tries - 1) * 8;
       reasons.push('Se está cansando de darle vueltas');
     }
 
-    // Con foto delante la calidad se juzga sola
+    // Con foto delante, quien entiende juzga la calidad
     if (photo || IC.Chat.hasSeen(msg, { strainId, qualityId })) {
-      const seen = IC.Chat.photoOdds({ strainId, qualityId }, clientTrust, isPremiumAsk);
+      const seen = IC.Chat.photoOdds({ strainId, qualityId }, clientTrust, isPremiumAsk, eye);
       if (seen) {
         score += seen.score;
         reasons.push(seen.reason);
@@ -670,7 +680,7 @@
     }
 
     score += (eff.labia - 3) * 3;
-    let maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : msg.askedOther ? 90 : 82;
+    let maxCap = sameStrain ? (isPremiumAsk ? 92 : 97) : wantsOther ? 90 : 82;
     // La confianza convence, pero no pone dinero en el bolsillo ni gasta lo que tiene en casa
     const life = IC.People.judge(state, msg, grams, price, mem);
     if (life) {
@@ -682,13 +692,15 @@
       score += mem.same ? 20 + Math.min(12, Math.max(0, -up) * 45) : mem.ok ? -30 - up * 250 : -Math.min(12, up * 40);
     }
     // Sobre la mesa hay una contraoferta suya: cuenta lo cerca que te quedes de ella
-    const odds = IC.Chat.haggleOdds(state, msg, { strainId, qualityId, grams, price }, score, !!mem && !!mem.same);
+    const offer = { strainId, qualityId, grams, price, photo: photo && eye };
+    const odds = IC.Chat.haggleOdds(state, msg, offer, score, !!mem && !!mem.same) || IC.Chat.afterNo(state, msg, offer, IC.State.clamp(score, 5, maxCap));
     if (odds) {
       score = odds.score;
       maxCap = 97;
       reasons.unshift(odds.reason);
     }
-    const chance = life && life.block ? 0 : IC.State.clamp(Math.round(score), 5, maxCap);
+    const again = !!odds && !!odds.again;
+    const chance = again || (life && life.block) ? 0 : IC.State.clamp(Math.round(score), 5, maxCap);
     if (mem) {
       const note = `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${euroUnit(mem.unit)}€/g`;
       // El móvil enseña el principio de la lista si pinta bien y el final si pinta mal
@@ -698,6 +710,8 @@
 
     return {
       chance,
+      again,
+      photo: photo && eye,
       qualityId,
       life,
       sameStrain,
@@ -781,13 +795,18 @@
     const stDef = IC.Catalog.WEED_STRAINS[strainId];
     const qDef = IC.Catalog.WEED_QUALITIES[qualityId];
     const reqStrainId = msg.requestedStrainId || 'og_kush';
-    const wantsAny = reqStrainId === 'any' || !!msg.isOutgoing;
+    const wantsAny = !msg.picked && (reqStrainId === 'any' || !!msg.isOutgoing);
     const reqDef = wantsAny ? null : IC.Catalog.WEED_STRAINS[reqStrainId];
     if (msg.promised) {
       msg.meetAtV = IC.Chat.meetAt(msg, vCurr);
       msg.expiresAtV = msg.meetAtV + 75;
     }
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
+
+    if (!photo && IC.Chat.isFirm(msg, { strainId, qualityId, grams: g, price: p })) {
+      msg.lastOffer.qualityId = qualityId;
+      return IC.Chat.answer(state, msgId, 'firm', ts);
+    }
 
     const details = computeNegotiationDetails(state, msg, strainId, qualityId, g, p, pitchTone, shortMode, !!photo);
     const sameStrain = details.sameStrain;
@@ -806,11 +825,11 @@
     const line = { from: 'me', text: myLine, vMin: vCurr, qualityId };
     if (photo && !IC.Chat.hasSeen(msg, { strainId, qualityId })) {
       line.pic = IC.Chat.budPic({ strainId, qualityId, grams: g });
-      IC.Chat.markSeen(msg, { strainId, qualityId });
+      IC.Chat.markSeen(state, msg, { strainId, qualityId });
     }
     msg.chatLog.push(line);
-    // Si la ha visto y la quiere igual, luego no puede decir que le vendiste humo
-    msg.pitchedAsPremium = details.premiumPitch && !(qDef.tier < 2 && IC.Chat.hasSeen(msg, { strainId, qualityId }));
+    // Si entiende, la ha visto y la quiere igual, luego no puede decir que le vendiste humo
+    msg.pitchedAsPremium = details.premiumPitch && !(qDef.tier < 2 && IC.Chat.knowsLot(msg, { strainId, qualityId }));
 
     const chance = details.chance;
     const offer = { strainId, qualityId, grams: g, price: p, pitchedAsPremium: msg.pitchedAsPremium, shortMode: sMode === 'reserved' ? 'reserved' : 'white_lie' };
@@ -818,6 +837,8 @@
     const prevOffer = IC.Chat.lastOffer(msg);
     msg.counterOffer = null;
     msg.rounds = (msg.rounds || 0) + 1;
+    // ¿Es el primer precio que oye? Preguntarte a cuánto está empieza de nuevo
+    const tries = msg.ask && msg.ask.kind === 'howmuch' ? 1 : msg.rounds - (msg.menu ? 1 : 0);
     msg.lastOffer = offer;
     msg.offered = (msg.offered || []).concat(strainId);
     msg.ask = null;
@@ -898,7 +919,7 @@
         }
       }
       // Si ya llevabais un rato hablando, cierra contestando a lo último
-      if (msg.rounds > 1) acceptLine = IC.Chat.dealLine(prevCo, prevOffer, offer, `Nos vemos a las ${horaStr} en ${locName}.`);
+      if (msg.rounds > 1) acceptLine = IC.Chat.dealLine(msg, prevCo, prevOffer, offer, `Nos vemos a las ${horaStr} en ${locName}.`);
       if (owes) {
         acceptLine = pickLine([
           `Vale, pero solo llevo ${msg.shortOffer}€. Los otros ${p - msg.shortOffer}€ te los doy cuando cobre, ¿te fías? A las ${horaStr} en ${locName}.`,
@@ -920,7 +941,7 @@
         return ok(`A ${msg.sender} no le llega y te pide que le fíes.`, { countered: true });
       }
       const fits = Math.min(g - 1, life.maxGrams);
-      if (life.block === 'dinero' && fits >= 1 && msg.rounds <= 2 && (life.who.trust || 0) >= 30) {
+      if (life.block === 'dinero' && fits >= 1 && tries <= 2 && (life.who.trust || 0) >= 30) {
         const fitPrice = Math.max(1, Math.min(life.wallet, Math.round((p / g) * fits)));
         msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
@@ -941,12 +962,19 @@
       return ok(`${msg.sender}: ${life.reasons[0].toLowerCase()}.`);
     }
 
+    IC.Chat.noteNo(msg, offer);
+    if (details.again && !prevCo) {
+      const more = IC.Chat.stillNo(state, msg, offer, prevOffer, vCurr);
+      IC.State.saveState(state);
+      return more ? ok(`A eso ${msg.sender} ya te ha dicho que no.`, { countered: true }) : ok(`${msg.sender} se cansa de que le ofrezcas lo mismo.`);
+    }
+
     // Al precio que ya te pagó no se queja: o hoy le viene mal, o te pide una rebaja pequeña
     if (known && known.same && !prevCo) {
       const soft = life && msg.isOutgoing ? life.soft : '';
       const less = Math.min(p - 1, Math.max(2, Math.round(p * 0.92)));
       const broke = life && less > life.wallet;
-      if (soft || broke || msg.rounds > 1) {
+      if (soft || broke || tries > 1) {
         const no = soft === 'queda'
           ? [`La ${stDef.name} me gustó, pero aún me queda algo. Escríbeme cuando se me acabe.`, 'Todavía tengo de la última. En un par de días te digo.']
           : soft
@@ -977,7 +1005,7 @@
 
     // Se la subes: se acuerda de lo que pagó y te ofrece lo mismo
     const before = known && !known.same ? Math.min(p - 1, Math.round(known.unit * g)) : 0;
-    if (before > 0 && msg.rounds === 1 && (!life || before <= life.wallet)) {
+    if (before > 0 && tries === 1 && (!life || before <= life.wallet)) {
       msg.counterOffer = { strainId, qualityId, grams: g, price: before, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
@@ -992,7 +1020,7 @@
     }
 
     // Le pides mucho más de lo que suele pagar: si os conocéis, te dice lo que sí pagaría
-    if (life && life.stretch > 0 && msg.rounds === 1 && details.clientTrust >= 40 && sameStrain) {
+    if (life && life.stretch > 0 && tries === 1 && details.clientTrust >= 40 && sameStrain) {
       const top = Math.max(1, Math.min(p - 1, life.wallet, Math.round(life.fairUnit * g)));
       msg.counterOffer = { strainId, qualityId, grams: g, price: top, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
@@ -1016,8 +1044,8 @@
       ? Math.max(g * 3, Math.round(details.credibilityCapUnit * g))
       : Math.max(IC.Catalog.getStreetPricePerGram(strainId, 'neutra'), sameStrain ? details.statedUnitBudget : 0) * g; // Nunca menos de lo que te dijo que llevaba
     const canCounter = sameStrain
-      ? msg.rounds === 1 && chance >= 26
-      : msg.rounds === 1 && chance >= 38 && (details.urgencyInfo.id === 'urgent' || !details.isNewClient) && Math.random() < 0.45;
+      ? tries === 1 && chance >= 26
+      : tries === 1 && chance >= 38 && (details.urgencyInfo.id === 'urgent' || !details.isNewClient) && Math.random() < 0.45;
 
     if (canCounter) {
       const targetPrice = Math.max(
@@ -1087,10 +1115,12 @@
         `Sé que sueles traer cosas buenas, pero ${p}€ ahora mismo se me va de bolsillo. Para la próxima.`,
         `Aunque sea crema, ${p}€ hoy me deja tieso tío. Otro día que vaya más suelto.`,
       ]);
-    } else if (msg.isOutgoing) {
+    } else if (msg.isOutgoing && !msg.picked) {
       rejectLine = `Gracias por avisar tío, pero ahora mismo voy servido. Otro día te digo.`;
     } else if (isPartial && sameStrain && g / Math.max(1, details.reqGramsSafe) < 0.5) {
       rejectLine = `Uf, con ${g}g no me llega ni para empezar tío, necesitaba los ${details.reqGramsSafe}g para hoy. Ya pillo en otro lado.`;
+    } else if (!sameStrain && msg.picked) {
+      rejectLine = pickLine([`Yo te preguntaba por la ${reqDef.name}. Si esa no puede ser, lo dejamos.`, `Quería la ${reqDef.name}, la verdad. Otro día hablamos.`]);
     } else if (!sameStrain) {
       if (details.isNewClient) {
         rejectLine = `Qué va tío, yo buscaba ${reqDef.name} en concreto. Si no tienes, ya le preguntaré a otro.`;
@@ -1200,50 +1230,36 @@
 
     const contact = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
     const eff = IC.State.getEffectiveStats(state);
-    const wasRealScam = !!msg.wasRealScam;
     const refundAmt = msg.refundAmt || Math.max(2, Math.round((msg.paidNow || 10) * 0.25));
-    const stName = IC.Catalog.WEED_STRAINS[msg.strainId]?.name || 'hierba';
+    const pickLine = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
     msg.chatLog = msg.chatLog || [{ from: 'client', text: msg.text, vMin: msg.vMin || vCurr }];
 
     if (choice === 'calm') {
-      const myLine = msg.missing
-        ? `¿En serio? Se me iría la mano con la báscula, perdona. En la próxima te lo echo de más.`
-        : wasRealScam
-        ? `Tranqui tío, no era mi intención. Ese lote me vino así del proveedor y te lo dejé al precio que me costó, en la próxima te lo compenso.`
-        : `Eh, tranquilo tío, no te rayes. Esa ${stName} es de primera, pruébala bien antes de hacer caso a tu colega. Sabes que yo nunca te la jugaría.`;
-      msg.chatLog.push({ from: 'me', text: myLine, vMin: vCurr });
+      const excuse = {
+        missing: 'Se me iría la mano con la báscula, perdona. En la próxima te lo echo de más.',
+        before: 'Es la misma variedad, pero me vino de otra tanda. La próxima te la busco como la de siempre.',
+        photo: 'Perdona, metí la mano en la bolsa que no era. La próxima te llevas la de la foto.',
+        promise: 'A mí también me la vendieron como buena. En la próxima te lo compenso.',
+      }[msg.missing ? 'missing' : msg.why] || 'Es lo que me cuesta a mí. En la próxima te la ajusto y te lo compenso.';
+      msg.chatLog.push({ from: 'me', text: excuse, vMin: vCurr });
 
-      const baseSuccess = wasRealScam ? 22 : 66;
-      const successChance = IC.State.clamp(
-        baseSuccess + eff.labia * 4 + (contact ? Math.round((contact.trust || 40) * 0.25) : 0),
-        12,
-        95
-      );
-      if (Math.random() * 100 <= successChance) {
-        const tGain = wasRealScam ? 2 : 6;
-        if (contact) contact.trust = IC.State.clamp((contact.trust || 40) + tGain, 0, 100);
-        state.moral = IC.State.clamp(state.moral + 2, -100, 100);
-        const reply = wasRealScam
-          ? `Bueno... me fío de ti esta vez porque ya nos conocemos, pero la próxima reviso la bolsa delante tuya.`
-          : `Joder, perdona tío... me calenté escuchando al tonto de mi colega. Ahora que la probé bien sí que pega increíble. Todo bien entre nosotros.`;
-        msg.chatLog.push({ from: 'client', text: reply, vMin: vCurr });
-        msg.status = 'done';
-        IC.State.addLog(state, `😌 Tranquilizaste a ${msg.sender} (+${tGain} Confianza, +2 Moral).`, 'success', ts);
-        IC.State.saveState(state);
-        return ok(`Tranquilizaste a ${msg.sender} (+${tGain} Confianza).`);
-      } else {
-        const tLoss = wasRealScam ? -14 : -5;
-        if (contact) contact.trust = IC.State.clamp((contact.trust || 40) + tLoss, 0, 100);
-        const reply = wasRealScam
-          ? `Sí claro, excusas... no me cuela. Te has cargado la confianza que tenía contigo.`
-          : `Bueno, no sé qué pensar tío... esta vez me quedo con la mosca detrás de la oreja.`;
-        msg.chatLog.push({ from: 'client', text: reply, vMin: vCurr });
-        msg.status = 'done';
-        IC.State.addLog(state, `😬 ${msg.sender} no quedó del todo convencido (${tLoss} Confianza).`, 'warning', ts);
-        IC.State.saveState(state);
-        return ok(`${msg.sender} sigue algo mosqueado (${tLoss} Confianza).`);
-      }
+      const successChance = IC.State.clamp(22 + eff.labia * 4 + (contact ? Math.round((contact.trust || 40) * 0.25) : 0), 12, 95);
+      const calmed = Math.random() * 100 <= successChance;
+      const delta = calmed ? 6 : -6;
+      if (contact) contact.trust = IC.State.clamp((contact.trust || 40) + delta, 0, 100);
+      if (calmed) state.moral = IC.State.clamp(state.moral + 2, -100, 100);
+      msg.chatLog.push({
+        from: 'client',
+        text: calmed
+          ? pickLine(['Bueno... te creo esta vez porque ya nos conocemos. Pero la próxima la pruebo delante de ti.', 'Vale, un despiste lo tiene cualquiera. Que no se repita.'])
+          : pickLine(['Sí claro, excusas... No me cuela.', 'Ya, ya. Siempre es culpa de otro. Me lo apunto.']),
+        vMin: vCurr,
+      });
+      msg.status = 'done';
+      IC.State.addLog(state, calmed ? `Tranquilizas a ${msg.sender} (+${delta} Confianza).` : `${msg.sender} no se traga la excusa (${delta} Confianza).`, calmed ? 'success' : 'warning', ts);
+      IC.State.saveState(state);
+      return ok(calmed ? `${msg.sender} se queda más tranquilo (+${delta} de confianza).` : `${msg.sender} no te cree (${delta} de confianza).`);
     }
 
     if (choice === 'compensate') {
@@ -1251,20 +1267,17 @@
         return fail(`Necesitas ${refundAmt}€ en efectivo para devolverle esa parte.`);
       }
       state.cash -= refundAmt;
-      const tGain = wasRealScam ? 4 : 10;
-      const mGain = wasRealScam ? 2 : 4;
+      const tGain = 9;
+      const mGain = 2;
       if (contact) contact.trust = IC.State.clamp((contact.trust || 40) + tGain, 0, 100);
       state.moral = IC.State.clamp(state.moral + mGain, -100, 100);
 
       msg.chatLog.push({
         from: 'me',
-        text: `Mira, no quiero malos rollos contigo. Te devuelvo ${refundAmt}€ para que veas que voy de cara.`,
+        text: `Tienes razón y no quiero malos rollos. Te devuelvo ${refundAmt}€.`,
         vMin: vCurr,
       });
-      const reply = wasRealScam
-        ? `Al menos das la cara devolviendo ${refundAmt}€. Lo dejamos pasar, pero que no vuelva a pasar.`
-        : `Ostras tío, qué detalle... perdóname a mí por desconfiar. Eres un tío legal de verdad, cuenta conmigo siempre.`;
-      msg.chatLog.push({ from: 'client', text: reply, vMin: vCurr });
+      msg.chatLog.push({ from: 'client', text: `Al menos das la cara. Con los ${refundAmt}€ lo dejamos pasar, pero que no se repita.`, vMin: vCurr });
       msg.status = 'done';
       IC.State.addLog(state, `🎁 Compensaste a ${msg.sender} (-${refundAmt}€, +${tGain} Confianza, +${mGain} Moral).`, 'success', ts);
       IC.State.saveState(state);
@@ -1274,13 +1287,13 @@
     if (choice === 'tough') {
       msg.chatLog.push({
         from: 'me',
-        text: `A mí no me vengas con mierdas. Sabes de sobra lo que cuesta mi género, si no te gusta búscate otro camello.`,
+        text: 'Es lo que hay. Si no te gusta, búscate a otro.',
         vMin: vCurr,
       });
       state.moral = IC.State.clamp(state.moral - 5, -100, 100);
       state.respect += 1;
 
-      const tLoss = wasRealScam ? -24 : -15;
+      const tLoss = -16;
       if (contact) {
         contact.trust = IC.State.clamp((contact.trust || 40) + tLoss, 0, 100);
         if (contact.trust <= 12) {
@@ -1297,11 +1310,7 @@
           return ok(`${msg.sender} se ha enfadado y corta el trato contigo.`);
         }
       }
-      const reply =
-        eff.fuerza >= 5 && !wasRealScam
-          ? `Oye tranquilo tío, tampoco era para ponerse así... déjalo, no he dicho nada.`
-          : `Vaya humos gastas... tú sabrás cómo tratas a tus clientes. Me lo apunto.`;
-      msg.chatLog.push({ from: 'client', text: reply, vMin: vCurr });
+      msg.chatLog.push({ from: 'client', text: 'Vaya humos. Me lo apunto.', vMin: vCurr });
       msg.status = 'done';
       IC.State.addLog(state, `🔥 Cortaste en seco a ${msg.sender} (${tLoss} Confianza, -5 Moral, +1 Respeto).`, 'warning', ts);
       IC.State.saveState(state);
@@ -2125,11 +2134,13 @@
   const HANDOVER_LINES = {
     missing: ['Oye, aquí falta. Te pago lo que hay y da gracias.', '¿Te crees que no sé pesar? Esto no llega. Te pago lo justo.'],
     swapped: ['Esto no es lo que me vendiste por el móvil. Te doy lo que vale y punto.', '¿Crema? Esto lo dejo yo secando en el balcón. Toma lo que vale.'],
+    other: ['Esta no es la de la otra vez, ¿eh? Te doy lo que vale y punto.', 'Por ese dinero la última era mucho mejor. Toma lo que vale esta.'],
     extra: ['Hostia, si aquí hay de más. ¡Qué grande eres!', '¿Me has echado un poco de propina? Contigo da gusto.'],
     0: ['Buf... ¿seguro que esto es lo bueno?', 'Huele a orégano, tío. En fin...'],
     1: ['Correcto. Nos vemos.', 'Va bien, gracias por bajar.'],
     2: ['Qué buena pinta tiene esto.', 'Mira qué cogollo. Así sí.'],
     3: ['Madre mía, cómo brilla. Esto no lo tiene nadie.', 'Esto es otra liga. Guárdame siempre a mí.'],
+    blind: ['Correcto. Nos vemos.', 'Va bien, gracias por bajar.', 'Luego la pruebo y te cuento.', 'Perfecto. Esta noche la cato.'], // No sabe qué se lleva
     owe: ['Te lo pago en cuanto cobre, palabra.', 'No te arrepentirás de fiarme. Te escribo.'],
   };
 
@@ -2206,17 +2217,19 @@
     }
     if (IC.Police.carriedOf(state, agreed.strainId, qualityId) < grams) return fail('Eso lo has dejado en casa.');
 
-    // ¿Se da cuenta de que le das de menos, o peor hierba de la que le prometiste?
+    // ¿Se da cuenta de que le das de menos, o de que no es la que espera? La calidad solo la sabes tú (core/people.js)
     const baseNeutraUnit = IC.Catalog.getStreetPricePerGram(agreed.strainId, 'neutra');
     const askedUnit = agreed.price / Math.max(1, agreed.grams);
     const wasPremiumPitch = !!agreed.pitchedAsPremium || !!msg.pitchedAsPremium || askedUnit >= baseNeutraUnit * 1.45;
-    const eye = { novato: 0.3, habitual: 0.55, entendido: 0.85 }[getContactKnowledge(state, msg.contactId, msg).id] || 0.55;
+    const knows = getContactKnowledge(state, msg.contactId, msg).id;
+    const eye = { novato: 0.3, habitual: 0.55, entendido: 0.85 }[knows] || 0.55;
+    // Solo quien entiende mucho ve a simple vista lo buena que es. Los demás lo saben al probarla
+    const sees = knows === 'entendido' || (state.tutorialStep || 0) < 3;
     const missing = Math.max(0, agreed.grams - grams);
     const extra = Math.max(0, grams - agreed.grams);
-    const givenTier = IC.Catalog.WEED_QUALITIES[qualityId].tier;
-    const isWorse = givenTier < (IC.Catalog.WEED_QUALITIES[agreed.qualityId] || { tier: 1 }).tier;
+    const risk = IC.People.risk(state, msg, agreed, qualityId);
     const sawMissing = missing > 0 && Math.random() < eye + (missing / agreed.grams) * 0.5;
-    const sawSwap = !sawMissing && isWorse && wasPremiumPitch && Math.random() < eye * 0.7;
+    const sawSwap = !sawMissing && Math.random() < risk.spot;
     if (sawMissing) fullPrice = Math.max(1, Math.floor((agreed.price * grams) / agreed.grams));
     if (sawSwap) fullPrice = Math.max(1, Math.min(fullPrice, Math.round(IC.Catalog.getStreetPricePerGram(agreed.strainId, qualityId) * grams)));
 
@@ -2240,25 +2253,23 @@
     let satisfactionTrust = 4;
     let satisfactionNote = `${qualDef.stars} conforme`;
     let respectExtra = 0;
+    let later = null; // Lo que cambiará su confianza cuando la pruebe
     const fairDelivered = IC.Catalog.getStreetPricePerGram(agreed.strainId, qualityId) * grams;
-    const badQuality =
-      (qualDef.tier === 0 && (wasPremiumPitch || fullPrice > fairDelivered * 1.15)) ||
-      (qualDef.tier === 1 && wasPremiumPitch && fullPrice > fairDelivered * 1.65);
-    // Si no ve que falta, se va contento: ya lo pesará en casa
+    // Se va contento sin saber que se la has colado. Puede que lo note al probarla, o al pesarla en casa
+    const fooled = risk.gap > 0 && !sawSwap;
+    const findsOut = fooled && Math.random() < risk.home;
     const hiddenMissing = sawMissing ? 0 : missing;
-    const wasRealScam = badQuality || hiddenMissing > 0;
+    const weighs = hiddenMissing > 0 && Math.random() <= eye * 0.8;
 
-    if (qualDef.tier === 0) {
-      satisfactionTrust = wasPremiumPitch ? -22 : fullPrice > fairDelivered * 1.15 ? -14 : -8;
-      satisfactionNote = `${qualDef.stars} ${wasPremiumPitch ? '¡se siente estafado!' : 'decepcionado'} (${satisfactionTrust} Confianza)`;
+    if (fooled) {
+      satisfactionTrust = 3;
+      satisfactionNote = 'no nota nada raro (+3 Confianza)';
+    } else if (qualDef.tier === 0) {
+      satisfactionTrust = fullPrice > fairDelivered * 1.15 ? -8 : -3;
+      satisfactionNote = `${qualDef.stars} ${satisfactionTrust < -3 ? 'decepcionado' : 'floja, pero barata'} (${satisfactionTrust} Confianza)`;
     } else if (qualDef.tier === 1) {
-      if (badQuality) {
-        satisfactionTrust = -12;
-        satisfactionNote = `${qualDef.stars} esperaba calidad top (-12 Confianza)`;
-      } else {
-        satisfactionTrust = 4;
-        satisfactionNote = `${qualDef.stars} contento (+4 Confianza)`;
-      }
+      satisfactionTrust = 4;
+      satisfactionNote = `${qualDef.stars} contento (+4 Confianza)`;
     } else if (qualDef.tier === 2) {
       satisfactionTrust = wasPremiumPitch ? 13 : 10;
       respectExtra = 1;
@@ -2268,6 +2279,12 @@
       respectExtra = 2;
       satisfactionNote = `${qualDef.stars} ¡alucinado! (+${satisfactionTrust} Confianza)`;
     }
+    if (!sees && !sawMissing && !fooled && qualDef.tier !== 1) {
+      later = { trust: qualDef.tier === 0 ? (satisfactionTrust < -3 ? -9 : -5) : satisfactionTrust - 4, respect: respectExtra };
+      satisfactionTrust = 4;
+      respectExtra = 0;
+      satisfactionNote = 'aún no la ha probado (+4 Confianza)';
+    }
     if (sawMissing) {
       satisfactionTrust = -8 - Math.round((missing / agreed.grams) * 14);
       satisfactionNote = `pilla que faltan ${missing}g (${satisfactionTrust} Confianza)`;
@@ -2276,7 +2293,7 @@
       satisfactionNote = `nota que no es lo prometido (-12 Confianza)`;
     } else if (extra > 0 && satisfactionTrust > 0) {
       satisfactionTrust += Math.min(8, extra * 3);
-      satisfactionNote = `${qualDef.stars} encantado con ${extra}g de regalo (+${satisfactionTrust} Confianza)`;
+      satisfactionNote = `encantado con ${extra}g de regalo (+${satisfactionTrust} Confianza)`;
     }
 
     state.cash += paidNow;
@@ -2328,6 +2345,7 @@
       } else if (contact.liked && contact.liked.strainId === agreed.strainId) {
         contact.liked = null;
       }
+      if (sawSwap) contact.burnt = (contact.burnt || 0) + 1; // Quien te pilla una vez, mira más la siguiente
       // Y lo que pagó a gusto: la próxima vez ese precio no le sorprenderá
       if (satisfactionTrust > 0) IC.People.remember(contact, agreed.strainId, qualityId, agreed.price / Math.max(1, agreed.grams));
       else IC.People.forget(contact, agreed.strainId);
@@ -2344,15 +2362,19 @@
         let fbType = null;
         if (sawMissing || sawSwap) {
           fbType = null; // Ya te lo ha dicho a la cara
-        } else if (wasRealScam) {
-          fbType = !badQuality && Math.random() > eye * 0.8 ? null : 'real_scam';
-        } else if (extra === 0 && Math.random() < 0.08) {
-          // Muy de vez en cuando un cliente se raya y cree que le has estafado aunque haya sido buen negocio!
-          fbType = 'paranoid_scam';
-        } else if (qualDef.tier >= 3 || (qualDef.tier === 2 && (wasPremiumPitch || Math.random() < 0.55))) {
+        } else if (weighs || findsOut) {
+          fbType = 'real_scam'; // Solo se queja quien tiene motivos
+        } else if (hiddenMissing || fooled) {
+          fbType = null; // Ni se ha enterado
+        } else if (qualDef.tier >= 3 || (qualDef.tier === 2 && (later || wasPremiumPitch || Math.random() < 0.55))) {
           fbType = 'praise';
+        } else if (later) {
+          fbType = 'weak'; // Floja, pero le costó poco: te lo dice y ya está
         }
-        if (fbType) {
+        // Si aún no te había dicho qué tal la anterior, cuenta igual
+        const was = contact.pendingFeedback;
+        if (was && was.later) contact.trust = IC.State.clamp(contact.trust + was.later.trust, 0, 100);
+        if (fbType && !(was && was.type === 'real_scam')) {
           contact.pendingFeedback = {
             type: fbType,
             dueAtV: state.worldMinutes + 20 + Math.floor(Math.random() * 25),
@@ -2361,8 +2383,9 @@
             grams,
             paidNow: fullPrice,
             wasPremiumPitch,
-            wasRealScam,
-            missing: badQuality ? 0 : hiddenMissing,
+            why: weighs ? 'missing' : risk.why,
+            missing: weighs ? hiddenMissing : 0,
+            later,
           };
         }
       }
@@ -2377,13 +2400,15 @@
     }
 
     const stName = IC.Catalog.WEED_STRAINS[agreed.strainId]?.name || 'hierba';
-    const lines = HANDOVER_LINES[sawMissing ? 'missing' : sawSwap ? 'swapped' : owedNow > 0 ? 'owe' : extra > 0 ? 'extra' : Math.min(3, qualDef.tier)];
+    const lines = HANDOVER_LINES[sawMissing ? 'missing' : sawSwap ? (risk.why === 'before' ? 'other' : 'swapped') : owedNow > 0 ? 'owe' : extra > 0 ? 'extra' : !sees ? 'blind' : fooled ? 1 : Math.min(3, qualDef.tier)];
     const outcome = {
       paid: paidNow,
       owed: owedNow,
       trust: contact ? satisfactionTrust + (owedNow > 0 ? 5 : 0) : 0,
       heat: finalHeat,
       bad: satisfactionTrust < 0,
+      fooled: fooled || (hiddenMissing > 0 && !sawSwap),
+      waits: !!later,
       isNew: addedNewContact,
       lasts: contact ? IC.People.lastsText(contact, state.worldMinutes) : '',
       line: lines[Math.floor(Math.random() * lines.length)],

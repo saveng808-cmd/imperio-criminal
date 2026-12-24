@@ -552,9 +552,11 @@
   // A quien acaba de comprarte y no conoces le puede apetecer repetir
   function offersNumber(state, ev, r, v) {
     const b = ensure(state);
-    if (!r.sell || !ev.d.pool || v < b.friendV || !IC.Road.strangers(state).some((c) => c.id === ev.d.pool)) return false;
-    const { tier } = qualityOf(ev.d.q);
-    if (Math.random() > [0.03, 0.22, 0.42, 0.6][Math.min(3, tier)]) return false;
+    const def = IC.Road.strangers(state).find((c) => c.id === ev.d.pool);
+    if (!r.sell || !def || v < b.friendV) return false;
+    // Solo quien entiende mucho ve si es buena; a los demás les da igual una que otra
+    const p = def.weedKnowledge === 'entendido' ? [0.02, 0.16, 0.5, 0.7][Math.min(3, qualityOf(ev.d.q).tier)] : 0.27;
+    if (Math.random() > p) return false;
     b.friendV = v + DAY;
     return true;
   }

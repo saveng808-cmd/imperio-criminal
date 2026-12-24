@@ -153,6 +153,31 @@
     });
   }
 
+  const ANSWER_IN = 10 * 60; // Lo que espera a que le contestes a una queja
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const talkingTo = (state, c) => (state.phone.messages || []).some((m) => m.contactId === c.id && m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'));
+
+  // Lo que te dice al reclamarte. fb.why: de dónde sacó lo que esperaba (core/people.js)
+  function complaint(knows, fb, name) {
+    const p = `${fb.paidNow}€`;
+    if (fb.missing) {
+      return [
+        `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${fb.missing}g. ¿Me ves cara de tonto o qué?`,
+        `Oye, que tengo báscula. Pagué por ${fb.grams + fb.missing}g y aquí hay ${fb.grams}. ¿Dónde está el resto?`,
+      ];
+    }
+    if (fb.why === 'photo') return [`Esta ${name} no es la de la foto que me mandaste. ¿Te crees que no miro?`, 'Me enseñas una cosa y me das otra. Muy bonito.'];
+    if (fb.why === 'before') {
+      return knows === 'novato'
+        ? [`Un amigo que entiende ha probado la ${name} y dice que ni se parece a la que me diste la otra vez.`, `Oye, no sé mucho de esto, pero esta ${name} no me ha hecho nada. La de la otra vez era otra cosa.`]
+        : [`Esta ${name} no es la de la otra vez ni de lejos, y me has cobrado como si lo fuera.`, `¿${name}? Se llamará igual, pero la última pegaba el triple. Me has colado otra.`];
+    }
+    if (fb.why === 'promise') return [`Me juraste que la ${name} era de la buena y es normalita tirando a floja. No me vendas la moto.`, `¿Esto es lo mejor que tenías? He pagado ${p} por una ${name} del montón.`];
+    return knows === 'entendido'
+      ? [`Llevo años en esto: por ${p} esa ${name} tendría que ser mucho mejor. Me has tomado el pelo.`, `¿${p} por esta ${name}? La he probado y no vale ni la mitad.`]
+      : [`Me ha dicho un amigo que entiende que por ${p} me has dado una ${name} muy floja. ¿Es verdad?`, `Oye, por ${p} esperaba bastante más de esa ${name}. No pega casi nada.`];
+  }
+
   function processTick(state, nowTs, isOffline) {
     const now = nowTs || IC.State.nowSec();
     const elapsedTotal = Math.max(0, now - (state.lastTickTs || now));
@@ -281,6 +306,14 @@
 
       IC.People.ensure(state);
       state.phone.messages.forEach((m) => {
+        if (m.kind === 'client_dispute' && m.status === 'unread') {
+          if (!m.wasRealScam) {
+            // Antes había quien se quejaba de un trato justo. Las que quedaban sin contestar se retiran solas
+            m.status = 'done';
+            m.chatLog = (m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }]).concat({ from: 'client', text: 'Olvida lo de antes. La he probado con calma y está de lujo.', vMin: vCurr });
+          } else if (!m.expiresAtV) m.expiresAtV = vCurr + ANSWER_IN;
+          else if (isOffline) m.expiresAtV = Math.max(m.expiresAtV, vCurr + 180); // Con el juego cerrado no corre el plazo
+        }
         if ((m.status === 'unread' || m.status === 'accepted') && (m.expiresAtV || 0) > 0 && vCurr >= m.expiresAtV) {
           const wasMeetup = m.status === 'accepted';
           const letDown = !wasMeetup && m.promised && !m.rounds;
@@ -295,6 +328,12 @@
               m.chatLog.push({ from: 'client', text: wasMeetup ? 'Llevo un buen rato aquí plantado. Me voy, ya pillo por otro lado.' : letDown ? 'Me dijiste que me avisabas y aquí sigo esperando. Muy bonito.' : 'Nada, ya me he buscado la vida. Otra vez será.', vMin: vCurr });
             }
             IC.State.addLog(state, letDown ? `📱 No avisaste a ${m.sender} como le dijiste (-5 Confianza).` : `📱 ${m.sender} se cansó de esperar tras la hora acordada y se fue.`, 'info', now);
+          } else if (m.kind === 'client_dispute') {
+            // No contestar también es contestar
+            const upset = (state.phone.contacts || []).find((c) => c.id === m.contactId);
+            if (upset) upset.trust = IC.State.clamp((upset.trust || 40) - 10, 0, 100);
+            m.chatLog = (m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }]).concat({ from: 'client', text: pick(['Ni contestas. Ya veo de qué vas.', 'O sea, que encima pasas de mí. Tomo nota.']), vMin: vCurr });
+            IC.State.addLog(state, `${m.sender} se cansa de esperar una explicación (-10 Confianza).`, 'warning', now);
           }
         }
         // Con la cita hecha, a veces te escribe otra vez antes de bajar
@@ -361,21 +400,22 @@
           }
         }
 
-        // Reacción diferida tras probar el material (elogio real, queja por timo real o paranoia ocasional!)
-        if (!c.ghosted && !c.blockedByPlayer && c.pendingFeedback && vCurr >= (c.pendingFeedback.dueAtV || 0)) {
+        // Al rato de probarla te dice qué tal: encantado, o con una queja si tiene motivos. Nunca a mitad de otra conversación
+        if (!c.ghosted && !c.blockedByPlayer && c.pendingFeedback && vCurr >= (c.pendingFeedback.dueAtV || 0) && !talkingTo(state, c)) {
           const fb = c.pendingFeedback;
           c.pendingFeedback = null;
           if (state.era > 0) {
-            c.trust = IC.State.clamp((c.trust || 40) + (fb.type === 'praise' ? 4 : fb.type === 'real_scam' ? -10 : -3), 0, 100);
+            c.trust = IC.State.clamp((c.trust || 40) + (fb.type === 'praise' ? 4 : fb.type === 'real_scam' ? -10 : 0) + (fb.later ? fb.later.trust : 0), 0, 100);
             return;
           }
           const stName = IC.Catalog.WEED_STRAINS[fb.strainId]?.name || 'hierba';
           const qDef = IC.Catalog.WEED_QUALITIES[fb.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
 
           if (fb.type === 'praise') {
-            const extraTrust = qDef.tier >= 3 ? (fb.wasPremiumPitch ? 8 : 5) : 4;
+            // Quien no entiende se entera ahora de lo buena que era
+            const extraTrust = (qDef.tier >= 3 ? (fb.wasPremiumPitch ? 8 : 5) : 4) + (fb.later ? fb.later.trust : 0);
             c.trust = IC.State.clamp((c.trust || 40) + extraTrust, 0, 100);
-            state.respect += qDef.tier >= 3 ? 1 : 0;
+            state.respect += (qDef.tier >= 3 ? 1 : 0) + (fb.later ? fb.later.respect : 0);
             const kId = c.weedKnowledge || 'habitual';
             let praiseTexts = [];
             if (kId === 'novato') {
@@ -431,69 +471,63 @@
             IC.Actions.pushPhoneMessage(state, praiseMsg);
             IC.State.addLog(state, `⭐ ${c.name} alucinó con tu ${stName} (${qDef.name}) (+${extraTrust} Confianza).`, 'success', now);
             summary.newPhoneMsg = praiseMsg;
-          } else if (fb.type === 'real_scam' || fb.type === 'paranoid_scam') {
-            const isReal = fb.type === 'real_scam';
-            if (isReal) IC.People.forget(c, fb.strainId);
-            const refundAmt = Math.max(2, Math.round((fb.paidNow || 10) * 0.25));
-            const paranoidTexts = [
-              `Oye tío, no me mola decir esto pero un colega ha visto la ${stName} y dice que me has clavado ${fb.paidNow}€ por esto... ¿me estás tomando el pelo o qué?`,
-              `Ey, acabo de mirar bien la bolsa de ${stName} y me da la sensación de que me la has colado con el precio (${fb.paidNow}€). Pensaba que íbamos de legal.`,
-              `Tío, me he rayado un poco... me han dicho que por ${fb.paidNow}€ debería haber llevado mucho más. ¿Me has timado o qué pasa?`,
-            ];
-            const kId = c.weedKnowledge || 'habitual';
-            const realScamTexts = fb.missing
-              ? [
-                  `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${fb.missing}g. ¿Me ves cara de tonto o qué?`,
-                  `Oye, que tengo báscula. Pagué por ${fb.grams + fb.missing}g y aquí hay ${fb.grams}. ¿Dónde está el resto?`,
-                ]
-              : kId === 'entendido'
-                ? [
-                    `¿A mí me intentas colar esta paja seca por ${fb.paidNow}€?! Llevo años fumando, distingo basura al primer calado. Me has tomado por tonto.`,
-                    `Oye, vaya timo me metiste con esa ${stName} por ${fb.paidNow}€... eso no es crema ni de lejos, puro prensado malo.`,
-                  ]
-                : kId === 'novato'
-                ? [
-                    `Oye, sé que no entiendo mucho pero me cobraste ${fb.paidNow}€ y esto rasca la garganta y no hace casi nada... creo que te aprovechaste de mí.`,
-                    `Me dijo un amigo que entiende que esta ${stName} por ${fb.paidNow}€ es malísima... qué decepción tío.`,
-                  ]
-                : [
-                    `¿De qué vas tío? Me cobraste ${fb.paidNow}€ jurándome que esa ${stName} era crema y es pura basura seca. Me has estafado a la cara.`,
-                    `Oye, vaya estafa me acabas de meter con esa ${stName} por ${fb.paidNow}€... no pega ni a tiros. ¿Así tratas a tus clientes?`,
-                  ];
-            const dispText = isReal
-              ? realScamTexts[Math.floor(Math.random() * realScamTexts.length)]
-              : paranoidTexts[Math.floor(Math.random() * paranoidTexts.length)];
-            const disputeMsg = {
-              id: `msg_disp_${now}_${c.id}`,
+          } else if (fb.type === 'weak') {
+            const lost = (fb.later || { trust: -5 }).trust;
+            c.trust = IC.State.clamp((c.trust || 40) + lost, 0, 100);
+            IC.People.forget(c, fb.strainId);
+            if (c.liked && c.liked.strainId === fb.strainId) c.liked = null;
+            const weakMsg = {
+              id: `msg_weak_${now}_${c.id}`,
               contactId: c.id,
               sender: c.name,
-              roleTag: isReal ? '😡 Se siente estafado' : '🤨 Desconfía del trato',
-              kind: 'client_dispute',
-              strainId: fb.strainId,
-              qualityId: fb.qualityId,
-              paidNow: fb.paidNow,
-              refundAmt,
-              wasRealScam: isReal,
-              missing: fb.missing || 0,
-              text: dispText,
-              // Quien se queja con razón te manda la prueba
-              chatLog: [
-                Object.assign(
-                  { from: 'client', text: dispText, vMin: vCurr },
-                  isReal ? { pic: { k: fb.missing ? 'scale' : 'bud', s: fb.strainId, q: fb.qualityId, g: Math.max(1, fb.grams || 1) } } : null
-                ),
-              ],
+              roleTag: 'Le ha sabido a poco',
+              kind: 'boss_note',
+              text: pick(
+                lost < -5
+                  ? [`La ${stName} es flojita, eh. Por ${fb.paidNow}€ esperaba un poco más.`, `He probado la ${stName} y ni fu ni fa. Para lo que es, la próxima más barata.`]
+                  : [`Flojita la ${stName}, pero por ese precio ya me lo imaginaba.`, `La ${stName} sabe a hierba seca, jaja. Barata era, eso sí.`]
+              ),
               status: 'unread',
               ts: now,
               vMin: vCurr,
               expiresAtV: 0,
             };
+            IC.Actions.pushPhoneMessage(state, weakMsg);
+            IC.State.addLog(state, `A ${c.name} tu ${stName} le ha sabido a poco (${lost} Confianza).`, 'info', now);
+            summary.newPhoneMsg = weakMsg;
+          } else if (fb.type === 'real_scam') {
+            // Ya no te vuelve a pagar lo mismo por ella, y la próxima vez mirará más
+            IC.People.forget(c, fb.strainId);
+            if (c.liked && c.liked.strainId === fb.strainId) c.liked = null;
+            c.burnt = (c.burnt || 0) + 1;
+            c.trust = IC.State.clamp((c.trust || 40) - 8, 0, 100);
+            const refundAmt = Math.max(2, Math.round((fb.paidNow || 10) * 0.25));
+            const dispText = pick(complaint(c.weedKnowledge || 'habitual', fb, stName));
+            const disputeMsg = {
+              id: `msg_disp_${now}_${c.id}`,
+              contactId: c.id,
+              sender: c.name,
+              roleTag: '😡 Se siente estafado',
+              kind: 'client_dispute',
+              strainId: fb.strainId,
+              qualityId: fb.qualityId,
+              paidNow: fb.paidNow,
+              refundAmt,
+              wasRealScam: true,
+              why: fb.why || 'price',
+              missing: fb.missing || 0,
+              text: dispText,
+              // Te manda la prueba
+              chatLog: [{ from: 'client', text: dispText, vMin: vCurr, pic: { k: fb.missing ? 'scale' : 'bud', s: fb.strainId, q: fb.qualityId, g: Math.max(1, fb.grams || 1) } }],
+              status: 'unread',
+              ts: now,
+              vMin: vCurr,
+              expiresAtV: vCurr + ANSWER_IN,
+            };
             IC.Actions.pushPhoneMessage(state, disputeMsg);
             IC.State.addLog(
               state,
-              isReal
-                ? `😡 ${c.name} te reclama en el móvil: ${fb.missing ? 'ha pesado la bolsa en casa' : 'se dio cuenta de la mala calidad'}.`
-                : `🤨 ${c.name} se ha rayado y cree que le has estafado (aunque fue buen trato). Responde en el móvil.`,
+              `😡 ${c.name} te reclama en el móvil: ${fb.missing ? 'ha pesado la bolsa en casa' : 'no era la hierba que esperaba'} (-8 Confianza).`,
               'warning',
               now
             );
@@ -678,9 +712,10 @@
           // En la Era IV la mitad de los avisos son de brokers internacionales
           const brokerTurn = specialTurn && state.era === 3 && !state.phone.flashExportBonus && Math.random() < 0.5;
           if (!brokerTurn && (ownClients ? (hasGrams && activeClientMsgs < maxTalks) || canSendWhileDry : specialTurn)) {
+            // Quien tiene algo a medias contigo, o espera que le contestes a una queja, no pide otra vez
             const activeIds = new Set(
               state.phone.messages
-                .filter((m) => m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted'))
+                .filter((m) => (m.kind === 'client_order' || m.kind === 'client_dispute') && (m.status === 'unread' || m.status === 'accepted'))
                 .map((m) => m.contactId)
             );
             const knownIds = new Set(state.phone.contacts.map((c) => c.id));
