@@ -821,7 +821,7 @@
         const here = cur === loc.id;
         const mark = here ? 'Tú' : n > 0 ? n : loc.id === 'trastero' && (state.tutorialStep === 0 || debt > 0) ? (debt > 0 ? '€' : '!') : '';
         const name = state.era > 0 && loc.id === 'piso' ? 'La Sede' : placeName(loc.id);
-        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}${IC.PoliceUI.pinBadge(state, loc.id)}</span><small>${esc(name)}</small></button>`;
+        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}${IC.PoliceUI.pinBadge(state, loc.id)}${IC.BarrioUI.pinBadge(state, loc.id)}</span><small>${esc(name)}</small></button>`;
       })
       .join('');
     const v = vNow(state);
@@ -839,7 +839,7 @@
     return {
       cls: 'is-map',
       head: header('Mapa', { right: `<span class="ph-count">+${cost} min, -${energy} energía</span>` }),
-      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : '<p class="ph-empty small">Toca un sitio para ir. A Tu Piso siempre se vuelve gratis.</p>'}${IC.PoliceUI.mapNotes(state)}`,
+      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : '<p class="ph-empty small">Toca un sitio para ir. A Tu Piso siempre se vuelve gratis.</p>'}${IC.BarrioUI.mapNotes(state)}${IC.PoliceUI.mapNotes(state)}`,
       dock: 'maps',
     };
   }
@@ -1093,6 +1093,11 @@
     pushBanner('gs-news', '', avatar('nico_growshop', 'Nico', 42), 'Nico, del Grow Shop', `Me ha llegado género: ${names}.`, 6500);
   }
 
+  // Alguien se te ha acercado en la calle mientras mirabas otra cosa
+  function notifyStreet(s) {
+    pushBanner('goto-street', '', avatar(s.face, s.name, 42), s.name, s.text, 9000);
+  }
+
   // Una meta del camino cumplida: su premio te espera
   function notifyGoal(g) {
     pushBanner('goto-road', '', g.who ? avatar(g.who, g.name, 42) : '', `Meta cumplida: ${g.title}`, 'Toca aquí para recoger tu premio.', 8000);
@@ -1107,5 +1112,5 @@
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyShop, notifyGoal };
+  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
 })(window);

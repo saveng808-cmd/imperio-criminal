@@ -1096,7 +1096,9 @@
       pinsHtml = hotspotsHtml;
       hotspotsHtml = '';
     }
-    if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId) + IC.JobsUI.spots(state, locId); // Con dos clientes delante no queda sitio
+    if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId) + IC.BarrioUI.spots(state, locId) + IC.JobsUI.spots(state, locId); // Con dos clientes delante no queda sitio
+    const talkHtml = IC.BarrioUI.panel(state);
+    if (talkHtml) pinsHtml = talkHtml; // Con alguien delante, lo demás espera
     if (st.travelingTo) pinsHtml = '';
 
     const travelHtml = st.travelingTo
@@ -1121,6 +1123,7 @@
           <div class="stage-title-pill">
             <h2>${locMeta.icon} ${esc(locMeta.name.toUpperCase())}</h2>
           </div>
+          ${st.travelingTo ? '' : IC.BarrioUI.pills(state)}
           <div class="stage-actions-pill">
             ${state.era > 0 ? '<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="piso">🏛 Volver a La Sede</button>' : ''}
           </div>

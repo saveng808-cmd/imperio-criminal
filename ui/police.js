@@ -123,6 +123,7 @@
   </svg>`;
 
   const HELLO = {
+    sting: ['Sorpresa. Mis compañeros llevan un rato mirando. Las manos donde las vea.', 'De paisano, sí. Pasa hasta en las mejores aceras.'],
     busted: ['Quietos los dos. ¿Qué os estabais pasando?', 'Muy bonito. Las manos donde las vea.'],
     hidden: ['¿Esperas a alguien? Llevas un buen rato aquí parado.', 'Documentación. ¿Vives por aquí?'],
     known: ['Hombre, tú otra vez. ¿Qué llevas hoy?', 'Tu cara me suena. Y no de nada bueno.'],
@@ -166,7 +167,7 @@
   function open(state, onDone) {
     const s = IC.Police.view(state);
     if (!s) return;
-    const first = s.busted ? 'busted' : s.hidden ? 'hidden' : s.record > 0 ? 'known' : 'plain';
+    const first = s.sting ? 'sting' : s.busted ? 'busted' : s.hidden ? 'hidden' : s.record > 0 ? 'known' : 'plain';
     d = { state, onDone, busy: false, over: false, officer: s.officer };
     const root = document.getElementById('modal-stop');
     root.innerHTML = `

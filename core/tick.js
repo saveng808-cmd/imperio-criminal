@@ -65,6 +65,7 @@
     IC.Skills.tick(state, vBefore, isOffline, summary);
     IC.Police.tick(state, isOffline, summary, now);
     IC.Jobs.ensure(state);
+    IC.Barrio.tick(state, isOffline, summary, now);
     IC.Shop.tick(state, summary);
     IC.Road.tick(state, isOffline || !!(IC.Coop && IC.Coop.isActingAsGuest()), summary);
 
@@ -638,7 +639,7 @@
           // Recados, trampas y recomendados llevan su propio ritmo: cada 1.5–2.5 horas virtuales.
           const phase = IC.State.getDayPhase(vCurr);
           state.phone.nextMsgAtV = vCurr + 40 + Math.floor(Math.random() * 35);
-          const specialTurn = vCurr >= (state.phone.nextSpecialAtV || 0);
+          const specialTurn = vCurr >= (state.phone.nextSpecialAtV || 0) && !state.phone.callFirst;
           if (specialTurn) {
             state.phone.nextSpecialAtV = vCurr + (phase.id === 'madrugada' ? 180 : phase.id === 'manana' ? 95 : 75) + Math.floor(Math.random() * 40);
           }

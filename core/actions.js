@@ -139,14 +139,19 @@
     if (state.worldMinutes >= meetV) return ok(`${msg.sender} ya está aquí.`);
     const stuck = IC.Police.blocked(state);
     if (stuck) return fail(stuck);
-    const targetV = IC.Police.waitLimit(state, meetV);
+    const safeV = IC.Police.waitLimit(state, meetV);
+    const targetV = Math.min(safeV, IC.Barrio.waitLimit(state, meetV));
 
     const deltaV = Math.ceil(targetV - state.worldMinutes);
     state.worldMinutes = targetV;
     // Esperar tranquilamente recupera algo de energía (+1 por cada 15 min virtuales)
     const energyGain = Math.floor(deltaV / 15);
     if (energyGain > 0) state.energy = IC.State.clamp(state.energy + energyGain, 0, 100);
+    // Alguien se te acerca antes de que llegue: se atiende y se sigue esperando
+    const happens = targetV < safeV && targetV < meetV;
+    if (happens) IC.Barrio.tick(state, false, {}, IC.State.nowSec());
     IC.State.saveState(state);
+    if (happens) return ok('');
     if (targetV < meetV) return ok(`Dejas de esperar: hay una patrulla. ${msg.sender} llega a las ${IC.State.formatVirtualHM(meetV)}.`, { needsTime: true });
     return ok(`Esperas ${deltaV} min hasta las ${IC.State.formatVirtualHM(targetV)}. ¡${msg.sender} acaba de llegar!`);
   }
@@ -3449,6 +3454,10 @@
     claimGoal: (state, id) => IC.Road.claim(state, id),
     answerBoss: (state, issueId, optId) => IC.Road.answer(state, issueId, optId),
     startShowdown: (state) => IC.Road.startFight(state),
+    answerStreet: (state, optId, now) => IC.Barrio.answer(state, optId, now),
+    dismissStreet: (state) => IC.Barrio.dismiss(state),
+    faceRival: (state, now) => IC.Barrio.face(state, now),
+    hangAround: (state, now) => IC.Barrio.hang(state, now),
     nameCartel: (state, name) => IC.Road.nameCartel(state, name),
     debugAdvanceEra,
     startTraining: (state, actId, now) => IC.Skills.start(state, actId, now),

@@ -117,20 +117,22 @@
     return news;
   }
 
-  function newFriend(state) {
+  // Gente del barrio que aún no está en la agenda de nadie
+  function strangers(state) {
     const known = new Set((state.phone.contacts || []).map((c) => c.id));
     if (IC.Coop) IC.Coop.getTakenContactIds(state).forEach((id) => known.add(id));
     const free = IC.Catalog.REFERRAL_POOL.filter((c) => !known.has(c.id) && !(state.phone.messages || []).some((m) => m.contactId === c.id));
-    return pick(free.filter((c) => (c.minRespect || 0) <= state.respect + 6)) || pick(free) || null;
+    const near = free.filter((c) => (c.minRespect || 0) <= state.respect + 6);
+    return near.length ? near : free;
   }
 
   // Alguien nuevo en la agenda, con ganas de comprar ya
-  function addFriend(state, by) {
-    const def = newFriend(state);
+  function addFriend(state, relation, who) {
+    const def = who || pick(strangers(state));
     if (!def) return null;
     const v = vNow(state);
     const c = {
-      id: def.id, name: def.name, relation: `De parte de ${by}`, weedKnowledge: def.weedKnowledge || 'habitual', locationId: def.locationId,
+      id: def.id, name: def.name, relation, weedKnowledge: def.weedKnowledge || 'habitual', locationId: def.locationId,
       preferredPhases: def.preferredPhases || ['tarde', 'noche'], minGrams: def.minGrams, maxGrams: def.maxGrams, trust: 50, heat: def.heat, deals: 0,
       owedToYou: 0, debtDueAtV: 0, cooldownUntilV: 0, texts: def.texts,
     };
@@ -159,7 +161,7 @@
     },
     fijo(state) {
       const friend = bestClient(state);
-      const c = addFriend(state, friend ? friend.name.split(' ')[0] : 'un cliente');
+      const c = addFriend(state, `De parte de ${friend ? friend.name.split(' ')[0] : 'un cliente'}`);
       if (c) return { text: `${c.name} ya tiene tu número` };
       state.cash += 40;
       return { text: '+40 €', gained: 40 };
@@ -623,7 +625,7 @@
   IC.Road = {
     FOUND, ENOUGH, ensure, goals, current, waiting, check, claim, onHarvest,
     moodOf, closed, dealerPrice, priceMult, onBuy, onDebtPaid, options, answer, fight, startFight,
-    opDef, secured, opView, settle, foundInfo, found, nameCartel, tick, signature,
+    opDef, secured, opView, settle, foundInfo, strangers, addFriend, found, nameCartel, tick, signature,
     hasNeighbor: (state) => !!ensure(state).paid.colchon,
   };
 })(window);

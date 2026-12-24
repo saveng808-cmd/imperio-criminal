@@ -71,6 +71,7 @@
     if ((state.tutorialStep || 0) < 3) return lesson(state, v);
     const boss = IC.RoadUI.urgent(state);
     return (
+      IC.BarrioUI.urgent(state) ||
       meeting(state, v) ||
       (boss && boss.soon && boss) ||
       unread(state) ||
@@ -80,6 +81,7 @@
         : st.location === 'trastero'
         ? { text: 'No te queda hierba. Compra algo para vender' }
         : goTo('trastero', 'No te queda hierba para vender', { label: 'Ir a Proveedores' })) ||
+      IC.BarrioUI.line(state) ||
       IC.RoadUI.line(state)
     );
   }

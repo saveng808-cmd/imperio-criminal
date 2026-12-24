@@ -178,6 +178,13 @@
       .filter((c) => !c.ghosted && !c.blockedByPlayer && (c.cooldownUntilV || 0) <= v && isFree(c))
       .map((c) => ({ c, w: desire(state, c, v) }))
       .filter((x) => x.w > 0);
+    // Alguien le ha dicho en la calle que te escriba: va antes que nadie
+    const call = state.phone.callFirst;
+    if (call) {
+      const first = list.find((x) => x.c.id === call.id);
+      if (first || v >= call.untilV) delete state.phone.callFirst;
+      if (first) return first.c;
+    }
     let r = Math.random() * list.reduce((s, x) => s + x.w, 0);
     return (list.find((x) => (r -= x.w) <= 0) || list[0] || { c: null }).c;
   }

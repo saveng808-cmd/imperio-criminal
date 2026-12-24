@@ -77,6 +77,7 @@
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
       road: IC.Road.signature(s),
+      barrio: IC.Barrio.signature(s),
       logLen: s.log.length > 0 ? s.log[0].ts : 0,
     });
   }
@@ -163,6 +164,7 @@
     IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.TrainUI.refresh(state);
     IC.HomeUI.refresh(state);
+    IC.BarrioUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
   }
   const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen();
@@ -809,6 +811,31 @@
           IC.RoadUI.select('');
           if (btn.classList.contains('hm-now')) IC.RoadUI.reveal();
           whenDone(IC.Actions.claimGoal(state, id), (res) => handleActionResult(res, res.gained > 0 ? 'cash' : 'upgrade'));
+          break;
+        // Lo que pasa en la calle (core/barrio.js)
+        case 'street-answer':
+          whenDone(IC.Actions.answerStreet(state, id), (res) =>
+            handleActionResult(res, res.sting ? 'alert' : res.cash > 0 ? 'cash' : 'click', btn, res.cash > 0 ? `+${res.cash} €` : '', 'green')
+          );
+          break;
+        case 'street-done':
+          handleActionResult(IC.Actions.dismissStreet(state), 'click');
+          break;
+        case 'street-face':
+          handleActionResult(IC.Actions.faceRival(state), 'click');
+          break;
+        case 'hang-around':
+          IC.View.setTab('sede', state);
+          handleActionResult(IC.Actions.hangAround(state), 'click');
+          break;
+        case 'goto-street':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false);
+          IC.View.closeDealerModal();
+          if (IC.View.getOpenGrowRoom()) IC.View.closeGrowRoom(state);
+          IC.View.setTab('sede', state);
+          if (btn.classList.contains('ph-banner')) btn.remove();
+          IC.BarrioUI.reveal();
           break;
         case 'goto-road':
           if (IC.FX) IC.FX.playSfx('click');

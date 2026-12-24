@@ -245,7 +245,8 @@
     let c = 0.1 + state.heat * 0.004 + Math.min(0.15, grams / 400);
     c -= (IC.State.getEffectiveStats(state).astucia - 3) * 0.02;
     if (st.hidden) c *= 0.5;
-    return clamp(c, 0.04, 0.65);
+    c *= IC.Barrio.watchMult(state); // El Pipas silba antes de que lleguen
+    return clamp(c, 0.02, 0.65);
   }
 
   // Lo que se ve en la escena: null si no hay nadie
@@ -371,6 +372,13 @@
     IC.State.addLog(state, `🚓 Te paran en ${zoneName(st.location)} con ${IC.State.formatWeight(state.policeStop.grams)} encima.`, 'danger', now);
   }
 
+  // Le has vendido a uno de paisano: el control empieza ya
+  function sting(state, now) {
+    if (state.policeStop || carriedGrams(state) <= 0) return;
+    beginStop(state, vNow(state), now, {});
+    state.policeStop.sting = true;
+  }
+
   // Esperar en la calle: si asoma una patrulla mientras llevas género, dejas de esperar
   function waitLimit(state, targetV) {
     const st = state.street;
@@ -431,7 +439,7 @@
       const f = fallout(state, 'search');
       options.push(toss, { id: 'search', stat: '', lvl: 0, label: 'Dejar que te registren', chance: 0, sure: true, good: `Pierdes la bolsa y pagas ${f.fine}€${f.jail ? ', y duermes en el calabozo' : '. Nada más'}`, bad: '', jail: f.jail, why: '' });
     }
-    return { zone: s.zone, grams: s.grams, hidden: s.hidden, busted: !!s.msgId, officer: OFFICERS[s.officer] || OFFICERS[0], record: state.patrol.record, heavy: s.grams >= JAIL_GRAMS, options };
+    return { zone: s.zone, grams: s.grams, hidden: s.hidden, busted: !!s.msgId, sting: !!s.sting, officer: OFFICERS[s.officer] || OFFICERS[0], record: state.patrol.record, heavy: s.grams >= JAIL_GRAMS, options };
   }
 
   // De noche sales a las 9:00; de día, diez horas después
@@ -592,6 +600,6 @@
 
   IC.Police = {
     BEATS, OFFICERS, HIDE_ENERGY, JAIL_GRAMS, ensure, tick, rounds, current, between, learn, notebook, nextKnown, clash, onTraining, learnRandom,
-    carried, carriedGrams, carriedOf, onLeave, setLight, hideBag, openBag, closeBag, stopChance, baseChance, sight, waitLimit, view, answer, arrest, blocked, releaseAt,
+    carried, carriedGrams, carriedOf, onLeave, setLight, hideBag, openBag, closeBag, stopChance, baseChance, sight, waitLimit, view, answer, arrest, blocked, releaseAt, sting,
   };
 })(window);

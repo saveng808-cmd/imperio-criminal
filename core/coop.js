@@ -12,7 +12,7 @@
 
   const HOST = 'host';
   const STREET_KEYS = ['location', 'travelingTo', 'lastRestAt', 'light', 'atHome', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
-  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op', 'barrio'];
   const REST_COOLDOWN_SECS = 45;
 
   const online = new Set(); // ids de invitados conectados
@@ -55,6 +55,7 @@
       garden: IC.Garden.fresh(1),
       policeStop: null,
       op: null,
+      barrio: null,
       phone: {
         activeApp: 'home',
         nextMsgAtV: v + 8,
@@ -297,7 +298,7 @@
     'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
     'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'buyEmployerSlot',
-    'claimGoal', 'answerBoss', 'startShowdown', 'nameCartel',
+    'claimGoal', 'answerBoss', 'startShowdown', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'buyBulkWholesaleDrug', 'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
@@ -349,6 +350,7 @@
       const left = msg ? Math.ceil((msg.meetAtV || 0) - state.worldMinutes) : 0;
       if (left > 0) return deny(`En cooperativo el reloj es de todos: ${msg.sender} llega en ${left} segundos.`);
     }
+    if (name === 'hangAround') return deny('En cooperativo el reloj es de todos: quédate por aquí y ya se acercará alguien.');
     if (name === 'restInApartment') {
       const left = (state.street.lastRestAt || 0) + REST_COOLDOWN_SECS - IC.State.nowSec();
       if (left > 0) return deny(`Acabas de descansar. Puedes repetir en ${left} segundos.`);

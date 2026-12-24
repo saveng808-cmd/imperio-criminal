@@ -1,0 +1,97 @@
+/* Imperio Criminal — la vida del barrio: quien se te acerca, el ambiente y quien vende en tu sitio (lo pinta ui/barrio.js) */
+
+/* --- QUIÉN TIENES DELANTE: de pie en la escena, con lo que dice debajo --- */
+.br-talk {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 13;
+  width: min(480px, 56%);
+  padding: 11px 14px 14px;
+  border: 2px solid #000;
+  border-radius: 12px;
+  background: rgba(20, 16, 13, 0.96);
+  color: #f4ecdf;
+  animation: brIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.br-talk.done { animation: none; }
+@keyframes brIn { from { opacity: 0; transform: translateX(-26px); } }
+.br-who { position: absolute; left: 14px; bottom: calc(100% + 1px); line-height: 0; pointer-events: none; }
+.br-who .npc-sprite-frame { border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 16px rgba(0, 0, 0, 0.7)); }
+.br-who .npc-sprite-frame::after { display: none; }
+.br-talk header { display: flex; align-items: center; gap: 12px; }
+.br-talk header strong { font-family: var(--font-serif); font-size: 1.15rem; line-height: 1.2; }
+.br-left { flex: 1; height: 5px; border-radius: 3px; background: linear-gradient(var(--amber-bright), var(--amber-bright)) 0 0 / var(--left) 100% no-repeat, #3a312a; transition: background-size 0.9s linear; }
+.br-say { margin: 5px 0 11px; font-size: 1.02rem; line-height: 1.4; text-wrap: pretty; }
+.br-say.tell { color: #dccfbc; font-style: italic; }
+.br-hint { display: flex; align-items: center; gap: 7px; margin: -3px 0 11px; color: #a9c9f2; font-size: 0.94rem; }
+
+.br-opts { display: grid; gap: 6px; }
+.br-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 7px 13px; border: 2px solid #000; border-radius: 9px; background: #372c23; color: #fff0d8; font: inherit; font-size: 1rem; line-height: 1.25; text-align: left; cursor: pointer; touch-action: manipulation; }
+.br-opt:not(:disabled):hover { background: #46382c; }
+.br-opt:focus-visible, .br-bye:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.br-opt:first-child { background: #57411f; }
+.br-opt:first-child:not(:disabled):hover { background: #6a5027; }
+.br-opt:disabled { border: 2px dashed #4b4037; background: none; color: #a89c8c; cursor: default; }
+.br-opt small { display: block; color: #cdbfa9; font-size: 0.86rem; }
+.br-opt:disabled small { color: #a89c8c; }
+.br-opt b { flex: none; font-family: var(--font-serif); font-size: 1.12rem; }
+.br-opt b.good { color: #8fdcaa; }
+.br-opt b.mid { color: #f3c667; }
+.br-opt b.low { color: #f3a598; }
+
+.br-got { display: flex; flex-wrap: wrap; gap: 5px 6px; margin: 0 0 11px; padding: 0; list-style: none; }
+.br-got li { padding: 3px 10px; border-radius: 7px; background: #4a2620; color: #ffd3c8; font-size: 0.92rem; }
+.br-got li.good { background: #1f4a33; color: #c9f5d9; }
+.br-bye { display: block; width: 100%; min-height: 42px; border: 2px solid #000; border-radius: 9px; background: #372c23; color: #fff0d8; font: inherit; cursor: pointer; touch-action: manipulation; }
+.br-bye:hover { background: #46382c; }
+
+/* Con alguien delante, tu cita y el aviso de la patrulla se apartan a la derecha */
+.stage-wrap:has(.br-talk) .scene-client-card { left: 80% !important; }
+@media (min-width: 701px) {
+  .stage-wrap:has(.br-talk) .pl-bar-host { left: auto; right: 14px; top: 14px; width: min(390px, 44%); }
+}
+
+/* --- EN LA ESCENA --- */
+.br-pill { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px 6px 10px; border-radius: 6px; background: rgba(23, 60, 46, 0.92); color: #d6f5e2; font-size: 0.92rem; line-height: 1.25; }
+.br-pill .hm-ico { flex: none; width: 19px; height: 19px; }
+.br-pill small { font-size: 0.86rem; opacity: 0.86; }
+.stage-title-pill ~ .br-pill { margin-left: 8px; }
+.stage-hud-overlay:has(.br-pill) { justify-content: flex-start; align-items: center; }
+.stage-hud-overlay:has(.br-pill) .stage-actions-pill { margin-left: auto; }
+.br-rival .bldg-pin-card { border-color: #000; background: #7c2a22; }
+.br-rival .bldg-pin-name, .br-rival small { color: #ffe7dc; }
+.br-rival .npc-sprite-frame { flex: none; border-width: 1px; border-radius: 6px; }
+
+/* --- EN EL MAPA DEL MÓVIL --- */
+.br-pin { position: absolute; left: -9px; bottom: -8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1f7a53; color: #fff; }
+.br-pin .hm-ico { width: 16px; height: 16px; }
+.br-notes span { background: #17352a; color: #bfe9d1; }
+.br-notes span.on { background: #1f7a53; color: #fff; }
+.br-notes em { font-size: 14px; }
+
+/* El portátil bajito: la persona se encoge antes que el texto */
+@media (max-height: 800px) and (min-width: 701px) {
+  .br-who .npc-sprite-frame { width: 118px !important; height: 118px !important; }
+  .br-opt { min-height: 42px; }
+}
+
+@media (max-width: 700px) {
+  /* Va pegado a la escena: la persona se ve de pie en ella y lo que dice, debajo */
+  .stage-wrap:has(.br-talk) { display: flex; flex-direction: column; }
+  .stage-wrap:has(.br-talk) .pl-bar-host { order: 3; }
+  .scene-pins:has(.br-talk) { display: block; margin-top: -2px; }
+  .stage-wrap:has(.br-talk) .scene-stage { border-radius: 12px 12px 0 0; }
+  .br-talk { position: relative; left: auto; bottom: auto; width: auto; padding: 10px 12px 12px; border-radius: 0 0 12px 12px; }
+  .br-who { left: 6px; }
+  .br-who .npc-sprite-frame { width: 128px !important; height: 128px !important; }
+  .br-say { font-size: 1rem; }
+  .stage-wrap:has(.br-talk) .scene-client-card { left: 70% !important; width: 58%; }
+  .br-pill { font-size: 0.84rem; padding: 5px 10px 5px 8px; }
+  .stage-title-pill ~ .br-pill { margin-left: 0; }
+  .br-rival, .scene-pins .br-hang:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .br-talk { animation: none; }
+  .br-left { transition: none; }
+}
