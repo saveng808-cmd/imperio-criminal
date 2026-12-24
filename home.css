@@ -2,17 +2,17 @@
 
 /* --- AHORA --- */
 #era-progress-strip { flex: 1 1 320px; min-width: 0; }
-.now { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 46px; margin: 0; padding: 6px 7px 6px 15px; border: 2px solid #000; border-radius: 10px; background: #2f2720; color: #fff0d8; font: inherit; font-size: 1rem; line-height: 1.3; text-align: left; white-space: normal; }
-button.now { cursor: pointer; touch-action: manipulation; }
-button.now:hover { background: #3a3028; }
-button.now:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
-.now > span { min-width: 0; text-wrap: pretty; }
-.now b { flex: none; padding: 8px 15px 9px; border-radius: 7px; background: linear-gradient(180deg, #f9b233, #d98a12); color: #1b1207; font-size: 0.96rem; line-height: 1.15; }
-.now.gift { background: #4a341b; }
-.now.hot { background: #8e2b22; }
-.now.hot b { background: #fff0d8; color: #4a120d; }
+.hm-now { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 46px; margin: 0; padding: 6px 7px 6px 15px; border: 2px solid #000; border-radius: 10px; background: #2f2720; color: #fff0d8; font: inherit; font-size: 1rem; line-height: 1.3; text-align: left; white-space: normal; }
+button.hm-now { cursor: pointer; touch-action: manipulation; }
+button.hm-now:hover { background: #3a3028; }
+button.hm-now:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.hm-now > span { min-width: 0; text-wrap: pretty; }
+.hm-now b { flex: none; padding: 8px 15px 9px; border-radius: 7px; background: linear-gradient(180deg, #f9b233, #d98a12); color: #1b1207; font-size: 0.96rem; line-height: 1.15; }
+.hm-now.gift { background: #4a341b; }
+.hm-now.hot { background: #8e2b22; }
+.hm-now.hot b { background: #fff0d8; color: #4a120d; }
 /* Desde la Era II comparte fila con las pestañas y no manda tanto */
-.now.later { width: fit-content; min-height: 0; margin-left: auto; padding: 5px 12px; border: 0; background: none; color: #c9beae; font-size: 0.88rem; }
+.hm-now.later { width: fit-content; min-height: 0; margin-left: auto; padding: 5px 12px; border: 0; background: none; color: #c9beae; font-size: 0.88rem; }
 
 /* --- LAS DOS COLUMNAS DEL ORDENADOR --- */
 .home { display: flex; flex-direction: column; gap: 14px; }
@@ -64,7 +64,7 @@ button.now:focus-visible { outline: 3px solid var(--amber-bright); outline-offse
 
 @media (max-width: 700px) {
   .subnav-row { margin-bottom: 10px; }
-  .now { min-height: 50px; }
+  .hm-now { min-height: 50px; }
   /* Si sobra un botón, que ocupe la fila entera */
   .scene-pins > .dealer-scene-pin + .bldg-hotspot:last-child:not(.jb-spot),
   .scene-pins > .bldg-hotspot:last-child:nth-child(odd):not(.jb-spot) { grid-column: 1 / -1; }

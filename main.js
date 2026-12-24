@@ -807,7 +807,7 @@
           break;
         case 'goal-claim':
           IC.RoadUI.select('');
-          if (btn.classList.contains('now')) IC.RoadUI.reveal();
+          if (btn.classList.contains('hm-now')) IC.RoadUI.reveal();
           whenDone(IC.Actions.claimGoal(state, id), (res) => handleActionResult(res, res.gained > 0 ? 'cash' : 'upgrade'));
           break;
         case 'goto-road':

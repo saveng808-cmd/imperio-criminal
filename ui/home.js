@@ -95,7 +95,7 @@
   function renderNow(state) {
     const box = document.getElementById('era-progress-strip');
     const n = state.era === 0 ? next(state) : later(state);
-    const cls = `now ${state.era === 0 ? '' : 'later'} ${n.hot ? 'hot' : ''} ${n.gift ? 'gift' : ''}`;
+    const cls = `hm-now ${state.era === 0 ? '' : 'later'} ${n.hot ? 'hot' : ''} ${n.gift ? 'gift' : ''}`;
     const inner = `<span>${glue(n.text)}</span>${n.action ? `<b>${esc(n.label)}</b>` : ''}`;
     const html = n.action ? `<button class="${cls}" data-action="${n.action}" ${n.id ? `data-id="${esc(n.id)}"` : ''}>${inner}</button>` : `<p class="${cls}">${inner}</p>`;
     // Solo si cambia: si no, se perdería el toque de quien justo la está pulsando
