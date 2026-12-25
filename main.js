@@ -1716,6 +1716,7 @@
   }
 
   function boot() {
+    if (global.ImperioIncompleto) return; // Falta algún archivo: el aviso lo pone index.html
     IC.State.migrateSingleSave();
     bindEvents();
     IC.Coop.setRemoteSender(IC.Net.sendAction);
