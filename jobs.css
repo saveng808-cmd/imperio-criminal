@@ -2,6 +2,7 @@
 
 /* --- LOS SITIOS: recortes de las escenas pintadas --- */
 .op-art { background: #14110f url('assets/art_muelles.jpg') 100% 55% / 160%; }
+.op-art[data-art='piso'] { background-image: url('assets/scene_piso.jpg'); background-size: 135%; background-position: 92% 40%; }
 .op-art[data-art='callejon'] { background-image: url('assets/art_callejon.jpg'); background-size: 150%; background-position: 100% 62%; }
 .op-art[data-art='puerta'] { background-image: url('assets/art_callejon.jpg'); background-size: 190%; background-position: 4% 22%; }
 .op-art[data-art='esquina'] { background-image: url('assets/scene_esquina.jpg'); background-size: 125%; background-position: 60% 72%; }

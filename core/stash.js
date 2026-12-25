@@ -390,17 +390,13 @@
   const bagGrams = (state) => tenth((state.phone.messages || []).reduce((n, m) => n + (m.bag ? m.bag.grams : 0), 0));
 
   // Lo que le contestas al cerrar un trato
-  const LINES = {
-    casa: ['Te lo preparo y voy.', 'Vale, te preparo la bolsa y salgo.', 'Lo embolso y voy para allá.', 'Perfecto. Paso por casa a preparártelo y voy.'],
-    justo: ['Lo llevo encima. Voy.', 'Justo lo llevo hecho. Nos vemos ahí.', 'Lo tengo preparado, voy para allá.'],
-  };
   function promise(state, msgId) {
     const msg = state.phone.messages.find((m) => m.id === msgId);
     if (state.era > 0 || !msg || !openOrder(msg) || msg.promisedBag) return false;
     msg.promisedBag = true;
     const s = statusOf(state, msg);
     msg.chatLog = msg.chatLog || [{ from: 'client', text: msg.text, vMin: msg.vMin || Math.floor(state.worldMinutes) }];
-    msg.chatLog.push({ from: 'me', text: pick(LINES[isReady(s) ? 'justo' : 'casa']), vMin: Math.floor(state.worldMinutes) });
+    msg.chatLog.push({ from: 'me', text: IC.Voice.say(null, isReady(s) ? 'yo_justo' : 'yo_casa'), vMin: Math.floor(state.worldMinutes) });
     return true;
   }
 

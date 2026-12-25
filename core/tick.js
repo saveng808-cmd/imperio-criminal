@@ -164,7 +164,7 @@
     const p = `${fb.paidNow}€`;
     if (fb.missing) {
       return [
-        `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${IC.Stash.nice(fb.missing)}g. ¿Me ves cara de tonto o qué?`,
+        `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${IC.Stash.nice(fb.missing)}g. ¿Te crees que no miro?`,
         `Oye, que tengo báscula. Pagué por ${IC.Stash.nice(fb.grams + fb.missing)}g y aquí hay ${IC.Stash.nice(fb.grams)}. ¿Dónde está el resto?`,
       ];
     }
@@ -182,7 +182,7 @@
 
   // Cuando pesa la bolsa en casa y resulta que le has echado de más
   const GIFT = {
-    alone: (g) => [`Acabo de pesar la bolsa y me has puesto ${g}g de más. Eres grande.`, `Oye, que aquí hay ${g}g más de lo hablado. No sé si ha sido sin querer, pero gracias.`, `${g}g de propina, me he dado cuenta al pesarla. Así da gusto pillar.`],
+    alone: (g) => [`Acabo de pesar la bolsa y me has puesto ${g}g de más. Qué detalle.`, `Oye, que aquí hay ${g}g más de lo hablado. No sé si ha sido sin querer, pero gracias.`, `${g}g de propina, me he dado cuenta al pesarla. Así da gusto pillar.`],
     also: (g) => [`Y encima venía con ${g}g de más. Se agradece.`, `Ah, y he visto los ${g}g de más. Qué detalle.`],
   };
 
@@ -339,7 +339,8 @@
             if (waiting && letDown) waiting.trust = IC.State.clamp((waiting.trust || 40) - 5, 0, 100);
             m.chatLog = m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }];
             if (!m.isOutgoing || wasMeetup) {
-              m.chatLog.push({ from: 'client', text: wasMeetup ? (times > 2 ? 'Otra vez igual. Conmigo no cuentes en unos días.' : times > 1 ? 'Otra vez me dejas aquí tirando el tiempo. Me voy a pillar por otro lado.' : noShow ? 'Más de una hora esperándote. Me voy, ya pillo por otro lado.' : 'Al final me he tenido que ir. Otro día hablamos.') : letDown ? 'Me dijiste que me avisabas y aquí sigo esperando. Muy bonito.' : 'Nada, ya me he buscado la vida. Otra vez será.', vMin: vCurr });
+              const bye = wasMeetup ? (times > 2 ? 'plantado3' : times > 1 ? 'plantado2' : noShow ? 'plantado' : 'plantado0') : letDown ? 'promesa' : 'tarde';
+              m.chatLog.push({ from: 'client', text: IC.Voice.say(waiting || IC.People.personOf(state, m), bye), vMin: vCurr });
             }
             IC.State.addLog(state, letDown ? `📱 No avisaste a ${m.sender} como le dijiste (-5 Confianza).` : lost ? `📱 No fuiste a la cita con ${m.sender} (-${lost} Confianza).` : `📱 ${m.sender} se cansó de esperar tras la hora acordada y se fue.`, 'info', now);
           } else if (m.kind === 'client_dispute') {
@@ -354,7 +355,7 @@
         if (!isOffline && m.kind === 'client_order' && m.status === 'accepted' && !m.nudged && (state.tutorialStep || 0) >= 3 && vCurr >= (m.meetAtV || 0) + 30) {
           m.nudged = true;
           if (![state.street.location, state.street.travelingTo].includes(m.locationId)) {
-            const text = pick(['¿Vienes o qué? Llevo aquí media hora.', 'Ya estoy aquí. ¿Te falta mucho?', 'Oye, que sigo esperando. Un rato más y me voy.']);
+            const text = IC.Voice.say(IC.People.personOf(state, m), 'prisa');
             m.chatLog = (m.chatLog || [{ from: 'client', text: m.text, vMin: m.vMin || vCurr }]).concat({ from: 'client', text, vMin: vCurr });
             summary.newPhoneMsg = Object.assign({}, m, { text });
           }
@@ -414,7 +415,7 @@
               roleTag: 'Pago de deuda',
               kind: 'debt_repay',
               payout: owed,
-              text: `Ey bro, lo prometido es deuda. Aquí tienes los ${owed}€ que te quedé a deber. Gracias por fiarme.`,
+              text: IC.Voice.say(c, 'paga', { p: `${owed}€` }),
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -463,55 +464,21 @@
             c.trust = IC.State.clamp((c.trust || 40) + extraTrust, 0, 100);
             state.respect += (qDef.tier >= 3 ? 1 : 0) + (fb.later ? fb.later.respect : 0);
             const kId = c.weedKnowledge || 'habitual';
-            let praiseTexts = [];
-            if (kId === 'novato') {
-              praiseTexts =
-                qDef.tier >= 3
-                  ? [
-                      `Ostras, yo no entiendo de porros pero esa ${stName} me dejó sin moverme del sofá toda la tarde jaja. Al final tenías razón con los ${fb.paidNow}€, qué locura.`,
-                      `Madre mía, no sé qué lleva esa ${stName} pero nunca había sentido algo así. Ya me fío de ti a muerte.`,
-                    ]
-                  : [
-                      `Ey, muy suave y buena esa ${stName}, me sentó genial. Gracias por no timarme, que yo de esto no entiendo jaja.`,
-                      `Oye, me gustó muchísimo lo que me pasaste. Para la próxima te escribo seguro.`,
-                    ];
-            } else if (kId === 'entendido') {
-              praiseTexts =
-                qDef.tier >= 3
-                  ? [
-                      `Hermano, qué aroma, qué resina y qué pegada tenía esa ${stName}... cultivo top de verdad. Valió cada euro de los ${fb.paidNow}€, avísame antes que a nadie cuando entre otra así.`,
-                      `Brutal esa ${stName} tío, calidad de club privado. Se nota que sabes elegir género, me fío de tu palabra al 100%.`,
-                    ]
-                  : [
-                      `Buen punto de curado esa ${stName} tío, pega limpio y sabe genial. Mereció la pena los ${fb.paidNow}€.`,
-                      `Muy decente esa ${stName} eh, nada de basura prensada. Seguimos haciendo tratos.`,
-                    ];
-            } else {
-              praiseTexts =
-                qDef.tier >= 3
-                  ? [
-                      `Hermano, acabo de probar esa ${stName}... qué absoluta locura. Tenías toda la razón, valió cada euro de los ${fb.paidNow}€. Si vuelves a traer crema así, avísame antes que a nadie.`,
-                      `Tío, brutal la ${stName} que me pasaste. La mejor que he fumado en meses. A partir de ahora me fío de ti con los ojos cerrados.`,
-                    ]
-                  : [
-                      `Ey, muy buena esa ${stName} tío, pega genial. Mereció la pena pagarte los ${fb.paidNow}€, seguimos en contacto.`,
-                      `Oye, buen género esa ${stName} eh. Se nota que no metes basura, cuenta conmigo para la próxima.`,
-                    ];
-            }
+            const words = { st: stName, p: `${fb.paidNow}€` };
+            const fine = qDef.tier >= 3;
             // Si la has creado tú, no la ha visto en ningún otro sitio
-            if (IC.Breed.isMade(fb.strainId) && Math.random() < 0.6) {
-              praiseTexts =
-                kId === 'entendido'
-                  ? [
-                      `A ver, la ${stName}. Llevo años en esto y no la había visto nunca. ¿La has sacado tú? Porque tiene mérito.`,
-                      `Le he dado vueltas a la ${stName} y no caigo en de dónde viene. Está muy bien hecha, eh. Guárdame de esa.`,
-                    ]
-                  : [
-                      `Oye, la ${stName} esa... he buscado y no sale en ningún lado. ¿De dónde la sacas? Está buenísima.`,
-                      `Les he pasado la ${stName} a dos del curro y ahora me preguntan todos. Solo la tienes tú, ¿no?`,
-                      `¿${stName}? No la había oído en la vida. Pues ya no quiero otra.`,
-                    ];
-            }
+            const made = IC.Breed.isMade(fb.strainId) && Math.random() < 0.6;
+            // Quien no entiende y quien entiende mucho lo cuentan a su manera; el resto, con su voz
+            const byTaste = kId !== 'habitual' && Math.random() < 0.6;
+            const praise = IC.Voice.say(
+              c,
+              made
+                ? kId === 'entendido' ? 'gusta_tuya_entiende' : 'gusta_tuya'
+                : byTaste
+                ? `gusta_${kId === 'novato' ? 'novato' : 'entiende'}${fine ? '_top' : ''}`
+                : fine ? 'gusta_top' : 'gusta',
+              words
+            );
             const praiseMsg = {
               id: `msg_praise_${now}_${c.id}`,
               contactId: c.id,
@@ -519,7 +486,7 @@
               roleTag: '⭐ Encantado',
               kind: 'boss_note',
               lastOfferedQualityId: fb.qualityId,
-              text: pick(praiseTexts) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
+              text: praise + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -542,11 +509,7 @@
               sender: c.name,
               roleTag: 'Le ha sabido a poco',
               kind: 'boss_note',
-              text: pick(
-                lost < -5
-                  ? [`La ${stName} es flojita, eh. Por ${fb.paidNow}€ esperaba un poco más.`, `He probado la ${stName} y ni fu ni fa. Para lo que es, la próxima más barata.`]
-                  : [`Flojita la ${stName}, pero por ese precio ya me lo imaginaba.`, `La ${stName} sabe a hierba seca, jaja. Barata era, eso sí.`]
-              ) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
+              text: IC.Voice.say(c, lost < -5 ? 'floja' : 'floja_barata', { st: stName, p: `${fb.paidNow}€` }) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -850,16 +813,18 @@
             } else if (!ownClients) {
               newMsg = null;
             } else if (state.street.dealsDone >= 3 && roll < 0.12 && referrers.length > 0 && !state.phone.messages.some((m) => m.isTrap && m.status === 'unread')) {
-              const trapTpl = IC.Catalog.TRAP_TEMPLATES[Math.floor(Math.random() * IC.Catalog.TRAP_TEMPLATES.length)];
+              const trapTpl = IC.Voice.pick('trampa', IC.Catalog.TRAP_TEMPLATES);
               // La trampa siempre cita a alguien de tu agenda: si no, cantaría demasiado
-              const fakeRef = referrers.find((c) => c.id === trapTpl.claimedRefId) || referrers[Math.floor(Math.random() * referrers.length)];
-              const trap = fakeRef
-                ? Object.assign({}, trapTpl, {
-                    claimedRefId: fakeRef.id,
-                    claimedRefName: fakeRef.name,
-                    text: trapTpl.text.replace(IC.State.firstName(trapTpl.claimedRefName), IC.State.firstName(fakeRef.name)),
-                  })
-                : trapTpl;
+              const fakeRef = referrers[Math.floor(Math.random() * referrers.length)];
+              const grams = trapTpl.grams + Math.floor(Math.random() * 3);
+              const payout = Math.round((grams * (trapTpl.payout / trapTpl.grams)) / 5) * 5;
+              const trap = Object.assign({}, trapTpl, {
+                claimedRefId: fakeRef.id,
+                claimedRefName: fakeRef.name,
+                grams,
+                payout,
+                text: trapTpl.text.replace('{f}', IC.State.firstName(fakeRef.name)).replace('{g}', `${grams}g`).replace('{p}', `${payout}€`),
+              });
               newMsg = {
                 id: `msg_trap_${now}_${Math.floor(Math.random() * 9999)}`,
                 contactId: `trap_${now}`,
@@ -901,14 +866,11 @@
               const friendName = IC.State.firstName(friend.name);
               const uRoll = Math.random();
               const urgency = uRoll < 0.25 ? 'urgent' : uRoll < 0.7 ? 'neutral' : 'patient';
-              const refText =
-                urgency === 'urgent'
-                  ? `Hola, vengo de parte de ${friendName}. Me ha dado a probar la ${reqStrain.name} que le pasaste y necesito ${g}g ya (~${estBudget}€). ¿A las ${horaStr}?`
-                  : urgency === 'patient'
-                  ? `Hola, me pasó tu contacto ${friendName}. Dice que tu ${reqStrain.name} es de fiar. Sin prisa, quería ${g}g (~${estBudget}€) para las ${horaStr}.`
-                  : ref.weedKnowledge === 'novato'
-                  ? `Hola, soy colega de ${friendName}. No entiendo mucho de esto, pero quiero lo mismo que le pasaste: ${g}g de ${reqStrain.name} (~${estBudget}€) a las ${horaStr}.`
-                  : `Hola, vengo de parte de ${friendName}. No para de hablar de la ${reqStrain.name} que le vendiste. ¿Me pasas ${g}g? Pensaba gastar unos ${estBudget}€ a las ${horaStr}.`;
+              const refText = IC.Voice.say(
+                ref,
+                urgency === 'urgent' ? 'rec_urge' : urgency === 'patient' ? 'rec_calma' : ref.weedKnowledge === 'novato' ? 'rec_novato' : 'rec',
+                IC.Voice.goods({ g, p: estBudget, st: reqStrain.name, h: horaStr, f: friendName })
+              );
               newMsg = {
                 id: `msg_ref_${now}_${Math.floor(Math.random() * 9999)}`,
                 contactId: ref.id,

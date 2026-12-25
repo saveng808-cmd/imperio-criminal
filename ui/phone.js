@@ -300,7 +300,7 @@
             ${avatar(t.key, m.sender, 46)}
             <span class="ph-row-main">
               <span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${whenLabel(typeof line.vMin === 'number' ? line.vMin : m.vMin || v, v)}</time></span>
-              <span class="ph-row-sub"><span>${isDraft(m) ? 'Aún no le has mandado nada' : `${line.from === 'me' ? 'Tú: ' : ''}${esc(line.text)}`}</span>${state2}</span>
+              <span class="ph-row-sub"><span>${isDraft(m) ? 'Aún no le has mandado nada' : `${line.from === 'me' ? 'Tú: ' : ''}${esc(IC.Voice.tidy(line.text))}`}</span>${state2}</span>
             </span>
           </button>`;
       })
@@ -337,7 +337,7 @@
           const after = line.from === 'client' && (m.kind === 'boss_ask' || m.kind === 'boss_note') ? IC.RoadData.noteOf(line.text) : null;
           if (after) items.push({ note: after.text, good: after.tone === 'good', bad: after.tone === 'bad', v });
           // Al quedar, hay quien te pasa además la ubicación
-          if (m.agreed && line.from === 'client' && !items.slice(from).some((it) => it.place) && line.text.includes(` en ${(IC.Catalog.STREET_LOCATIONS[m.locationId] || {}).name}`) && IC.State.hashString(`${m.id}|sitio`) % 100 < 45) {
+          if (m.agreed && line.from === 'client' && !items.slice(from).some((it) => it.place) && line.text.includes(`n ${(IC.Catalog.STREET_LOCATIONS[m.locationId] || {}).name}`) && IC.State.hashString(`${m.id}|sitio`) % 100 < 45) {
             items.push({ from: 'client', text: '', place: m.locationId, v });
           }
         });
@@ -1198,7 +1198,7 @@
     el.className = 'ph-banner';
     el.dataset.action = action;
     if (id) el.dataset.id = id;
-    el.innerHTML = `${art}<span><strong>${esc(title)}</strong><span>${esc(text)}</span></span><time>ahora</time>`;
+    el.innerHTML = `${art}<span><strong>${esc(title)}</strong><span>${esc(IC.Voice.tidy(text))}</span></span><time>ahora</time>`;
     host.prepend(el);
     while (host.children.length > 2) host.lastElementChild.remove();
     setTimeout(() => {

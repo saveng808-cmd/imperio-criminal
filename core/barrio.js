@@ -278,6 +278,16 @@
     caida: () => ({}),
     portal: () => ({}),
     mural: (state) => ({ p: some(state, 20, 30) }),
+    boda: (state) => ({ p: some(state, 9, 14) }),
+    loro: () => ({}),
+    loro2: (state) => ({ p: some(state, 9, 13) }),
+    encuesta: () => ({}),
+    tuna: (state) => ({ p: some(state, 4, 7) }),
+    mago: (state) => ({ p: some(state, 6, 10) }),
+    grua: (state, zone, v) => {
+      const c = buddy(state, v, 0);
+      return c ? { contact: c.id, p: some(state, 9, 13) } : null;
+    },
     // --- Los que llaman a la puerta ---
     olor_piso: (state) => {
       const b = state.grow.indoor;
@@ -290,6 +300,14 @@
       return c ? { contact: c.id } : null;
     },
     vecina_sal: () => ({}),
+    piano: () => ({}),
+    censo: (state) => (state.grow.indoor ? { p: some(state, 9, 13) } : null),
+    sillas: (state) => ({ p: house(state, 24, 36) }),
+    cafetera: (state) => {
+      const p = house(state, 14, 20);
+      return state.henchmen.length ? { p, p2: round5(p * 0.55) } : null;
+    },
+    botones: () => ({}),
     olor_local: (state) => ({ p: house(state, 12, 20) }),
     luz_local: (state) => ({ p: house(state, 12, 22) }),
     curro: (state) => (state.henchmen.length ? { p: house(state, 5, 8), p2: house(state, 10, 14) } : null),

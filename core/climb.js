@@ -88,6 +88,39 @@
   const current = (state) => goals(state).find((g) => !g.done) || goals(state)[D.GOALS.length - 1];
   const waiting = (state) => goals(state).filter((g) => g.ready);
 
+  const rank = (b) => (b.status === 'growing' ? IC.Actions.getGrowPct(b) : { ready_harvest: 101, drying: 102, ready_bag: 103 }[b.status] || 0);
+  // Lo primero que te falta para la meta que toca: { kind, role, id, name }. Nada si solo queda esperar
+  function todo(state) {
+    const S = IC.Staff;
+    const hire = (role) => ({ kind: 'fichar', role });
+    const team = (role) => state.henchmen.filter((h) => h.role === role);
+    switch (current(state).id) {
+      case 'jardin': {
+        const list = team('jardinero');
+        if (!list.length) return hire('jardinero');
+        const mine = list.flatMap((h) => S.roomsOf(state, h));
+        if (mine.length) {
+          // La que va más adelantada de las que cuidan
+          const b = mine.map((id) => ({ id, b: state.grow[id] })).filter((x) => x.b).sort((x, y) => rank(y.b) - rank(x.b))[0];
+          return b ? { kind: 'crece', id: b.id, status: b.b.status, pct: Math.floor(IC.Actions.getGrowPct(b.b)) } : null;
+        }
+        const ready = IC.Rooms.all().filter((id) => !IC.Actions.getMissingGrowGear(state, id).length);
+        return { kind: 'cuidar', id: ready.find((id) => state.grow[id]) || ready[0] || IC.Rooms.all()[0], name: IC.State.firstName(list[0].name) };
+      }
+      case 'calle':
+        return team('chaval').length ? null : hire('chaval');
+      case 'coche':
+        return { kind: 'coche' };
+      case 'labo':
+        if (!IC.Lab.isOpen(state)) return { kind: 'laboratorio' };
+        return team('quimico').length ? { kind: 'mesa' } : hire('quimico');
+      case 'kilo':
+        return { kind: 'negocios' };
+      default:
+        return null;
+    }
+  }
+
   // Apunta las que se acaban de cumplir
   function check(state) {
     if (!active(state)) return [];
@@ -188,5 +221,5 @@
     return [Object.keys(c.got).length, Object.keys(c.paid).length, c.crops, Math.floor(c.sold / 5), c.lots, countOf(state, 'coche'), countOf(state, 'kilo'), Math.floor(state.respect)].join('|');
   }
 
-  IC.Climb = { ensure, active, count, goals, current, waiting, check, claim, leapInfo, lacks, close, seen, signature };
+  IC.Climb = { ensure, active, count, goals, current, todo, waiting, check, claim, leapInfo, lacks, close, seen, signature };
 })(window);

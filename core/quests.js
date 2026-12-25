@@ -146,7 +146,7 @@
     if (step.do === 'scene') {
       if (state.street.travelingTo) return { why: 'Espera a llegar' };
       if (state.energy < (step.energy || 0)) return { why: `Necesitas ${step.energy} de energía` };
-      if (state.injuredUntil > IC.State.nowSec()) return { why: 'Estás herido: recupérate antes' };
+      if (state.injuredUntil > IC.State.nowSec()) return { why: 'Tienes una herida: recupérate antes' };
     }
     if (step.do === 'bring' && !goodsFor(state, rec, step).length) return { why: 'No tienes bastante de lo que pide', goods: true };
     return { why: '' };
@@ -568,6 +568,10 @@
           IC.State.addInventoryLot(state, strain, 'buena', g, 'packed', { force: true, home: true });
           IC.State.addLog(state, `Llega el saco de Villaseca: ${g} g de ${strainName(strain)}. Y dos pepinos.`, 'success');
         }
+      } else if (id === 'buzon' && day >= from + 5) {
+        mine.day = day;
+        const c = IC.Road.addFriend(state, 'De parte de Dolores, la cartera');
+        if (c) IC.State.addLog(state, `Dolores le ha dado tu número a ${c.name}.`, 'success');
       } else if (id === 'cenas') {
         mine.day = day;
         (state.henchmen || []).forEach((h) => (h.loyalty = Math.max(h.loyalty || 0, Math.min(85, (h.loyalty || 0) + 1))));

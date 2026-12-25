@@ -139,7 +139,7 @@
   function trip(state, def) {
     const at = state.street.location;
     if (!def.zone || at === def.zone) return { mins: 0, energy: 0 };
-    return { mins: IC.Skills.travelMins(state.stats.conduccion, at === 'piso'), energy: IC.Skills.travelEnergy(state.stats.fuerza, at === 'piso') };
+    return { mins: IC.Actions.getTravelCostMins(state), energy: IC.Skills.travelEnergy(state.stats.fuerza, at === 'piso') };
   }
 
   // Todo lo que hace falta saber de un encargo antes de aceptarlo. why = por qué ahora no puedes
@@ -160,7 +160,7 @@
     if (state.op) why = 'Ya estás en mitad de un encargo';
     else if (inTutorial(state)) why = 'Primero haz tu primer pase';
     else if (IC.Police.blocked(state)) why = IC.Police.blocked(state);
-    else if (state.injuredUntil > IC.State.nowSec()) why = 'Estás herido';
+    else if (state.injuredUntil > IC.State.nowSec()) why = 'Tienes una herida';
     else if (state.pendingEvent) why = 'Acaba antes lo que tienes a medias';
     else if (state.street.travelingTo) why = 'Vas de camino a otro sitio';
     else if (f.item && f.item.taken) why = 'Ya no está disponible';
@@ -303,8 +303,8 @@
     if (e.cash) add(`pagas ${-e.cash * k} €`, 'bad');
     if (e.tons) add(`+${e.tons} t`, 'good');
     if (e.alert) add(`${sign(e.alert)} de alerta`, e.alert > 0 ? 'bad' : 'good');
-    if (e.hurt) add('acabas herido', 'bad');
-    if (e.mate && op.war && IC.War.readyGuards(state, op.war.d).length) add('cae herido uno de los tuyos', 'bad');
+    if (e.hurt) add('acabas con una herida', 'bad');
+    if (e.mate && op.war && IC.War.readyGuards(state, op.war.d).length) add('se lleva un golpe uno de los tuyos', 'bad');
     if (e.rival && op.war) add(`${sign(e.rival)} con ${IC.Catalog.FACTIONS[op.war.f].name}`, e.rival > 0 ? 'good' : 'bad');
     if (e.heat) add(`${sign(e.heat)} de calor`, e.heat > 0 ? 'bad' : 'good');
     if (e.respect) add(`${sign(e.respect)} de respeto`, e.respect > 0 ? 'good' : 'bad');
@@ -380,7 +380,7 @@
     const fx = effectsOf(state, op, Object.assign({}, e, { end: '' })); // Antes de que caiga nadie
     if (e.mate && op.war) {
       const name = IC.War.hurtMate(state, op.war.d, 1);
-      fx.forEach((x) => name && x.text.startsWith('cae herido') && (x.text = `${name} cae herido`));
+      fx.forEach((x) => name && x.text.startsWith('se lleva un golpe') && (x.text = `${name} se lleva un golpe`));
     }
     if (e.hurt) {
       op.hurt = true;

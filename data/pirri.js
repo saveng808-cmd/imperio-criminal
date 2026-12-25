@@ -15,9 +15,12 @@
       'Así que tú eres quien ha montado todo esto. Me llaman El Pirri.',
       'Llevo media vida moviendo cosas más grandes que esta, pero me gusta cómo trabajas. Te echo una mano hasta que no me necesites.',
       'Primera lección: tú ya no bajas a la calle. Tú plantas, y la gente vende lo que haya en el almacén.',
-      'Te he traído a {nombre}. Llevará a tus clientes de siempre, y lo que sobre lo moverá por el barrio.',
-      'Trátal{o} bien, pero que no se relaje. Cada mañana te cuento cómo ha ido el día.',
+      'Te he traído a {nombre}. Llevará a tus clientes de siempre, y lo que sobre lo moverá por el barrio. Trátal{o} bien, pero que no se relaje.',
     ],
+    // Con el almacén vacío, la primera remesa corre de su cuenta
+    gift: 'Y para que no empiece mirando al techo, te he dejado {g} de {cepa} en el almacén. Esta vez invito yo.',
+    // Lo primero que tienes que hacer
+    start: 'Lo siguiente es cosa tuya: llena una maceta hoy mismo, que eso tarda. Cada mañana te cuento cómo ha ido el día.',
     // Ya tenías la banda montada cuando llegó
     old: [
       'Me llaman El Pirri. Me han hablado bien de lo que has montado, y vengo a ordenarlo un poco.',
@@ -68,34 +71,40 @@
   // --- EL PARTE DE CADA MAÑANA ---
   const REPORT = {
     open: {
-      bien: ['Buenos días, jefe. Café en mano y cuentas claras.', 'Buenos días. Ayer fue así.', 'Te cuento lo de ayer, que tiene su miga.', 'Arriba, que hay cosas que contar.'],
-      normal: ['Buenos días. Lo de ayer, rápido.', 'Vamos con lo de ayer.', 'El parte de ayer.'],
+      bien: [
+        'Buenos días. Café en mano y cuentas claras.', 'Buenos días. Ayer fue así.', 'Te cuento lo de ayer, que tiene su miga.', 'Arriba, que hay cosas que contar.',
+        'Buenos días. Te he guardado un churro. Era media docena, pero te he guardado uno.', 'Hoy he llegado antes que el sol. Aquí tienes lo de ayer.', 'Buenos días. Traigo la libreta y buen humor, aprovecha.',
+        'Siéntate, que te cuento. Si ya estás en la silla, mejor.', 'Buenos días. Lo de ayer cabe en media servilleta.', 'Buenos días. He dormido cinco horas, que en este oficio es un balneario.',
+      ],
+      normal: ['Buenos días. Lo de ayer, rápido.', 'Vamos con lo de ayer.', 'El parte de ayer.', 'Buenos días. Abro la libreta.', 'Te cuento lo de ayer y te dejo desayunar.', 'Buenos días. Esto es lo que hay.', 'Las ocho y ya estoy aquí. Lo de ayer:', 'Buenos días. Primero los números y luego lo demás.'],
       fuera: ['{k} días sin verte por aquí. Te lo resumo.', 'Han pasado {k} días. Te pongo al día.'],
-      mal: ['Lo de ayer. Sin adornos, que no estoy para bromas.', 'Te cuento lo de ayer porque me toca. Luego hablamos tú y yo.'],
+      mal: ['Lo de ayer. Sin adornos, que no estoy para bromas.', 'Te cuento lo de ayer porque me toca. Luego hablamos tú y yo.', 'Aquí está lo de ayer. Los buenos días, otro día.', 'El parte. Lo demás ya lo sabes.'],
     },
-    sold: ['Se vendieron {g} y han entrado {n} €.', '{g} en la calle, {n} € para ti.', 'Los chavales movieron {g}: {n} €.'],
-    clients: ['Casi todo a los clientes de siempre.', 'La mayoría, gente de confianza.'],
-    street: ['Casi todo en la calle, que paga menos.', 'Mucha calle y pocos clientes fijos.'],
-    dry: ['No se vendió nada: el almacén está vacío.', 'Los chavales, de brazos cruzados. No había nada que vender.'],
-    slow: ['Ayer no se vendió ni un gramo. Algo pasa con los chavales.'],
+    sold: ['Se vendieron {g} y han entrado {n} €.', '{g} en la calle, {n} € para ti.', 'Los chavales movieron {g}: {n} €.', 'Ayer salieron {g} y volvieron {n} €. Buen cambio.', 'De la calle, {n} €. Salieron {g} del almacén.', '{n} € por {g}. Contado dos veces.'],
+    clients: ['Casi todo a los clientes de siempre.', 'La mayoría, gente de confianza.', 'Tus clientes de toda la vida, que no fallan.', 'Mucho cliente fijo, que es quien paga bien.'],
+    street: ['Casi todo en la calle, que paga menos.', 'Mucha calle y pocos clientes fijos.', 'Tus clientes estaban servidos, así que se fue casi todo en las esquinas.', 'Calle, calle y más calle. Con más contactos saldría mejor.'],
+    dry: ['No se vendió nada: el almacén está vacío.', 'Los chavales, de brazos cruzados. No había nada que vender.', 'Cero ventas. No por falta de ganas: por falta de hierba.'],
+    // Ya van varios días igual
+    dryMore: ['Seguimos sin género, y van {k} días. Los chavales ya se saben de memoria el techo.', 'Otro día en blanco. {k} días con el almacén vacío son muchos.', 'Nada que vender, y ya van {k} días. Los clientes me preguntan si hemos cerrado.'],
+    slow: ['Ayer no se vendió ni un gramo. Algo pasa con los chavales.', 'Ni un gramo ayer, y género había. Pásate a ver qué hacen.'],
     night: ['De noche, lo del laboratorio dejó {n} €.', 'Lo del laboratorio: {n} € en una noche.'],
     best: ['Lo que más pidieron, {cosa}.', 'Se vendió sobre todo {cosa}.'],
     batch: ['{nombre} acabó un lote: {g} de {cosa}, calidad {nivel}.', 'Del laboratorio salieron {g} de {cosa}, calidad {nivel}.'],
     idle: ['{nombre} está de brazos cruzados en el laboratorio. Dile qué hacer.', 'En el laboratorio hay una mesa parada: la de {nombre}.'],
     boxes: ['{nombre} no tiene material para seguir. Hay que pedir cajas.'],
-    harvest: ['Cosecha: {g} de {cepa}.', 'Se cortaron {g} de {cepa}.'],
-    harvests: ['{k} cosechas, {g} en total.'],
-    trip: ['{nombre} fue a {zona} y volvió con {n} €.'],
-    trips: ['{k} viajes, {n} €.'],
+    harvest: ['Cosecha: {g} de {cepa}.', 'Se cortaron {g} de {cepa}.', 'Al almacén han ido {g} de {cepa}, recién embolsados.', 'Hubo cosecha: {g} de {cepa}. Todavía huele.'],
+    harvests: ['{k} cosechas, {g} en total.', 'Entre {k} cosechas, {g}. El local huele a monte.'],
+    trip: ['{nombre} fue a {zona} y volvió con {n} €.', '{nombre} ha hecho un viaje a {zona}: {n} €.', 'De {zona} han llegado {n} €. Conducía {nombre}.'],
+    trips: ['{k} viajes, {n} €.', 'La carretera dejó {n} € en {k} viajes.'],
     slip: ['Habla con {nombre} por {que}.', '{nombre} la lió: {que}.', 'Ojo con {nombre}, por {que}.'],
     up: ['{nombre} va a más: {nivel}.', 'A {nombre} se le nota el tiempo: {nivel}.'],
-    burnt: ['{nombre} se ha quedado en casa. Se le apretó demasiado.'],
-    friend: ['{nombre} ha traído a alguien nuevo: {otro}.'],
+    burnt: ['{nombre} se ha quedado en casa. Se le apretó demasiado.', '{nombre} hoy no viene. Está que no puede ni con los zapatos.'],
+    friend: ['{nombre} ha traído a alguien nuevo: {otro}.', 'Hay cliente nuevo, {otro}. Viene de parte de {nombre}.'],
     unpaid: ['No llegó para pagar a {nombre}. Eso se arregla hoy o se nos va.'],
     unpaids: ['No llegó para pagar a {k} de los nuestros. Eso se arregla hoy o se van.'],
-    wages: ['En sueldos se fueron {n} €.'],
-    short: ['A las cuentas les faltan {n} €.'],
-    none: ['Nada que contar. Día tranquilo.', 'Ayer no pasó nada. Que también se agradece.'],
+    wages: ['En sueldos se fueron {n} €.', 'Los sueldos, {n} €.', 'He repartido los sueldos: {n} €.', '{n} € en sueldos, y un par de «gracias».', 'De la caja han salido {n} € para la gente.'],
+    short: ['A las cuentas les faltan {n} €.', 'He sumado tres veces y faltan {n} €.'],
+    none: ['Nada que contar. Día tranquilo.', 'Ayer no pasó nada. Que también se agradece.', 'Ayer, calma. Hasta me dio tiempo a barrer.'],
     seeds: ['Sin semillas en {sitio}.', 'En {sitio} no hay nada plantado: faltan semillas.'],
     gear: ['A {sitio} le falta equipo.'],
     full: ['La cosecha de {sitio} no cabe en el almacén.'],
@@ -103,7 +112,10 @@
 
   // Un consejo por parte, y no el mismo dos días seguidos
   const TIPS = {
+    genero: 'Mientras crece lo tuyo, los proveedores de siempre siguen ahí. En Banda, donde pone Comprar, regateas y te lo llevas.',
+    maceta: 'No tienes ni una maceta ocupada. Lo que plantes hoy es lo que venderás dentro de unos días.',
     chaval: 'Te falta gente en la calle. Sin un chaval, la hierba coge polvo.',
+    primero: 'Busca a alguien que riegue. Tú no puedes estar en todas las macetas, y yo tengo mala mano: se me murió un cactus.',
     jardinero: 'Hay {k} plantas y dos manos: las tuyas. Yo buscaría un jardinero.',
     contable: 'Tienes {n} € repartidos en bolsillos ajenos. Un contable los traería cada día.',
     conductor: 'Con {g} en el almacén, el barrio se queda pequeño. Busca un repartidor.',
@@ -122,9 +134,9 @@
   const ALERT = {
     control: ['Malas noticias. A {nombre} le salió un control en {zona} y tiró {g} por la ventanilla. Trae {n} €.', '{nombre} tuvo que soltar {g} en {zona} para que no le pillaran. Lo demás son {n} €.'],
     timo: ['A {nombre} le han pagado de menos en {zona}: {n} €. Eran tres y con mala cara.', 'En {zona} se han reído de {nombre}. Vuelve con {n} €, la mitad de lo hablado.'],
-    burnt: ['{nombre} no puede más y se ha ido a casa. Aprieta menos, jefe, que esto es largo.', 'Hoy no cuentes con {nombre}. Le has exprimido como a un limón.'],
+    burnt: ['{nombre} no puede más y se ha ido a casa. Aprieta menos, que esto es largo.', 'Hoy no cuentes con {nombre}. Le has exprimido como a un limón.'],
     kid: ['Una banda sin nadie en la calle es un club de lectura. Te mando a {nombre}, y esta vez corre de mi cuenta.', 'He hablado con {nombre}. Empieza hoy y no te cuesta nada. Que no se repita, que no soy una ONG.'],
-    dry: ['El almacén está vacío y los chavales, mirando al techo. Hace falta hierba.', 'No queda nada que vender. O cortas algo o compras, pero así no entra un euro.'],
+    dry: ['El almacén está vacío y los chavales, mirando al techo. Hace falta hierba.', 'No queda nada que vender. O cortas algo o compras, pero así no entra un euro.', 'Se ha vendido hasta el último gramo. Buena noticia para hoy y mala para mañana.', 'Los chavales me preguntan qué venden ahora. Y yo te lo pregunto a ti.'],
   };
 
   // --- CÓMO OS LLEVÁIS ---

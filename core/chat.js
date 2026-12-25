@@ -15,11 +15,6 @@
   const AFTER_DEAL = ['hour', 'extra', 'good', 'life'];
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  // Sin repetir algo que ya haya dicho en esta charla
-  const pickNew = (msg, arr) => {
-    const unsaid = arr.filter((t) => !(msg.chatLog || []).some((l) => l.text === t));
-    return pick(unsaid.length ? unsaid : arr);
-  };
   const clamp = (n, a, b) => IC.State.clamp(n, a, b);
   const hm = (v) => IC.State.formatVirtualHM(v);
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
@@ -172,29 +167,31 @@
 
   // --- LE DICES QUE NO ---
   function myNo(msg, prev) {
-    if (prev === 'other') return pick(['Qué va, no llevo nada más ahora mismo.', 'Nada más, de verdad. Me has pillado seco.']);
-    if (prev === 'later') return pick(['Hoy ya no creo que me entre nada, no te quiero hacer esperar.', 'No te lo puedo asegurar, mejor no me esperes.']);
-    if (prev === 'price') return pick(['No puedo bajártelo más. Lo dejamos para otro día.', 'Menos de eso no puedo, lo siento.']);
-    if (prev === 'credit') return pick(['Esta vez no te puedo fiar, lo siento.', 'Ahora no puedo ir fiando, tío. Otro día.']);
+    const st = wantsSpecific(msg) ? strain(msg.requestedStrainId).name : null;
+    const key = { other: 'yo_no_mas', later: 'yo_no_luego', price: 'yo_no_bajo', credit: 'yo_no_fio', howmuch: 'yo_no_esa_ya' }[prev];
+    if (key) return IC.Voice.say(null, key);
     if (prev === 'stood') return 'Ya hablamos en otro momento.';
-    if (prev === 'howmuch') return pick(['Ahora que lo miro, esa la tengo apalabrada. Otro día.', 'Esa al final no la puedo soltar. Otro día hablamos.']);
-    if (msg.rounds > 0) return pick(['Pues entonces lo dejamos. Otro día será.', 'Nada, así no me sale. Lo dejamos.']);
+    if (msg.rounds > 0) return IC.Voice.say(null, 'yo_no_trato');
     if (msg.promised) return 'Al final no me ha entrado nada. Perdona por la espera.';
-    return wantsSpecific(msg)
-      ? `Lo siento, ahora mismo no tengo ${strain(msg.requestedStrainId).name}. Ya te aviso cuando traiga.`
-      : 'Ahora mismo no tengo nada encima, estoy seco. Otro día hablamos.';
+    return IC.Voice.say(null, st ? 'yo_no_esa' : 'yo_no_nada', { st });
   }
 
-  function goodbye(msg, prev) {
-    if (prev === 'stood') return pick(['Ya. Pues nada.', 'Vale, tú mismo.']);
-    if (prev === 'credit') return pick(['Vale, vale. Lo entiendo.', 'Bueno, tenía que intentarlo. Ya te escribo cuando cobre.']);
-    if (prev === 'price' || msg.rounds > 0) return pick(['Vale, como quieras. Otro día.', 'Pues nada, miro por ahí. Hablamos.']);
-    if (msg.promised) return pick(['Bueno, al menos avisas.', 'Vaya... vale, gracias por decírmelo.']);
-    if (msg.urgency === 'urgent') return pick(['Vaya faena, me urgía... bueno, ya buscaré por otro lado.', 'Pues nada, a buscarme la vida.']);
-    return pick(['Sin problema, ya me dices otro día.', 'Bueno, otra vez será. Avísame cuando tengas.', 'Vale, sin rollo. Hablamos.']);
+  function goodbye(msg, prev, who) {
+    const key = prev === 'stood'
+      ? 'adios_plantado'
+      : prev === 'credit'
+      ? 'adios_fiado'
+      : prev === 'price' || msg.rounds > 0
+      ? 'adios_precio'
+      : msg.promised
+      ? 'adios_aviso'
+      : msg.urgency === 'urgent'
+      ? 'adios_urge'
+      : 'adios';
+    return IC.Voice.say(who, key);
   }
 
-  // ¿Se conforma o insiste? Devuelve true si la conversación sigue
+    // ¿Se conforma o insiste? Devuelve true si la conversación sigue
   function insist(state, msg, prev, v) {
     if (msg.isTrap || msg.isOutgoing || msg.rounds > 0 || (msg.asks || 0) >= MAX_ASKS) return false;
     const who = IC.People.personOf(state, msg);
@@ -206,20 +203,11 @@
       const p = tut ? (hasOther ? 1 : 0) : 0.6 + (msg.urgency === 'urgent' ? 0.25 : msg.urgency === 'patient' ? -0.2 : 0) + (trust >= 70 ? 0.1 : 0);
       if (Math.random() < p) {
         msg.askedOther = true;
-        const lin = (IC.Catalog.WEED_LINEAGES[strain(msg.requestedStrainId).lineage] || {}).short;
+        const lin = ((IC.Catalog.WEED_LINEAGES[strain(msg.requestedStrainId).lineage] || {}).short || '').toLowerCase() || null;
         return ask(
           msg,
           'other',
-          msg.urgency === 'urgent'
-            ? pick(['Uf, que me urge... ¿no llevas nada más? Me vale lo que sea.', 'Pfff, ¿y qué tienes entonces? Lo necesito para hoy.'])
-            : trust >= 50
-            ? pick([
-                'Pfff... ¿¿y no tienes otra cosa??',
-                'Jo, qué faena. ¿Y otra variedad que lleves encima?',
-                'Buah, me dejas colgado. ¿Qué tienes entonces?',
-                lin ? `No me digas eso 😩 ¿Y otra ${lin.toLowerCase()} que se le parezca?` : 'No me digas eso 😩 ¿Y algo parecido?',
-              ])
-            : pick(['Vaya. ¿Y otra cosa no tienes?', '¿Nada? ¿Ni otra variedad?']),
+          IC.Voice.say(who, msg.urgency === 'urgent' ? 'otra_urge' : trust >= 50 ? 'otra_fia' : 'otra', { lin }),
           v
         );
       }
@@ -230,9 +218,7 @@
       return ask(
         msg,
         'later',
-        prev
-          ? pick([`¿Nada de nada? ¿Y luego, sobre las ${hm(at)}?`, `Bueno... ¿y si me espero hasta las ${hm(at)}?`])
-          : pick([`¿Y para más tarde? Puedo esperar hasta las ${hm(at)}.`, `¿Y cuándo te entra algo? Si es antes de las ${hm(at)}, me espero.`]),
+        IC.Voice.say(who, prev ? 'luego2' : 'luego', { h: hm(at) }),
         v
       );
     }
@@ -247,7 +233,7 @@
     msg.ask = null;
     msg.counterOffer = null;
     if (insist(state, msg, prev, v)) return { more: true };
-    if (!msg.isTrap) say(msg, 'client', goodbye(msg, prev), v);
+    if (!msg.isTrap) say(msg, 'client', goodbye(msg, prev, IC.People.personOf(state, msg)), v);
     drop(state, msg, v);
     return { more: false };
   }
@@ -293,7 +279,7 @@
   function stillNo(state, msg, offer, prev, v) {
     const st = strain(offer.strainId).name;
     if (prev && sameDeal(msg, prev, offer) && offer.price / offer.grams > (prev.price / prev.grams) * 1.01) {
-      say(msg, 'client', pick(['¿Y ahora más caro? Así no hay manera. Otro día.', `¿€? Si me parecía caro antes... Lo dejamos.`]), v);
+      say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'otravez_caro', { p: `${offer.price}€` }), v);
       drop(state, msg, v);
       return false;
     }
@@ -301,9 +287,9 @@
     msg.pushed = (msg.pushed || 0) + 1;
     if (others && msg.pushed < 2) {
       msg.askedOther = true;
-      return ask(msg, 'other', pickNew(msg, [`Que la ${st} no, de verdad. ¿No llevas otra cosa?`, `Ya te he dicho que esa no. ¿Qué más tienes?`]), v);
+      return ask(msg, 'other', IC.Voice.say(IC.People.personOf(state, msg), 'otravez_otra', { st }), v);
     }
-    say(msg, 'client', pickNew(msg, [`Que no, que la ${st} no la quiero. Lo dejamos para otro día.`, 'No insistas, que me estás ofreciendo lo mismo. Otro día hablamos.']), v);
+    say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'otravez_no', { st }), v);
     drop(state, msg, v);
     return false;
   }
@@ -316,7 +302,7 @@
     const trust = details.clientTrust;
     if (others && !details.known && (!details.sameStrain || (msg.isOutgoing && !msg.picked)) && Math.random() < 0.5) {
       msg.askedOther = true;
-      return ask(msg, 'other', co ? pick(['Pues por eso no me sale. ¿No llevas nada más barato?', `Entonces esa no, que se me va. ¿Qué más llevas?`]) : pickNew(msg, [`Uf, ${strain(offer.strainId).name} no me va mucho. ¿Qué más llevas?`, 'Esa no me convence... ¿no tienes otra?']), v);
+      return ask(msg, 'other', IC.Voice.say(IC.People.personOf(state, msg), co ? 'no_convence_co' : 'no_convence', { st: strain(offer.strainId).name }), v);
     }
     const floor = IC.Catalog.getStreetPricePerGram(offer.strainId, 'mala') * offer.grams;
     // Si ya te dijo su precio, no te vuelve a pedir que se lo bajes
@@ -325,7 +311,7 @@
       return ask(
         msg,
         'price',
-        pick([`Buf, ${offer.price}€... ¿no me lo puedes dejar mejor?`, `A ${offer.price}€ no. ¿En cuánto me lo dejas, venga?`, `Me lo pienso si me bajas esos ${offer.price}€ un poco.`]),
+        IC.Voice.say(IC.People.personOf(state, msg), 'pide_rebaja', { p: `${offer.price}€` }),
         v
       );
     }
@@ -341,10 +327,7 @@
     ask(
       msg,
       'credit',
-      pick([
-        `Es que voy con ${life.wallet}€. ¿Me fías los otros ${offer.price - life.wallet}€ hasta que cobre?`,
-        `No me llega, tengo ${life.wallet}€. ¿Te puedo deber ${offer.price - life.wallet}€? Sabes que cumplo.`,
-      ]),
+      IC.Voice.say(c, 'fiar', { lleva: `${life.wallet}€`, falta: `${offer.price - life.wallet}€`, cobra: life.next ? IC.People.payText(life.next) : null }),
       v
     );
     msg.ask.wallet = life.wallet;
@@ -360,7 +343,7 @@
     if (lot && lot.grams > msg.agreed.grams) {
       s.gift = 0;
       msg.grams = msg.agreed.grams += 1;
-      say(msg, 'client', pick(['Y el gramo de regalo, que me acuerdo 😏', `Con el de regalo son ${msg.agreed.grams}g, ¿eh?`]), v);
+      say(msg, 'client', IC.Voice.say(contactOf(state, msg), 'regalo_recuerda', { ug: `${msg.agreed.grams}g` }), v);
     }
     if (msg.isTrap || inTutorial(state) || (msg.meetAtV || 0) - v < 24 || Math.random() >= 0.42) return;
     msg.followUpAtV = v + 4 + Math.floor(Math.random() * Math.min(12, msg.meetAtV - v - 18));
@@ -377,12 +360,8 @@
     if (a.grams >= 2 && lot && lot.grams > a.grams && (c.trust || 0) >= 45) kinds.push('extra');
     if ((c.deals || 0) >= 1) kinds.push('life');
     const kind = pick(kinds);
-    const text = {
-      hour: () => pick([`Oye, se me ha complicado. ¿Puede ser a las ${hm(msg.meetAtV + 30)}?`, `¿Te va bien media hora más tarde? A las ${hm(msg.meetAtV + 30)} seguro que estoy.`]),
-      extra: () => pick(['¿Y no me echas un gramito más por el mismo precio? Que soy buen cliente 😏', 'Oye, ¿cae uno de regalo o qué?']),
-      good: () => pick([`Por cierto, ¿la ${strain(a.strainId).name} está buena o qué?`, '¿Pega bien eso que me traes? Dime la verdad.']),
-      life: () => pick(['¿Qué tal llevas el día?', '¿Todo bien por ahí? Te noto liado.']),
-    }[kind]();
+    const key = { hour: 'pide_hora', extra: 'pide_extra', good: 'pide_opinion', life: 'pide_charla' }[kind];
+    const text = IC.Voice.say(c, key, { h: hm(msg.meetAtV + 30), st: strain(a.strainId).name });
     ask(msg, kind, text, v);
     return text;
   }
@@ -390,17 +369,14 @@
   // Lo que te cuenta si le das conversación: es verdad y te sirve para saber cuándo escribirle
   function aboutLife(contact, v) {
     const n = IC.People.peek(contact, v);
-    const lines = [`Tirando. Yo hasta las ${String(Math.floor(n.p.hour) % 24).padStart(2, '0')}:00 no suelo parar, luego ya es otra cosa.`];
     if (n.p.payEvery > 1) {
       contact.toldPay = true;
-      const when = n.next.days <= 0 ? 'hoy' : n.next.days === 1 ? 'mañana' : `en ${n.next.days} días`;
-      lines.push(n.wallet < n.p.pay * 0.4 ? `Aquí, contando monedas. Cobro ${when}, así que hasta entonces con calma.` : `Bien, voy apañado. Cobro ${when}, así que sin agobios.`);
-      return lines[1];
+      return IC.Voice.say(contact, n.wallet < n.p.pay * 0.4 ? 'vida_justo' : 'vida_bien', { cobra: IC.People.payText(n.next) });
     }
-    return lines[0];
+    return IC.Voice.say(contact, 'vida_hora', { h2: `${String(Math.floor(n.p.hour) % 24).padStart(2, '0')}:00` });
   }
 
-  // --- TUS RESPUESTAS ---
+    // --- TUS RESPUESTAS ---
   function firmChance(state, msg) {
     const c = contactOf(state, msg);
     const labia = IC.State.getEffectiveStats(state).labia;
@@ -499,7 +475,7 @@
       if (choice === 'wait') {
         const at = waitUntil(state, msg, v);
         say(msg, 'me', `Dame un rato. Antes de las ${hm(at)} te digo algo.`, v);
-        say(msg, 'client', pick(['Vale, me espero. Pero no me dejes tirado eh.', `Hecho. Hasta las ${hm(at)} aguanto.`]), v);
+        say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'espero', { h: hm(at) }), v);
         msg.ask = null;
         msg.promised = true;
         msg.meetAtV = at;
@@ -515,17 +491,17 @@
         const wallet = msg.ask.wallet;
         say(msg, 'me', 'Venga, te lo fío. Pero me lo pagas, ¿eh?', v);
         seal(msg, o, { pays: 'owe', wallet });
-        say(msg, 'client', `Eres un crack. Te doy ${wallet}€ y el resto cuando cobre. ${where}`, v);
+        say(msg, 'client', IC.Voice.say(c, 'cierre_fiado', { lleva: `${wallet}€`, falta: `${o.price - wallet}€`, donde: where }), v);
       } else {
         say(msg, 'me', `De ${o.price}€ no bajo, que ya va ajustado.`, v);
         if (Math.random() >= firmChance(state, msg)) {
-          say(msg, 'client', pick(['Pues a ese precio no, lo siento. Otro día.', 'Entonces nada, se me va de las manos.']), v);
+          say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'no_cuela'), v);
           drop(state, msg, v);
           return done();
         }
         const life = IC.People.judge(state, msg, o.grams, o.price);
         const owes = seal(msg, o, life);
-        say(msg, 'client', owes ? `Me has liado... pero solo llevo ${msg.shortOffer}€, el resto te lo debo. ${where}` : `Joder, cómo eres... Venga, ${o.price}€. ${where}`, v);
+        say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), owes ? 'cierre_debe' : 'cierre_firme', { p: `${o.price}€`, lleva: `${msg.shortOffer}€`, donde: where }), v);
       }
       planFollowUp(state, msg, v);
       IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${o.grams}g ${strain(o.strainId).name} por ${o.price}€ a las ${hm(msg.meetAtV)}.`, 'success', ts);
@@ -541,14 +517,14 @@
         msg.meetAtV += 30;
         if (msg.expiresAtV) msg.expiresAtV += 30;
         addTrust(c, 1);
-        say(msg, 'client', pick(['Eres grande. Ahí estaré.', 'Perfecto, gracias por esperarme.']), v);
+        say(msg, 'client', IC.Voice.say(c, 'hora_ok'), v);
       } else {
         say(msg, 'me', 'Imposible, a la hora que dijimos.', v);
         if (Math.random() < 0.25) {
-          say(msg, 'client', 'Pues hoy no llego, lo siento. Otro día.', v);
+          say(msg, 'client', IC.Voice.say(c, 'hora_cancela'), v);
           drop(state, msg, v);
           IC.State.addLog(state, `📱 ${msg.sender} no puede a esa hora y cancela la cita.`, 'info', ts);
-        } else say(msg, 'client', `Vale, vale. Ya me apaño, a las ${hm(msg.meetAtV)}.`, v);
+        } else say(msg, 'client', IC.Voice.say(c, 'hora_apano', { h: hm(msg.meetAtV) }), v);
       }
     } else if (kind === 'extra') {
       const lot = lotOf(state, a);
@@ -557,25 +533,25 @@
         msg.grams = a.grams;
         addTrust(c, 3);
         say(msg, 'me', `Venga, te pongo ${a.grams}g por lo mismo.`, v);
-        say(msg, 'client', pick(['¡Así da gusto! Por eso te compro a ti.', 'Jajaja, te quiero. Luego nos vemos.']), v);
+        say(msg, 'client', IC.Voice.say(c, 'extra_ok'), v);
       } else {
         say(msg, 'me', 'No puedo, voy justo esta vez.', v);
-        say(msg, 'client', pick(['Bueno, había que intentarlo 😂', 'Nada, nada. Luego te veo.']), v);
+        say(msg, 'client', IC.Voice.say(c, 'extra_no'), v);
       }
     } else if (kind === 'good') {
       const top = (IC.Catalog.WEED_QUALITIES[a.qualityId] || { tier: 1 }).tier >= 2;
       if (choice === 'hype') {
         say(msg, 'me', 'De lo mejor que he tenido. Ya me contarás.', v);
-        say(msg, 'client', pick(['Uff, qué ganas. Ahora nos vemos.', 'Así me gusta. Bajo volando.']), v);
+        say(msg, 'client', IC.Voice.say(c, 'ganas'), v);
         if (top) addTrust(c, 1);
         else a.pitchedAsPremium = msg.pitchedAsPremium = true;
       } else if (choice === 'pic') {
-        say(msg, 'me', 'Mírala tú mismo.', v, budPic(a));
+        say(msg, 'me', 'Mírala.', v, budPic(a));
         markSeen(state, msg, a);
         const eye = msg.sharp;
         addTrust(c, eye && top ? 2 : 1);
         if (eye && !top) a.pitchedAsPremium = msg.pitchedAsPremium = false;
-        say(msg, 'client', !eye ? pick(['Yo la veo bien, pero de esto no entiendo mucho. Ahora nos vemos.', 'Tiene buena pinta, supongo. Luego me cuentas cuál es.']) : top ? pick(['Buah, qué pinta. Bajo volando.', 'Madre mía 😍 Ahora nos vemos.']) : pick(['Normalita, pero se agradece verla antes.', 'Bueno, me vale. Gracias por enseñármela.']), v);
+        say(msg, 'client', IC.Voice.say(c, !eye ? 'foto_novato' : top ? 'foto_top' : 'foto_normal'), v);
       } else {
         say(msg, 'me', choice === 'honest' ? 'Es normalita, no te voy a engañar. Cumple.' : 'Está bien, sin más. Te va a gustar.', v);
         if (choice === 'honest') {
@@ -583,7 +559,7 @@
           msg.told = a.qualityId;
           a.pitchedAsPremium = msg.pitchedAsPremium = false;
         }
-        say(msg, 'client', choice === 'honest' ? 'Se agradece que no me vendas la moto. Con eso me vale.' : 'Vale, con eso me vale.', v);
+        say(msg, 'client', choice === 'honest' ? IC.Voice.say(c, 'honesto') : IC.Voice.say(c, 'vale'), v);
       }
     } else if (choice === 'chat') {
       say(msg, 'me', 'Bien, aquí currando. ¿Y tú?', v);
@@ -591,7 +567,7 @@
       say(msg, 'client', aboutLife(c, v), v);
     } else {
       say(msg, 'me', 'Liado. Luego te veo.', v);
-      say(msg, 'client', 'Vale, ahora hablamos.', v);
+      say(msg, 'client', IC.Voice.say(c, 'luegote'), v);
     }
     return done();
   }
@@ -617,9 +593,9 @@
       msg.expiresAtV = (msg.expiresAtV || at + 60) + at - msg.meetAtV;
       msg.meetAtV = at;
       addTrust(c, 1);
-      say(msg, 'client', pick([`Uf, gracias por avisar. A las ${hm(at)} entonces.`, `Vale, a las ${hm(at)}. Con la poli ahí no me acerco.`]), v);
+      say(msg, 'client', IC.Voice.say(c, 'mueve_si', { h: hm(at) }), v);
     } else {
-      say(msg, 'client', pick(['A esa hora no puedo. O a la que dijimos o nada.', 'Qué va, luego ya no puedo. Vente con cuidado y ya está.']), v);
+      say(msg, 'client', IC.Voice.say(c, 'mueve_no'), v);
     }
     IC.State.saveState(state);
     return { ok: true, message: '' };
@@ -670,30 +646,29 @@
   }
 
   // No acepta tu réplica, pero mantiene su oferta sobre la mesa una vez más
-  function holdFirm(msg, co, offer, v) {
+  function holdFirm(msg, co, offer, v, who) {
     if (!sameDeal(msg, co, offer) || offer.grams !== co.grams || msg.held || Math.random() >= 0.7) return false;
     msg.held = true;
     msg.counterOffer = co;
-    say(msg, 'client', pick([`No puedo pasar de ${co.price}€, de verdad. ¿Los quieres así o lo dejamos?`, `Que no, que ${co.price}€ es lo que llevo pensado. Tú dirás.`, `${co.price}€ y no me hagas darle más vueltas.`]), v);
+    say(msg, 'client', IC.Voice.say(who, 'firme', { c: `${co.price}€` }), v);
     return true;
   }
 
   // Cómo cierra el trato cuando ya lleváis un rato hablando
-  function dealLine(msg, co, last, o, where) {
-    const st = strain(o.strainId).name;
-    if (sameDeal(msg, co, o) && co.grams === o.grams) {
-      if (o.price <= co.price) return `Hecho, ${o.price}€. ${where}`;
-      if (last && o.price < last.price) return pick([`Venga, ${o.price}€ y no se hable más. ${where}`, `Vale, ni para ti ni para mí: ${o.price}€. ${where}`]);
-      return pick([`Joder, cómo eres... Venga, ${o.price}€. ${where}`, `No hay quien te baje, eh. Vale, ${o.price}€. ${where}`]);
-    }
-    if (msg.picked === o.strainId && o.grams < (msg.requestedGrams || 0) && !sameDeal(msg, last, o)) return pick([`¿Solo ${o.grams}g? Bueno, menos da una piedra. ${where}`, `Se me queda corto, pero vale: ${o.grams}g por ${o.price}€. ${where}`]);
-    // Le acabas de decir a cuánto está la que eligió
-    if (msg.picked === o.strainId && !sameDeal(msg, last, o)) return pick([`Me cuadra: ${o.grams}g por ${o.price}€. ${where}`, `Hecho, guárdame ${o.grams}g por ${o.price}€. ${where}`, `Vale, ${o.price}€ me parece bien. ${where}`]);
-    if (sameDeal(msg, last, o) && o.price / o.grams < last.price / last.grams) return pick([`Así sí. ${o.grams}g por ${o.price}€, hecho. ${where}`, `Mucho mejor. Me quedo esos ${o.grams}g por ${o.price}€. ${where}`]);
-    return pick([`Vale, eso sí me encaja: ${o.grams}g de ${st} por ${o.price}€. ${where}`, `Venga, me quedo ${o.grams}g de ${st} por ${o.price}€. ${where}`]);
+  function dealLine(msg, co, last, o, donde, who) {
+    const words = IC.Voice.goods({ g: o.grams, p: o.price, st: strain(o.strainId).name, donde });
+    const again = sameDeal(msg, last, o);
+    const key = sameDeal(msg, co, o) && co.grams === o.grams
+      ? o.price <= co.price ? 'cierre' : last && o.price < last.price ? 'cierre_medio' : 'cierre_firme'
+      : msg.picked === o.strainId && !again
+      ? o.grams < (msg.requestedGrams || 0) ? 'cierre_corto' : 'cierre_elige' // Le acabas de decir a cuánto está la que eligió
+      : again && o.price / o.grams < last.price / last.grams
+      ? 'cierre_mejor'
+      : 'cierre_otra';
+    return IC.Voice.say(who, key, words);
   }
 
-  // --- FOTOS: solo quien entiende mucho sabe qué calidad está viendo ---
+    // --- FOTOS: solo quien entiende mucho sabe qué calidad está viendo ---
   const lotKey = (o) => `${o.strainId}|${o.qualityId}`;
   const tierOf = (qualityId) => (IC.Catalog.WEED_QUALITIES[qualityId] || { tier: 1 }).tier;
   const budPic = (o) => ({ k: 'bud', s: o.strainId, q: o.qualityId, g: o.grams || 1 });
@@ -824,7 +799,8 @@
     };
 
     const life = msg.isTrap ? null : IC.People.judge(state, msg, 1, 1);
-    if (life && life.block) return no(life.block === 'dinero' ? 'Qué pinta todo, pero estoy a dos velas hasta que cobre. Otro día.' : IC.People.refusal(life, 1));
+    const buyer = IC.People.personOf(state, msg);
+    if (life && life.block) return no(life.block === 'dinero' ? IC.Voice.say(buyer, 'menu_sindinero') : IC.People.refusal(life, 1));
     // Lo que más le va por el nombre, y le suenan más las que suele poder pagar. Quien entiende mira también la calidad
     const able = rows.filter((r) => !saidNo(msg, r.strainId));
     const liking = (r) =>
@@ -832,10 +808,10 @@
         ? IC.Catalog.getStreetPricePerGram(r.strainId, r.best.qualityId)
         : r.taste.rank * 10 + (msg.sharp ? tierOf(r.best.qualityId) * 12 : 0) + rankLots(state, msg, r.lots)[0].chance * 0.2 + Math.random() * 14;
     const fit = able.map((r) => ({ r, n: liking(r) })).sort((a, b) => b.n - a.n).map((x) => x.r)[0];
-    if (!fit) return no('Pues de todo eso no me convence nada. Otro día.');
+    if (!fit) return no(IC.Voice.say(buyer, 'menu_nada'));
     // Le has escrito tú y no es buen momento: puede que ni pregunte
     if (life && life.soft && msg.isOutgoing && Math.random() * 100 > rankLots(state, msg, [fit.best])[0].chance + 20) {
-      return no(life.soft === 'queda' ? 'Qué pinta todo, pero aún me queda algo. Escríbeme cuando se me acabe.' : 'Qué buena pinta... pero a estas horas no bajo. Escríbeme en otro rato.');
+      return no(IC.Voice.say(buyer, life.soft === 'queda' ? 'menu_queda' : 'menu_horas'));
     }
     // Pide lo que quiere: si de esa te queda menos, se lo tienes que decir tú
     const g = Math.max(1, msg.requestedGrams || 2);

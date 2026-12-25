@@ -24,6 +24,26 @@
   const units = (g, n) => (g.unit === 'g' ? (g.need >= 1000 ? `${money(n)} g` : `${money(n)} g`) : String(n));
   const progress = (g) => `${units(g, g.now)} de ${units(g, g.need)}`;
 
+  // El botón que te lleva a lo que falta para la meta. short: en la línea de arriba
+  const WANTED = {
+    jardinero: { text: 'busca a alguien que riegue', card: 'Buscar jardinero' },
+    chaval: { text: 'necesitas a alguien que venda', card: 'Buscar chaval' },
+    quimico: { text: 'busca a un químico', card: 'Buscar químico' },
+  };
+  const WAYS = {
+    fichar: (t) => ({ text: WANTED[t.role].text, label: 'Buscar', card: WANTED[t.role].card, action: 'crew-view', id: 'contratar', role: t.role }),
+    cuidar: (t) => ({ text: `dale una habitación a ${t.name}`, label: 'Elegir', card: 'Elegir habitación', action: 'open-grow-room', id: t.id }),
+    crece: (t) => ({ text: t.status === 'growing' ? `la planta va por el ${t.pct} %` : t.status === 'ready_harvest' ? 'toca cortar la planta' : t.status === 'drying' ? 'la cosecha se está secando' : 'la cosecha está casi embolsada', label: 'Ver', card: 'Ver la planta', action: 'open-grow-room', id: t.id }),
+    coche: () => ({ text: 'compra el primero de la empresa', label: 'Ver', card: 'Ver los coches', action: 'crew-view', id: 'negocios' }),
+    laboratorio: () => ({ text: 'compra el laboratorio', label: 'Ver', card: 'Ver el laboratorio', action: 'goto-lab', id: '' }),
+    mesa: () => ({ text: '', label: 'Ir', card: 'Ir al laboratorio', action: 'goto-lab', id: '' }),
+    negocios: () => ({ text: '', label: 'Ver', card: 'Ver los negocios', action: 'crew-view', id: 'negocios' }),
+  };
+  function way(state) {
+    const t = IC.Climb.todo(state);
+    return t ? WAYS[t.kind](t) : null;
+  }
+
   function leapPanel(state, g) {
     const i = IC.Climb.leapInfo(state);
     const guest = IC.Coop.isGuest();
@@ -55,6 +75,7 @@
         </div>`;
     }
     if (g.paid) return `<div class="rd-goal">${face}<div class="rd-say"><h4>${esc(g.title)}</h4><p>Conseguida. ${esc(g.opens)}.</p></div></div>`;
+    const go = g.id === IC.Climb.current(state).id ? way(state) : null;
     return `
       <div class="rd-goal">
         ${face}
@@ -64,6 +85,7 @@
           <div class="rd-count">${bar(g.share)}<strong>${progress(g)}</strong></div>
           <p class="rd-prize">${GIFT}<span>${esc(g.prize)}. ${esc(g.opens)}</span></p>
         </div>
+        ${go ? `<button class="btn btn-secondary" data-action="${go.action}" data-id="${esc(go.id)}" ${go.role ? `data-role="${go.role}"` : ''}>${go.card}</button>` : ''}
       </div>`;
   }
 
@@ -92,14 +114,15 @@
   // La línea de arriba: lo que corre prisa, el premio que espera o la meta que toca
   const HERE = { label: 'Ver', action: 'goto-road' };
   function line(state) {
-    const hot = IC.DealsUI.urgent(state);
-    if (hot) return hot;
     const i = IC.Climb.leapInfo(state);
     if (i.ready) return Object.assign({ text: 'Ya puedes dar el salto a la ciudad', gift: true }, HERE);
     const prize = IC.Climb.waiting(state)[0];
     if (prize) return { text: `Tienes un premio: ${prize.title}`, label: 'Recoger', action: 'goal-claim', id: prize.id, gift: true };
     const g = IC.Climb.current(state);
-    if (!g.last && i.strict) return Object.assign({ text: `${g.title}: ${progress(g)}` }, HERE);
+    if (!g.last && i.strict) {
+      const go = way(state);
+      return go ? { text: `${g.title}: ${go.text || progress(g)}`, label: go.label, action: go.action, id: go.id, role: go.role } : Object.assign({ text: `${g.title}: ${progress(g)}` }, HERE);
+    }
     return Object.assign({ text: `Para la Era III: ${i.local < i.needLocal ? `tu local a nivel ${i.needLocal}` : ''}${i.local < i.needLocal && i.respect < i.needRespect ? ' y ' : ''}${i.respect < i.needRespect ? `${i.respect} de ${i.needRespect} de respeto` : ''}` }, HERE);
   }
 

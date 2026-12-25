@@ -75,7 +75,7 @@
       fact: 'Estudia por las noches',
       rest: { manana: 'Durmiendo hasta tarde', tarde: 'En la biblioteca', noche: 'Estudiando' },
       tell: 'Me quedan dos asignaturas para el título. No se lo cuentes a nadie, que tengo una reputación.',
-      why: 'Tengo exámenes, jefe. Por eso contesto tarde. No quería que os rierais.',
+      why: 'Tengo exámenes. Por eso contesto tarde. No quería que os rierais.',
     },
     pareja: {
       fact: 'Su pareja no sabe a qué se dedica',
@@ -105,7 +105,7 @@
 
   // Cómo está contigo, de mejor a peor. min: lealtad desde la que vale
   const MOODS = [
-    { min: 80, id: 'top', label: 'Contigo a muerte', tone: 'good', talk: ['De lujo. Contigo voy hasta donde haga falta.', 'Mejor que nunca, jefe. Así da gusto.'] },
+    { min: 80, id: 'top', label: 'Contigo a muerte', tone: 'good', talk: ['De lujo. Contigo voy hasta donde haga falta.', 'Mejor que nunca. Así da gusto.'] },
     { min: 60, id: 'bien', label: 'A gusto', tone: 'good', talk: ['Bien. Se vende, se cobra y nadie hace preguntas.', 'Todo en orden. Si pasa algo te enteras por mí.'] },
     { min: 42, id: 'normal', label: 'Cumple y ya está', tone: 'mid', talk: ['Tirando. Ya sabes cómo está la calle.', 'Ni bien ni mal. Hago lo mío.'] },
     { min: 25, id: 'mal', label: 'Está quemad{o}', tone: 'low', talk: ['Cansad{o}. Muevo mucho y veo poco.', 'Pues mira, ya que preguntas: así así.'] },
@@ -130,7 +130,7 @@
         any: ['Jefe, este mes voy fatal. ¿Me adelantas {n} €?', 'Me han subido el alquiler y no me salen las cuentas. ¿Me adelantas {n} €?'],
       },
       opts: [
-        { id: 'dar', label: 'Dárselos', hint: 'Dice que te los devuelve el {dia}', cost: 'n', say: 'Pásate y te los doy. El {dia} hacemos cuentas.', win: ['Te debo una. Y de las gordas.', 'Gracias, jefe. No se me olvida.'], loy: 12 },
+        { id: 'dar', label: 'Dárselos', hint: 'Dice que te los devuelve el {dia}', cost: 'n', say: 'Pásate y te los doy. El {dia} hacemos cuentas.', win: ['Te debo una. Y de las gordas.', 'Gracias. No se me olvida.'], loy: 12 },
         { id: 'mitad', label: 'Darle la mitad', hint: 'Le ayuda, pero no le soluciona', cost: 'm', say: 'Te puedo dejar {m} €. Con eso te apañas.', win: ['Bueno. Menos es nada.', 'Vale, ya busco yo el resto.'], loy: 4 },
         { id: 'no', label: 'No puede ser', hint: 'Le va a sentar mal', say: 'Ahora no puede ser, {nombre}.', win: ['Ya. Para otras cosas sí hay.', 'Vale. Ya me apaño.'], loy: -9 },
       ],
@@ -148,7 +148,7 @@
     },
     deuda: {
       mins: 420,
-      text: { any: ['La he liado, jefe. Debo {n} € en una timba y me han dado hasta esta noche.', 'Me he metido en un lío con las apuestas. Son {n} €. Si no pago hoy, me parten algo.'] },
+      text: { any: ['La he liado. Debo {n} € en una timba y me han dado hasta esta noche.', 'Me he metido en un lío con las apuestas. Son {n} €. Si no pago hoy, me parten algo.'] },
       opts: [
         { id: 'pagar', label: 'Pagar su deuda', hint: 'Y que no se repita', cost: 'n', say: 'Lo pago yo. Pero es la última vez.', win: ['La última. Te lo juro por lo que quieras.'], loy: 18 },
         { id: 'hablar', label: 'Hablar con esa gente', hint: 'Si no cuela, le pegan', stat: 'labia', base: 0.5, say: 'Dame el número. Hablo yo con ellos.', win: ['No sé qué les has dicho, pero me han perdonado la mitad y el resto a plazos.'], lose: ['No les ha gustado que llamaras. Estoy en urgencias.'], loy: 14, loyLose: 2 },
@@ -160,14 +160,14 @@
       mins: 540,
       text: {
         impulsivo: ['Como no hables tú con {otro}, le parto la cara yo.', 'Te aviso: la próxima vez que {otro} me levante la voz, no respondo.'],
-        any: ['Habla con {otro}, jefe. Me ha quitado una esquina que era mía y se ríe.', '{otro} va diciendo que yo me quedo con dinero. O le paras los pies o se los paro yo.', 'Con {otro} no trabajo más. Me ha dejado tirad{o} con la bolsa encima.'],
+        any: ['Habla con {otro}. Me ha quitado una esquina que era mía y se ríe.', '{otro} va diciendo que yo me quedo con dinero. O le paras los pies o se los paro yo.', 'Con {otro} no trabajo más. Me ha dejado tirad{o} con la bolsa encima.'],
       },
       // Lo que cuenta la otra parte, en su propio chat
       back: ['Te habrá escrito {nombre}. No te creas ni la mitad.', 'Lo de {nombre} no es como te lo ha contado. Yo solo hacía mi trabajo.', 'Si {nombre} te va llorando, que te cuente también lo que me dijo.'],
       opts: [
         { id: 'uno', label: 'Darle la razón', hint: 'A {otro} no le va a gustar', say: 'Tienes razón. Hablo yo con {otro}.', win: ['Sabía que lo ibas a ver.'], loy: 9 },
         { id: 'otro', label: 'Ponerte de parte de {otro}', hint: 'A {nombre} no le va a gustar', say: 'Me fío de lo que dice {otro}. Déjalo estar.', win: ['Muy bien. Ya sé dónde estoy.'], loy: -13 },
-        { id: 'juntos', label: 'Sentarlos a los dos', hint: 'Si sale bien, se acaba el problema', stat: 'labia', base: 0.52, say: 'Os quiero a los dos aquí en una hora.', win: ['Hemos hablado. Está arreglado, jefe.'], lose: ['Peor todavía. Casi llegamos a las manos delante de todos.'], loy: 7, loyLose: -4 },
+        { id: 'juntos', label: 'Sentarlos a los dos', hint: 'Si sale bien, se acaba el problema', stat: 'labia', base: 0.52, say: 'Os quiero a los dos aquí en una hora.', win: ['Hemos hablado. Está arreglado.'], lose: ['Peor todavía. Casi llegamos a las manos delante de todos.'], loy: 7, loyLose: -4 },
       ],
       late: { text: ['Ya lo hemos arreglado a nuestra manera.'], loy: -5, as: 'golpes' },
     },
@@ -202,7 +202,7 @@
     },
     miedo: {
       mins: 540,
-      text: { any: ['Llevo dos días viendo el mismo coche aparcado en mi calle. No me gusta.', 'Un tío con gorra ha preguntado por mí en el bar. No lo conozco de nada.', 'Creo que me siguen, jefe. No estoy loc{o}.'] },
+      text: { any: ['Llevo dos días viendo el mismo coche aparcado en mi calle. No me gusta.', 'Un tío con gorra ha preguntado por mí en el bar. No lo conozco de nada.', 'Creo que me siguen. No estoy loc{o}.'] },
       opts: [
         { id: 'casa', label: 'Quédate en casa', hint: 'No trabaja hasta pasado mañana', say: 'Quítate de la calle hasta pasado mañana.', win: ['Hecho. Bajo persianas y a dormir.'], loy: 6 },
         { id: 'mirar', label: 'Averiguar quién es', stat: 'astucia', base: 0.5, say: 'No hagas nada raro. Voy a enterarme de quién es.', win: ['Tenías razón, era un cobrador de morosos. Ya respiro.'], lose: ['Pues sigue ahí. Y ahora encima me ha hecho una foto.'], loy: 7, loyLose: -4 },
@@ -233,7 +233,7 @@
       mins: 360,
       text: { any: ['Uno se quita de en medio y suelta {g} de {cepa} por {n} €. ¿Se lo compro?', 'Tengo a un tío con prisa: {g} de {cepa} por {n} €. Es media vida más barato.'] },
       opts: [
-        { id: 'comprar', label: 'Comprarlo', hint: 'Va directo al almacén', cost: 'n', say: 'Píllalo antes de que se arrepienta.', win: ['Ya está en el almacén. Huele que alimenta.'], lose: ['Me la han colado, jefe. Esto es césped.'], loy: 5 },
+        { id: 'comprar', label: 'Comprarlo', hint: 'Va directo al almacén', cost: 'n', say: 'Píllalo antes de que se arrepienta.', win: ['Ya está en el almacén. Huele que alimenta.'], lose: ['Me la han colado. Esto es césped.'], loy: 5 },
         { id: 'no', label: 'No me fío', say: 'Demasiado barato. Pasa.', win: ['Tú mandas.'], loy: 0 },
       ],
       late: { text: ['Ya se lo ha llevado otro.'], loy: -1 },
@@ -359,16 +359,16 @@
   };
 
   const SAY = {
-    hola: ['Ya tengo tu número, jefe. Cuando quieras empezamos.', 'Aquí {nombre}. Guárdate este número. Lo que haga falta.', 'Soy {nombre}. Gracias por la oportunidad, no te vas a arrepentir.'],
+    hola: ['Ya tengo tu número. Cuando quieras empezamos.', 'Aquí {nombre}. Guárdate este número. Lo que haga falta.', 'Soy {nombre}. Gracias por la oportunidad, no te vas a arrepentir.'],
     ask: ['¿Qué tal vas?', '¿Cómo lo llevas?', '¿Todo bien por ahí?'],
     askOff: { jail: 'Aquí no me dejan el móvil más de un minuto. Sácame.', hurt: 'En cama. Me duele hasta escribir.', libre: 'De descanso. Mañana te cuento.', casa: 'Encerrad{o} en casa. Ya he visto la tele entera.', viaje: 'Conduciendo. Luego hablamos.' },
     face: { calma: 'Tú y yo tenemos que hablar. ¿Qué te pasa?', apretar: 'Dime ahora mismo en qué andas metid{o}.', trampa: 'Mañana dejo la caja sola en el local. Solo lo sabes tú.' },
     clean: { apretar: ['¿Me estás llamando traidor{a}? ¿A mí?', 'Después de todo lo que he hecho. Increíble.'], trampa: ['Vale. ¿Quieres que me quede a vigilarla?', '¿Y por qué me lo cuentas a mí? Bueno, me la apunto.'] },
-    deny: ['No sé de qué me hablas.', '¿De dónde sacas eso? Estoy perfectamente.', 'Estás viendo cosas raras, jefe.'],
+    deny: ['No sé de qué me hablas.', '¿De dónde sacas eso? Estoy perfectamente.', 'Estás viendo cosas raras.'],
     dayoff: 'Tómate el día. Te lo has ganado.',
     dayoffBack: ['¿En serio? Pues no me lo pienso. Gracias.', 'Me vienes a salvar la vida.'],
     bonus: 'Esto es para ti. Buen trabajo.',
-    bonusBack: ['Así da gusto trabajar.', 'Se agradece, jefe. De verdad.', 'No hacía falta. Pero trae.'],
+    bonusBack: ['Así da gusto trabajar.', 'Se agradece. De verdad.', 'No hacía falta. Pero trae.'],
     repaid: ['Te he dejado los {n} € en la caja. Gracias por esperar.', 'Los {n} € que te debía están en el local. En paz.'],
     back: {
       fianza: ['Ya estoy fuera. Esto no se me olvida.'], sargento: ['Me han pedido perdón y todo. ¿A quién has llamado?'], oficio: ['En la calle. Qué mal huele ahí dentro.'],
@@ -383,7 +383,7 @@
     watchClean: ['Dos días detrás de {otro} y nada. Va de casa al trabajo. Estaba equivocad{o}.'],
     sang: ['{nombre} ha hablado con la policía. No ha dado tu nombre, pero casi. Cuidado estos días.'],
     deed: { robo: ['No me busques.'], rival: ['Me voy con {banda}. Aquí ya no pintaba nada.'], chivato: ['Lo siento. Me ofrecieron salir limpi{o}.'] },
-    calm: ['Nada, jefe, una mala racha. Ya está.'],
+    calm: ['Nada, una mala racha. Ya está.'],
   };
 
   const FACTION_SAY = { perros: 'Los Perros', puerto: 'Los del Puerto', firma: 'La Firma', fantasmas: 'Los Fantasmas' };

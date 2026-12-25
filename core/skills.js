@@ -223,6 +223,9 @@
     return (state.phone.contacts || []).find((c) => def.mates.includes(c.id) && (c.trust || 0) >= 30 && !c.ghosted && !c.blockedByPlayer) || null;
   }
 
+  // Con el saco de Lola te cansas la mitad (core/quests.js)
+  const energyOf = (state, def) => (IC.Quests.perk(state, 'saco') ? Math.ceil(def.energy / 2) : def.energy);
+
   function start(state, actId, now) {
     const sk = ensure(state);
     const def = ACTS[actId];
@@ -235,9 +238,10 @@
     if (state.street.travelingTo || state.street.location !== def.place) return fail(`Eso se hace en ${place.name.split(' /')[0]}.`);
     const v = vNow(state);
     if (!isOpen(def, v)) return fail(`A estas horas no hay nadie. Ven a partir de las ${def.open[0]}:00.`);
-    if (state.injuredUntil > (now || IC.State.nowSec()) && (def.stat === 'fuerza' || def.stat === 'conduccion')) return fail('Estás herido. Espera a recuperarte.');
-    if (state.energy < def.energy) return fail(`Estás reventado: necesitas ${def.energy} de energía.`);
-    state.energy = IC.State.clamp(state.energy - def.energy, 0, 100);
+    if (state.injuredUntil > (now || IC.State.nowSec()) && (def.stat === 'fuerza' || def.stat === 'conduccion')) return fail('Tienes una herida. Espera a recuperarte.');
+    const cost = energyOf(state, def);
+    if (state.energy < cost) return fail(`No te quedan fuerzas: necesitas ${cost} de energía.`);
+    state.energy = IC.State.clamp(state.energy - cost, 0, 100);
     const mate = mateOf(state, def);
     sk.act = { id: actId, startV: v, endV: v + (def.mins || LEFT_OPEN), reps: 0, perfect: 0, mate: mate ? mate.id : '', mateName: mate ? mate.name : '' };
     IC.State.saveState(state);
@@ -258,7 +262,7 @@
     const def = ACTS[act.id];
     const t = sk.t[def.stat];
     sk.act = null;
-    if (done < 1) state.energy = IC.State.clamp(state.energy + Math.round(def.energy * (1 - done)), 0, 100);
+    if (done < 1) state.energy = IC.State.clamp(state.energy + Math.round(energyOf(state, def) * (1 - done)), 0, 100);
     if (done < 0.25) return { stat: def.stat, actId: act.id, pct: 0, early: true };
     const today = dayOf(act.startV);
     if (t.lastDay !== today) {
@@ -368,7 +372,7 @@
       perks: perks(stat, lvl),
       acts: Object.keys(ACTS)
         .filter((id) => ACTS[id].stat === stat)
-        .map((id) => Object.assign({ id, isOpen: isOpen(ACTS[id], v), mate: mateOf(state, ACTS[id]) }, ACTS[id])),
+        .map((id) => Object.assign({ id, isOpen: isOpen(ACTS[id], v), mate: mateOf(state, ACTS[id]) }, ACTS[id], { energy: energyOf(state, ACTS[id]) })),
     };
   }
 

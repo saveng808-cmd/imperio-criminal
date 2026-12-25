@@ -30,7 +30,7 @@
     IC.Crew.onRaid(state);
     IC.State.addLog(
       state,
-      `¡REDADA AUTOMÁTICA! Pierdes ${lostCash.toLocaleString('es-ES')}€ (40%), el Calor baja a 30% y quedas herido ${Math.ceil(injurySecs / 60)} min.`,
+      `¡REDADA AUTOMÁTICA! Pierdes ${lostCash.toLocaleString('es-ES')}€ (40%), el Calor baja a 30% y acabas con una herida: ${Math.ceil(injurySecs / 60)} min.`,
       'danger',
       now
     );
@@ -85,7 +85,8 @@
 
   function getTravelCostMins(state) {
     // Salir desde Tu Piso cuesta 15m (prepararte y bajar); si ya estás en la calle, moverte a otro punto son solo 5m
-    return IC.Skills.travelMins(state.stats.conduccion, !!state.street && state.street.location === 'piso');
+    const mins = IC.Skills.travelMins(state.stats.conduccion, !!state.street && state.street.location === 'piso');
+    return IC.Quests.perk(state, 'azoteas') ? Math.max(1, Math.round(mins / 2)) : mins; // Por arriba se llega antes
   }
 
   function getTravelEnergyCost(state, locationId) {
@@ -757,45 +758,27 @@
   function buildOfferLine(msg, strainId, g, p, details, vCurr) {
     const next = IC.Chat.offerLine(msg, strainId, g, p, details, vCurr);
     if (next) return next;
-    const st = IC.Catalog.WEED_STRAINS[strainId].name;
-    const hora = IC.State.formatVirtualHM(IC.Chat.meetAt(msg, vCurr));
     const top = details.isPremiumAsk;
     const reserved = details.effectiveShortMode === 'reserved';
     const tier = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
     const again = details.known && details.known.same && tier(details.qualityId) >= tier(details.known.q);
-    if (msg.isOutgoing) {
-      const who = IC.State.firstName(msg.sender);
-      if (again) return `Ey ${who}, me queda ${st} como la de la otra vez. ${g}g por ${p}€, ¿quedamos a las ${hora}?`;
-      return top
-        ? `Ey ${who}, me ha llegado una ${st} de locos (${g}g por ${p}€). Confía en mí, esto es calidad top. ¿Quedamos a las ${hora}?`
-        : `Ey ${who}, tengo ${g}g de ${st} por ${p}€ por si te interesa pillar hoy a las ${hora}.`;
-    }
-    if (!details.sameStrain) {
-      const req = IC.Catalog.WEED_STRAINS[msg.requestedStrainId || 'og_kush'].name;
-      if (details.isPartialGrams) {
-        if (top) return `No tengo ${req} y solo me quedan ${g}g de ${st} top (${p}€). Merece mucho la pena, ¿te animas?`;
-        return reserved
-          ? `No tengo ${req} y de ${st} solo puedo soltarte ${g}g ahora por ${p}€. ¿Te vale?`
-          : `No tengo ${req} y solo me quedan ${g}g de ${st}, te los dejo en ${p}€. ¿Te apañas?`;
-      }
-      return top
-        ? `No tengo ${req}, pero traigo una ${st} top (${g}g por ${p}€). Te aseguro que merece la pena, ¿te animas?`
-        : `No tengo ${req}, pero te ofrezco ${g}g de ${st} por ${p}€. ¿Te vale?`;
-    }
-    if (details.isPartialGrams) {
-      if (top) {
-        return reserved
-          ? `El resto lo tengo reservado, pero te puedo pasar ${g}g de ${st} crema top por ${p}€. ¿Cerramos a las ${hora}?`
-          : `Ahora mismo solo me quedan ${g}g de ${st}, pero es calidad top (${p}€). ¿Te apañas a las ${hora}?`;
-      }
-      return reserved
-        ? `El resto lo tengo ya comprometido, ahora solo puedo pasarte ${g}g de ${st} por ${p}€. ¿Te sirve a las ${hora}?`
-        : `Ahora mismo solo me quedan ${g}g de ${st}, te los dejo en ${p}€ al mismo precio. ¿Te apañas para las ${hora}?`;
-    }
-    return top
-      ? `Tengo ${g}g de ${st} por ${p}€. Confía en mí, vale cada euro porque es crema de la buena. ¿Cerramos a las ${hora}?`
-      : `Tengo ${g}g de ${st} por ${p}€. ¿Cerramos a las ${hora}?`;
+    const words = IC.Voice.goods({
+      g,
+      p,
+      st: IC.Catalog.WEED_STRAINS[strainId].name,
+      req: (IC.Catalog.WEED_STRAINS[msg.requestedStrainId] || IC.Catalog.WEED_STRAINS.og_kush).name,
+      h: IC.State.formatVirtualHM(IC.Chat.meetAt(msg, vCurr)),
+      a: IC.State.firstName(msg.sender),
+    });
+    const few = details.isPartialGrams ? (reserved ? '_reserva' : '_poco') : '';
+    const key = msg.isOutgoing
+      ? `of_hola${again ? '_igual' : top ? '_top' : ''}`
+      : details.sameStrain
+      ? `of${few || '_tengo'}${top ? '_top' : ''}`
+      : `of_otra${top && few ? '_poco' : few}${top ? '_top' : ''}`;
+    return IC.Voice.fixed(`${msg.id}|${strainId}`, null, key, words);
   }
+
   function submitChatOffer(state, msgId, strainId, qualityId, grams, price, now, pitchTone, shortMode, photo) {
     const ts = now || IC.State.nowSec();
     const vCurr = Math.floor(state.worldMinutes || 570);
@@ -860,7 +843,11 @@
     msg.offered = (msg.offered || []).concat(strainId);
     msg.ask = null;
 
-    const pickLine = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    // Cada uno contesta a su manera (core/voice.js)
+    const who = IC.People.personOf(state, msg);
+    const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || '';
+    const words = IC.Voice.goods({ g, p, st: stDef.name, h: horaStr, w: locName, req: reqDef && reqDef.name, pide: `${details.reqGramsSafe}g`, ahora: `${euroUnit(p / g)}€` });
+    const speak = (key, more) => IC.Voice.say(who, key, more ? Object.assign({}, words, more) : words);
     const kId = (details.knowledge && details.knowledge.id) || 'habitual';
     const isNovato = kId === 'novato';
     const isEntendido = kId === 'entendido';
@@ -868,82 +855,35 @@
 
     if (msg.isTrap || (chance > 0 && Math.random() * 100 <= chance)) {
       const owes = IC.Chat.seal(msg, offer, details.life);
-      const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || '';
-      let acceptLine = `Trato hecho: ${g}g de ${stDef.name} por ${p}€. Nos vemos a las ${horaStr} en ${locName}.`;
-      if (isPremium && isNovato) {
-        acceptLine =
-          details.clientTrust >= 60
-            ? pickLine([
-                `Yo no entiendo nada de variedades, pero como tú sabes del tema y confío en ti me fío: ${g}g por ${p}€ a las ${horaStr} en ${locName}.`,
-                `Me suena carísimo, que yo de esto no entiendo, pero si tú dices que merece tanto la pena venga, nos vemos a las ${horaStr} en ${locName}.`,
-              ])
-            : pickLine([
-                `¿${p}€?! Pica bastante eh, pero venga, me doy el capricho por probar. Nos vemos a las ${horaStr} en ${locName}.`,
-                `Madre mía ${p}€... más te vale que se note la diferencia. A las ${horaStr} en ${locName}.`,
-              ]);
-      } else if (isPremium && isEntendido) {
-        acceptLine =
-          details.clientTrust >= 60
-            ? pickLine([
-                `Si de verdad es ${stDef.name} de interior buena vale esos ${p}€ de sobra. Confío en tu ojo, nos vemos a las ${horaStr} en ${locName}.`,
-                `La crema buena se paga, y contigo nunca he fallado. Hecho: ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`,
-              ])
-            : pickLine([
-                `Sé lo que cuesta una buena ${stDef.name} top, así que me la juego por ${p}€... pero como sea prensado te la lío. A las ${horaStr} en ${locName}.`,
-                `Vale, pago los ${p}€ si de verdad trae buena resina. Nos vemos a las ${horaStr} en ${locName}.`,
-              ]);
-      } else if (isPremium && details.clientTrust >= 60) {
-        acceptLine = pickLine([
-          `Si me dices tú que es crema, me fío al 100%. Venga, ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`,
-          `Contigo nunca he fallado, así que dale: ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`,
-        ]);
-      } else if (isPremium) {
-        acceptLine = pickLine([
-          `Uf, ${p}€ pica bastante... pero venga, confío en tu palabra. Más te vale que esté buena. Nos vemos a las ${horaStr} en ${locName}.`,
-          `Me la juego contigo por ${p}€, pero como no pegue fuerte me vas a oír. A las ${horaStr} en ${locName}.`,
-        ]);
-      } else if (known && known.same) {
-        acceptLine =
-          p / g < known.unit * 0.95
-            ? `¿Más barata que la otra vez? Así da gusto. ${g}g de ${stDef.name} por ${p}€, a las ${horaStr} en ${locName}.`
-            : pickLine([
-                `Como la otra vez, perfecto. ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`,
-                `Esa ya sé lo que vale. Apúntame ${g}g por ${p}€, nos vemos a las ${horaStr} en ${locName}.`,
-              ]);
-      } else if (known) {
-        acceptLine = `La otra vez me la dejaste más barata... pero venga, ${p}€. Nos vemos a las ${horaStr} en ${locName}.`;
-      } else if (msg.isOutgoing) {
-        acceptLine = `¡Justo me viene de lujo! Guárdame esos ${g}g de ${stDef.name} por ${p}€, nos vemos a las ${horaStr} en ${locName}.`;
-      } else if (isPartial && sameStrain) {
-        acceptLine =
-          sMode === 'reserved'
-            ? pickLine([
-                `Bueno, con ${g}g por ${p}€ me apaño de sobra hoy. Nos vemos a las ${horaStr} en ${locName}.`,
-                `Vale, pásame esos ${g}g por ${p}€ y ya pillaremos más otro día. A las ${horaStr} en ${locName}.`,
-              ])
-            : pickLine([
-                `Sin problema, si solo te quedan ${g}g me apaño de sobra por ${p}€. Nos vemos a las ${horaStr} en ${locName}.`,
-                `Tranqui, no pasa nada, me quedo esos ${g}g por ${p}€ y listo. A las ${horaStr} en ${locName}.`,
-                `Perfecto, mejor ${g}g por ${p}€ que nada y encima me entra de sobra. Nos vemos a las ${horaStr} en ${locName}.`,
-              ]);
-      } else if (!sameStrain) {
-        if (details.urgencyInfo.id === 'urgent') {
-          acceptLine = `Uf, necesito pillar algo ya... venga, me quedo esos ${g}g de ${stDef.name} por ${p}€. Nos vemos a las ${horaStr} en ${locName}.`;
-        } else if (!details.isNewClient) {
-          acceptLine = `Bueno, como ya te conozco y siempre traes buen género... venga, pásame esos ${g}g de ${stDef.name} (${p}€) a las ${horaStr} en ${locName}.`;
-        } else {
-          acceptLine = `No es ${reqDef.name}, pero por probar... vale, ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`;
-        }
-      }
+      const trusts = details.clientTrust >= 60;
+      const key = isPremium && isNovato
+        ? trusts ? 'top_novato_fia' : 'top_novato'
+        : isPremium && isEntendido
+        ? trusts ? 'top_entiende_fia' : 'top_entiende'
+        : isPremium
+        ? trusts ? 'top_fia' : 'top'
+        : known && known.same
+        ? p / g < known.unit * 0.95 ? 'si_barata' : 'si_igual'
+        : known
+        ? 'si_cara'
+        : msg.isOutgoing
+        ? 'si_saliente'
+        : isPartial && sameStrain
+        ? 'si_poco'
+        : sameStrain
+        ? 'si'
+        : details.urgencyInfo.id === 'urgent'
+        ? 'si_otra_urge'
+        : !details.isNewClient
+        ? 'si_otra'
+        : 'si_otra_nuevo';
+      let acceptLine = speak(key);
       const fameLine = known || (isPremium && !sameStrain) ? '' : IC.Breed.says(state, strainId, reqStrainId === strainId); // Una de las tuyas, que no se ve en ningún otro sitio
       if (fameLine) acceptLine = `${fameLine} ${g}g por ${p}€, a las ${horaStr} en ${locName}.`;
       // Si ya llevabais un rato hablando, cierra contestando a lo último
-      if (msg.rounds > 1) acceptLine = IC.Chat.dealLine(msg, prevCo, prevOffer, offer, `Nos vemos a las ${horaStr} en ${locName}.`);
+      if (msg.rounds > 1) acceptLine = IC.Chat.dealLine(msg, prevCo, prevOffer, offer, `Nos vemos a las ${horaStr} en ${locName}.`, who);
       if (owes) {
-        acceptLine = pickLine([
-          `Vale, pero solo llevo ${msg.shortOffer}€. Los otros ${p - msg.shortOffer}€ te los doy cuando cobre, ¿te fías? A las ${horaStr} en ${locName}.`,
-          `Me interesa, lo que pasa es que voy con ${msg.shortOffer}€. Te debo ${p - msg.shortOffer}€ y te los paso en cuanto cobre. Nos vemos a las ${horaStr} en ${locName}.`,
-        ]);
+        acceptLine = speak('si_debe', { lleva: `${msg.shortOffer}€`, falta: `${p - msg.shortOffer}€` });
       }
       msg.chatLog.push({ from: 'client', text: acceptLine, vMin: vCurr });
       IC.Skills.practice(state, 'labia', msg.haggling || msg.held || prevCo ? 0.14 : 0.07); // Regatear enseña más
@@ -965,10 +905,7 @@
         msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
-          text: prevCo ? `Que no me llega, de verdad. ${fits}g por ${fitPrice}€ es lo que hay.` : pickLine([
-            `Uf, ${p}€ no los tengo, voy con ${life.wallet}€. ¿Me pasas ${fits}g por ${fitPrice}€ y listo?`,
-            `No me da para tanto. Con lo que llevo me llega para ${fits}g (${fitPrice}€). ¿Te vale?`,
-          ]),
+          text: speak(prevCo ? 'no_llega2' : 'no_llega', { c: `${fitPrice}€`, lleva: `${life.wallet}€`, ug2: fits === 1 ? 'un gramo' : `${fits}g` }),
           vMin: vCurr,
         });
         IC.State.saveState(state);
@@ -976,9 +913,9 @@
       }
       msg.chatLog.push({ from: 'client', text: IC.People.refusal(life, p), vMin: vCurr });
       IC.Chat.drop(state, msg, vCurr, 180);
-      IC.State.addLog(state, `📱 ${msg.sender} no te compra: ${life.reasons[0].toLowerCase()}.`, 'info', ts);
+      IC.State.addLog(state, `📱 ${msg.sender} no te compra: ${life.why.toLowerCase()}.`, 'info', ts);
       IC.State.saveState(state);
-      return ok(`${msg.sender}: ${life.reasons[0].toLowerCase()}.`);
+      return ok(`${msg.sender}: ${life.why.toLowerCase()}.`);
     }
 
     IC.Chat.noteNo(msg, offer);
@@ -994,14 +931,8 @@
       const less = Math.min(p - 1, Math.max(2, Math.round(p * 0.92)));
       const broke = life && less > life.wallet;
       if (soft || broke || tries > 1) {
-        const no = soft === 'queda'
-          ? [`La ${stDef.name} me gustó, pero aún me queda algo. Escríbeme cuando se me acabe.`, 'Todavía tengo de la última. En un par de días te digo.']
-          : soft
-          ? ['Ahora me pillas fatal, no puedo bajar. Escríbeme más tarde.', 'A estas horas no me muevo. Dímelo en otro rato y te la cojo.']
-          : broke
-          ? [IC.People.refusal(life, p)]
-          : ['Hoy al final no, lo siento. Otro día te la cojo.', 'Lo he pensado y hoy paso. Guárdame algo para otro día.'];
-        msg.chatLog.push({ from: 'client', text: pickLine(no), vMin: vCurr });
+        const no = soft === 'queda' ? speak('noigual_queda') : soft ? speak('noigual_horas') : broke ? IC.People.refusal(life, p) : speak('noigual');
+        msg.chatLog.push({ from: 'client', text: no, vMin: vCurr });
         IC.Chat.drop(state, msg, vCurr);
         IC.State.addLog(state, `📱 ${msg.sender} hoy no te compra ${stDef.name}.`, 'info', ts);
         IC.State.saveState(state);
@@ -1011,10 +942,7 @@
         msg.counterOffer = { strainId, qualityId, grams: g, price: less, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
-          text: pickLine([
-            `La quiero, pero ¿me haces precio de cliente? ${less}€ por ${g === 1 ? 'el gramo' : `los ${g}g`} y voy.`,
-            `Esa me gustó. ¿Me la dejas en ${less}€ esta vez y cerramos?`,
-          ]),
+          text: speak('rebaja', { c: `${less}€` }),
           vMin: vCurr,
         });
         IC.State.saveState(state);
@@ -1028,10 +956,7 @@
       msg.counterOffer = { strainId, qualityId, grams: g, price: before, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
-        text: pickLine([
-          `La última vez me la dejaste a ${euroUnit(known.unit)}€ el gramo. ¿Y ahora a ${euroUnit(p / g)}€? Te doy ${before}€, como entonces.`,
-          `¿Ha subido o qué? Yo te la pagué a ${euroUnit(known.unit)}€ el gramo. ${before}€ y cerramos.`,
-        ]),
+        text: speak('antes', { c: `${before}€`, antes: `${euroUnit(known.unit)}€` }),
         vMin: vCurr,
       });
       IC.State.saveState(state);
@@ -1044,17 +969,14 @@
       msg.counterOffer = { strainId, qualityId, grams: g, price: top, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
-        text: pickLine([
-          `¿${p}€ por ${g}g? Que nos conocemos... yo a ${Math.round(p / g)}€ el gramo no pillo nunca. Te doy ${top}€.`,
-          `Te has flipado un poco con el precio. Por mucho que me fíe de ti, de ${top}€ no paso.`,
-        ]),
+        text: speak('pasada', { c: `${top}€` }),
         vMin: vCurr,
       });
       IC.State.saveState(state);
       return ok(`A ${msg.sender} le parece carísimo: te ofrece ${top}€.`, { countered: true });
     }
 
-    if (prevCo && IC.Chat.holdFirm(msg, prevCo, offer, vCurr)) {
+    if (prevCo && IC.Chat.holdFirm(msg, prevCo, offer, vCurr, who)) {
       IC.State.saveState(state);
       return ok(`${msg.sender} no pasa de ${prevCo.price}€. ¿Aceptas?`, { countered: true });
     }
@@ -1073,22 +995,7 @@
       );
       const finalCounter = targetPrice >= p ? Math.max(g * 2, p - 2) : targetPrice;
       msg.counterOffer = { strainId, qualityId, grams: g, price: finalCounter, pitchedAsPremium: details.premiumPitch };
-      const counterLine =
-        isPremium && isNovato
-          ? pickLine([
-              `¿${p}€?! ¿Por qué es tan caro, está bañado en oro o qué? Mira, yo no entiendo mucho, pero si me lo dejas en ${finalCounter}€ lo pruebo.`,
-              `¡Buah ${p}€ qué burrada! Yo solo quiero fumar un rato... si me lo bajas a ${finalCounter}€ igual me estiro.`,
-            ])
-          : isPremium && isEntendido
-          ? pickLine([
-              `Sé que una buena ${stDef.name} se paga, pero ${p}€ está un pelín inflado. Si me la dejas en ${finalCounter}€ te la quito de las manos ya.`,
-              `Me mola que traigas calidad, pero ajústamelo a ${finalCounter}€ por esos ${g}g y cerramos al momento.`,
-            ])
-          : isPremium
-          ? `Me fío de ti, pero ${p}€ se me sube un poco... si de verdad es crema te doy ${finalCounter}€ por esos ${g}g y lo cerramos ya.`
-          : sameStrain
-          ? `Uf, ${p}€ se me sube un poco... Si me dejas esos ${g}g de ${stDef.name} en ${finalCounter}€ lo cerramos ya.`
-          : `No era lo que buscaba... pero si me rebajas esos ${g}g de ${stDef.name} a ${finalCounter}€ igual me lo quedo.`;
+      const counterLine = speak(isPremium ? (isNovato ? 'contra_top_novato' : isEntendido ? 'contra_top_entiende' : 'contra_top') : sameStrain ? 'contra' : 'contra_otra', { c: `${finalCounter}€` });
       msg.chatLog.push({ from: 'client', text: counterLine, vMin: vCurr });
       IC.State.saveState(state);
       return ok(`${msg.sender} contraoferta ${finalCounter}€. ¿Aceptas?`, { countered: true });
@@ -1099,57 +1006,29 @@
       return ok(`A ${msg.sender} no le convence, pero sigue hablando.`, { countered: true });
     }
     IC.Chat.drop(state, msg, vCurr);
-    let rejectLine = 'Qué va tío, se me va de precio. Otro día hablamos.';
-    if (isPremium && isNovato) {
-      rejectLine =
-        details.clientTrust >= 60
-          ? pickLine([
-              `Sé que eres de fiar, pero ${p}€ por ${g}g me parece una locura... yo con algo baratito para echar un rato me conformo.`,
-              `Ay tío, me fío de ti pero yo no noto tanto la diferencia como para pagar ${p}€. Mejor otro día algo normalito.`,
-            ])
-          : pickLine([
-              `¿${p}€?! Pero por qué es tan caro, ¿está bañado en oro o qué? Yo solo quiero fumar algo normal tío, paso.`,
-              `¿${p}€ por ${g}g?! Ni que lo cultivaran en la NASA... yo no entiendo tanto de porros como para soltar esa pasta.`,
-              `Madre mía ${p}€... ¿viene con mechero de diamantes o qué? Qué va, búscate a otro con más cartera.`,
-              `¿Por qué cuesta ${p}€ eso? A mí me da igual lo "crema" que sea, solo quería echarme un porro sin arruinarme.`,
-            ]);
-    } else if (isPremium && isEntendido) {
-      rejectLine =
-        details.clientTrust < 55
-          ? pickLine([
-              `A ver, sé lo que vale una buena ${stDef.name} de interior, pero soltar ${p}€ sin conocerte casi... como me cueles prensado me arruinas la noche.`,
-              `Por ${p}€ tiene que ser cultivo de club top, y aún no hemos hecho suficientes tratos para jugármela. Otro día.`,
-            ])
-          : pickLine([
-              `Ya sé que mueves crema buena, pero hoy ${p}€ me pilla tieso tío. Guárdame algo así para cuando cobre.`,
-              `Sé que la calidad se paga, pero ${p}€ ahora mismo se me escapa del presupuesto. Para la próxima.`,
-            ]);
-    } else if (isPremium && details.clientTrust < 55) {
-      rejectLine = pickLine([
-        `¿${p}€?! Tampoco te pases tío, sin conocerte casi no te suelto esa pasta por ${g}g.`,
-        `${p}€ por ${g}g es una clavada tío. Si algún día confío más en ti ya veremos.`,
-      ]);
-    } else if (isPremium) {
-      rejectLine = pickLine([
-        `Sé que sueles traer cosas buenas, pero ${p}€ ahora mismo se me va de bolsillo. Para la próxima.`,
-        `Aunque sea crema, ${p}€ hoy me deja tieso tío. Otro día que vaya más suelto.`,
-      ]);
-    } else if (msg.isOutgoing && !msg.picked) {
-      rejectLine = `Gracias por avisar tío, pero ahora mismo voy servido. Otro día te digo.`;
-    } else if (isPartial && sameStrain && g / Math.max(1, details.reqGramsSafe) < 0.5) {
-      rejectLine = `Uf, con ${g}g no me llega ni para empezar tío, necesitaba los ${details.reqGramsSafe}g para hoy. Ya pillo en otro lado.`;
-    } else if (!sameStrain && msg.picked) {
-      rejectLine = pickLine([`Yo te preguntaba por la ${reqDef.name}. Si esa no puede ser, lo dejamos.`, `Quería la ${reqDef.name}, la verdad. Otro día hablamos.`]);
-    } else if (!sameStrain) {
-      if (details.isNewClient) {
-        rejectLine = `Qué va tío, yo buscaba ${reqDef.name} en concreto. Si no tienes, ya le preguntaré a otro.`;
-      } else if (details.urgencyInfo.id === 'patient') {
-        rejectLine = `Sin prisa, prefiero esperar a que tengas ${reqDef.name}. Ya me avisas otro día.`;
-      } else {
-        rejectLine = `Ya sé que lo tuyo suele estar bien, pero hoy me apetece justo ${reqDef.name}. Para la próxima.`;
-      }
-    }
-    if (prevCo) rejectLine = pickLine([`Por ${p}€ no, lo siento. Otro día hablamos.`, 'Nada, pues lo dejamos. Otro día será.', 'Pues miro por ahí, a ver. Ya te digo algo otro día.']);
+    const rejectLine = speak(
+      prevCo
+        ? 'no_regateo'
+        : isPremium && isNovato
+        ? details.clientTrust >= 60 ? 'no_top_novato_fia' : 'no_top_novato'
+        : isPremium && isEntendido
+        ? details.clientTrust < 55 ? 'no_top_entiende' : 'no_top_entiende_fia'
+        : isPremium
+        ? details.clientTrust < 55 ? 'no_top_nuevo' : 'no_top'
+        : msg.isOutgoing && !msg.picked
+        ? 'no_saliente'
+        : isPartial && sameStrain && g / Math.max(1, details.reqGramsSafe) < 0.5
+        ? 'no_poco'
+        : sameStrain
+        ? 'no'
+        : msg.picked
+        ? 'no_otra_elige'
+        : details.isNewClient
+        ? 'no_otra_nuevo'
+        : details.urgencyInfo.id === 'patient'
+        ? 'no_otra_calma'
+        : 'no_otra'
+    );
     msg.chatLog.push({ from: 'client', text: rejectLine, vMin: vCurr });
     IC.State.addLog(state, `📱 ${msg.sender} rechazó tu oferta (${g}g ${stDef.name} por ${p}€).`, 'info', ts);
     IC.State.saveState(state);
@@ -1171,8 +1050,8 @@
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
     const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || '';
     msg.chatLog = msg.chatLog || [];
-    msg.chatLog.push({ from: 'me', text: `Venga va, hecho en ${co.price}€.`, vMin: vCurr });
-    msg.chatLog.push({ from: 'client', text: `Perfecto, nos vemos a las ${horaStr} en ${locName}.`, vMin: vCurr });
+    msg.chatLog.push({ from: 'me', text: IC.Voice.say(null, 'yo_hecho', { p: `${co.price}€` }), vMin: vCurr });
+    msg.chatLog.push({ from: 'client', text: IC.Voice.say(IC.People.personOf(state, msg), 'trato', { h: horaStr, w: locName }), vMin: vCurr });
     IC.State.addLog(state, `📱 Contraoferta aceptada con ${msg.sender}: ${co.grams}g por ${co.price}€ a las ${horaStr}.`, 'success', ts);
     IC.State.saveState(state);
     return ok(`Cerrado en ${co.price}€ a las ${horaStr}.`);
@@ -1322,7 +1201,7 @@
           contact.cooldownUntilV = vCurr + 999999;
           msg.chatLog.push({
             from: 'client',
-            text: `Pues que te den por culo, sobrado. No me vuelvas a escribir en la vida.`,
+            text: 'Pues que te den por culo. No me vuelvas a escribir en la vida.',
             vMin: vCurr,
           });
           msg.status = 'done';
@@ -2127,6 +2006,7 @@
     if (msg.vetResult) return fail('Ya has consultado a tu contacto sobre esta persona.');
 
     const refName = msg.referredByName || 'tu contacto';
+    const friend = (state.phone.contacts || []).find((c) => c.id === msg.referredById) || null;
 
     if (msg.isTrap) {
       msg.vetResult = 'trap';
@@ -2137,7 +2017,7 @@
         sender: refName,
         roleTag: 'Confirmación',
         kind: 'boss_note',
-        text: `¡NI DE COÑA! Yo no le di tu número a "${msg.sender}". Huele a poli de secreta o a palo. Bloquéalo YA.`,
+        text: IC.Voice.say(friend, 'aval_no', { quien: `«${msg.sender.replace(/"/g, '')}»` }),
         status: 'read',
         ts,
         expiresAt: 0,
@@ -2154,7 +2034,7 @@
         sender: refName,
         roleTag: 'Confirmación',
         kind: 'boss_note',
-        text: `Sí tío, "${msg.sender}" es de fiar, le di yo tu número. Puedes bajar tranquilo.`,
+        text: IC.Voice.say(friend, 'aval_si', { quien: IC.State.firstName(msg.sender) }),
         status: 'read',
         ts,
         expiresAt: 0,
@@ -2165,28 +2045,11 @@
     }
   }
 
-  // Lo que dice el cliente al abrir la bolsa
-  const HANDOVER_LINES = {
-    missing: ['Oye, aquí falta. Te pago lo que hay y da gracias.', '¿Te crees que no sé pesar? Esto no llega. Te pago lo justo.'],
-    pinch: ['Va un pelín corta, ¿no? Te pago lo que hay.', 'Mmm, esto no llega. Te quito lo que falta y ya está.'],
-    owed: ['¿No me ibas a echar de más esta vez?', 'Pues lo de compensarme se te ha olvidado, ¿eh?'],
-    paidBack: ['Ahora sí. De más, como dijiste. Así da gusto.', 'Mira, eres de palabra. Lo de la otra vez, olvidado.'],
-    swapped: ['Esto no es lo que me vendiste por el móvil. Te doy lo que vale y punto.', '¿Crema? Esto lo dejo yo secando en el balcón. Toma lo que vale.'],
-    other: ['Esta no es la de la otra vez, ¿eh? Te doy lo que vale y punto.', 'Por ese dinero la última era mucho mejor. Toma lo que vale esta.'],
-    extra: ['Hostia, si aquí hay de más. ¡Qué grande eres!', '¿Me has echado un poco de propina? Contigo da gusto.'],
-    0: ['Buf... ¿seguro que esto es lo bueno?', 'Huele a orégano, tío. En fin...'],
-    1: ['Correcto. Nos vemos.', 'Va bien, gracias por bajar.'],
-    2: ['Qué buena pinta tiene esto.', 'Mira qué cogollo. Así sí.'],
-    3: ['Madre mía, cómo brilla. Esto no lo tiene nadie.', 'Esto es otra liga. Guárdame siempre a mí.'],
-    blind: ['Correcto. Nos vemos.', 'Va bien, gracias por bajar.', 'Luego la pruebo y te cuento.', 'Perfecto. Esta noche la cato.'], // No sabe qué se lleva
-    owe: ['Te lo pago en cuanto cobre, palabra.', 'No te arrepentirás de fiarme. Te escribo.'],
-  };
-
   // give*: lo que le das de verdad (otra calidad, de menos o de más). secs: lo que has tardado en dárselo
   // packs: con qué bolsas, 'bag:1;5:2' (core/stash.js)
   function completePhoneMeetup(state, msgId, allowCredit, now, giveQualityId, giveGrams, secs, packs) {
     const ts = now || IC.State.nowSec();
-    if (state.injuredUntil > ts) return fail('Estás herido. Espera a recuperarte.');
+    if (state.injuredUntil > ts) return fail('Tienes una herida. Espera a recuperarte.');
     const stuck = IC.Police.blocked(state);
     if (stuck) return fail(stuck);
     const msg = state.phone.messages.find((m) => m.id === msgId);
@@ -2245,7 +2108,7 @@
         IC.State.saveState(state);
         return ok(`No le fiaste a ${msg.sender}. Conservas tus gramos.`, {
           netCash: 0,
-          outcome: { left: true, line: msg.brokeForReal ? 'Es que no los tengo, tío. Pues nada, ya me apañaré.' : 'Pues nada, tú te lo pierdes. Ya pillo en otro lado.' },
+          outcome: { left: true, line: IC.Voice.say(IC.People.personOf(state, msg), msg.brokeForReal ? 'mano_nohay' : 'mano_nofias') },
         });
       }
     }
@@ -2454,7 +2317,22 @@
     }
 
     const stName = IC.Catalog.WEED_STRAINS[agreed.strainId]?.name || 'hierba';
-    const lines = HANDOVER_LINES[sawMissing ? (missing / agreed.grams < 0.2 ? 'pinch' : 'missing') : sawSwap ? (risk.why === 'before' ? 'other' : 'swapped') : owedNow > 0 ? 'owe' : sawExtra ? (owedMore ? 'paidBack' : 'extra') : owedMore && !extra ? 'owed' : !sees ? 'blind' : fooled ? 1 : Math.min(3, qualDef.tier)];
+    // Lo que dice al abrir la bolsa
+    const mood = sawMissing
+      ? missing / agreed.grams < 0.2 ? 'pizca' : 'falta'
+      : sawSwap
+      ? risk.why === 'before' ? 'otra' : 'cambiada'
+      : owedNow > 0
+      ? 'debe'
+      : sawExtra
+      ? owedMore ? 'cumple' : 'extra'
+      : owedMore && !extra
+      ? 'olvido'
+      : !sees
+      ? 'ciego'
+      : fooled
+      ? 1
+      : Math.min(3, qualDef.tier);
     const outcome = {
       paid: paidNow,
       owed: owedNow,
@@ -2466,7 +2344,7 @@
       waits: !!later,
       isNew: addedNewContact,
       lasts: contact ? IC.People.lastsText(contact, state.worldMinutes) : '',
-      line: lines[Math.floor(Math.random() * lines.length)],
+      line: IC.Voice.say(contact || IC.People.personOf(state, msg), `mano_${mood}`),
     };
     IC.State.addLog(
       state,

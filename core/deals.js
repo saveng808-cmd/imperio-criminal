@@ -154,7 +154,9 @@
 
   const carsOf = (state) => (state.deals ? state.deals.cars : []).filter((c) => !D.CARS[c.kind].own || state.era < 2);
   const ownCars = (state) => carsOf(state).filter((c) => !D.CARS[c.kind].own);
-  const biggest = (state) => Math.max(0, ...carsOf(state).map((c) => D.CARS[c.kind].load));
+  // Lo que cabe en un coche. Con el vagón 14, una parte va en tren (core/quests.js)
+  const roomOf = (state, kind) => Math.round(D.CARS[kind].load * (IC.Quests.perk(state, 'vagon') ? 1.25 : 1));
+  const biggest = (state) => Math.max(0, ...carsOf(state).map((c) => roomOf(state, c.kind)));
 
   function choices(state) {
     const n = state.deals;
@@ -213,7 +215,7 @@
     const d = { id: `${vNow(state).toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`, kind: c.kind, who: c.who, want: c.want, hour: p.at, more: 0, turns: style.turns, final: false, v: vNow(state), log: [], plan: null, trip: null, ev: null, warned: 0 };
     if (c.kind === 'porte') {
       const fee = (value * 0.13 + 60 + city.hours * 16) * nice;
-      d.grams = niceGrams(clamp(between(0.35, 0.8) * Math.max(...ownCars(state).map((x) => D.CARS[x.kind].load)), 80, 1500));
+      d.grams = niceGrams(clamp(between(0.35, 0.8) * Math.max(...ownCars(state).map((x) => roomOf(state, x.kind))), 80, 1500));
       d.money = niceMoney(fee * (1 - room / 2));
       d.cap = fee * (1 + room / 2);
     } else if (c.kind === 'compra') {
@@ -224,7 +226,7 @@
       d.money = niceMoney(d.grams * unit * (1 + room / 2));
       d.cap = unit * (1 - room / 2);
     } else {
-      const unit = streetOf(state, c.want) * p.price * (c.kind === 'casa' ? 0.84 : 1) * nice;
+      const unit = streetOf(state, c.want) * p.price * (c.kind === 'casa' ? (IC.Quests.perk(state, 'mesa') ? 0.924 : 0.84) : 1) * nice; // Con la mesa de Bruno pagan más
       let grams = (value * (c.want.item ? 0.62 : 1)) / unit;
       // A veces piden más de lo que cabe en tus coches: o vas con menos, o es hora de uno más grande
       const limit = c.kind === 'vuelo' ? D.PLANE.load * 0.97 : c.kind === 'venta' ? Math.max(300, biggest(state)) * (Math.random() < 0.2 ? 1.35 : 0.97) : Infinity;
@@ -503,7 +505,7 @@
     }
 
     const car = fly ? null : carsOf(state).find((c) => c.id === s.car);
-    const C = fly ? D.PLANE : car ? D.CARS[car.kind] : null;
+    const C = fly ? D.PLANE : car ? Object.assign({}, D.CARS[car.kind], { load: roomOf(state, car.kind) }) : null;
     const who = fly ? null : skillOf(state, s.driver);
     const guard = !fly && s.guard ? byId(state, s.guard) : null;
     const speed = fly ? 1 : (C ? C.speed : 1) * (who ? 0.94 + 0.015 * who.lvl : 1) * (1 + 0.02 * (state.buildings.garaje || 0));
@@ -595,7 +597,7 @@
     let best = null;
     carsOf(state).forEach((car) => {
       who.forEach((driver) => {
-        const load = D.CARS[car.kind].load * (pills(d.want.item) ? 3 : 1);
+        const load = roomOf(state, car.kind) * (pills(d.want.item) ? 3 : 1);
         const sel = { lots: needsGoods(d) ? autoLots(state, d, load) : [], car: car.id, driver, guard: '' };
         const p = preview(state, d, sel);
         const score = (p.why ? -10 : 0) + p.part * 6 - p.risk * 4 - (p.late > GRACE ? 3 : 0) - (isPirri(driver) ? 0 : 0.05);
@@ -1325,7 +1327,7 @@
     CARS: D.CARS, MORE_DAYS, PLATES, RESALE, GRACE,
     ensure, step, byId: byDeal, live, waits, answer, ask, prep, undo, cancel, choose,
     preview, auto, autoLots, goodsFor, goodsOther, opinion, askLimits, eventOptions,
-    carsOf, ownCars, places, inUse, buyCar, sellCar, plates, setShare,
+    carsOf, ownCars, roomOf, places, inUse, buyCar, sellCar, plates, setShare,
     drivers, guards, goodsText, amount, lotText, lotName, niceMoney, niceGrams, when, dueIf, leaveBy, stateOf, progress, agenda, handOver,
     cityOf, person, short, trustOf, relOf, streetOf, travels, needsGoods, fits, bookedV, pirriTrip, signature,
     _test: { propose, create, choices, respond, judge, roll, starter, depart, meet, arrive, settleEvent, chanceOf, bestTier },

@@ -504,7 +504,10 @@
           if (IC.FX) IC.FX.playSfx('click');
           if (action === 'crew-view') {
             IC.CrewUI.setView(id, btn.dataset.role);
-            if (IC.View.getTab() !== 'banda') IC.View.setTab('banda', state);
+            if (IC.View.getTab() !== 'banda') {
+              IC.View.setTab('banda', state);
+              window.scrollTo({ top: 0 });
+            }
             IC.Phone.toggle(false);
           }
           if (action === 'hire-trade') IC.CrewUI.setTrade(id);

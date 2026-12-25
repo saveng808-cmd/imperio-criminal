@@ -119,14 +119,16 @@
     return D.GOALS.map((g) => {
       const last = g.id === 'cartel';
       const done = !!r.got[g.id];
-      const n = done && !last ? g.need : Math.min(g.need, countOf(state, g.id));
+      const need = last ? g.need - spared(state) : g.need;
+      const n = done && !last ? need : Math.min(need, countOf(state, g.id));
       const friend = g.id === 'fijo' ? bestClient(state) : null;
       return Object.assign({}, g, {
         who: g.who || (friend ? friend.id : ''),
         name: friend ? friend.name : g.name,
         how: fill(g.how, { equipo: gearText(state), cosechado: cropText(state) }),
         now: n,
-        share: clamp(n / g.need, 0, 1),
+        need,
+        share: clamp(n / need, 0, 1),
         done,
         ready: done && !r.paid[g.id] && !last,
         paid: !!r.paid[g.id],
@@ -501,7 +503,7 @@
     let why = '';
     if (state.op) why = 'Acaba antes lo que tienes entre manos';
     else if (IC.Police.blocked(state)) why = IC.Police.blocked(state);
-    else if (state.injuredUntil > IC.State.nowSec()) why = 'Estás herido';
+    else if (state.injuredUntil > IC.State.nowSec()) why = 'Tienes una herida';
     else if (state.pendingEvent) why = 'Acaba antes lo que tienes a medias';
     else if (state.street.travelingTo) why = 'Vas de camino a otro sitio';
     else if (mode === 'cita' && v < b.meetV) why = `Te esperan ${dayOf(b.meetV) === dayOf(v) ? 'esta noche' : 'mañana'} a las ${IC.State.formatVirtualHM(b.meetV)}`;
@@ -524,10 +526,10 @@
     IC.Skills.leave(state);
     state.energy = clamp(state.energy - ENERGY, 0, 100);
     if (st.location !== 'callejon') {
-      const home = st.location === 'piso';
+      const mins = IC.Actions.getTravelCostMins(state);
       IC.Police.onLeave(state);
       st.location = 'callejon';
-      state.worldMinutes += IC.Skills.travelMins(state.stats.conduccion, home);
+      state.worldMinutes += mins;
     }
     st.watch = null;
     st.hidden = null;
@@ -600,6 +602,7 @@
       end.eraUp = true;
       IC.State.addLog(state, `Le quitas ${barber ? 'el barrio al Barbero' : 'la esquina al Tuerto'}: +${money(cash)} € de su almacén.`, 'success');
       close(state, barber ? 'barbero' : 'guerra');
+      delete IC.Quests.ensure(state).perks.llave;
       IC.Actions.unlockCartelEra(state, '', true);
       return;
     }
@@ -631,11 +634,14 @@
     const left = FOUND.crops - ensure(state).crops;
     return [missing.length ? `compra ${{ lights: 'el armario', pots: 'la maceta', wateringCan: 'la regadera', dryer: 'el secado' }[missing[0].id]}` : '', left > 0 ? `${left === 1 ? 'recoge otra cosecha decente' : `recoge ${left} cosechas decentes`}` : ''].filter(Boolean);
   }
+  // Lo que te perdona Doña Herminia por su local (core/quests.js)
+  const spared = (state) => (IC.Quests.perk(state, 'llave') ? 400 : 0);
   function foundInfo(state) {
+    const need = FOUND.cash - spared(state);
     const have = saved(state);
     const friend = friendly(state);
     const less = lacks(state);
-    return { have, need: FOUND.cash, respect: Math.floor(state.respect), needRespect: FOUND.respect, gear: gear(state), crops: Math.min(FOUND.crops, ensure(state).crops), needCrops: FOUND.crops, home: ensure(state).home, lacks: less, rent: friend ? FOUND.friend : FOUND.rent, friend, ready: have >= FOUND.cash && state.respect >= FOUND.respect && !less.length };
+    return { have, need, respect: Math.floor(state.respect), needRespect: FOUND.respect, gear: gear(state), crops: Math.min(FOUND.crops, ensure(state).crops), needCrops: FOUND.crops, home: ensure(state).home, lacks: less, rent: (friend ? FOUND.friend : FOUND.rent) - spared(state), spared: spared(state), friend, ready: have >= need && state.respect >= FOUND.respect && !less.length };
   }
   // Lo que pide la era siguiente: nivel del local y respeto
   const nextEra = (state) => (state.road && state.road.end && state.road.end.rules === 2 ? NEXT : NEXT_OLD)[state.era] || null;
@@ -656,6 +662,7 @@
     if (b.who === 'barbero' && !b.war) return keys(state);
     close(state, b.who === 'barbero' ? 'navaja' : i.friend ? 'paz' : 'ahorro');
     spend(state, i.rent);
+    delete IC.Quests.ensure(state).perks.llave; // Doña Herminia ya ha cumplido
     IC.Actions.unlockCartelEra(state, name, false);
     return ok('');
   }

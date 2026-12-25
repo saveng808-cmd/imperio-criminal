@@ -1055,7 +1055,7 @@
     {
       id: 'errand_cerrajero_mdma', fixerId: 'miki_cerrajero', minRespect: 10, itemId: 'mdma', minAmt: 2, maxAmt: 3, energyCost: 18, heatGain: 11, baseDanger: 0.32,
       title: 'Recogida detrás del after',
-      text: 'Me aseguran que eres discreto. Un DJ se ha asustado con una patrulla y quiere soltar {amt} g de MDMA en el callejón de atrás. ¿Entras o pasas?',
+      text: 'Me aseguran que no te vas de la lengua. Un DJ se ha asustado con una patrulla y quiere soltar {amt} g de MDMA en el callejón de atrás. ¿Entras o pasas?',
     },
     {
       id: 'errand_cerrajero_joyas', fixerId: 'miki_cerrajero', minRespect: 12, itemId: 'joyas', minAmt: 1, maxAmt: 2, energyCost: 22, heatGain: 14, baseDanger: 0.4,
@@ -1488,40 +1488,22 @@
   ];
 
   // --- POSIBLES TRAMPAS (POLI DE SECRETA O PALO CALLEJERO DISFRAZADOS DE RECOMENDACIÓN) ---
+  // Quien te escribe para tenderte una trampa. Siempre pagan demasiado bien, tienen demasiada prisa o preguntan de más.
+  // {f}: el contacto del que dicen venir  {g}: gramos  {p}: lo que ofrecen
   const TRAP_TEMPLATES = [
-    {
-      trapType: 'secreta',
-      sender: 'Álvaro "Contacto"',
-      locationId: 'callejon',
-      grams: 4,
-      payout: 30, // Sospechoso: ofrece más de 5€/g y prisa rara
-      claimedRefId: 'dani_flaco',
-      claimedRefName: 'Dani "El Flaco"',
-      text: 'Buenas, me dio tu teléfono un conocido de Dani. Necesito 4g URGENTE en el Callejón, te pago 30€ si vienes ya mismo.',
-    },
-    {
-      trapType: 'palo',
-      sender: 'Desconocido (Sin foto)',
-      locationId: 'parque',
-      grams: 5,
-      payout: 35,
-      claimedRefId: 'javi_bmx',
-      claimedRefName: 'Javi "BMX"',
-      text: 'Eh tío, vengo de parte de un colega de Javi. Trae 5g y cambio de 50€ a la zona oscura de El Puente, corre.',
-    },
-    {
-      trapType: 'secreta',
-      sender: 'Marcos "Cliente Nuevo"',
-      locationId: 'callejon',
-      grams: 3,
-      payout: 25,
-      claimedRefId: 'carla_bar',
-      claimedRefName: 'Carla (Bar Centro)',
-      text: 'Hola, me dijo Carla que vendes marihuana. ¿Puedes traer 3 gramos exactos al Callejón ahora? Te doy 25€.',
-    },
+    { trapType: 'secreta', sender: 'Álvaro "Contacto"', locationId: 'callejon', grams: 4, payout: 30, text: 'Buenas, me dio tu teléfono un conocido de {f}. Necesito {g} URGENTE en el Callejón, te pago {p} si vienes ya mismo.' },
+    { trapType: 'palo', sender: 'Desconocido (Sin foto)', locationId: 'parque', grams: 5, payout: 35, text: 'Vengo de parte de un colega de {f}. Trae {g} y cambio de 50€ a la zona oscura de El Puente, corre.' },
+    { trapType: 'secreta', sender: 'Marcos "Cliente Nuevo"', locationId: 'callejon', grams: 3, payout: 25, text: 'Hola, me dijo {f} que vendes marihuana. ¿Puedes traer {g} exactos al Callejón ahora? Te doy {p}.' },
+    { trapType: 'secreta', sender: 'Ernesto "Muy Normal"', locationId: 'esquina', grams: 4, payout: 32, text: 'Buenos días. Soy un consumidor habitual. {f} me ha facilitado su contacto. Deseo adquirir {g} de sustancia por {p}.' },
+    { trapType: 'palo', sender: 'Nene', locationId: 'callejon', grams: 5, payout: 45, text: 'ey soy amigo de {f}. {g} por {p}. ven sin nadie y al fondo del todo, donde no hay luz' },
+    { trapType: 'secreta', sender: 'Sandra "Universidad"', locationId: 'parque', grams: 3, payout: 26, text: 'Hola!! Me ha hablado de ti {f}. Quería {g}, pago {p}. ¿Y tú de dónde lo sacas? ¿Tienes más en casa? ¿Dónde vives?' },
+    { trapType: 'palo', sender: 'Primo de alguien', locationId: 'esquina', grams: 6, payout: 60, text: 'Me manda {f}. {g}, {p}, sin regatear. Trae también lo que tengas de más, que a lo mejor me lo quedo todo.' },
+    { trapType: 'secreta', sender: 'Javier "Fontanero"', locationId: 'esquina', grams: 4, payout: 34, text: 'Hola, soy fontanero, de verdad. {f} me ha dado tu número. Necesito {g} hoy mismo. Pago {p} y me haces recibo, si puede ser.' },
+    { trapType: 'palo', sender: 'Número oculto', locationId: 'parque', grams: 5, payout: 50, text: '{f} dice que llevas buen material. {g} por {p}. Aparca lejos y deja el móvil en casa, que hay mucho lío.' },
+    { trapType: 'secreta', sender: 'Carlota "La Nueva"', locationId: 'callejon', grams: 3, payout: 28, text: 'Hola, acabo de llegar al barrio y {f} me ha dicho que preguntara por ti. ¿{g} por {p}? Mis compañeros... mis amigos también quieren conocerte.' },
   ];
 
-  const POLICE_CONTACTS = [
+    const POLICE_CONTACTS = [
     {
       id: 'patrullero',
       name: 'Patrullero',

@@ -58,7 +58,7 @@
       id: 'rafa', who: 'perros', name: 'Rafa', title: 'Que Rafa te abra la puerta', need: 20,
       how: 'Llega a 20 de respeto. Rafa tiene lo mejor de la ciudad y no se lo vende a cualquiera.',
       prize: '4 g de hierba excelente', opens: 'Los Perros ya te venden',
-      say: 'Así que tú eres el que anda vendiendo por la esquina. Toma, para que sepas lo que es bueno.',
+      say: 'Así que eres tú quien anda vendiendo por la esquina. Toma, para que sepas lo que es bueno.',
     },
     {
       id: 'cosecha', who: 'nico_growshop', name: 'Nico', title: 'Tu primera cosecha decente', need: 1,

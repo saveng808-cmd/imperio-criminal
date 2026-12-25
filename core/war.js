@@ -233,7 +233,7 @@
   function busy(state) {
     if (state.op) return 'Estás en mitad de otra cosa';
     if (state.policeStop) return 'Te tiene parado la policía';
-    if (state.injuredUntil > IC.State.nowSec()) return 'Estás herido';
+    if (state.injuredUntil > IC.State.nowSec()) return 'Tienes una herida';
     if (IC.Police.blocked(state)) return IC.Police.blocked(state);
     if (state.pendingEvent) return 'Acaba antes lo que tienes a medias';
     if (state.street.travelingTo) return 'Vas de camino a otro sitio';
@@ -243,7 +243,7 @@
   function join(state, on) {
     const a = state.war && state.war.attack;
     if (!a || a.phase !== 'plan') return fail('Ese ataque ya ha pasado.');
-    if (on && state.injuredUntil > IC.State.nowSec()) return fail('Estás herido.');
+    if (on && state.injuredUntil > IC.State.nowSec()) return fail('Tienes una herida. Espera a recuperarte.');
     if (on && a.who && a.who !== actor()) return fail(`Ya va ${a.whoName || 'otra persona'}.`);
     if (!on && a.who && a.who !== actor()) return fail('No es cosa tuya.');
     a.who = on ? actor() : '';
@@ -317,7 +317,7 @@
     IC.State.addLog(
       state,
       win
-        ? `Rechazáis a ${f.name} en ${zoneName(a.d)}. +3 % de control.${out.hurt ? ` ${out.hurt} cae herido.` : ''}`
+        ? `Rechazáis a ${f.name} en ${zoneName(a.d)}. +3 % de control.${out.hurt ? ` ${out.hurt} se lleva un golpe.` : ''}`
         : `Perdéis un ${out.lost} % de ${zoneName(a.d)} contra ${f.name}.${out.tax ? ` Se llevan ${money(out.tax)} € de los impuestos.` : ''}${out.hurt ? ` ${out.hurt} cae herido.` : ''}`,
       win ? 'success' : 'danger'
     );
@@ -382,7 +382,7 @@
       if (issue.kind === 'amenaza' && o.id === 'plantar' && a) {
         if (isMe(state, a)) why = 'Ya se lo has dicho';
         else if (a.who) why = `Va ${a.whoName || 'tu socio'}`;
-        else if (state.injuredUntil > IC.State.nowSec()) why = 'Estás herido';
+        else if (state.injuredUntil > IC.State.nowSec()) why = 'Tienes una herida';
       }
       if (o.id === 'regatear' && data.k > state.cash) why = `Te faltan ${money(data.k - state.cash)} €`;
       return { id: o.id, label: fill(o.label, f, data), hint: o.hint ? fill(o.hint, f, data) : '', cost, stat: o.stat || '', chance: o.stat ? talkChance(state, f, o.base) : 0, why };

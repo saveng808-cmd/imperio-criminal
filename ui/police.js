@@ -298,7 +298,7 @@
         ${o.fine > 0 ? chip(`Multa de ${o.fine} €`, 'bad') : ''}
         ${o.unpaid > 0 ? chip(`Te faltan ${o.unpaid} €: te tienen más ganas`, 'warn') : ''}
         ${o.jail ? chip(jailed, 'warn') : ''}
-        ${o.hurt ? chip('Sales herido', 'bad') : ''}
+        ${o.hurt ? chip('Sales con una herida', 'bad') : ''}
         ${o.where ? chip(`Acabas en ${esc(o.where)}`) : ''}
         ${o.heat ? chip(`${o.heat > 0 ? '+' : ''}${o.heat} de calor`, o.heat > 3 ? 'warn' : 'good') : ''}
       </ul>

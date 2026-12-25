@@ -94,7 +94,8 @@
   }));
 
   // Los originales también pueden llegar como recomendados si la seed no los puso en tu agenda
-  const originals = C.INITIAL_KNOWN_CONTACTS.map((c) => Object.assign({ minRespect: 0 }, c));
+  const WOMEN = ['carla_bar', 'marga_barrio', 'sofia_uni'];
+  const originals = C.INITIAL_KNOWN_CONTACTS.map((c) => Object.assign({ minRespect: 0, female: WOMEN.includes(c.id) }, c));
   C.STARTER_POOL = originals.concat(extra.filter((c) => c.minRespect === 0));
   extra.concat(originals).forEach((c) => C.REFERRAL_POOL.push(c));
 

@@ -276,7 +276,10 @@
 
   const discName = (n) => (n >= 75 ? 'Casi invisible' : n >= 55 ? 'Discreto' : n >= 42 ? 'Llama un poco la atención' : 'Canta mucho');
   const discTone = (n) => (n >= 75 ? 'good' : n >= 55 ? 'mid' : n >= 42 ? 'low' : 'bad');
-  const loadText = (C) => `Caben ${C.load > 999 ? IC.State.formatWeight(C.load) : `${C.load} g`}`;
+  const loadText = (state, kind) => {
+    const n = D.roomOf(state, kind);
+    return `Caben ${n > 999 ? IC.State.formatWeight(n) : `${n} g`}`;
+  };
   const discOf = (car) => clamp(DD.CARS[car.kind].disc - (car.seen >= 8 ? Math.round(Math.min(26, car.seen * 0.36)) : 0), 5, 97);
   const speedText = (C) => (C.speed >= 1.1 ? 'Muy rápido' : C.speed >= 0.96 ? 'Ritmo normal' : C.speed >= 0.84 ? 'Algo lento' : 'Muy lento');
 
@@ -295,7 +298,7 @@
         <article class="ng-garage" data-key="ng-c-${car.id}">
           ${IC.CarArt.parked(car.kind, lv)}
           <h4>${esc(C.name)}</h4>
-          <p>${loadText(C)}. ${speedText(C)}.</p>
+          <p>${loadText(state, car.kind)}. ${speedText(C)}.</p>
           <p class="ng-disc" data-tone="${discTone(disc)}">${ICON.eye}${discName(disc)}</p>
           ${out ? `<p class="ng-out">${esc(out)}</p>` : ''}
           ${C.own ? '' : `<div class="ng-pair"><button class="btn btn-secondary" ${btn('plates', car.id)} ${car.seen < 8 ? 'disabled' : ''}>Cambiar matrícula<small>${euros(D.PLATES)}</small></button><button class="btn btn-secondary" ${btn('sell', car.id)} ${d ? 'disabled' : ''}>${sell ? '¿Seguro?' : 'Vender'}<small>${euros(C.price * D.RESALE)}</small></button></div>`}
@@ -309,7 +312,7 @@
           ${IC.CarArt.draw(k)}
           <h4>${esc(C.name)}</h4>
           <p>${esc(C.desc)}</p>
-          <p>${loadText(C)}. ${speedText(C)}.</p>
+          <p>${loadText(state, k)}. ${speedText(C)}.</p>
           <p class="ng-disc" data-tone="${discTone(C.disc)}">${ICON.eye}${discName(C.disc)}</p>
           <button class="btn btn-amber" ${btn('buy', k)} ${why ? 'disabled' : ''}>${why || 'Comprar'}<small>${euros(C.price)}</small></button>
         </article>`;
@@ -411,8 +414,9 @@
 
   // Cuánto va de cada bolsa: se llena por el orden en que las has tocado
   function lotsNow(state, d) {
-    const car = d.kind === 'vuelo' ? DD.PLANE : DD.CARS[(D.carsOf(state).find((c) => c.id === prep.car) || {}).kind];
-    const room = d.kind === 'casa' || !car ? Infinity : car.load * (pills(d) ? 3 : 1);
+    const car = D.carsOf(state).find((c) => c.id === prep.car);
+    const load = d.kind === 'vuelo' ? DD.PLANE.load : car ? D.roomOf(state, car.kind) : 0;
+    const room = d.kind === 'casa' || !load ? Infinity : load * (pills(d) ? 3 : 1);
     let left = Math.min(d.grams, room);
     const pool = S.goods(state, true);
     return prep.lots
@@ -459,7 +463,7 @@
       const off = /^(Ese coche|No cabe)/.test(why) ? why.replace(/^Ese coche (está |ya está )?/, '') : '';
       const disc = discOf(car);
       const on = prep.car === car.id;
-      return `<button class="ng-pick ${on ? 'on' : ''}" ${btn('car', car.id)} aria-pressed="${on}">${IC.CarArt.draw(car.kind)}<strong>${esc(C.name)}</strong><small>${loadText(C)}</small><small class="ng-disc" data-tone="${off ? 'bad' : discTone(disc)}">${off ? esc(cap(off)) : `${ICON.eye}${discName(disc)}`}</small></button>`;
+      return `<button class="ng-pick ${on ? 'on' : ''}" ${btn('car', car.id)} aria-pressed="${on}">${IC.CarArt.draw(car.kind)}<strong>${esc(C.name)}</strong><small>${loadText(state, car.kind)}</small><small class="ng-disc" data-tone="${off ? 'bad' : discTone(disc)}">${off ? esc(cap(off)) : `${ICON.eye}${discName(disc)}`}</small></button>`;
     });
     return `<section><h3>En qué va${load ? `<small>Hay que cargar ${D.amount(d, load)}</small>` : ''}</h3><div class="ng-picks">${cards.join('')}</div></section>`;
   }

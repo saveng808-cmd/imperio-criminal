@@ -312,7 +312,7 @@
     if (e.fine) list.push(chip(`Multa de ${euros(e.fine)}`, 'bad'));
     if (e.unpaid) list.push(chip(`Te faltan ${euros(e.unpaid)}: te tienen más ganas`, 'bad'));
     if (e.jail) list.push(chip(IC.Coop.getPresence(d.state) ? `Te sueltan a las ${e.until}` : `Sales a las ${e.until}`, 'bad'));
-    if (e.hurt) list.push(chip('Sales herido', 'bad'));
+    if (e.hurt) list.push(chip('Sales con una herida', 'bad'));
     if (e.respect) list.push(chip(`${e.respect > 0 ? '+' : '−'}${Math.abs(e.respect)} de respeto`, e.respect > 0 ? 'good' : 'bad'));
     if (e.heat) list.push(chip(`${e.heat > 0 ? '+' : '−'}${Math.abs(e.heat)} de calor`, e.heat > 0 ? '' : 'good'));
     if (e.trust) list.push(chip(e.trust > 0 ? `${e.giverName} confía más en ti` : `${e.giverName} se fía menos`, e.trust > 0 ? 'good' : 'bad'));

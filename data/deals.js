@@ -163,20 +163,23 @@
 
   // Lo que contestas tú y lo que dice al llevarse el recado
   const YOU = {
-    si: ['Adelante, ciérralo.', 'Me parece bien. Hecho.', 'Dile que sí.'],
-    no: ['Esta vez no.', 'Paso. Ya saldrá otra cosa.', 'No me convence, déjalo.'],
+    si: ['Adelante, ciérralo.', 'Me parece bien. Hecho.', 'Dile que sí.', 'Venga, vamos a por ello.', 'Me gusta. Ciérralo antes de que se arrepienta.', 'Sí. Y que no se hable más.', 'Vale. Tú pones la cara y yo la mercancía.', 'Trato hecho. Avísale.'],
+    no: ['Esta vez no.', 'Paso. Ya saldrá otra cosa.', 'No me convence, déjalo.', 'Ahora no nos viene bien.', 'No. Pero dale las gracias.', 'Esta la dejamos correr.'],
     pide: { n: '{n} €', g: '{g}', d: 'y {d} más para prepararlo' },
-    anular: ['Anúlalo. No va a poder ser.', 'Llama y dile que no podemos.'],
+    anular: ['Anúlalo. No va a poder ser.', 'Llama y dile que no podemos.', 'Me he pillado los dedos. Anúlalo.'],
   };
   const SENT = {
-    bien: ['Se lo digo. En cuanto me conteste, te aviso.', 'Voy a llamar. No esperes la respuesta en cinco minutos, que esta gente se lo piensa.', 'Bien visto. Le llega ahora mismo.'],
-    normal: ['Se lo paso. Ya te diré.', 'Le doy el recado y esperamos.', 'Vale. Cuando sepa algo te escribo.'],
-    mal: ['Lo que tú digas. Se lo paso.', 'Recado dado. A ver.'],
+    bien: ['Se lo digo. En cuanto me conteste, te aviso.', 'Voy a llamar. No esperes la respuesta en cinco minutos, que esta gente se lo piensa.', 'Bien visto. Le llega ahora mismo.', 'Me gusta cómo piensas. Marcando.', 'Se lo suelto con el café, que es cuando mejor entra.', 'Eso mismo le habría pedido yo. Ahora te digo.'],
+    normal: ['Se lo paso. Ya te diré.', 'Le doy el recado y esperamos.', 'Vale. Cuando sepa algo te escribo.', 'Apuntado. Le llamo en un rato.', 'Se lo digo tal cual, a ver por dónde sale.'],
+    mal: ['Lo que tú digas. Se lo paso.', 'Recado dado. A ver.', 'Vale. Llamo. Otra vez.'],
   };
-  const DEAL = ['Hecho. Queda para {cuando}.', 'Trato cerrado con {quien}: {cuando}. No me hagas quedar mal.', 'Dado. {quien} nos espera {cuando}.'];
+  const DEAL = [
+    'Hecho. Queda para {cuando}.', 'Trato cerrado con {quien}: {cuando}. No me hagas quedar mal.', 'Dado. {quien} nos espera {cuando}.', 'Ya está hablado: {cuando}, y sin sorpresas.', 'Cerrado. {quien} ya lo ha apuntado: {cuando}.',
+    'Pues tenemos cita: {cuando}. Ve preparándolo con tiempo, que luego todo son prisas.',
+  ];
   const PASS = {
-    bien: ['Sin problema. Le digo que otra vez será.', 'Tú sabrás. A mí me parece bien.'],
-    normal: ['Vale. Se lo digo.', 'Pues nada. Ya saldrá otra cosa.'],
+    bien: ['Sin problema. Le digo que otra vez será.', 'Tú sabrás. A mí me parece bien.', 'Bien hecho. A mí tampoco me olía bien.', 'Tranquilidad, que el teléfono suena todos los días.'],
+    normal: ['Vale. Se lo digo.', 'Pues nada. Ya saldrá otra cosa.', 'Lo entiendo. Se lo digo con cariño.', 'Apuntado: que no.'],
     mal: ['Otra que dejas pasar. Tú sabrás.', 'Me paso el día colgado del teléfono para esto. Vale.'],
   };
 
@@ -215,7 +218,7 @@
   };
   // Si no contestas a tiempo
   const LATE = {
-    oferta: ['{quien} se ha cansado de esperar. Le he dicho que tenías lío.', 'Lo de {quien} se ha enfriado. Cuando me tengas ahí esperando, al menos dime que no.'],
+    oferta: ['{quien} se ha cansado de esperar. Le he dicho que tenías lío.', 'Lo de {quien} ya se lo ha llevado otra gente. Más rápida, no mejor.', 'Lo de {quien} se ha enfriado. Cuando me tengas ahí esperando, al menos dime que no.'],
   };
 
   // Lo que opina de lo que vas a pedir. Con confianza te lo dice claro
@@ -238,12 +241,12 @@
   // Con buena relación, si se te pasa lo prepara él
   const DIDIT = ['Como no decías nada, lo de {quien} lo he preparado yo. De nada.', 'He apartado lo de {quien} y he sacado el coche. Para eso estoy.'];
   const GO = {
-    yo: ['Salgo para {ciudad} con {coche}. Vuelvo {vuelta}.', 'En marcha. {ciudad}, allá voy. Calcula que estoy de vuelta {vuelta}.'],
+    yo: ['Salgo para {ciudad} con {coche}. Vuelvo {vuelta}.', 'Depósito lleno y bocadillo hecho. Salgo para {ciudad} y vuelvo {vuelta}.', 'En marcha. {ciudad}, allá voy. Calcula que estoy de vuelta {vuelta}.'],
     otro: ['{nombre} sale hacia {ciudad} con {coche}. Vuelve {vuelta}.', 'Ya ha salido el coche. Conduce {nombre}, y vuelve de {ciudad} {vuelta}.'],
-    vuelo: ['Las maletas ya están facturadas. Sabremos algo {vuelta}.'],
+    vuelo: ['Las maletas ya están facturadas. Sabremos algo {vuelta}.', 'Ya han despegado las maletas. Yo, desde aquí, con los dedos cruzados. Sabremos algo {vuelta}.'],
   };
   const FAIL = {
-    casa: ['{quien} ha venido, ha mirado las estanterías vacías y se ha ido. Yo no sabía dónde meterme.'],
+    casa: ['{quien} ha venido, ha mirado las estanterías vacías y se ha ido. Yo no sabía dónde meterme.', 'Se ha presentado {quien} y no había nada que enseñar. Le he hecho un café. Se lo ha dejado entero.'],
     viaje: ['Lo de {quien} se ha perdido. Nos ha estado esperando en {ciudad} como un{a} pasmarote.', 'Acaba de llamar {quien}. No hemos aparecido y no le ha hecho ninguna gracia.'],
     anular: ['Se lo he dicho a {quien}. Ha estado un rato callad{o}. Mala señal.', 'Anulado. {quien} me ha preguntado si somos una banda o una comunidad de vecinos.'],
   };

@@ -145,7 +145,7 @@
       street.dataset.patrol = cop;
       street.classList.toggle('patrol', !!cop);
       $('.deal-patrol').innerHTML = IC.PoliceUI.layer(cop);
-      if (cop) say(cop === 'here' ? pick(['¡La poli! ¡Guarda eso!', 'Tío, la patrulla. Rápido o me piro.']) : pick(['Oye, eso que viene, ¿no son luces azules?', 'Date prisa, que se oye una sirena.']), 'suspicious');
+      if (cop) say(cop === 'here' ? pick(['¡La poli! ¡Guarda eso!', 'La patrulla. Rápido o me voy.']) : pick(['Oye, eso que viene, ¿no son luces azules?', 'Date prisa, que se oye una sirena.']), 'suspicious');
     }
     if (cop) {
       const eyes = $('.deal-eyes');

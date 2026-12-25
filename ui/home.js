@@ -102,13 +102,61 @@
     );
   }
 
-  // Desde la Era II solo dice qué falta para la siguiente
+  // --- DESDE LA ERA II ---
+  // Alguien de tu gente, o El Pirri, espera que le contestes
+  function asked(state) {
+    const v = Math.floor(state.worldMinutes || 0);
+    const issue = ((state.crew && state.crew.issues) || []).slice().sort((a, b) => a.untilV - b.untilV)[0];
+    const msg = issue && state.phone.messages.find((m) => m.issueId === issue.id); // A quien juega contigo no le llegan
+    if (msg) return { text: `${first(msg.sender)} espera tu respuesta`, label: 'Contestar', action: 'rival-chat', id: msg.contactId, hot: issue.untilV - v < 120 };
+    const talk = state.era === 1 && state.pirri && state.pirri.conv;
+    return talk && talk.live && talk.type === 'pide' ? { text: 'El Pirri espera tu respuesta', label: 'Contestar', action: 'rival-chat', id: IC.PirriData.ID } : null;
+  }
+
+  // Lo que está parado y se arregla con un toque
+  const LACKS = { semillas: 'faltan semillas', lleno: 'la cosecha no cabe en el almacén', remedio: 'falta un remedio para la planta' };
+  function stuck(state) {
+    const S = IC.Staff;
+    const rooms = IC.Rooms.all();
+    const go = (id, text, label) => ({ text: `${IC.Rooms.label(state, id)}: ${text}`, label, action: 'open-grow-room', id });
+    // Las plantas que llevas tú
+    const mine = rooms.filter((id) => state.grow[id] && !S.isKept(state, id));
+    const has = (test) => mine.find((id) => test(state.grow[id]));
+    const bag = has((b) => b.status === 'ready_bag');
+    if (bag) return go(bag, 'lista para embolsar', 'Embolsar');
+    const cut = has((b) => b.status === 'ready_harvest');
+    if (cut) return go(cut, 'lista para cortar', 'Cortar');
+    const sick = has((b) => b.status === 'growing' && b.diseaseId);
+    if (sick) return go(sick, 'la planta está enferma', 'Curar');
+    const dry = has((b) => b.status === 'growing' && (b.hydration || 0) <= 30);
+    if (dry) return go(dry, 'la planta tiene sed', 'Regar');
+    // Las que lleva tu gente y no pueden seguir
+    const kept = rooms.filter((id) => S.isKept(state, id)).map((id) => ({ id, lack: S.lackIn(state, id) })).find((x) => x.lack && LACKS[x.lack.kind]);
+    if (kept) return go(kept.id, LACKS[kept.lack.kind], 'Ver');
+    const cash = state.henchmen.reduce((n, h) => n + (h.life && h.life.off && h.life.off.why === 'jail' ? 0 : Math.floor(h.pendingCash || 0)), 0);
+    if (state.staff && state.staff.dryV && state.cash >= 100 && S.count(state, 'chaval')) return { text: 'Tu gente no tiene nada que vender', label: 'Comprar', action: 'crew-view', id: 'comprar' };
+    const desk = IC.Lab.isOpen(state) ? state.lab.desks.slice(0, IC.Lab.deskCount(state)).findIndex((d) => !d.batch && IC.Lab.chemistOf(state, d) && !IC.Lab.chemistOf(state, d).life.off) : -1;
+    if (desk >= 0) return { text: `${first(IC.Lab.chemistOf(state, state.lab.desks[desk]).name)} no tiene nada que hacer en el laboratorio`, label: 'Ir', action: 'goto-lab', id: String(desk) };
+    // Con un contable, el dinero llega solo
+    if (cash >= 200 && !S.count(state, 'contable')) return { text: `Tu gente te guarda ${money(cash)}`, label: 'Cobrar', action: 'collect-all-worker-cash' };
+    if (!rooms.some((id) => state.grow[id])) {
+      const free = rooms.find((id) => !IC.Actions.getMissingGrowGear(state, id).length);
+      if (free) return go(free, 'vacío. Planta algo', 'Plantar');
+    }
+    // Un sitio que ya tiene quien lo cuide y solo espera el equipo
+    const cost = (id) => IC.Actions.getMissingGrowGear(state, id).reduce((n, m) => n + m.cost, 0);
+    const bare = rooms.find((id) => S.isKept(state, id) && !state.grow[id] && cost(id) > 0 && state.cash >= cost(id) + 200);
+    return bare ? go(bare, `montarlo cuesta ${money(cost(bare))}`, 'Montar') : null;
+  }
+
   function later(state) {
-    const now = IC.BarrioUI.urgent(state);
+    const jail = state.street.jailUntilV;
+    if (jail > Math.floor(state.worldMinutes || 0)) return { text: `Estás en el calabozo. Sales a las ${hm(jail)}` };
+    const now = IC.BarrioUI.urgent(state) || asked(state) || IC.QuestsUI.urgent(state) || IC.DealsUI.urgent(state);
     if (now) return now;
-    const quest = IC.QuestsUI.urgent(state);
-    if (quest) return quest;
-    if (IC.Climb.active(state)) return IC.ClimbUI.line(state);
+    const goal = IC.Climb.active(state) ? IC.ClimbUI.line(state) : null;
+    const work = goal && goal.gift ? goal : stuck(state) || goal;
+    if (work) return work;
     const n = IC.Road.nextEra(state);
     if (n) return { text: `Para la Era IV: tu local a nivel ${n.local}${state.respect < n.respect ? ` y ${Math.floor(state.respect)} de ${n.respect} de respeto` : ''}` };
     return { text: `Has exportado ${state.exports.totalTonsExported.toFixed(1).replace('.', ',')} t por ${money(state.exports.totalExportRevenue)}` };
@@ -120,7 +168,7 @@
     const n = state.era === 0 ? next(state) : later(state);
     const cls = `hm-now ${n.action ? '' : 'later'} ${n.hot ? 'hot' : ''} ${n.gift ? 'gift' : ''}`;
     const inner = `<span>${glue(n.text)}</span>${n.action ? `<b>${esc(n.label)}</b>` : ''}`;
-    const html = n.action ? `<button class="${cls}" data-action="${n.action}" ${n.id ? `data-id="${esc(n.id)}"` : ''}>${inner}</button>` : `<p class="${cls}">${inner}</p>`;
+    const html = n.action ? `<button class="${cls}" data-action="${n.action}" ${n.id ? `data-id="${esc(n.id)}"` : ''} ${n.role ? `data-role="${n.role}"` : ''}>${inner}</button>` : `<p class="${cls}">${inner}</p>`;
     if (html === painted && box.firstElementChild) return;
     painted = html;
     IC.Paint.into(box, html);

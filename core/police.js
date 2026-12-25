@@ -226,6 +226,7 @@
     c -= (IC.State.getEffectiveStats(state).astucia - 3) * 0.02;
     if (st.hidden) c *= 0.5;
     c *= IC.Barrio.watchMult(state); // El Pipas silba antes de que lleguen
+    if (IC.Quests.perk(state, 'sargento')) c *= 0.65; // Sargento se para en seco
     return clamp(c, 0.02, 0.65);
   }
 
@@ -543,7 +544,7 @@
       if (msg) {
         msg.status = 'expired';
         msg.chatLog = msg.chatLog || [{ from: 'client', text: msg.text, vMin: msg.vMin || v }];
-        msg.chatLog.push({ from: 'client', text: pick(['He visto a la poli contigo y me he ido. Ya hablamos otro día.', 'Tío, casi me da algo. Hoy paso, ¿eh?']), vMin: v });
+        msg.chatLog.push({ from: 'client', text: pick(['He visto a la poli contigo y me he ido. Ya hablamos otro día.', 'Casi me da algo. Hoy paso, ¿eh?', 'He llegado, he visto las luces y he seguido andando. Muy digno todo. Otro día.']), vMin: v });
       }
       Object.assign(out, bust(state, f, true));
     }

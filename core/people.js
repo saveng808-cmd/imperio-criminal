@@ -26,19 +26,43 @@
   const AWAY = {
     limpio: {
       label: 'Hoy no fuma',
-      lines: ['Hoy no, estoy de descanso. Llevo unos días dándole demasiado.', 'Paso por ahora, tengo analítica en el curro y no me la juego.'],
+      lines: [
+        'Hoy no, estoy de descanso. Llevo unos días dándole demasiado.',
+        'Paso por ahora, tengo analítica en el curro y no me la juego.',
+        'Hoy toca día limpio. Lo he puesto en el calendario y todo.',
+        'He prometido aguantar hasta mañana. No me tientes.',
+        'Hoy no, que tengo comida con mis suegros y necesito la cabeza en su sitio.',
+      ],
     },
     malo: {
       label: 'Está con fiebre',
-      lines: ['Estoy en la cama con fiebre, no me muevo de aquí.', 'Qué va, estoy con la garganta fatal. Cuando se me pase te digo.'],
+      lines: [
+        'Estoy en la cama con fiebre, no me muevo de aquí.',
+        'Qué va, estoy con la garganta fatal. Cuando se me pase te digo.',
+        'Tengo treinta y ocho y medio. De fiebre, no de años.',
+        'Llevo todo el día a caldo y manta. Otro día.',
+        'Me ha sentado algo mal y no me alejo del baño. No preguntes más.',
+      ],
     },
     fuera: {
       label: 'Está fuera de la ciudad',
-      lines: ['Estoy fuera, en casa de la familia. Te escribo a la vuelta.', 'Hoy ando fuera de la ciudad, imposible quedar.'],
+      lines: [
+        'Estoy fuera, en casa de la familia. Te escribo a la vuelta.',
+        'Hoy ando fuera de la ciudad, imposible quedar.',
+        'Estoy en el pueblo. Aquí solo hay cobertura al lado de la fuente.',
+        'Me pillas en un autobús, a tres horas de ahí. Mañana hablamos.',
+        'He ido a ver a mi madre. Me está dando de cenar por tercera vez.',
+      ],
     },
     liado: {
       label: 'No para en todo el día',
-      lines: ['Hoy voy de culo, no tengo ni cinco minutos.', 'Me han cambiado el turno y no salgo hasta las mil. Otro día.'],
+      lines: [
+        'Hoy voy de culo, no tengo ni cinco minutos.',
+        'Me han cambiado el turno y no salgo hasta las mil. Otro día.',
+        'Tengo al fontanero en casa y no sé cuándo acaba. Él tampoco.',
+        'Estoy de mudanza. Tengo una lavadora en brazos, casi literal.',
+        'Hoy se me ha juntado todo. Mañana, si sigo por aquí.',
+      ],
     },
   };
 
@@ -204,57 +228,51 @@
     const tight = affordable < grams;
     grams = IC.State.clamp(tight ? affordable : grams, 1, 40);
     // De vez en cuando se lleva una bolsa redonda: de 5 o de 10
+    const usual = n.p.maxG;
     const round = grams < 5 ? 5 : grams < 10 ? 10 : 0;
     if (!tight && round && affordable >= round && Math.random() < 0.13) grams = round;
     // Un gramo suelto son 5 €, y dos no bajan de 9
     const each = Math.max(unit, grams === 1 ? 5 : grams === 2 ? 4.5 : 0);
-    return { grams, budget: Math.max(2, Math.min(euros(n.wallet), Math.round(grams * each))), flush: flush && n.p.payEvery > 1, tight, urgent: n.stash <= 0 };
+    return { grams, budget: Math.max(2, Math.min(euros(n.wallet), Math.round(grams * each))), flush: flush && n.p.payEvery > 1, more: grams > usual, tight, urgent: n.stash <= 0, next: n.next };
   }
 
+  // Solo presume de haber cobrado el mismo día que cobra, una vez, y nunca más de dos personas al día
+  const payTalk = { day: -1, n: 0 };
+  function braggs(contact, v) {
+    const p = getProfile(contact);
+    const day = payDayIndex(v);
+    if (p.payEvery < 2 || !isPayday(p, day) || contact.paySaid === day) return false;
+    if (payTalk.day !== day) Object.assign(payTalk, { day, n: 0 });
+    if (payTalk.n >= 2) return false;
+    payTalk.n += 1;
+    contact.paySaid = day;
+    return true;
+  }
+
+  // Lo que te escribe cuando quiere pillar. Cada uno a su manera (core/voice.js)
+  const span = (n) => (n === 1 ? 'un día' : `${n} días`);
   function orderText(contact, plan, strainName, liked, hour, v) {
-    const line = orderLine(contact, plan, strainName, liked, hour, v);
-    return grudge(contact, v) ? `${pick(['Esta vez ven, eh.', 'A ver si hoy sí apareces.', 'No me dejes esperando otra vez, ¿vale?'])} ${line}` : line;
+    const V = IC.Voice;
+    const days = contact.lastBuy ? Math.max(1, Math.round((v - contact.lastBuy.v) / DAY)) : 0;
+    const vars = V.goods({ g: plan.grams, p: plan.budget, st: strainName, h: hour, d: days ? span(days) : null, cobro: untilPay(plan.next) });
+    const key = plan.flush && braggs(contact, v)
+      ? 'cobro'
+      : plan.more
+      ? 'apilo'
+      : plan.tight
+      ? 'justo'
+      : liked
+      ? 'repite'
+      : plan.urgent
+      ? 'cero'
+      : strainName
+      ? 'normal'
+      : 'cualquiera';
+    if (grudge(contact, v)) return `${V.say(contact, 'rencor')} ${V.say(contact, key, vars)}`;
+    return V.say(contact, key, vars) + V.own(contact);
   }
 
-  function orderLine(contact, plan, strainName, liked, hour, v) {
-    const g = `${plan.grams}g`;
-    const p = `${plan.budget}€`;
-    const lastDays = contact.lastBuy ? Math.max(1, Math.round((v - contact.lastBuy.v) / DAY)) : 0;
-    if (plan.flush) {
-      return pick([
-        `¡He cobrado! Quiero ${g} de ${strainName || 'lo que tengas'} y así voy servido unos días. ¿A las ${hour}? Llevo ${p}.`,
-        `Buenas, ya tengo la nómina 💸 ¿Me preparas ${g}${strainName ? ` de ${strainName}` : ''} para las ${hour}? Unos ${p}.`,
-      ]);
-    }
-    if (plan.tight) {
-      return pick([
-        `Ey, voy justo de pasta. Con ${p}, ¿me llega para ${g}${strainName ? ` de ${strainName}` : ''}? A las ${hour}.`,
-        `Hola, no cobro hasta dentro de poco... ¿me pasas ${g}${strainName ? ` de ${strainName}` : ' de lo que tengas'} por ${p}? A las ${hour} puedo.`,
-      ]);
-    }
-    if (liked) {
-      return pick([
-        lastDays ? `La ${strainName} me ha durado ${lastDays === 1 ? 'un día' : `${lastDays} días`} 😅 ¿Me pasas ${g} más a las ${hour}? Llevo ${p}.` : `Se me acabó la ${strainName}. ¿Tienes ${g} para las ${hour}? Llevo ${p}.`,
-        `Hola, ¿te queda ${strainName} como la de la última vez? Quería ${g} (~${p}) a las ${hour}.`,
-      ]);
-    }
-    if (plan.urgent) {
-      return strainName
-        ? `Ey, me he quedado a cero. ¿Tienes ${g} de ${strainName} para las ${hour}? Llevo unos ${p}.`
-        : `Ey, me he quedado seco y me da igual cuál sea. ¿Me pasas ${g} (~${p}) a las ${hour}?`;
-    }
-    return strainName
-      ? pick([
-          `Hola, ¿tienes ${strainName}? Quería pillar unos ${g} (~${p}) a las ${hour}.`,
-          `Buenas. Me queda poco y me apetece ${strainName}: ${g}, unos ${p}. ¿A las ${hour}?`,
-        ])
-      : pick([
-          `Hola, quiero pillar ${g} para fumar a las ${hour} (~${p}). Me da igual la variedad, ponme lo que tengas.`,
-          `¿Andas por ahí? A las ${hour} me vendrían bien ${g} de lo que lleves. Tengo ${p}.`,
-        ]);
-  }
-
-  // --- LO QUE YA TE HA PAGADO ---
+    // --- LO QUE YA TE HA PAGADO ---
   // contact.paid[variedad] = { unit: €/g más alto que ha pagado a gusto, q: la calidad que probó por ese dinero }
   const tierOf = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
   const CHEAPER = 0.7; // Si se la dejas mucho más barata que la otra vez, ya no espera que sea la misma
@@ -356,6 +374,7 @@
     const reasons = [];
     let score = 0;
     let block = null; // 'dinero' | 'servido' | 'dia' | 'horario'
+    let why = ''; // Por qué no te compra, si no te compra
     let soft = ''; // Lo que le frena sin cerrarle la puerta: 'horas' | 'queda'
     const sore = grudge(who, v);
     if (sore) score -= sore.pen;
@@ -365,7 +384,7 @@
       const away = awayToday(state, who, v);
       if (away) {
         block = 'dia';
-        reasons.push(away.label);
+        reasons.push((why = away.label));
       } else if (!isAwake(n.p, v)) {
         score -= 45;
         soft = 'horas';
@@ -373,6 +392,7 @@
       }
       if (n.daysLeft >= 1.2) {
         block = block || 'servido';
+        why = why || `Le queda para ${formatDays(n.daysLeft)}`;
         reasons.push(`Le queda para ${formatDays(n.daysLeft)}`);
       } else if (n.daysLeft >= LOW_DAYS) {
         soft = soft || 'queda';
@@ -396,6 +416,7 @@
         reasons.push(`No le llega: te debería ${price - wallet}€`);
       } else {
         block = block || 'dinero';
+        why = why || 'No tiene tanto dinero';
         reasons.push('No tiene tanto dinero');
       }
     } else if (price > wallet * 0.7 && price > (msg.clientBudget || 0) * 1.1) {
@@ -416,6 +437,7 @@
     return {
       who,
       block,
+      why,
       score,
       reasons,
       soft,
@@ -432,24 +454,16 @@
   }
 
   const payText = (next) => (next.days <= 0 ? 'hoy mismo' : next.days === 1 ? 'mañana' : `en ${next.days} días`);
+  const untilPay = (next) => (next.days <= 0 ? 'dentro de un rato' : next.days === 1 ? 'mañana' : `dentro de ${next.days} días`);
 
   function refusal(j, price) {
-    if (j.block === 'dia') return pick(j.away.lines);
-    if (j.block === 'servido' && j.sore) return `Ya pillé por otro lado cuando no viniste. Me queda para ${formatDays(j.daysLeft)}.`;
-    if (j.block === 'servido') {
-      return pick([
-        `Voy servido, me queda para ${formatDays(j.daysLeft)}. Cuando se me acabe te escribo yo.`,
-        `Gracias por avisar, pero aún tengo de sobra. Dame ${formatDays(j.daysLeft)}.`,
-      ]);
-    }
-    return pick([
-      `${(j.who.trust || 0) >= 55 ? 'Me fío de ti, no es eso. Es que' : 'No, tío.'} ${price}€ no los tengo, voy con ${j.wallet}€. Cobro ${payText(j.next)}.`,
-      `Ojalá, pero tengo ${j.wallet}€ hasta que cobre (${payText(j.next)}). Guárdame algo para entonces.`,
-      `Imposible, estoy a dos velas. ${price}€ ahora mismo ni de coña. Hablamos cuando cobre, ${payText(j.next)}.`,
-    ]);
+    const V = IC.Voice;
+    if (j.block === 'dia') return V.pick(`dia:${j.away.id}`, j.away.lines);
+    if (j.block === 'servido') return V.say(j.who, j.sore ? 'servido_enfado' : 'servido', { d: formatDays(j.daysLeft) });
+    return V.say(j.who, 'sindinero', { p: `${price}€`, lleva: `${j.wallet}€`, cobra: payText(j.next) });
   }
 
-  // --- LO QUE LE CAMBIA LA VIDA ---
+    // --- LO QUE LE CAMBIA LA VIDA ---
   function onSale(contact, grams, paid, v) {
     commit(contact, v, { stash: grams, wallet: -paid });
     contact.lastBuy = { grams, v };
@@ -531,5 +545,5 @@
     return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
-  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, slack, weighing, weighed, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v), isAway: (state, c, v) => !!awayToday(state, c, v) };
+  IC.People = { payText, ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, slack, weighing, weighed, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v), isAway: (state, c, v) => !!awayToday(state, c, v) };
 })(window);

@@ -20,6 +20,8 @@
 
   const SAD = 35; // Por debajo no está para bromas: antes hay que hacer las paces
   const FED_UP = 20; // Y por debajo de esto, ni negocios trae
+  const GIFT = 60; // Los gramos con los que arranca el almacén el día que fundas tu cártel
+  const GIFT_STRAINS = ['og_kush', 'white_widow', 'amnesia_haze'];
   const SCALE = [1, 1, 1.5, 2.2, 3, 4, 5]; // Lo que pide, según tu local
 
   const ok = (message, extra) => Object.assign({ ok: true, message: message || '' }, extra);
@@ -52,7 +54,14 @@
       .replace(/\bA el /g, 'Al ')
       .replace(/ a el /g, ' al ');
   }
-  const say = (list, d) => fill(pick(list), d || {});
+  // Nunca lo mismo dos veces seguidas
+  const lastSaid = new WeakMap();
+  function say(list, d) {
+    let i = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && i === lastSaid.get(list)) i = (i + 1) % list.length;
+    lastSaid.set(list, i);
+    return fill(list[i], d || {});
+  }
 
   // Os escribe a todos los que estéis jugando
   function phones(state) {
@@ -348,7 +357,15 @@
       kid = IC.Staff.bring(state, 'chaval', { lvl: 1, temper: pick(['currante', 'pelota', 'nervioso']) });
     }
     const d = { nombre: kid ? first(kid) : '' };
-    const lines = founded && kid ? D.HELLO.found.slice() : D.HELLO.old.concat(kid ? D.HELLO.kid : [], state.era > 1 ? D.HELLO.bye : D.HELLO.order);
+    // Quien empieza de cero se encuentra algo en el almacén: lo justo para el primer día y medio
+    const bare = founded && kid && IC.Staff.lots(state, true).reduce((n, l) => n + l.grams, 0) < GIFT;
+    if (bare) {
+      const strainId = pick(GIFT_STRAINS.filter((id) => IC.Catalog.WEED_STRAINS[id]));
+      IC.State.addInventoryLot(state, strainId, 'neutra', GIFT, 'bags', { force: true });
+      if (state.staff) state.staff.dryV = 0;
+      Object.assign(d, { g: GIFT, cepa: strain(strainId) });
+    }
+    const lines = founded && kid ? D.HELLO.found.concat(bare ? D.HELLO.gift : [], D.HELLO.start) : D.HELLO.old.concat(kid ? D.HELLO.kid : [], state.era > 1 ? D.HELLO.bye : D.HELLO.order);
     if (state.era > 1) p.byeV = v;
     post(state, lines.map((t) => fill(t, d)), summary, null, null, PIRRI);
   }
@@ -395,9 +412,12 @@
     const bare = IC.Rooms.all().filter((id) => !(state.grow && state.grow[id]) && IC.Actions.getMissingGrowGear(state, id).length).length;
     const list = [
       ['chaval', !has('chaval')],
+      ['maceta', !plants && state.era === 1],
+      ['genero', store < 10 && !!state.staff.dryV && state.cash >= 100 && has('chaval')],
       ['press', team.some((h) => h.work.press >= S.BURN)],
       ['firm', team.length > 1 && team.reduce((n, h) => n + h.work.firm, 0) / team.length < 42],
       ['jardinero', !has('jardinero') && plants >= 2, { k: plants }],
+      ['primero', !has('jardinero') && plants < 2 && state.era === 1 && state.cash >= 300],
       ['contable', !has('contable') && pending >= 400, { n: pending }],
       ['conductor', !has('conductor') && store >= 250, { g: store }],
       ['quimico', IC.Lab.isOpen(state) && !has('quimico')],
@@ -464,7 +484,10 @@
       // De noche, lo del laboratorio
       if (t.lab > 0) list.push([say(R.night, { n: t.lab }), best(t.units)].filter(Boolean).join(' '));
       if (t.grams > 0) add(say(R.sold, { g: t.grams, n: net }), t.grams > 25 && t.contactos > t.barrio * 1.6 ? say(R.clients) : t.grams > 25 && t.barrio > t.contactos * 1.6 ? say(R.street) : '');
-      else if (st.dryV) add(say(R.dry));
+      else if (st.dryV) {
+        const k = Math.round((vNow(state) - st.dryV) / DAY);
+        add(k >= 2 ? say(R.dryMore, { k }) : say(R.dry));
+      }
       else if (IC.Staff.onDuty(state, 'chaval').length && !t.lab) add(say(R.slow));
     }
     // Cosechas y viajes

@@ -62,7 +62,7 @@
         <div class="rd-goal last">
           <div class="rd-say">
             <h4>${esc(g.title)}</h4>
-            <p>${esc(deal)}</p>
+            <p>${esc(deal)}${f.spared ? ` Doña Herminia te perdona ${money(f.spared)} €.` : ''}</p>
             <div class="rd-two">
               <div><span>Dinero, contando lo escondido</span><strong>${money(f.have)} de ${money(f.need)} €</strong>${bar(Math.min(1, f.have / f.need))}</div>
               <div><span>Respeto</span><strong>${f.respect} de ${f.needRespect}</strong>${bar(Math.min(1, f.respect / f.needRespect))}</div>
