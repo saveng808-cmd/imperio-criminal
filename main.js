@@ -1658,7 +1658,10 @@
       onGuestSummary: announcePersonal,
     });
     // Los dibujos del cultivo bajan mientras estás en el menú, cuando ya ha cargado lo demás
-    setTimeout(IC.GrowArt.preload, 1500);
+    setTimeout(() => {
+      if (IC.State.listSaves().some((s) => s.era > 0)) IC.HoodArt.warm(null);
+      IC.GrowArt.preload();
+    }, 1500);
     let lastBeat = 0;
     setInterval(() => {
       if (!playing && !IC.Coop.isGuest()) return;

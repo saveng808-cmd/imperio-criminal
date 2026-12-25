@@ -231,7 +231,7 @@
    LO DEL LABORATORIO FUERA DE ÉL
    ========================================================================= */
 /* Fondo de quien trabaja allí, en su ficha y en las cámaras */
-.op-art[data-art='lab'] { background-image: url('assets/scene_sede.jpg'); background-size: 330%; background-position: 92% 86%; }
+.op-art[data-art='lab'] { background-image: url('assets/era2/barrio_2.jpg'); background-size: 330%; background-position: 92% 86%; }
 .bp-how { margin: 0; color: #ecdcc0; font-size: 0.9rem; line-height: 1.4; }
 .weed-chip .lb-ico { margin: -2px 0; }
 

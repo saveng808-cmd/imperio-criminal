@@ -7,7 +7,7 @@
 .dl-scene { position: relative; display: flex; align-items: flex-end; gap: 18px; min-height: 236px; margin: -16px -16px 0; padding: 24px 20px 0; overflow: hidden; background: #14110f url('assets/art_muelles.jpg') 60% 42% / 150%; }
 .dl-scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 11, 9, 0.35), rgba(14, 11, 9, 0.72) 62%), linear-gradient(0deg, #1b1917 0, rgba(27, 25, 23, 0) 34%); }
 .dl-scene[data-who='barbero'] { background-image: url('assets/scene_esquina.jpg'); background-size: 230%; background-position: 34% 40%; }
-.dl-scene[data-who='loba'] { background-image: url('assets/scene_sede.jpg'); background-size: 250%; background-position: 94% 26%; }
+.dl-scene[data-who='loba'] { background-image: url('assets/era2/barrio_2.jpg'); background-size: 250%; background-position: 94% 26%; }
 .dl-scene > * { position: relative; }
 .dl-scene .npc-sprite-frame { border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 20px rgba(0, 0, 0, 0.8)); }
 .dl-scene .npc-sprite-frame::after { display: none; }

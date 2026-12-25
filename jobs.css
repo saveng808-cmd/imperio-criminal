@@ -10,7 +10,7 @@
 .op-art[data-art='trastero'] { background-size: 165%; background-position: 100% 58%; }
 .op-art[data-art='muelles'] { background-size: 125%; background-position: 0 42%; }
 .op-art[data-art='mesa'] { background-image: url('assets/scene_board.jpg'); background-size: 130%; background-position: 100% 62%; }
-.op-art[data-art='desguace'] { background-image: url('assets/scene_sede.jpg'); background-size: 270%; background-position: 94% 24%; }
+.op-art[data-art='desguace'] { background-image: url('assets/era2/barrio_2.jpg'); background-size: 270%; background-position: 94% 24%; }
 
 /* --- LA PESTAÑA --- */
 .jb-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 4px 0 14px; }
