@@ -1728,6 +1728,7 @@
       onGuestSnapshot,
       onGuestSummary: announcePersonal,
     });
+    setTimeout(IC.Portraits.preload, 300);
     // Los dibujos del cultivo bajan mientras estás en el menú, cuando ya ha cargado lo demás
     setTimeout(() => {
       if (IC.State.listSaves().some((s) => s.era > 0)) IC.HoodArt.warm(null);

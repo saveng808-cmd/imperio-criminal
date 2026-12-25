@@ -196,5 +196,11 @@
     ].join('')}</div></div>`;
   }
 
-  IC.Portraits = { getCharacterTraits, getVoiceProfile, renderPortrait };
+  // Las láminas de las caras, desde el menú: si el pelo llega tarde, la gente sale calva un momento
+  function preload() {
+    const sheets = new Set([].concat(...Object.values(IC.Faces.PIECES)).map((p) => p.sheet));
+    IC.Plants.keep([...sheets].sort((a, b) => b.startsWith('pelos') - a.startsWith('pelos')).map((s) => `assets/caras/${s}.png`));
+  }
+
+  IC.Portraits = { getCharacterTraits, getVoiceProfile, renderPortrait, preload };
 })(window);
