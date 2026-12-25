@@ -433,6 +433,7 @@
       s.meta = newMeta(name, mode);
       if (IC.Coop) IC.Coop.ensureCoop(s);
       IC.Garden.ensure(s);
+      IC.Breed.ensure(s);
       IC.Shop.ensure(s); // Lo último, para que las seeds de antes sigan dando lo mismo
       return s;
     } finally {
@@ -897,6 +898,7 @@
   }
 
   function normalizeState(parsed) {
+    IC.Breed.repair(parsed); // Lo primero: tus variedades tienen que existir antes de mirar bolsas y plantas
     ensureSlots(parsed);
     delete parsed.boardJobs;
     if (parsed.street) settleOldJobs(parsed, parsed, parsed.street);

@@ -400,6 +400,7 @@
     const ts = now || IC.State.nowSec();
     const { def } = IC.Actions.getDealerState(state, empId);
     if (!Object.prototype.hasOwnProperty.call(IC.Catalog.WEED_STRAINS, strainId)) return { ok: false, message: 'Variedad inválida.' };
+    if (IC.Breed.isMade(strainId)) return { ok: false, message: 'Esa es tuya: no la tiene nadie más.' };
     const no = blocked(state, def);
     if (no) return { ok: false, message: no };
     const rel = ensure(state, def);
@@ -434,7 +435,7 @@
       const deal = m.status === 'accepted' && m.agreed;
       if (!deal && (m.isOutgoing || m.denied)) return;
       const id = deal ? m.agreed.strainId : m.requestedStrainId;
-      if (!Object.prototype.hasOwnProperty.call(IC.Catalog.WEED_STRAINS, id)) return; // Le vale cualquiera
+      if (!Object.prototype.hasOwnProperty.call(IC.Catalog.WEED_STRAINS, id) || IC.Breed.isMade(id)) return; // Le vale cualquiera, o es una tuya
       need[id] = need[id] || { strainId: id, name: nameOf(id), grams: 0, who: [] };
       need[id].grams += Math.max(1, (deal ? m.agreed.grams : m.requestedGrams) || 2);
       if (!need[id].who.includes(m.sender)) need[id].who.push(m.sender);

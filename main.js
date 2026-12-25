@@ -71,6 +71,7 @@
       pirri: IC.Pirri.signature(s),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
+      genes: IC.Breed.signature(s),
       road: IC.Road.signature(s),
       climb: IC.Climb.signature(s),
       dealers: IC.Supplier.signature(s),
@@ -163,6 +164,7 @@
       IC.View.renderDealerModal(state, IC.View.getActiveDealerId(), true);
     }
     IC.GrowShop.refresh(state);
+    IC.BreedUI.refresh(state);
     IC.SkillsUI.refresh(state);
     lastStructuralRenderSig = computeStructuralSignature(state);
     refreshPolice();
@@ -347,6 +349,7 @@
     document.getElementById('modal-bed').addEventListener('click', (e) => {
       if (e.target.id === 'modal-bed') IC.HqUI.closeBed();
     });
+    IC.BreedUI.bind(() => state);
     document.getElementById('modal-growshop').addEventListener('click', (e) => {
       if (e.target.id === 'modal-growshop') IC.GrowShop.close();
     });
@@ -371,6 +374,7 @@
         IC.View.closeBackpackModal();
         IC.View.closeDealerModal();
         IC.GrowShop.close();
+        IC.BreedUI.close();
         IC.SkillsUI.close();
         IC.HomeUI.closeStash();
         IC.HqUI.closeBed();
@@ -1257,7 +1261,7 @@
           if (action.startsWith('lab-') && IC.LabUI.click(state, action, btn, runLab)) {
             if (IC.FX) IC.FX.playSfx('click');
             IC.View.renderActiveTab(state, now);
-          }
+          } else if (action.startsWith('gn-') && IC.BreedUI.click(state, action, btn, runLab) && IC.FX) IC.FX.playSfx('click');
       }
     });
 
@@ -1460,6 +1464,7 @@
   let jobsDay = null;
   let shopCame = null;
   let goalsSeen = 0;
+  let genesSeen = null; // Lo listo del semillero y la fama de las tuyas la última vez que se miró
   let jobsGame = null; // De qué partida es ese día: al cargar otra no hay nada que avisar
   const greeted = new Set();
   function announceAround() {
@@ -1477,6 +1482,7 @@
       jobsDay = null;
       shopCame = null;
       goalsSeen = -1;
+      genesSeen = null;
     }
     const got = state.era === 0 && state.road ? Object.keys(state.road.got) : [];
     if (goalsSeen >= 0 && got.length > goalsSeen) {
@@ -1487,6 +1493,17 @@
       }
     }
     goalsSeen = got.length;
+    // El semillero: algo ha brotado, o una variedad tuya se ha hecho más famosa
+    const genes = { ready: IC.Breed.readyCount(state), fame: {} };
+    IC.Breed.list(state).forEach((r) => (genes.fame[r.id] = IC.Breed.fameLevel(r.fame)));
+    if (genesSeen && genes.ready > genesSeen.ready && !IC.BreedUI.isOpen()) IC.Phone.notifyPlant({ title: 'Ha brotado', text: 'Hay algo listo en el semillero.' });
+    if (genesSeen) {
+      Object.keys(genes.fame).filter((id) => genes.fame[id] > (genesSeen.fame[id] || 0)).forEach((id) => {
+        if (IC.FX) IC.FX.playSfx('upgrade');
+        IC.View.showToast(`${IC.Breed.nameOf(id)}: ${IC.Genes.FAME[genes.fame[id]].name.toLowerCase()}`, 'success');
+      });
+    }
+    genesSeen = genes;
     // Solo si ya cultivas: si no, te da igual lo que traiga
     if (shopCame !== null && cameV !== null && cameV !== shopCame && state.grow.upgrades.wateringCan >= 1) IC.Phone.notifyShop(IC.Shop.namesOf(state.grow.shop.fresh));
     shopCame = cameV;
@@ -1547,6 +1564,7 @@
     IC.View.renderActiveTab(state, tickNow, true);
     IC.SkillsUI.refresh(state);
     IC.GrowShop.refresh(state);
+    IC.BreedUI.refresh(state);
     const card = document.getElementById('weed-hover-card');
     if (!card || card.classList.contains('hidden')) IC.Phone.render(state, tickNow, true);
     lastStructuralRenderSig = sig;
@@ -1559,6 +1577,7 @@
     const openApp = !first && state.phone.activeApp;
     if (first) state = {};
     Object.assign(state, parts);
+    if (first || parts.genes) IC.Breed.repair(state); // Las variedades creadas, antes de pintar nada
     if (openApp) state.phone.activeApp = openApp; // La pantalla del móvil la lleva cada navegador
     if (first) {
       IC.View.setTab('sede', state);
@@ -1649,6 +1668,7 @@
     IC.Menu.init({
       setState: (s) => {
         state = s;
+        IC.Breed.register(s);
       },
       play,
       leave: leaveToMenu,

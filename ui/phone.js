@@ -993,6 +993,10 @@
       })
       .join('');
     const quals = ['mala', 'neutra', 'buena', 'excelente'];
+    const yours = IC.Breed.list(state).map((r) => IC.Catalog.WEED_STRAINS[r.id]);
+    const own = yours.length
+      ? `<tbody><tr class="lin"><th colspan="5" style="color:#f0b440">Las que has creado tú</th></tr>${yours.map((s) => `<tr><th>${esc(s.name)}</th>${quals.map((q) => `<td>${s.prices[q]}</td>`).join('')}</tr>`).join('')}</tbody>`
+      : '';
     const guide = ['indica', 'sativa', 'hibrida']
       .map((lin) => {
         const def = IC.Catalog.WEED_LINEAGES[lin];
@@ -1009,7 +1013,7 @@
         <h3 class="ph-group">${state.era > 0 ? 'Lo del almacén vale' : 'Llevas encima'} <b>${total.toLocaleString('es-ES')}€</b></h3>
         ${mine ? `<ul class="ph-stock">${mine}</ul>` : '<p class="ph-empty small">Ahora mismo, nada.</p>'}
         <h3 class="ph-group">Lo que se paga en la calle (€/g)</h3>
-        <table class="ph-prices"><thead><tr><th></th>${quals.map((q) => `<td style="color:${IC.Catalog.WEED_QUALITIES[q].color}">${esc(IC.Catalog.WEED_QUALITIES[q].name)}</td>`).join('')}</tr></thead>${guide}</table>`,
+        <table class="ph-prices"><thead><tr><th></th>${quals.map((q) => `<td style="color:${IC.Catalog.WEED_QUALITIES[q].color}">${esc(IC.Catalog.WEED_QUALITIES[q].name)}</td>`).join('')}</tr></thead>${own}${guide}</table>`,
     };
   }
 

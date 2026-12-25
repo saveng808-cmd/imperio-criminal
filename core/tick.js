@@ -29,7 +29,8 @@
           const shield = (envId === 'outdoor' ? ['cover'] : state.era > 0 ? ['pots', 'fan'] : ['pots'])
             .reduce((m, kind) => m * (IC.Actions.getGrowEquipTier(state, kind, plotId).current.diseaseMult || 1), 1);
           const lvl = b.know || 1;
-          const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0);
+          const gene = IC.Breed.mods(b.strainId); // Los rasgos que ha heredado, si es una tuya
+          const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0) * gene.dry;
           const isBigJump = deltaV > 60;
           const drop = deltaV * dryRatePerMin;
           const floorHyd = Math.max(canTier.minHydFloor || 0, isBigJump ? Math.min(b.hydration, 24) : 0);
@@ -66,7 +67,7 @@
             if (!b.diseaseId && progPct >= 0.16 && progPct <= 0.86) {
               const basePerMin = envId === 'outdoor' ? 0.00042 : 0.00028;
               const dryStress = (b.hydration < 28 ? 1.85 : 1.0) * ((b.deadLeaves || []).length >= 2 ? 1.5 : 1.0);
-              const chance = Math.min(0.25, deltaV * basePerMin * IC.Garden.sickMult(lvl) * shield * dryStress);
+              const chance = Math.min(0.25, deltaV * basePerMin * IC.Garden.sickMult(lvl) * shield * gene.sick * dryStress);
               if (Math.random() < chance) {
                 const dIds = Object.keys(IC.Catalog.GROW_DISEASES || {});
                 if (dIds.length > 0) {
@@ -494,6 +495,20 @@
                   : [
                       `Ey, muy buena esa ${stName} tío, pega genial. Mereció la pena pagarte los ${fb.paidNow}€, seguimos en contacto.`,
                       `Oye, buen género esa ${stName} eh. Se nota que no metes basura, cuenta conmigo para la próxima.`,
+                    ];
+            }
+            // Si la has creado tú, no la ha visto en ningún otro sitio
+            if (IC.Breed.isMade(fb.strainId) && Math.random() < 0.6) {
+              praiseTexts =
+                kId === 'entendido'
+                  ? [
+                      `A ver, la ${stName}. Llevo años en esto y no la había visto nunca. ¿La has sacado tú? Porque tiene mérito.`,
+                      `Le he dado vueltas a la ${stName} y no caigo en de dónde viene. Está muy bien hecha, eh. Guárdame de esa.`,
+                    ]
+                  : [
+                      `Oye, la ${stName} esa... he buscado y no sale en ningún lado. ¿De dónde la sacas? Está buenísima.`,
+                      `Les he pasado la ${stName} a dos del curro y ahora me preguntan todos. Solo la tienes tú, ¿no?`,
+                      `¿${stName}? No la había oído en la vida. Pues ya no quiero otra.`,
                     ];
             }
             const praiseMsg = {
@@ -939,7 +954,8 @@
                     });
                   }
                 });
-                const mPool = Array.from(mSet).filter((id) => IC.Catalog.WEED_STRAINS[id]);
+                // Las que has creado tú solo las pide quien las ha probado o ha oído hablar de ellas. Las famosas, aunque hoy no lleves
+                const mPool = Array.from(mSet).filter((id) => IC.Catalog.WEED_STRAINS[id] && !IC.Breed.isMade(id)).concat(IC.Breed.wanted(state, cli, mSet));
                 const reqStrainId = liked
                   ? liked.strainId
                   : isCasualAny

@@ -316,6 +316,7 @@
     'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'prepareBag', 'undoBag', 'makeBags', 'openBags', 'packUp',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'fitOutRoom', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
+    'buyBreeder', 'crossSeeds', 'multiplySeeds', 'collectCross', 'tossCross', 'renameStrain',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'labSeat', 'labStart', 'labRepeat', 'labStop', 'labOrder', 'labAuto', 'labUpgrade', 'labStamp', 'labCheck', 'deliverContrabandToCartel',
     'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'trainRep', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',

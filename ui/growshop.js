@@ -226,7 +226,7 @@
   }
 
   function equipTab(state) {
-    if (state.era === 0) return { body: `<ul class="gs-list">${FLAT.concat('dryer').map((kind) => gearRow(state, kind, 'indoor')).join('')}</ul>` };
+    if (state.era === 0) return { body: `<ul class="gs-list">${FLAT.concat('dryer').map((kind) => gearRow(state, kind, 'indoor')).join('')}${IC.BreedUI.gearRow(state)}</ul>` };
     if (!IC.Rooms.isPlot(gearOf)) gearOf = 'indoor';
     const pick = IC.Rooms.all()
       .map((id) => {
@@ -235,7 +235,7 @@
       })
       .join('');
     return {
-      body: `<h3 class="gs-h">Para todo el local</h3><ul class="gs-list">${gearRow(state, 'wateringCan', gearOf)}</ul>
+      body: `<h3 class="gs-h">Para todo el local</h3><ul class="gs-list">${gearRow(state, 'wateringCan', gearOf)}${IC.BreedUI.gearRow(state)}</ul>
         <h3 class="gs-h">Cada sitio tiene lo suyo</h3><div class="gs-rooms" role="group" aria-label="Elige un sitio">${pick}</div>${gearList(state, gearOf)}`,
     };
   }
@@ -345,6 +345,9 @@
     gearList,
     gearRow,
     fitOut,
+    packet,
+    facts,
+    lasts,
     setRoom: (state, id) => {
       gearOf = id;
       render(state);

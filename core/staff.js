@@ -351,7 +351,8 @@
     if (plan.strainId) return seeds[plan.strainId] > 0 ? plan.strainId : '';
     const env = IC.Rooms.envOf(plotId);
     const rank = (id) => ({ optimal: 3, good: 2, ok: 1, bad: 0 }[IC.Catalog.evaluateGrowMatch(id, env).rating] || 0);
-    return Object.keys(seeds).filter((id) => seeds[id] > 0 && IC.Catalog.WEED_STRAINS[id]).sort((a, b) => rank(b) - rank(a) || seeds[b] - seeds[a])[0] || '';
+    const own = (id) => (IC.Breed.isMade(id) ? 1 : 0); // Las que has creado tú, solo si no queda otra cosa o se lo dices
+    return Object.keys(seeds).filter((id) => seeds[id] > 0 && IC.Catalog.WEED_STRAINS[id]).sort((a, b) => own(a) - own(b) || rank(b) - rank(a) || seeds[b] - seeds[a])[0] || '';
   }
 
   // Lo que le impide seguir en un sitio, dicho en pocas palabras. '' = nada
@@ -657,6 +658,7 @@
   // Lo que saca de un pase: su parte se la queda y el resto te lo guarda
   function take(state, h, lot, grams, paid, where, v) {
     if (lot) {
+      if (lot.strainId) IC.Breed.onSale(state, lot.strainId, { grams, tier: 1 });
       removeLot(state, lot, grams);
       lot.grams -= grams;
     }
@@ -700,6 +702,7 @@
     c.deals = (c.deals || 0) + 1;
     c.trust = clamp((c.trust || 40) + (tier >= 2 ? 1.5 : tier === 1 ? 0.4 : -2.5), 0, 100);
     c.cooldownUntilV = v + 180;
+    IC.Breed.onSale(state, lot.strainId, { tier, happy: tier >= 2, fresh: !IC.People.paidFor(c, lot.strainId), half: true });
     if (tier >= 1) IC.People.remember(c, lot.strainId, lot.qualityId, unit);
     if (tier >= 2) c.liked = { strainId: lot.strainId, qualityId: lot.qualityId, unitPrice: Math.round(unit * 100) / 100 };
     take(state, h, lot, grams, paid, 'contactos', v);

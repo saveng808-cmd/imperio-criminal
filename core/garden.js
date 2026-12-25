@@ -125,6 +125,7 @@
       { id: 'dry', now: wet ? WET : dry.qualityPts * g, top: best(dryList) * g },
       { id: 'sick', now: b.diseaseId ? SICK : 0, top: 0 },
       { id: 'wits', now: IC.Skills.cropBonus(IC.State.getEffectiveStats(state).astucia), top: 0 },
+      { id: 'gene', now: IC.Breed.mods(b.strainId).quality, top: 0 }, // Lo que ha heredado, si es una tuya
     ];
     if (indoor) list.push(gear('pots', 'pots'));
     if (state.era > 0) list.push(indoor ? gear('air', 'fan') : gear('cover', 'cover')); // En el piso no hay más que una ventana
@@ -181,9 +182,9 @@
       .map((x) => x.id);
 
   // Antes de plantar: qué saldría aquí con esta semilla, cuidándola bien
-  function preview(state, plotId, rating, fertId, vMins) {
+  function preview(state, plotId, rating, fertId, vMins, strainId) {
     const lvl = ensure(state).lvl;
-    return forecast(state, { envId: IC.Rooms.envOf(plotId), plotId, rating, fertilizerId: fertId, status: 'growing', careScore: CARE.start, progressV: 0, durationVMins: vMins, know: lvl, luck: NaN });
+    return forecast(state, { envId: IC.Rooms.envOf(plotId), plotId, strainId, rating, fertilizerId: fertId, status: 'growing', careScore: CARE.start, progressV: 0, durationVMins: vMins, know: lvl, luck: NaN });
   }
 
   // Lo que mejora una compra: de lo que cambia (menos malas, más buenas o más excelentes), lo que más se nota
@@ -228,6 +229,7 @@
   }
 
   const UNLOCK = {
+    3: 'Nico ya te vende un semillero para cruzar tus propias variedades.',
     [SEES_LUCK]: 'Ya notas qué plantas han salido fuertes.',
     [SEES_ALL]: 'Miras una planta y sabes lo que va a dar.',
     [MAX]: 'Nadie en la ciudad sabe más que tú de esto.',

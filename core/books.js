@@ -127,8 +127,8 @@
   const BY_ACTION = {
     contactos: 'submitChatOffer acceptCounterOffer completePhoneMeetup collectClientDebt resolveClientDispute answerClient declinePhoneMessage',
     genero: 'buyFromDealer haggleDeal haggleEnd payDealerDebt buyEmployerSlot payBossDebt askDealerForStrain askDealerForMore',
-    cultivo: 'buyGrowSeed buyGrowSupply startWeedGrow treatPlantDisease applyFertilizerToPlant',
-    obras: 'upgradeGrowEquipment fitOutRoom upgradeGrowDrying startBuildingUpgrade',
+    cultivo: 'buyGrowSeed buyGrowSupply multiplySeeds startWeedGrow treatPlantDisease applyFertilizerToPlant',
+    obras: 'buyBreeder upgradeGrowEquipment fitOutRoom upgradeGrowDrying startBuildingUpgrade',
     mayor: 'deliverContrabandToCartel',
     encargos: 'startOp chooseOp leaveOp refreshBoard resolveNarrativeEvent',
     tapadera: 'collectTapaderaVault',

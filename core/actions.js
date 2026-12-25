@@ -565,6 +565,11 @@
         score += 16;
         reasons.unshift('Te ha preguntado qué más llevas (+16%)');
       }
+      const talk = IC.Breed.talk(state, strainId, contact); // Lo que le suena, si es una que has creado tú
+      if (talk) {
+        score += talk.score;
+        reasons.push(talk.reason);
+      }
       if (urgencyInfo.id === 'urgent') reasons.push('Tiene prisa (+18%)');
       else if (urgencyInfo.id === 'patient') reasons.push('Sin prisa (-18%)');
 
@@ -926,6 +931,8 @@
           acceptLine = `No es ${reqDef.name}, pero por probar... vale, ${g}g de ${stDef.name} por ${p}€ a las ${horaStr} en ${locName}.`;
         }
       }
+      const fameLine = known || (isPremium && !sameStrain) ? '' : IC.Breed.says(state, strainId, reqStrainId === strainId); // Una de las tuyas, que no se ve en ningún otro sitio
+      if (fameLine) acceptLine = `${fameLine} ${g}g por ${p}€, a las ${horaStr} en ${locName}.`;
       // Si ya llevabais un rato hablando, cierra contestando a lo último
       if (msg.rounds > 1) acceptLine = IC.Chat.dealLine(msg, prevCo, prevOffer, offer, `Nos vemos a las ${horaStr} en ${locName}.`);
       if (owes) {
@@ -1629,7 +1636,8 @@
 
     // Dentro manda la maceta; en el patio, la tierra y lo que la cubre
     const envYieldMult = envId === 'outdoor' ? soil.yieldMult * cover.yieldMult : pots.yieldMult;
-    const grams = Math.max(5, Math.round(baseYield(state) * match.yieldMult * envYieldMult * (fert ? fert.yieldMult : 1.0)));
+    const gene = IC.Breed.mods(st.id); // Los rasgos que ha heredado, si es una tuya
+    const grams = Math.max(5, Math.round(baseYield(state) * match.yieldMult * envYieldMult * gene.grams * (fert ? fert.yieldMult : 1.0)));
 
     const baseVirtualMins = 3 * 1440;
     const envTimeMult = envId === 'indoor' ? lights.timeMult * fan.timeMult : 1.0;
@@ -1639,7 +1647,7 @@
     );
 
     const heatMod = (envId === 'indoor' ? lights : cover).heatMod || 0;
-    const heatGain = Math.max(1, env.heatGain + heatMod);
+    const heatGain = Math.max(1, env.heatGain + heatMod + gene.heat);
     const seedsOwned = g.seeds[st.id] || 0;
 
     return {
@@ -1652,7 +1660,7 @@
       seedsOwned,
       seedPrice: IC.Catalog.getSeedPrice(st.id),
       fert,
-      quality: IC.Garden.preview(state, plotId, match.rating, fert ? fert.id : '', durationVMins),
+      quality: IC.Garden.preview(state, plotId, match.rating, fert ? fert.id : '', durationVMins, st.id),
     };
   }
 
@@ -1779,7 +1787,7 @@
       return fail(`Para plantar en ${where} te falta: ${missingGear.map((m) => m.name).join(', ')}. Lo tiene Nico.`);
     }
     if ((g.seeds[st.id] || 0) < 1) {
-      return fail(`No tienes semillas de ${st.name}. Mira si le quedan a Nico en el Grow Shop.`);
+      return fail(`No tienes semillas de ${st.name}. ${st.made ? 'Saca más en tu semillero' : 'Mira si le quedan a Nico en el Grow Shop'}.`);
     }
 
     const useFert = fertId && IC.Catalog.GROW_FERTILIZERS[fertId] ? fertId : null;
@@ -2381,6 +2389,7 @@
       if (sawMissing || sawExtra) IC.People.weighed(contact, sawMissing ? -1 : 1);
       else if (!missing && contact.weight < 0) IC.People.weighed(contact, 1);
       delete contact.owesMore;
+      IC.Breed.onSale(state, agreed.strainId, { grams, tier: qualDef.tier, happy: satisfactionTrust > 0, fresh: !IC.People.paidFor(contact, agreed.strainId) });
       // Y lo que pagó a gusto: la próxima vez ese precio no le sorprenderá
       if (satisfactionTrust > 0) IC.People.remember(contact, agreed.strainId, qualityId, agreed.price / Math.max(1, agreed.grams));
       else IC.People.forget(contact, agreed.strainId);

@@ -99,7 +99,7 @@
     const safe = esc(rawText || '')
       .replace(/([Ee])sos 1g\b/g, '$1se gramo')
       .replace(/([Ss]olo (?:me|te) queda)n 1g\b/g, '$1 1g');
-    const allStrains = Object.values(IC.Catalog.WEED_STRAINS);
+    const allStrains = Object.values(IC.Catalog.WEED_STRAINS).concat(IC.Breed.named());
     const byLower = {};
     allStrains.forEach((s) => {
       byLower[s.name.toLowerCase()] = s.id;
@@ -112,8 +112,11 @@
       `(${namesPattern})(\\s*(?:\\([^)]+\\)|\\[[^\\]]+\\]|\\b(?:Mala|Roja|Neutra|Azul|Buena|Morada|Excelente\\+?|Top\\+?|Amarilla|Dorada)\\b))?`,
       'gi'
     );
-    return safe.replace(regex, (fullMatch, strainLabel, qualSuffix) => {
+    const inWord = (ch) => !!ch && /[A-Za-zÀ-ÿ0-9]/.test(ch);
+    return safe.replace(regex, (fullMatch, strainLabel, qualSuffix, at) => {
       const strainId = byLower[strainLabel.toLowerCase()] || 'og_kush';
+      // Las tuyas pueden llamarse como cualquier palabra: solo cuentan escritas tal cual y sueltas
+      if (IC.Breed.isMade(strainId) && (strainLabel !== IC.Catalog.WEED_STRAINS[strainId].name || inWord(safe[at - 1]) || inWord(safe[at + strainLabel.length]))) return fullMatch;
       const qId = detectQualityFromHint(qualSuffix, fallbackQualityId);
       const qDef = qId ? IC.Catalog.WEED_QUALITIES[qId] : null;
       const stDef = IC.Catalog.WEED_STRAINS[strainId];
@@ -785,6 +788,7 @@
             ${renderPlantChamberVisual(state, plotId, batch, vCurr, batch ? IC.Actions.computeGrowExpectedQuality(state, batch, false).qualityId : 'neutra')}
             ${hasLocal ? '' : `<ul class="hq-gear">${gearNow}</ul>`}
             ${IC.GardenUI.panel(state)}
+            ${IC.BreedUI.panel(state)}
           </div>
           <div class="grow-room-right">
             ${controlsHtml}
