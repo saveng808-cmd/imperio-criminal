@@ -70,7 +70,7 @@
   }
 
   function vial(flaw) {
-    const c = flaw === 'color' ? '#c25548' : '#5fd08a';
+    const c = flaw === 'color' ? '#c25548' : '#3cc9dd';
     return `<path d="M15 14h18v26q0 4-4 4H19q-4 0-4-4z" fill="#dff0ea" fill-opacity="0.35" ${line(2.8)}/><path d="M16.500 ${flaw === 'poco' ? 36 : 22}h15v18q0 2.500-3 2.500h-9q-3 0-3-2.500z" fill="${c}"/>
       ${flaw === 'abierta' ? '' : `<path d="M13 6h22v8H13z" fill="#8b949b" ${line(2.6)}/>`}<path d="M19 18v18" stroke="#fff" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>`;
   }
@@ -78,8 +78,29 @@
   const ring = `<circle cx="24" cy="30" r="12" fill="none" ${line(8)}/><circle cx="24" cy="30" r="12" fill="none" stroke="#e2b144" stroke-width="4"/><path d="M15 9 19 4h10l4 5-9 11z" fill="#9fe0f2" ${line(2.4)}/><path d="M15 9h18M21 9l3 10 3-10" fill="none" stroke="${INK}" stroke-width="1.300"/>`;
   const SHADE = '<ellipse cx="24" cy="44" rx="17" ry="3" fill="#000" opacity="0.4"/>';
 
+  // Lo mismo, pintado (assets/era2). Las taras solo se usan si están pintadas todas las de ese producto: mezcladas desentonan
+  const P = IC.Painted;
+  const PAINTED_FLAWS = { mdma: ['abierta', 'poco', 'color'], cristal: ['abierta', 'poco', 'color'], purple_drank: ['abierta', 'poco', 'color'], sinteticos: ['abierta', 'poco', 'color'], cocaina: ['abierta', 'rota', 'color'] };
+  const seal = (s, x, y, k, sx) => `<g transform="translate(${x} ${y}) scale(${f1(k * (sx || 1) * 10) / 10} ${k})"><path d="${SHAPES[s.shape] || SHAPES.corona}" transform="translate(.9 1.100)" fill="#fff" opacity="0.5"/><path d="${SHAPES[s.shape] || SHAPES.corona}" fill="#000" opacity="0.46"/></g>`;
+  function painted(itemId, s, flaw) {
+    if (itemId === 'extasis') {
+      if (flaw === undefined) return P.has(`extasis_par_${s.color}`) ? P.fit(`extasis_par_${s.color}`, 1, 1, 46, 46, true) + pairSeals(s) : '';
+      if (!P.has('extasis', 'extasis_rota')) return '';
+      const name = flaw === 'color' ? 'extasis' : `extasis${flaw === 'rota' ? '_rota' : ''}_${s.color}`;
+      return P.fit(name, 3, 3, 42, 42) + (flaw === 'lisa' ? '' : seal(s, 24, 23, 1.15));
+    }
+    if (flaw === undefined) return P.has(itemId) ? P.fit(itemId, 1, 1, 46, 46) : '';
+    if (!P.has(itemId, ...(PAINTED_FLAWS[itemId] || []).map((n) => `${itemId}_${n}`))) return '';
+    return P.fit(flaw ? `${itemId}_${flaw}` : itemId, 1, 1, 46, 46);
+  }
+  // El sello en las dos pastillas pintadas, en el centro de cada cara. La de atrás se ve tumbada y la de delante le tapa
+  // un lado: su sello va aplastado y cortado por ahí (el svg de dentro recorta lo que se sale)
+  const pairSeals = (s) => `<svg x="29.4" y="8" width="18" height="30" viewBox="29.4 8 18 30">${seal(s, 34.4, 21.2, 0.52, 1.5)}</svg>${seal(s, 13.6, 21.900, 0.78)}`;
+
   function thing(itemId, stamp, flaw) {
     const s = stamp || { shape: 'corona', color: 'rosa' };
+    const art = painted(itemId, s, flaw);
+    if (art) return art;
     if (itemId === 'extasis') return flaw === undefined ? `<g transform="translate(31 17)">${pill(s.shape, s.color, 11)}</g><g transform="translate(19 28)">${pill(s.shape, s.color, 14.5)}</g>` : `<g transform="translate(24 24)">${pill(s.shape, s.color, 18, flaw)}</g>`;
     if (itemId === 'purple_drank') return SHADE + bottle(flaw);
     if (itemId === 'mdma') return bag('#dca45e', '#8a5a26', flaw);
@@ -185,8 +206,8 @@
       <path d="M-26 0c-9-2-12-10-12-24 0-20 6-28 22-34v-12h22v12c16 6 22 14 22 34 0 14-3 22-12 24z" ${GLASS} ${line(3)}/><path d="M-36-34h62c2 14 1 31-10 32h-42c-11-1-12-18-10-32z" fill="${c}" opacity="0.92"/><path d="M-36-34h62" stroke="#fff" stroke-opacity="0.5" stroke-width="2"/>
       <path d="M-20-88h30l-10 16h-10z" fill="#c9d3d5" ${line(2.6)}/>${on ? `<circle class="lb-drip" cx="-5" cy="-66" r="3" fill="${c}"/>` : ''}<path d="M-29-24c0-10 2-15 6-18" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round"/>`;
 
-  const LIQUID = { purple_drank: '#8d4bd0', extasis: '', mdma: '#d59a52', cristal: '#8fd3ea', cocaina: '#e9e3d5', sinteticos: '#5fd08a' };
-  const SHARD = { mdma: ['#dca45e', '#8a5a26'], cristal: ['#b9e6f4', '#5aa0bd'], cocaina: ['#f3efe6', '#b3a98f'], sinteticos: ['#8fe6ae', '#2f8a55'] };
+  const LIQUID = { purple_drank: '#8d4bd0', extasis: '', mdma: '#d59a52', cristal: '#8fd3ea', cocaina: '#e9e3d5', sinteticos: '#3cc9dd' };
+  const SHARD = { mdma: ['#dca45e', '#8a5a26'], cristal: ['#b9e6f4', '#5aa0bd'], cocaina: ['#f3efe6', '#b3a98f'], sinteticos: ['#8fe9f2', '#2a8a99'] };
 
   // Lo que ya está hecho, amontonado a la derecha
   function pile(itemId, stamp, n) {
@@ -196,7 +217,7 @@
       return `<path d="M-26 0V-46h52V0z" ${GLASS} ${line(3)}/>${spots.map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(${(i * 47) % 90})">${pill(stamp.shape, stamp.color, 7.5)}</g>`).join('')}<path d="M-29-54h58v9h-58z" fill="#b98a4c" ${line(2.8)}/><path d="M-20-40v30" stroke="#fff" stroke-opacity="0.6" stroke-width="3" stroke-linecap="round"/>`;
     }
     const spots = [[-22, 0], [10, 0], [-6, 0], [-14, -26], [12, -26]].slice(0, n);
-    return spots.map(([x, y]) => `<g transform="translate(${x - 17} ${y - 34}) scale(0.76)">${thing(itemId, stamp, '')}</g>`).join('');
+    return spots.map(([x, y]) => `<g transform="translate(${x - 17} ${y - 34}) scale(0.76)">${thing(itemId, stamp)}</g>`).join('');
   }
 
   // Lo que hay encima de la mesa. phase: 0 mezcla, 1 reposo, 2 lo suyo, 3 empaquetado; p: 0 a 1; on: hay alguien trabajando
@@ -218,9 +239,21 @@
   }
 
   const svg = (cls, inner, extra) => `<svg class="${cls}" viewBox="0 0 420 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${inner}${extra || ''}</svg>`;
+  // La sala pintada, con el borde de atrás de su mesa a la altura de siempre. Una de cada dos mesas la ve del revés
+  const roomOf = (gear) => (gear >= 3 ? P.best('lab_mesa_3', 'lab_mesa_2', 'lab_mesa') : gear === 2 ? P.best('lab_mesa_2', 'lab_mesa') : P.best('lab_mesa'));
+  function scene(name, i, clip) {
+    const at = P.LINES[name];
+    const h = Math.max(TOP / at, (260 - TOP) / (1 - at), 420 / (P.size(name)[0] / P.size(name)[1]));
+    const w = (h * P.size(name)[0]) / P.size(name)[1];
+    const img = `<image href="${P.src(name)}" x="${f1((420 - w) / 2)}" y="${f1(TOP - at * h)}" width="${f1(w)}" height="${f1(h)}"/>`;
+    return `<g${clip ? ` clip-path="url(#lb-bench-${i})"` : ''}>${i % 2 ? `<g transform="translate(420 0) scale(-1 1)">${img}</g>` : img}</g>`;
+  }
+
   // o: { i, gear, hood, item, phase, p, on, stamp }
-  const back = (o) => svg('hq-art', `${wall(o.i)}<rect width="420" height="260" fill="#07140f" opacity="0.34"/>${tiles(o.i)}<rect y="120" width="420" height="90" fill="#0a1512" opacity="0.36"/>${rack(o.gear)}${hood(o.hood)}`);
-  const front = (o) => svg('hq-art lb-front', `${table(o.gear)}${gearOn(o)}`);
+  const back = (o) => roomOf(o.gear) ? svg('hq-art', `${scene(roomOf(o.gear), o.i)}${roomOf(o.gear) === 'lab_mesa' ? rack(o.gear) + hood(o.hood) : ''}`) : svg('hq-art', `${wall(o.i)}<rect width="420" height="260" fill="#07140f" opacity="0.34"/>${tiles(o.i)}<rect y="120" width="420" height="90" fill="#0a1512" opacity="0.36"/>${rack(o.gear)}${hood(o.hood)}`);
+  const front = (o) => roomOf(o.gear)
+    ? svg('hq-art lb-front', `<defs><clipPath id="lb-bench-${o.i}"><path d="M0 ${TOP}H420V260H0z"/></clipPath></defs>${scene(roomOf(o.gear), o.i, true)}<g transform="translate(0 9)">${gearOn(o)}</g>`)
+    : svg('hq-art lb-front', `${table(o.gear)}${gearOn(o)}`);
 
   // =========================================================================
   // EL MATERIAL, LA CALLE Y EL GATO
@@ -240,10 +273,11 @@
     const top = list.length > cols ? 163 : list.length ? 200 : 236;
     return svg('hq-art', `${wall(0)}<rect width="420" height="260" fill="#0a0806" opacity="0.42"/><path d="M0 232H420V260H0z" fill="#241c16"/><path d="M0 232H420" stroke="${INK}" stroke-width="3"/>${boxes}${hasCat ? `<g transform="translate(${list.length > cols ? 118 : 104} ${top + 1})">${cat}</g>` : ''}`);
   }
-  const street = () => `<svg class="hq-art" viewBox="0 0 300 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/scene_sede.jpg" x="-1230" y="-616" width="1680" height="945"/></svg>`;
+  // La clínica por fuera, como esté en el barrio
+  const street = (lvl) => `<svg class="hq-art" viewBox="0 0 300 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${IC.HoodArt.sceneFor(lvl)}" x="-1230" y="-616" width="1680" height="945"/></svg>`;
   // El sello, en grande, sobre un paño
   const stampRoom = (s) => `<svg class="hq-art" viewBox="0 0 300 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${FLAT}" x="-470" y="-440" width="1344" height="756"/><rect width="300" height="260" fill="#000" opacity="0.3"/><g transform="translate(112 88) rotate(-10)">${pill(s.shape, s.color, 26)}</g><g transform="translate(160 126)">${pill(s.shape, s.color, 50)}</g></svg>`;
   const pillIcon = (shape, color, size) => `<svg class="lb-ico" viewBox="-20 -20 40 40" width="${size}" height="${size}" aria-hidden="true">${pill(shape, color, 16)}</svg>`;
 
-  IC.LabArt = { back, front, icon, piece, pillIcon, stuff, street, stampRoom, FLAWS };
+  IC.LabArt = { back, front, icon, thing, piece, pillIcon, stuff, street, stampRoom, FLAWS };
 })(window);

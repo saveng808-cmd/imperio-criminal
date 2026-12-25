@@ -293,7 +293,7 @@
       const sell = sure === `sell-${car.id}`;
       return `
         <article class="ng-garage" data-key="ng-c-${car.id}">
-          ${IC.CarArt.draw(car.kind)}
+          ${IC.CarArt.parked(car.kind, lv)}
           <h4>${esc(C.name)}</h4>
           <p>${loadText(C)}. ${speedText(C)}.</p>
           <p class="ng-disc" data-tone="${discTone(disc)}">${ICON.eye}${discName(disc)}</p>

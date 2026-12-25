@@ -1,0 +1,32 @@
+/* Imperio Criminal — los interiores pintados de la Era II (assets/era2) donde hacen de fondo.
+   Cada regla se enciende sola cuando su lámina existe: ui/painted.js le pone a <html> la clase art-<nombre>.
+   Mientras no exista, manda el fondo prestado de dealer.css, haggle.css, jobs.css o lab.css. */
+
+/* --- LOS PROVEEDORES --- quien habla está a la izquierda, así que se enseña el lado derecho del cuadro */
+.art-barberia .dl-scene[data-who='barbero'] { background: #14110f url('assets/era2/barberia.jpg') 60% 45% / cover; }
+.art-naviera .dl-scene[data-who='practico'] { background: #14110f url('assets/era2/naviera.jpg') 60% 45% / cover; }
+.art-perrera .dl-scene[data-who='loba'], .art-perrera .dl-scene[data-who='perros'] { background: #14110f url('assets/era2/perrera.jpg') 60% 45% / cover; }
+
+/* --- LOS ENCARGOS, LA GUERRA, LAS CÁMARAS Y LA FICHA DE CADA UNO --- */
+.art-material .op-art[data-art='trastero'] { background: #14110f url('assets/era2/material.jpg') 50% 45% / cover; }
+.art-lab_mesa .op-art[data-art='lab'] { background: #14110f url('assets/era2/lab_mesa.jpg') 50% 40% / cover; }
+.art-after .op-art[data-art='puerta'] { background: #14110f url('assets/era2/after.jpg') 50% 45% / cover; }
+.art-reservado .op-art[data-art='mesa'] { background: #14110f url('assets/era2/reservado.jpg') 50% 55% / cover; }
+.art-desguace .op-art[data-art='desguace'] { background: #14110f url('assets/era2/desguace.jpg') 50% 55% / cover; }
+.art-nave .op-art[data-art='muelles'] { background: #14110f url('assets/era2/nave.jpg') 50% 55% / cover; }
+
+/* --- LA PLAZA DEL GARAJE --- el coche, sobre el suelo pintado (ui/carart.js) */
+.ng-bay { display: flex; align-items: flex-end; justify-content: center; height: 148px; margin: -11px -12px 8px; padding-bottom: 8px; border-bottom: 2px solid #000; border-radius: 10px 10px 0 0; background: #14110f 50% 70% / cover; }
+.ng-garage .ng-bay .ng-car { width: min(88%, 230px); margin: 0; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.6)); }
+
+/* --- CÓMO QUEDARÁ EL EDIFICIO --- en la ficha de cada uno (ui/hoodart.js) */
+.hood-change { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 470px; margin: 10px 0 12px; }
+.hood-change figure { position: relative; margin: 0; overflow: hidden; border: 2px solid #000; border-radius: 8px; box-shadow: 0 0 0 1px #3f372e; }
+.hood-change .next { box-shadow: 0 0 0 2px #f0b440; }
+.hood-change svg { display: block; width: 100%; height: auto; }
+.hood-change figcaption { position: absolute; bottom: 5px; left: 5px; padding: 1px 8px 2px; border-radius: 5px; background: rgba(12, 9, 7, 0.86); color: #f4e8d4; font-size: 0.88rem; font-weight: 600; }
+.hood-change .next figcaption { background: #f0b440; color: #1a1208; }
+
+/* --- EL CUARTO Y EL DESPACHO --- en la ventana de descansar y cuando aún no hay banda */
+.bed-art { display: block; width: 100%; aspect-ratio: 16 / 8; object-fit: cover; object-position: 50% 72%; border: 2px solid #000; border-radius: 9px; }
+.art-despacho .cw-empty { padding-top: min(46%, 300px); background: linear-gradient(transparent 30%, rgba(17, 13, 10, 0.94) 74%), #14110f url('assets/era2/despacho.jpg') 50% 0 / 100% auto no-repeat; }

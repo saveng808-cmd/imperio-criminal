@@ -68,7 +68,7 @@
   // El armario por dentro: pintura entera, con el foco del color de tus lámparas
   function indoorBack(o) {
     return `
-      <image href="assets/cultivo/armario.jpg" x="-4" y="0" width="388" height="310" preserveAspectRatio="none"/>
+      <image href="${o.lampsLvl >= 3 && IC.Painted.has('armario_2') ? IC.Painted.src('armario_2') : 'assets/cultivo/armario.jpg'}" x="-4" y="0" width="388" height="310" preserveAspectRatio="none"/>
       ${o.lampsLvl >= 2 ? `<rect width="380" height="310" fill="${LAMPS[Math.min(3, o.lampsLvl)]}" style="mix-blend-mode:color" opacity="0.32"/>` : ''}
       ${fan(o.fanLvl || 0)}
       ${o.dryLvl >= 1 ? `<g transform="translate(-40 -6)">${dehumidifier(o.dryLvl)}</g>` : ''}`;
@@ -82,8 +82,10 @@
         ? `<g filter="url(#ga-ink)" stroke="${INK}" stroke-width="2"><path d="M 36 84 h 8 v 168 h -8 z M 336 84 h 8 v 168 h -8 z" fill="#5c4028"/></g>
            <path d="M 40 96 Q 190 118 340 96" fill="none" stroke="${INK}" stroke-width="4"/><path d="M 40 96 Q 190 118 340 96" fill="none" stroke="#c39a66" stroke-width="2.2"/>`
         : '';
-    const cover =
-      o.coverLvl >= 2
+    const glass = o.coverLvl >= 2 && IC.Painted.has('invernadero'); // Con el invernadero pintado, el dibujado sobra
+    const cover = glass
+      ? ''
+      : o.coverLvl >= 2
         ? `<path d="M 24 250 L 46 66 L 190 26 L 334 66 L 356 250" fill="rgba(200,225,235,0.09)" stroke="${INK}" stroke-width="5"/>
            <path d="M 24 250 L 46 66 L 190 26 L 334 66 L 356 250 M 46 66 L 334 66 M 190 26 V 66" fill="none" stroke="#8fa3a8" stroke-width="2"/>`
         : o.coverLvl === 1
@@ -95,7 +97,7 @@
          <rect width="380" height="200" fill="url(#ga-sky)" style="mix-blend-mode:screen"/>`
       : '';
     return `
-      <image href="assets/cultivo/parcela.jpg" x="-21" y="0" width="415" height="332" preserveAspectRatio="none" style="filter:${DAY[o.phase] || 'none'}"/>
+      <image href="${glass ? IC.Painted.src('invernadero') : 'assets/cultivo/parcela.jpg'}" x="-21" y="0" width="415" height="332" preserveAspectRatio="none" style="filter:${DAY[o.phase] || 'none'}"/>
       ${sky}
       ${cover}${posts}`;
   }

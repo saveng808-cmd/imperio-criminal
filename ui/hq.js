@@ -73,29 +73,41 @@
   // Una bolsa, un paquete o una caja, con la base en (0, 0). Las bolsas las dibuja ui/bags.js
   function parcel(lot) {
     if (!lot.itemId) return `${lot.many ? `<g transform="translate(-10 -4) scale(0.9)">${IC.Bags.shape(lot)}</g>` : ''}${IC.Bags.shape(lot)}`;
+    const bag = lot.itemId === 'extasis' && lot.color ? `extasis_bolsa_${lot.color}` : lot.itemId;
+    if (IC.Painted.has(bag)) return `<ellipse cx="0" cy="0" rx="22" ry="4" fill="#000" opacity="0.45"/>${IC.Painted.fit(bag, -27, -56, 54, 57)}`;
     const color = (IC.Catalog.CONTRABAND_CATALOG[lot.itemId] || { color: '#e3d6c3' }).color;
     const line = `stroke="${INK}" stroke-width="3" stroke-linejoin="round"`;
     return `<ellipse cx="0" cy="0" rx="27" ry="4" fill="#000" opacity="0.45"/><path d="M-19 0V-31H19V0Z" fill="#cfc6b6" ${line}/><path d="M-22 -31H22V-41H-22Z" fill="${color}" ${line}/><path d="M-19 -22H19V-8H-19Z" fill="${color}" stroke="${INK}" stroke-width="2"/><path d="M-13 -27V-5" stroke="#fff" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>`;
   }
 
+  // La estantería pintada, dos veces y en espejo para llenar el ancho, con sus baldas a la altura de las bolsas
+  function shelves(name, shelfY) {
+    const [a, , c] = IC.Painted.LINES[name];
+    const h = (shelfY[2] - shelfY[0]) / (c - a);
+    const w = (h * IC.Painted.size(name)[0]) / IC.Painted.size(name)[1];
+    const img = `<image href="${IC.Painted.src(name)}" x="${f1(320 - w)}" y="${f1(shelfY[0] - a * h)}" width="${f1(w + 0.5)}" height="${f1(h)}"/>`;
+    return `${img}<g transform="translate(640 0) scale(-1 1)">${img}</g>`;
+  }
+
   const WALL = 'assets/scene_piso_empty.jpg';
   function storeArt(state) {
     const slots = IC.State.getSlots(state);
-    const lots = slots.map((l) => (l && l.grams > 0 ? { strainId: l.strainId, qualityId: l.qualityId, itemId: IC.State.isContrabandSlot(l) ? l.itemId : '', pack: l.pack || 0, many: l.pack > 0 && l.pack < 1000 && l.grams >= l.pack * 4, grams: l.pack ? l.pack : l.grams >= 60 ? 60 : 1 } : 0));
-    return once('store', lots, () => {
+    const lots = slots.map((l) => (l && l.grams > 0 ? { strainId: l.strainId, qualityId: l.qualityId, itemId: IC.State.isContrabandSlot(l) ? l.itemId : '', color: l.itemId === 'extasis' && state.lab && state.lab.stamp ? state.lab.stamp.color : '', pack: l.pack || 0, many: l.pack > 0 && l.pack < 1000 && l.grams >= l.pack * 4, grams: l.pack ? l.pack : l.grams >= 60 ? 60 : 1 } : 0));
+    return once('store', [lots, state.buildings.garito >= 4], () => {
       const cols = Math.ceil(slots.length / 3);
       const cell = 600 / cols;
       const k = f1(Math.min(1, cell / 60) * 10) / 10;
       const shelfY = [76, 148, 220];
+      const name = state.buildings.garito >= 4 ? IC.Painted.best('almacen_2', 'almacen') : IC.Painted.best('almacen');
       const plank = (y) =>
         `<path d="M8 ${y}H632V${y + 10}H8Z" fill="#6f4a2a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M14 ${y + 3}H626" stroke="#b07f4d" stroke-width="1.800" opacity="0.75"/><path d="M60 ${y + 7}h70M210 ${y + 6}h96M390 ${y + 7}h54M520 ${y + 6}h72" stroke="${INK}" stroke-width="1" opacity="0.5"/>`;
       const post = (x) => `<path d="M${x} 0H${x + 11}V246H${x}Z" fill="#7a4632" stroke="${INK}" stroke-width="3"/>${Array.from({ length: 12 }, (_, i) => `<circle cx="${x + 5.5}" cy="${12 + i * 20}" r="1.700" fill="${INK}"/>`).join('')}`;
       return `
         <svg class="hq-art" viewBox="0 0 640 246" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <image href="${WALL}" x="-170" y="-96" width="1130" height="636" preserveAspectRatio="none"/>
+          ${name ? shelves(name, shelfY) : `<image href="${WALL}" x="-170" y="-96" width="1130" height="636" preserveAspectRatio="none"/>
           <rect width="640" height="246" fill="#000" opacity="0.38"/>
           ${post(8)}${post(314)}${post(621)}
-          ${shelfY.map(plank).join('')}
+          ${shelfY.map(plank).join('')}`}
           ${lots
             .map((l, i) => (l ? `<g transform="translate(${f1(20 + cell * ((i % cols) + 0.5))} ${shelfY[Math.floor(i / cols)]}) scale(${k})">${parcel(l)}</g>` : ''))
             .join('')}
@@ -107,6 +119,13 @@
   const crop = (x, y, w) => `<svg class="hq-art" viewBox="0 0 300 246" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${WALL}" x="${x}" y="${y}" width="${w}" height="${f1((w * 756) / 1344)}"/></svg>`;
   const BED = crop(-30, -232, 960);
   const DESK = crop(-272, -96, 800);
+  // El cuarto y el despacho pintados: se reforman cuando el local llega al nivel 4
+  const lookOf = (state, name) => (state.buildings.garito >= 4 ? IC.Painted.best(`${name}_2`, name) : IC.Painted.best(name));
+  function painted(state, name, old) {
+    const n = lookOf(state, name);
+    // En el cuarto, lo que importa (la cama y la lámpara) está a la izquierda
+    return n ? `<svg class="hq-art" viewBox="0 0 300 246" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${IC.Painted.src(n)}" x="${name === 'cuarto' ? -14 : -69}" y="0" width="438" height="246" preserveAspectRatio="xMidYMid slice"/></svg>` : old;
+  }
 
   function ground(state) {
     const used = IC.State.getOccupiedSlotCount(state);
@@ -116,7 +135,7 @@
     const faces = crew.slice(0, 3).map((h) => IC.Portraits.renderPortrait(h.face, { size: 38, name: h.name })).join('');
     return `
       <button class="hq-room" data-key="bed" data-action="open-bed">
-        ${BED}
+        ${painted(state, 'cuarto', BED)}
         <span class="hq-plate"><strong>El cuarto</strong><small>Descansar</small></span>
       </button>
       <button class="hq-room ${full ? 't-warn now' : ''}" data-key="store" data-action="open-backpack">
@@ -125,7 +144,7 @@
         <em>${full ? 'Lleno' : IC.State.formatWeight(IC.State.getTotalBackpackUnits(state))}</em>
       </button>
       <button class="hq-room" data-key="office" data-action="goto-tab" data-id="banda">
-        ${DESK}
+        ${painted(state, 'despacho', DESK)}
         ${faces ? `<span class="hq-faces">${faces}</span>` : ''}
         <span class="hq-plate"><strong>Despacho</strong><small>${crew.length ? 'Tu gente' : 'Contratar'}</small></span>
       </button>`;
@@ -162,6 +181,7 @@
     return `
       <section class="card hq-local" id="hq-local">
         <h3>El local <span>Nivel ${lvl}</span></h3>
+        ${max ? '' : IC.HoodArt.change(state, 'garito')}
         <dl>${now.map(([k, v], i) => `<div><dt>${k}</dt><dd>${v}${next[i] ? `<em>${next[i][1]}</em>` : ''}</dd></div>`).join('')}</dl>
         ${foot}
       </section>`;
@@ -241,7 +261,9 @@
   function renderBed(state) {
     const gain = IC.Skills.restGain(state.stats.fuerza);
     const full = state.energy >= 100;
+    const look = lookOf(state, 'cuarto');
     IC.Paint.into(document.getElementById('bed-body'), `
+      ${look ? `<img class="bed-art" src="${IC.Painted.src(look)}" alt="">` : ''}
       <p>Un catre, una manta y la puerta cerrada. ${full ? 'Ahora tienes toda la energía.' : `Tienes ${state.energy} de energía.`}</p>
       <button class="gs-main wide" data-action="rest-piso" ${full ? 'disabled' : ''}>Descansar 45 min<b>+${gain} de energía</b></button>
       <button class="gs-more wide" data-action="sleep-morning">Dormir hasta las 09:00<b>Toda la energía y menos calor</b></button>`);

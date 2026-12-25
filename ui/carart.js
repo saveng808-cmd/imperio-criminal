@@ -116,7 +116,13 @@
   };
 
   // back: vuelve a casa, así que mira al otro lado
-  const draw = (kind, cls, back) => `<svg class="${cls || 'ng-car'}" viewBox="0 0 220 96" aria-hidden="true"><g${back ? ' transform="translate(220 0) scale(-1 1)"' : ''}>${(DRAW[kind] || DRAW.utilitario)()}</g></svg>`;
+  const draw = (kind, cls, back) => `<svg class="${cls || 'ng-car'}" viewBox="0 0 220 96" aria-hidden="true"><g${back ? ' transform="translate(220 0) scale(-1 1)"' : ''}>${IC.Painted.has(kind) ? IC.Painted.fit(kind, 2, 0, 216, 94) : (DRAW[kind] || DRAW.utilitario)()}</g></svg>`;
 
-  IC.CarArt = { draw, KINDS: Object.keys(DRAW) };
+  // En su plaza del garaje. Sin el garaje pintado, el coche solo
+  const parked = (kind, lvl) => {
+    const room = lvl >= 4 ? IC.Painted.best('garaje_2', 'garaje') : IC.Painted.best('garaje');
+    return room ? `<span class="ng-bay" style="background-image: url('${IC.Painted.src(room)}')">${draw(kind)}</span>` : draw(kind);
+  };
+
+  IC.CarArt = { draw, parked, KINDS: Object.keys(DRAW) };
 })(window);

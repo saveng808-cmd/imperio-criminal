@@ -1094,7 +1094,7 @@
       return `
       <div class="stage-wrap">
       <div class="scene-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
-        <img class="scene-stage-img" src="assets/scene_sede.jpg" alt="Tu barrio visto desde arriba" />
+        ${IC.HoodArt.render(state)}
         <div class="scene-vignette"></div>
         <canvas class="rain-canvas" data-rain="1"></canvas>
         <div class="stage-hud-overlay split">
@@ -1117,6 +1117,7 @@
             <h4 class="card-title">${selB.icon} ${esc(selName)}</h4>
             <span class="level-badge">${isLocked ? 'Sin construir' : `Nv. ${selLvl} / ${selB.maxLevel}`}</span>
           </div>
+          ${isMax ? '' : IC.HoodArt.change(state, selB.id)}
           <p class="card-desc">${esc(selB.desc)}</p>
           <div class="card-meta">${esc(selB.effectText(selLvl))}</div>
           ${selExtraHtml}
@@ -1166,7 +1167,7 @@
   // =========================================================================
   function renderTabBanda(state, ts) {
     if (!isTabUnlocked(state, 'banda')) {
-      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero funda tu propio cártel, ahorrando 1.800 € con 45 de respeto o quitándole la esquina al Tuerto. Luego podrás contratar gente.</p></div>`;
+      return `<div class="card highlight-amber"><h3 class="section-title">🔒 Tu Banda (Era II)</h3><p class="card-desc">Primero funda tu propio cártel, ahorrando 1.800 € con 200 de respeto o quitándole la esquina al Tuerto. Luego podrás contratar gente.</p></div>`;
     }
 
     return IC.CrewUI.tab(state);

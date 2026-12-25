@@ -64,7 +64,7 @@
       on: at,
       stamp: { shape: state.lab.stamp.shape, color: state.lab.stamp.color },
     };
-    return `${once(`${key}b`, [o.i, o.gear, o.hood], () => A.back(o))}${at ? `<span class="lb-who">${IC.Portraits.renderPortrait(h.face, { size, name: h.name })}</span>` : ''}${once(`${key}f`, [o.gear, o.item, o.phase, o.p, o.on, o.stamp], () => A.front(o))}`;
+    return `${once(`${key}b`, [o.i, o.gear, o.hood], () => A.back(o))}${at ? `<span class="lb-who">${IC.Portraits.renderPortrait(h.face, { size, name: h.name })}</span>` : ''}${once(`${key}f`, [o.i, o.gear, o.item, o.phase, o.p, o.on, o.stamp], () => A.front(o))}`;
   }
 
   function note(state, d) {
@@ -193,7 +193,7 @@
     const s = lab.stamp;
     return `
       <button class="hq-room" data-key="street" data-action="lab-goto" data-id="lb-level">
-        ${once('street', 1, A.street)}
+        ${once('street', state.buildings.enfermeria, () => A.street(state.buildings.enfermeria))}
         <span class="hq-plate"><strong>La clínica</strong><small>Nivel ${L.levelOf(state)}</small></span>
       </button>
       <button class="hq-room ${n || lab.order ? '' : 't-warn now'}" data-key="stuff" data-action="lab-goto" data-id="lb-stuff">
