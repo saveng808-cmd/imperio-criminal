@@ -6,11 +6,14 @@
   <title>IMPERIO CRIMINAL — De la Esquina al Imperio Global</title>
   <script>
     // El juego son muchos archivos y a veces uno no llega (un corte de la red). Se vuelve a pedir en su sitio, antes de
-    // seguir con los demás. Si aun así falta alguno, no se arranca a medias: main.js mira ImperioIncompleto y se para
+    // seguir con los demás. Si aun así falta alguno, no se arranca a medias: main.js mira ImperioIncompleto y se para.
+    // Y si uno se queda colgado, sin llegar ni fallar, se recarga: lo que ya había llegado no se vuelve a bajar
     (function () {
       var TRIES = 4;
       var RELOADS = 3;
+      var STUCK = 15000;
       var lost = [];
+      var timer = 0;
 
       function again(url) {
         var n = Number((/[?&]otra=(\d+)/.exec(url) || [0, 0])[1]) + 1;
@@ -44,50 +47,68 @@
         return RELOADS;
       }
 
-      document.addEventListener('DOMContentLoaded', function () {
-        if (!lost.length) return reloads(0);
+      function warn(text, wait) {
         var done = reloads();
         document.getElementById('menu-body').innerHTML =
-          '<div class="menu-error" role="alert">El juego no ha llegado entero. Suele ser un corte de la red.</div>' +
+          '<div class="menu-error" role="alert">' + text + '</div>' +
           '<p style="margin: 0 0 14px">Tu partida está a salvo: no se ha tocado nada.' + (done < RELOADS ? ' Lo vuelvo a intentar en unos segundos.' : '') + '</p>' +
           '<nav class="menu-list"><button class="menu-item" id="menu-reload">Volver a intentarlo</button></nav>';
         document.getElementById('menu-reload').onclick = function () { location.reload(); };
-        if (done < RELOADS) setTimeout(function () { reloads(done + 1); location.reload(); }, 3000 * (done + 1));
+        if (done < RELOADS) timer = setTimeout(function () { reloads(done + 1); location.reload(); }, wait * (done + 1));
+      }
+
+      var seen = 0;
+      var since = Date.now();
+      var watch = setInterval(function () {
+        if (document.readyState !== 'loading') return clearInterval(watch);
+        if (document.scripts.length !== seen) {
+          seen = document.scripts.length;
+          since = Date.now();
+        } else if (Date.now() - since > STUCK && document.getElementById('menu-body')) {
+          clearInterval(watch);
+          warn('El juego está tardando mucho en llegar. Suele ser la red.', 2000);
+        }
+      }, 1000);
+
+      document.addEventListener('DOMContentLoaded', function () {
+        clearTimeout(timer); // Llegó justo a tiempo
+        if (lost.length) warn('El juego no ha llegado entero. Suele ser un corte de la red.', 3000);
+        else reloads(0);
       });
     })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=202612252119" />
-  <link rel="stylesheet" href="phone.css?v=202612252119" />
-  <link rel="stylesheet" href="deal.css?v=202612252119" />
-  <link rel="stylesheet" href="bags.css?v=202612252119" />
-  <link rel="stylesheet" href="skills.css?v=202612252119" />
-  <link rel="stylesheet" href="train.css?v=202612252119" />
-  <link rel="stylesheet" href="police.css?v=202612252119" />
-  <link rel="stylesheet" href="jobs.css?v=202612252119" />
-  <link rel="stylesheet" href="crew.css?v=202612252119" />
-  <link rel="stylesheet" href="cameras.css?v=202612252119" />
-  <link rel="stylesheet" href="war.css?v=202612252119" />
-  <link rel="stylesheet" href="growshop.css?v=202612252119" />
-  <link rel="stylesheet" href="garden.css?v=202612252119" />
-  <link rel="stylesheet" href="breed.css?v=202612252119" />
-  <link rel="stylesheet" href="road.css?v=202612252119" />
-  <link rel="stylesheet" href="quests.css?v=202612252119" />
-  <link rel="stylesheet" href="home.css?v=202612252119" />
-  <link rel="stylesheet" href="barrio.css?v=202612252119" />
-  <link rel="stylesheet" href="hq.css?v=202612252119" />
-  <link rel="stylesheet" href="lab.css?v=202612252119" />
-  <link rel="stylesheet" href="dealer.css?v=202612252119" />
-  <link rel="stylesheet" href="haggle.css?v=202612252119" />
-  <link rel="stylesheet" href="deals.css?v=202612252119" />
-  <link rel="stylesheet" href="painted.css?v=202612252119" />
-  <link rel="stylesheet" href="mobile.css?v=202612252119" />
+  <link rel="stylesheet" href="styles.css?v=202612252130" />
+  <link rel="stylesheet" href="phone.css?v=202612252130" />
+  <link rel="stylesheet" href="deal.css?v=202612252130" />
+  <link rel="stylesheet" href="bags.css?v=202612252130" />
+  <link rel="stylesheet" href="skills.css?v=202612252130" />
+  <link rel="stylesheet" href="train.css?v=202612252130" />
+  <link rel="stylesheet" href="police.css?v=202612252130" />
+  <link rel="stylesheet" href="jobs.css?v=202612252130" />
+  <link rel="stylesheet" href="crew.css?v=202612252130" />
+  <link rel="stylesheet" href="cameras.css?v=202612252130" />
+  <link rel="stylesheet" href="war.css?v=202612252130" />
+  <link rel="stylesheet" href="growshop.css?v=202612252130" />
+  <link rel="stylesheet" href="garden.css?v=202612252130" />
+  <link rel="stylesheet" href="breed.css?v=202612252130" />
+  <link rel="stylesheet" href="road.css?v=202612252130" />
+  <link rel="stylesheet" href="quests.css?v=202612252130" />
+  <link rel="stylesheet" href="home.css?v=202612252130" />
+  <link rel="stylesheet" href="barrio.css?v=202612252130" />
+  <link rel="stylesheet" href="hq.css?v=202612252130" />
+  <link rel="stylesheet" href="lab.css?v=202612252130" />
+  <link rel="stylesheet" href="dealer.css?v=202612252130" />
+  <link rel="stylesheet" href="haggle.css?v=202612252130" />
+  <link rel="stylesheet" href="deals.css?v=202612252130" />
+  <link rel="stylesheet" href="painted.css?v=202612252130" />
+  <link rel="stylesheet" href="mobile.css?v=202612252130" />
 </head>
 <body class="in-menu">
   <!-- Menú principal (partidas, unirse y sala cooperativa) -->
   <div id="main-menu" class="main-menu">
     <div class="menu-panel">
       <h1 class="menu-title">Imperio Criminal</h1>
-      <div id="menu-body" class="menu-body"></div>
+      <div id="menu-body" class="menu-body"><p>Cargando…</p></div>
     </div>
   </div>
 
@@ -404,97 +425,97 @@
       </div>
     </div>
   </div>
-  <script src="data/catalog.js?v=202612252119"></script>
-  <script src="data/genes.js?v=202612252119"></script>
-  <script src="data/clients.js?v=202612252119"></script>
-  <script src="data/faces.js?v=202612252119"></script>
-  <script src="data/jobs.js?v=202612252119"></script>
-  <script src="data/crew.js?v=202612252119"></script>
-  <script src="data/staff.js?v=202612252119"></script>
-  <script src="data/lab.js?v=202612252119"></script>
-  <script src="data/painted.js?v=202612252119"></script>
-  <script src="data/pirri.js?v=202612252119"></script>
-  <script src="data/deals.js?v=202612252119"></script>
-  <script src="data/climb.js?v=202612252119"></script>
-  <script src="data/war.js?v=202612252119"></script>
-  <script src="data/suppliers.js?v=202612252119"></script>
-  <script src="data/haggle.js?v=202612252119"></script>
-  <script src="data/road.js?v=202612252119"></script>
-  <script src="data/barrio.js?v=202612252119"></script>
-  <script src="data/door.js?v=202612252119"></script>
-  <script src="data/quests.js?v=202612252119"></script>
-  <script src="data/training.js?v=202612252119"></script>
-  <script src="core/state.js?v=202612252119"></script>
-  <script src="core/stash.js?v=202612252119"></script>
-  <script src="core/rooms.js?v=202612252119"></script>
-  <script src="core/people.js?v=202612252119"></script>
-  <script src="core/supplier.js?v=202612252119"></script>
-  <script src="core/haggle.js?v=202612252119"></script>
-  <script src="core/growshop.js?v=202612252119"></script>
-  <script src="core/garden.js?v=202612252119"></script>
-  <script src="core/skills.js?v=202612252119"></script>
-  <script src="core/police.js?v=202612252119"></script>
-  <script src="core/jobs.js?v=202612252119"></script>
-  <script src="core/crew.js?v=202612252119"></script>
-  <script src="core/war.js?v=202612252119"></script>
-  <script src="core/road.js?v=202612252119"></script>
-  <script src="core/barrio.js?v=202612252119"></script>
-  <script src="core/chat.js?v=202612252119"></script>
-  <script src="core/actions.js?v=202612252119"></script>
-  <script src="core/breed.js?v=202612252119"></script>
-  <script src="core/staff.js?v=202612252119"></script>
-  <script src="core/books.js?v=202612252119"></script>
-  <script src="core/pirri.js?v=202612252119"></script>
-  <script src="core/lab.js?v=202612252119"></script>
-  <script src="core/deals.js?v=202612252119"></script>
-  <script src="core/climb.js?v=202612252119"></script>
-  <script src="core/quests.js?v=202612252119"></script>
-  <script src="core/tick.js?v=202612252119"></script>
-  <script src="core/coop.js?v=202612252119"></script>
-  <script src="net/bridge.js?v=202612252119"></script>
-  <script src="net/coopnet.js?v=202612252119"></script>
-  <script src="ui/paint.js?v=202612252119"></script>
-  <script src="ui/painted.js?v=202612252119"></script>
-  <script src="ui/fx.js?v=202612252119"></script>
-  <script src="ui/portraits.js?v=202612252119"></script>
-  <script src="ui/scenes.js?v=202612252119"></script>
-  <script src="ui/plants.js?v=202612252119"></script>
-  <script src="ui/growart.js?v=202612252119"></script>
-  <script src="ui/gymart.js?v=202612252119"></script>
-  <script src="ui/garden.js?v=202612252119"></script>
-  <script src="ui/growshop.js?v=202612252119"></script>
-  <script src="ui/breed.js?v=202612252119"></script>
-  <script src="ui/skills.js?v=202612252119"></script>
-  <script src="ui/traingames.js?v=202612252119"></script>
-  <script src="ui/train.js?v=202612252119"></script>
-  <script src="ui/police.js?v=202612252119"></script>
-  <script src="ui/jobs.js?v=202612252119"></script>
-  <script src="ui/trades.js?v=202612252119"></script>
-  <script src="ui/books.js?v=202612252119"></script>
-  <script src="ui/cameras.js?v=202612252119"></script>
-  <script src="ui/crew.js?v=202612252119"></script>
-  <script src="ui/war.js?v=202612252119"></script>
-  <script src="ui/road.js?v=202612252119"></script>
-  <script src="ui/climb.js?v=202612252119"></script>
-  <script src="ui/quests.js?v=202612252119"></script>
-  <script src="ui/home.js?v=202612252119"></script>
-  <script src="ui/barrio.js?v=202612252119"></script>
-  <script src="ui/hq.js?v=202612252119"></script>
-  <script src="ui/hoodart.js?v=202612252119"></script>
-  <script src="ui/labart.js?v=202612252119"></script>
-  <script src="ui/lab.js?v=202612252119"></script>
-  <script src="ui/belt.js?v=202612252119"></script>
-  <script src="ui/dealer.js?v=202612252119"></script>
-  <script src="ui/haggle.js?v=202612252119"></script>
-  <script src="ui/carart.js?v=202612252119"></script>
-  <script src="ui/deals.js?v=202612252119"></script>
-  <script src="ui/view.js?v=202612252119"></script>
-  <script src="ui/media.js?v=202612252119"></script>
-  <script src="ui/phone.js?v=202612252119"></script>
-  <script src="ui/bags.js?v=202612252119"></script>
-  <script src="ui/deal.js?v=202612252119"></script>
-  <script src="ui/coopui.js?v=202612252119"></script>
-  <script src="ui/menu.js?v=202612252119"></script>
-  <script src="main.js?v=202612252119"></script>
+  <script src="data/catalog.js?v=202612252130"></script>
+  <script src="data/genes.js?v=202612252130"></script>
+  <script src="data/clients.js?v=202612252130"></script>
+  <script src="data/faces.js?v=202612252130"></script>
+  <script src="data/jobs.js?v=202612252130"></script>
+  <script src="data/crew.js?v=202612252130"></script>
+  <script src="data/staff.js?v=202612252130"></script>
+  <script src="data/lab.js?v=202612252130"></script>
+  <script src="data/painted.js?v=202612252130"></script>
+  <script src="data/pirri.js?v=202612252130"></script>
+  <script src="data/deals.js?v=202612252130"></script>
+  <script src="data/climb.js?v=202612252130"></script>
+  <script src="data/war.js?v=202612252130"></script>
+  <script src="data/suppliers.js?v=202612252130"></script>
+  <script src="data/haggle.js?v=202612252130"></script>
+  <script src="data/road.js?v=202612252130"></script>
+  <script src="data/barrio.js?v=202612252130"></script>
+  <script src="data/door.js?v=202612252130"></script>
+  <script src="data/quests.js?v=202612252130"></script>
+  <script src="data/training.js?v=202612252130"></script>
+  <script src="core/state.js?v=202612252130"></script>
+  <script src="core/stash.js?v=202612252130"></script>
+  <script src="core/rooms.js?v=202612252130"></script>
+  <script src="core/people.js?v=202612252130"></script>
+  <script src="core/supplier.js?v=202612252130"></script>
+  <script src="core/haggle.js?v=202612252130"></script>
+  <script src="core/growshop.js?v=202612252130"></script>
+  <script src="core/garden.js?v=202612252130"></script>
+  <script src="core/skills.js?v=202612252130"></script>
+  <script src="core/police.js?v=202612252130"></script>
+  <script src="core/jobs.js?v=202612252130"></script>
+  <script src="core/crew.js?v=202612252130"></script>
+  <script src="core/war.js?v=202612252130"></script>
+  <script src="core/road.js?v=202612252130"></script>
+  <script src="core/barrio.js?v=202612252130"></script>
+  <script src="core/chat.js?v=202612252130"></script>
+  <script src="core/actions.js?v=202612252130"></script>
+  <script src="core/breed.js?v=202612252130"></script>
+  <script src="core/staff.js?v=202612252130"></script>
+  <script src="core/books.js?v=202612252130"></script>
+  <script src="core/pirri.js?v=202612252130"></script>
+  <script src="core/lab.js?v=202612252130"></script>
+  <script src="core/deals.js?v=202612252130"></script>
+  <script src="core/climb.js?v=202612252130"></script>
+  <script src="core/quests.js?v=202612252130"></script>
+  <script src="core/tick.js?v=202612252130"></script>
+  <script src="core/coop.js?v=202612252130"></script>
+  <script src="net/bridge.js?v=202612252130"></script>
+  <script src="net/coopnet.js?v=202612252130"></script>
+  <script src="ui/paint.js?v=202612252130"></script>
+  <script src="ui/painted.js?v=202612252130"></script>
+  <script src="ui/fx.js?v=202612252130"></script>
+  <script src="ui/portraits.js?v=202612252130"></script>
+  <script src="ui/scenes.js?v=202612252130"></script>
+  <script src="ui/plants.js?v=202612252130"></script>
+  <script src="ui/growart.js?v=202612252130"></script>
+  <script src="ui/gymart.js?v=202612252130"></script>
+  <script src="ui/garden.js?v=202612252130"></script>
+  <script src="ui/growshop.js?v=202612252130"></script>
+  <script src="ui/breed.js?v=202612252130"></script>
+  <script src="ui/skills.js?v=202612252130"></script>
+  <script src="ui/traingames.js?v=202612252130"></script>
+  <script src="ui/train.js?v=202612252130"></script>
+  <script src="ui/police.js?v=202612252130"></script>
+  <script src="ui/jobs.js?v=202612252130"></script>
+  <script src="ui/trades.js?v=202612252130"></script>
+  <script src="ui/books.js?v=202612252130"></script>
+  <script src="ui/cameras.js?v=202612252130"></script>
+  <script src="ui/crew.js?v=202612252130"></script>
+  <script src="ui/war.js?v=202612252130"></script>
+  <script src="ui/road.js?v=202612252130"></script>
+  <script src="ui/climb.js?v=202612252130"></script>
+  <script src="ui/quests.js?v=202612252130"></script>
+  <script src="ui/home.js?v=202612252130"></script>
+  <script src="ui/barrio.js?v=202612252130"></script>
+  <script src="ui/hq.js?v=202612252130"></script>
+  <script src="ui/hoodart.js?v=202612252130"></script>
+  <script src="ui/labart.js?v=202612252130"></script>
+  <script src="ui/lab.js?v=202612252130"></script>
+  <script src="ui/belt.js?v=202612252130"></script>
+  <script src="ui/dealer.js?v=202612252130"></script>
+  <script src="ui/haggle.js?v=202612252130"></script>
+  <script src="ui/carart.js?v=202612252130"></script>
+  <script src="ui/deals.js?v=202612252130"></script>
+  <script src="ui/view.js?v=202612252130"></script>
+  <script src="ui/media.js?v=202612252130"></script>
+  <script src="ui/phone.js?v=202612252130"></script>
+  <script src="ui/bags.js?v=202612252130"></script>
+  <script src="ui/deal.js?v=202612252130"></script>
+  <script src="ui/coopui.js?v=202612252130"></script>
+  <script src="ui/menu.js?v=202612252130"></script>
+  <script src="main.js?v=202612252130"></script>
 </body>
 </html>
