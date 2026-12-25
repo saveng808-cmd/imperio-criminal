@@ -374,7 +374,7 @@
     if ($('.deal-street').dataset.patrol) return;
     say(
       short
-        ? `Tío, solo llevo ${msg.shortOffer}€. ¿Te debo los otros ${agreed.price - msg.shortOffer}€?`
+        ? `Oye, solo llevo ${msg.shortOffer}€. ¿Te debo los otros ${agreed.price - msg.shortOffer}€?`
         : trust !== null && trust >= 70
         ? `¡Hombre! ¿Traes mis ${agreed.grams}g de ${st}?`
         : `¿Lo tienes? ${agreed.grams}g de ${st}, ${agreed.price}€. Rápido, anda.`

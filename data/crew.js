@@ -119,7 +119,7 @@
     adelanto: {
       mins: 660,
       text: {
-        hija: ['Jefe, ¿me adelantas {n} €? La niña se va de excursión con el cole y voy pelad{o}.', 'El dentista de la niña son {n} € y no llego. ¿Me los adelantas?'],
+        hija: ['Oye, ¿me adelantas {n} €? La niña se va de excursión con el cole y voy pelad{o}.', 'El dentista de la niña son {n} € y no llego. ¿Me los adelantas?'],
         madre: ['A mi madre le han cambiado las pastillas y no las cubre el seguro. ¿Me adelantas {n} €?'],
         juego: ['¿Me dejas {n} €? Es un tema mío. El {dia} los tienes, palabra.', 'Necesito {n} € para hoy. No preguntes mucho.'],
         coche: ['Se me ha ido el embrague. Son {n} € y sin coche no te muevo nada.'],
@@ -127,7 +127,7 @@
         estudia: ['Tengo que pagar la matrícula antes del viernes. ¿Me adelantas {n} €?'],
         perros: ['El veterinario me pide {n} € por operar al perro. ¿Me los adelantas?'],
         bar: ['El dueño del local me pide {n} € de señal. ¿Me los adelantas y te los devuelvo?'],
-        any: ['Jefe, este mes voy fatal. ¿Me adelantas {n} €?', 'Me han subido el alquiler y no me salen las cuentas. ¿Me adelantas {n} €?'],
+        any: ['Este mes voy fatal. ¿Me adelantas {n} €?', 'Me han subido el alquiler y no me salen las cuentas. ¿Me adelantas {n} €?'],
       },
       opts: [
         { id: 'dar', label: 'Dárselos', hint: 'Dice que te los devuelve el {dia}', cost: 'n', say: 'Pásate y te los doy. El {dia} hacemos cuentas.', win: ['Te debo una. Y de las gordas.', 'Gracias. No se me olvida.'], loy: 12 },
@@ -138,7 +138,7 @@
     },
     plazo: {
       mins: 720,
-      text: { any: ['Jefe, lo de los {n} €... hoy no llego. ¿Me das un par de días?', 'Hoy tenía que devolverte los {n} € y no los tengo. No te enfades.'] },
+      text: { any: ['Oye, lo de los {n} €... hoy no llego. ¿Me das un par de días?', 'Hoy tenía que devolverte los {n} € y no los tengo. No te enfades.'] },
       opts: [
         { id: 'perdonar', label: 'Quédatelos', hint: 'Pierdes {n} €, ganas a alguien', say: 'Olvídalo. Quédatelos.', win: ['¿En serio? No sé qué decir. Gracias.'], loy: 15 },
         { id: 'esperar', label: 'Dos días más', hint: 'Puede que tampoco los tenga', say: 'Dos días. Ni uno más.', win: ['Dos días. Prometido.'], loy: 2 },
@@ -175,7 +175,7 @@
       mins: 900,
       text: {
         codicioso: ['Hagamos cuentas: llevo movidos {g} y me quedo el {p} %. Quiero el {q} %.'],
-        any: ['Jefe, llevo movidos {g} y me quedo las migas. ¿Me subes al {q} %?', 'No me gusta pedir, pero he vendido {g} para ti. Creo que me toca un {q} %.'],
+        any: ['Llevo movidos {g} y me quedo las migas. ¿Me subes al {q} %?', 'No me gusta pedir, pero he vendido {g} para ti. Creo que me toca un {q} %.'],
       },
       opts: [
         { id: 'subir', label: 'Subirle al {q} %', hint: 'De todo lo que venda desde ahora', say: 'Te lo has ganado. El {q} % es tuyo.', win: ['Así se trata a la gente. Vas a ver qué semana.'], loy: 17 },

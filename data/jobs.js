@@ -131,7 +131,7 @@
       in: ['dentro', 'timba', 'cobro'],
       text: 'Te suena el móvil en el peor momento posible. Es tu madre.',
       opts: [
-        o('astucia', 'Apagarlo dentro del bolsillo', 0.65, r('Dos segundos eternos. Nadie se ha girado.', 0, 2), r('En vez de apagarlo, pones el altavoz. «¿Hijo? ¿Hijo?».', 0, 22)),
+        o('astucia', 'Apagarlo dentro del bolsillo', 0.65, r('Dos segundos eternos. Nadie se ha girado.', 0, 2), r('En vez de apagarlo, pones el altavoz. «¿Has cenado? ¿Me oyes? ¿Has cenado?».', 0, 22)),
         o('labia', 'Contestar: «Sí, mamá, ya he cenado»', 0.58, r('Nadie desconfía de alguien que habla con su madre. Se relajan.', 0, -10), r('Quiere saber con quién estás, qué has cenado y si te has abrigado.', 0, 17, { mins: 9 })),
       ],
     },

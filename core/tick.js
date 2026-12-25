@@ -270,7 +270,7 @@
             sender: empDef.dealerName,
             roleTag: '⚠ Deuda vencida',
             kind: 'boss_note',
-            text: `Chaval, se acabó el plazo para pagarme los ${rel.debt}€. Me has fallado (-22 Confianza). No te vuelvo a fiar hasta que saldes esto.`,
+            text: `Se acabó el plazo para pagarme los ${rel.debt}€. Me has fallado (-22 Confianza). No te vuelvo a fiar hasta que saldes esto.`,
             status: 'unread',
             ts: now,
             vMin: vCurr,

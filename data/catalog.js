@@ -1003,7 +1003,7 @@
       minRespect: 6,
       specialty: 'Coches embargados, alijos ocultos y Purple Drank / Cocaína',
       vouchText:
-        'Oye tío, llevo tiempo tratando contigo y sé que eres de fiar y discreto. Te voy a abrir una puerta más seria: le pasé tu contacto a Beto "El Desguace". No mueve porros, mueve mercancía caliente de coches robados. Ojo que esto ya conlleva peligro real.',
+        'Oye, llevo tiempo tratando contigo y sé que eres de fiar y que no hablas de más. Te voy a abrir una puerta más seria: le pasé tu contacto a Beto "El Desguace". No mueve porros, mueve mercancía caliente de coches robados. Ojo que esto ya conlleva peligro real.',
     },
     {
       id: 'miki_cerrajero',
@@ -1014,7 +1014,7 @@
       minRespect: 10,
       specialty: 'Palos rápidos a pisos vacíos, Joyas y Éxtasis de clubes',
       vouchText:
-        'Hermano, me has demostrado que tienes cabeza y sabes guardar un secreto. Le he hablado de ti a Miki "El Cerrajero", un peso pesado del barrio en palos rápidos y fiestas privadas. Si te escribe algún día, prepárate: paga bien pero la poli le vigila de cerca.',
+        'Mira, me has demostrado que tienes cabeza y sabes guardar un secreto. Le he hablado de ti a Miki "El Cerrajero", un peso pesado del barrio en palos rápidos y fiestas privadas. Si te escribe algún día, prepárate: paga bien pero la poli le vigila de cerca.',
     },
     {
       id: 'vero_quimica',
@@ -1328,8 +1328,8 @@
       trust: 60,
       heat: 2,
       texts: [
-        'Ey bro, soy Javi. ¿Tienes {g}g? Quedamos a las {hora} bajo El Puente, llevo {p}€ justos 🌿',
-        'Tío, ¿te viene bien a las {hora} en El Puente? Pillo {g}g ({p}€).',
+        'Ey, soy Javi. ¿Tienes {g}g? Quedamos a las {hora} bajo El Puente, llevo {p}€ justos 🌿',
+        'Oye, ¿te viene bien a las {hora} en El Puente? Pillo {g}g ({p}€).',
       ],
     },
     {
@@ -1377,7 +1377,7 @@
       heat: 2,
       texts: [
         'A las {hora} cierro el taller un rato. Pásame {g}g por el Callejón, pago {p}€.',
-        'Oye crack, a las {hora} estoy en el Callejón para pillar {g}g ({p}€).',
+        'Buenas, a las {hora} estoy en el Callejón para pillar {g}g ({p}€).',
       ],
     },
     {

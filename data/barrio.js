@@ -125,7 +125,7 @@
     },
     turista: {
       w: 3, sale: true, hours: [11, 26], zones: ['esquina', 'parque'], who: ['ba_guiri', 'ba_guiri2'],
-      say: ['Hello! Tú… ¿vendes? {g} g, please. ¿How much?', 'Amigo, mi hotel is very boring. ¿{g} g?'],
+      say: ['Hello! Tú… ¿vendes? {g} g, please. ¿How much?', 'Hello! Mi hotel is very boring. ¿{g} g?'],
       opts: [
         { id: 'normal', label: 'Cobrarle {p} €, lo normal', win: { sell: 'p', say: ['Oh, very cheap! Gracias, gracias.', '¡Olé! Best city.'] } },
         {
