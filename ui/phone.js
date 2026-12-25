@@ -23,6 +23,7 @@
     tag: '<path d="M4 4h8l8.500 8.500-8 8L4 12z"/><circle cx="8.300" cy="8.300" r="1.300"/>',
     book: '<path d="M5 4h12.500a1.500 1.500 0 0 1 1.500 1.500V20H6.500A1.500 1.500 0 0 1 5 18.500zM5 18.500A1.500 1.500 0 0 1 6.500 17H19M9 8h6"/>',
     clip: '<path d="M8.500 5H5.500v15.500h13V5h-3M8.500 3.500h7v3.500h-7zM8.500 13.500l2.500 2.500 4.500-5"/>',
+    flag: '<path d="M6 21V4M6 5c4-2.500 7 2 12 0v9c-5 2-8-2.500-12 0"/>',
     home: '<path d="M4 11.500 12 4.500l8 7M6 10v9.500h12V10"/>',
     back: '<path d="M14.500 5 8 12l6.500 7"/>',
     send: '<path d="M4 12 20 4.500 15 20l-3.500-6.500z"/>',
@@ -45,7 +46,7 @@
     `<span class="ph-av ${tone ? `tone-${tone}` : ''}">${IC.Portraits.renderPortrait(seed, { size, name })}</span>`;
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
-  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note' || ((m.kind === 'deal' || m.kind === 'pirri_ask') && !m.wait);
+  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note' || ((m.kind === 'deal' || m.kind === 'pirri_ask' || m.kind === 'quest') && !m.wait);
   const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
   // Has abierto el chat para ofrecerle algo y aún no le has mandado nada
   const isDraft = (m) => m.isOutgoing && m.status === 'unread' && !m.rounds;
@@ -259,6 +260,7 @@
         }
         <div class="ph-apps">
           ${app('chats', 'chat', 'Mensajes', counts.open)}
+          ${app('quests', 'flag', 'Misiones', IC.QuestsUI.badge(state))}
           ${app('jobs', 'clip', 'Encargos', state.pendingEvent ? '!' : IC.JobsUI.ready(state))}
           ${app('contacts', 'people', 'Contactos')}
           ${app('maps', 'map', 'Mapa', counts.meet)}
@@ -708,6 +710,9 @@
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
+    // Quien te ha pedido algo (core/quests.js): si espera respuesta, solo eso; si no, lo que toca y lo de siempre debajo
+    const quest = order && order.status === 'unread' ? null : msgs.find((m) => m.kind === 'quest' && IC.Quests.view(state, m.quest));
+    const task = quest ? IC.QuestsUI.foot(state, quest) : '';
     // Los negocios de El Pirri, o de quien te los lleve
     const deal = who.kind === 'pirri' || who.mate ? IC.DealsUI.foot(state, openThread) : '';
     const t = who.trust === null ? null : trustTone(who.trust);
@@ -728,6 +733,8 @@
       ? warReplies(state, threat)
       : boss
       ? IC.RoadUI.replies(state, boss)
+      : task && (quest.wait || !(who.dealer || who.client))
+      ? task
       : who.rival
       ? rivalBar(state, who.rival)
       : deal
@@ -737,13 +744,13 @@
       : who.kind === 'gone' || (who.dealer && !IC.Supplier.known(state, who.dealer.id))
       ? '<p class="ph-closed">Este número ya no contesta.</p>'
       : who.dealer
-      ? dealerBar(state, who.dealer, msgs)
+      ? `${task}${dealerBar(state, who.dealer, msgs)}`
       : order
       ? order.status === 'unread'
         ? composer(state, order)
         : `${replies(state, order)}${IC.PoliceUI.meetWarn(state, order)}${meetBar(state, order)}`
       : who.client && !msgs.some((m) => m.kind === 'client_dispute' && m.status === 'unread')
-      ? `${replies(state, msgs.find((m) => m.status === 'expired' && m.ask && m.ask.kind === 'stood'))}${writeBar(state, who.client)}`
+      ? `${task}${replies(state, msgs.find((m) => m.status === 'expired' && m.ask && m.ask.kind === 'stood'))}${writeBar(state, who.client)}`
       : '';
     return { cls: 'is-thread', head, body: `<div class="ph-thread">${renderItems(state, items, now)}${typing}</div>`, foot, count: items.length + (typing ? 1 : 0) };
   }
@@ -960,6 +967,10 @@
     };
   }
 
+  function screenQuests(state) {
+    return { cls: 'is-quests', head: header('Misiones', { back: backHome }), body: IC.QuestsUI.screen(state) };
+  }
+
   function screenDealers(state) {
     // Con tu propio local vienen ellos: ya no hace falta ir al almacén
     const here = state.era > 0 || state.street.location === 'trastero';
@@ -1057,6 +1068,8 @@
       ? screenMap(state)
       : app === 'jobs'
       ? screenJobs(state)
+      : app === 'quests'
+      ? screenQuests(state)
       : app === 'dealers'
       ? screenDealers(state)
       : app === 'market'
@@ -1108,6 +1121,14 @@
   }
 
   // Abre los encargos por el que te interesa
+  function openQuests(state) {
+    openThread = null;
+    openPerson = null;
+    state.phone.activeApp = 'quests';
+    toggle(true);
+    render(state);
+  }
+
   function openJobs(state, id) {
     openThread = null;
     openPerson = null;
@@ -1226,5 +1247,5 @@
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { closePick, render, openChat, openJobs, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
+  IC.Phone = { closePick, render, openChat, openJobs, openQuests, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
 })(window);

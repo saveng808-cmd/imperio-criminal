@@ -947,7 +947,7 @@
       pinsHtml = hotspotsHtml;
       hotspotsHtml = '';
     }
-    if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId) + IC.BarrioUI.spots(state, locId) + IC.JobsUI.spots(state, locId); // Con dos clientes delante no queda sitio
+    if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId) + IC.BarrioUI.spots(state, locId) + IC.JobsUI.spots(state, locId) + IC.QuestsUI.spots(state, locId); // Con dos clientes delante no queda sitio
     const talkHtml = IC.BarrioUI.panel(state);
     if (talkHtml) pinsHtml = talkHtml; // Con alguien delante, lo demás espera
     if (st.travelingTo) pinsHtml = '';
@@ -985,6 +985,7 @@
       </div>
 
       <aside>
+        ${IC.QuestsUI.card(state)}
         ${IC.RoadUI.card(state)}
         ${IC.HomeUI.bag(state)}
         ${(state.tutorialStep || 0) < 3 ? '' : IC.SkillsUI.mini(state)}
@@ -1137,6 +1138,7 @@
           </div>
       </div>
 
+      ${IC.QuestsUI.card(state)}
       ${IC.RoadUI.card(state)}
       ${IC.SkillsUI.mini(state)}
     `;

@@ -535,6 +535,7 @@
       const n = Math.round(clamp(disc + (L.home ? pals : 0), 5, 97));
       let risk = L.risk * (1 - n / 100) * (L.city ? city.risk : 1) * (L.home ? 1 + state.heat * 0.006 : 1);
       if (L.city && guard) risk *= 0.8;
+      if (IC.Quests.perk(state, 'cortejo')) risk *= 0.85; // El coche de Amparo va delante
       return { id, name: L.name.replace('{ciudad}', city.name), disc: n, risk, home: !!L.home };
     });
     // Y lo que depende de la gente que espera al otro lado

@@ -716,6 +716,10 @@
     let red = state.buildings.tapadera > 0 ? state.buildings.tapadera * 5 : 4; // En Era 0 el calor baja lento (-4%/h)
     if (state.police.sargentoUntil > (now || nowSec())) red += 5;
     red += eff.hackerHeatReduction;
+    // Gente que te debe una (core/quests.js)
+    if (IC.Quests.perk(state, 'aviso')) red += 1;
+    if (IC.Quests.perk(state, 'licencia')) red += 2;
+    if (IC.Quests.perk(state, 'toga')) red += 2;
     return red;
   }
 
@@ -897,6 +901,13 @@
     if (state.street) state.street.mattressCash = 0;
   }
 
+  // Lo que pide y lo que escribe tienen que decir lo mismo: si no nombra ninguna variedad, le vale cualquiera
+  function matchRequest(msg) {
+    if (msg.kind !== 'client_order' || msg.isOutgoing || msg.picked || !msg.requestedStrainId || msg.requestedStrainId === 'any') return;
+    const st = IC.Catalog.WEED_STRAINS[msg.requestedStrainId];
+    if (!st || !String(msg.text || '').includes(st.name)) msg.requestedStrainId = 'any';
+  }
+
   function normalizeState(parsed) {
     IC.Breed.repair(parsed); // Lo primero: tus variedades tienen que existir antes de mirar bolsas y plantas
     ensureSlots(parsed);
@@ -914,6 +925,7 @@
     IC.Crew.ensure(parsed);
     IC.War.ensure(parsed);
     IC.Road.ensure(parsed);
+    IC.Quests.ensure(parsed);
     if (parsed.era > 0) IC.Climb.ensure(parsed);
     IC.Books.ensure(parsed);
     if (parsed.era > 0) emptyMattress(parsed);
@@ -1057,6 +1069,7 @@
       parsed.phone.messages.forEach((m) => {
         if (m.requestedStrainId && m.requestedStrainId !== 'any') {
           m.requestedStrainId = resolveValidStrainId(m.requestedStrainId);
+          if (m.status === 'unread' && !m.lastOffer) matchRequest(m);
         }
         if (m.agreed && m.agreed.strainId) m.agreed.strainId = resolveValidStrainId(m.agreed.strainId);
         if (m.counterOffer && m.counterOffer.strainId) m.counterOffer.strainId = resolveValidStrainId(m.counterOffer.strainId);
@@ -1135,6 +1148,7 @@
     rollHenchmanIQ,
     getHenchmanSalesProfile,
     normalizeState,
+    matchRequest,
     formatVirtualHM,
     getVirtualDay,
     getDayPhase,

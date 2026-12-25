@@ -682,6 +682,7 @@
     state.respect += Math.floor(h.totalSoldGrams / 100) - before;
     now.grams += grams;
     IC.Climb.count(state, 'sold', grams);
+    IC.Quests.on(state, 'sale', { g: grams });
     gain(state, h, grams * 0.7, v);
   }
 
@@ -904,6 +905,7 @@
     res.n = Math.round(due);
     pay(state, 'repartos', res.n);
     IC.Climb.count(state, 'sold', t.itemId ? like : t.grams - res.lost);
+    if (!t.itemId) IC.Quests.on(state, 'sale', { g: t.grams - res.lost });
     h.totalSoldGrams = (h.totalSoldGrams || 0) + like;
     h.totalEarned = (h.totalEarned || 0) + res.n;
     if (state.era >= 2) state.exports.tonsStock = Number((state.exports.tonsStock + 0.1).toFixed(2));

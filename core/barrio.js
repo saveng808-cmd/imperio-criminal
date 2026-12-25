@@ -457,6 +457,7 @@
       const price = d[r.sell];
       IC.State.removeInventoryLot(state, d.strain, d.q, d.g);
       state.cash += price;
+      IC.Quests.on(state, 'sale', { g: d.g });
       state.heat = clamp(state.heat + (r.heat ? 0 : 1), 0, 100);
       got.push({ text: `+${price} €`, good: true, cash: price });
       got.push({ text: `-${d.g} g de ${strainName(d.strain)}`, good: false });

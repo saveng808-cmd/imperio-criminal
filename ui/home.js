@@ -90,11 +90,13 @@
       (boss && boss.soon && boss) ||
       unread(state) ||
       boss ||
+      IC.QuestsUI.urgent(state) ||
       (IC.State.getTotalGrams(state) > 0
         ? loose(state)
         : st.location === 'trastero'
         ? { text: 'No te queda hierba. Compra algo para vender' }
         : goTo('trastero', 'No te queda hierba para vender', { label: 'Ir a Proveedores' })) ||
+      IC.QuestsUI.line(state) ||
       IC.BarrioUI.line(state) ||
       IC.RoadUI.line(state)
     );
@@ -102,6 +104,8 @@
 
   // Desde la Era II solo dice qué falta para la siguiente
   function later(state) {
+    const quest = IC.QuestsUI.urgent(state);
+    if (quest) return quest;
     if (IC.Climb.active(state)) return IC.ClimbUI.line(state);
     const n = IC.Road.nextEra(state);
     if (n) return { text: `Para la Era IV: tu local a nivel ${n.local}${state.respect < n.respect ? ` y ${Math.floor(state.respect)} de ${n.respect} de respeto` : ''}` };

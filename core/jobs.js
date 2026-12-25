@@ -264,7 +264,7 @@
     return Object.assign({ title: msg ? msg.title : 'Un golpe', heat: msg ? msg.heatGain || 12 : 12, giver: msg ? msg.contactId : '', giverName: msg ? msg.sender : '' }, f);
   }
   // Los que no son encargos llevan sus propias cuentas
-  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : null);
+  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : op.quest ? IC.Quests : null);
   const momentOf = (op) => (op.chase ? D.CHASE : D.MOMENTS[op.path[op.step]] || D.TWISTS[op.path[op.step]]);
 
   function chanceOf(state, op, opt) {
@@ -295,7 +295,7 @@
     const sign = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
     if (e.end) add({ escaped: 'escapas', caught: 'multa y calabozo', surrender: 'pierdes lo del encargo, pero la multa es menor' }[e.end], { escaped: 'good', caught: 'bad' }[e.end]);
     if (e.loot) {
-      if (op.boss) add(IC.Road.opView(state, op).gain(e.loot), e.loot > 0 ? 'good' : 'bad');
+      if (op.boss || op.quest) add(ownerOf(op).opView(state, op).gain(e.loot), e.loot > 0 ? 'good' : 'bad');
       else if (op.war) add(op.war.mode === 'defensa' ? (e.loot > 0 ? `aguantáis un ${Math.round(e.loot * 100)} % más` : `cedéis un ${Math.round(-e.loot * 100)} %`) : `${sign(Math.round(op.pay * e.loot))} % de control${op.cash ? ` y ${sign(Math.round(op.cash * e.loot))} €` : ''}`, e.loot > 0 ? 'good' : 'bad');
       else if (op.kind === 'errand') add(`${sign(Math.round(e.loot * 100))}% del botín`, e.loot > 0 ? 'good' : 'bad');
       else add(`${sign(Math.round(op.pay * e.loot))} €`, e.loot > 0 ? 'good' : 'bad');
@@ -480,6 +480,7 @@
     st.hidden = null;
 
     if (!ownerOf(op)) tellGiver(state, op, def, how, end, v);
+    if (!ownerOf(op) && how === 'done') IC.Quests.on(state, 'job', {});
     if (op.kind === 'quick' && end.money > 0) {
       st.dealsDone += 1;
       const emp = st.employers[st.activeEmployer] || st.employers.tuerto;

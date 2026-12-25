@@ -63,6 +63,7 @@
       vault: Math.floor(s.buildings.tapaderaVault),
       upg: s.buildings.upgrading ? s.buildings.upgrading.endsAt : 0,
       jobs: IC.JobsUI.signature(s),
+      quests: IC.Quests.signature(s),
       pending: s.pendingEvent ? s.pendingEvent.eventId : '',
       injured: s.injuredUntil > IC.State.nowSec(),
       crew: IC.Crew.signature(s),
@@ -185,7 +186,13 @@
   // La patrulla de la escena al día y, si te paran o estás en un encargo, su ventana delante
   function refreshPolice() {
     IC.PoliceUI.refresh(state, (res) => handleActionResult(res, 'click'));
-    IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
+    IC.JobsUI.refresh(state, (res) => {
+      handleActionResult(res, 'click');
+      // La escena era de una misión y ha salido bien: seguís hablando
+      const end = res.opx && res.opx.end;
+      if (end && end.questUid) IC.QuestsUI.open(state, end.questUid);
+    });
+    IC.QuestsUI.refresh(state);
     IC.TrainUI.refresh(state);
     IC.HomeUI.refresh(state);
     IC.Bags.refresh(state);
@@ -196,7 +203,7 @@
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
     IC.ClimbUI.refresh(state, () => handleActionResult(IC.Actions.closeClimb(state), 'click'));
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
 
   // La mesa de embolsar solo está en el piso: si estás en la calle, vas y se abre al llegar
   let bagTrip = null; // Para qué cita y con qué hierba: [id, variedad|calidad]
@@ -371,6 +378,7 @@
         if (IC.PoliceUI.stay(state)) return; // Primero, el aviso de la patrulla
         IC.Phone.toggle(false);
         IC.Deal.close();
+        IC.QuestsUI.hide();
         IC.View.closeBackpackModal();
         IC.View.closeDealerModal();
         IC.GrowShop.close();
@@ -1028,6 +1036,48 @@
           replyLater(msg ? msg.id : '', IC.Actions.answerBoss, [id, btn.dataset.choice], (res) => (res.cost > 0 ? 'cash' : 'click'));
           break;
         }
+        // Las misiones que te llegan (core/quests.js)
+        case 'open-quests':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.openQuests(state);
+          break;
+        case 'quest-open':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.QuestsUI.open(state, id);
+          break;
+        case 'quest-close':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.QuestsUI.hide();
+          break;
+        case 'quest-answer': {
+          const args = [id, btn.dataset.choice];
+          const sound = (res) => (res.cost > 0 ? 'cash' : 'click');
+          const msg = state.phone.messages.find((m) => m.quest === id);
+          if (btn.closest('.ph') && msg) replyLater(msg.id, IC.Actions.questAnswer, args, sound);
+          else whenDone(IC.Actions.questAnswer(state, ...args), (res) => handleActionResult(res, sound(res)));
+          break;
+        }
+        case 'quest-do':
+          whenDone(IC.Actions.questDo(state, id, btn.dataset.k || ''), (res) => {
+            handleActionResult(res, res.gained > 0 ? 'cash' : 'click');
+            if (res.ok && res.quest) IC.QuestsUI.open(state, res.quest.uid);
+          });
+          break;
+        case 'quest-later':
+          whenDone(IC.Actions.questLater(state, id), (res) => handleActionResult(res, 'click'));
+          break;
+        case 'quest-resume':
+          whenDone(IC.Actions.questResume(state, id), (res) => {
+            handleActionResult(res, 'click');
+            if (res.ok && res.quest) IC.QuestsUI.open(state, res.quest.uid);
+          });
+          break;
+        case 'quest-claim':
+          whenDone(IC.Actions.questClaim(state, id), (res) => {
+            handleActionResult(res, 'click');
+            if (res.ok && res.quest) IC.QuestsUI.openEnd(state, res.quest);
+          });
+          break;
         case 'start-showdown':
           IC.Phone.toggle(false);
           handleActionResult(IC.Actions.startShowdown(state), 'stamp');
@@ -1604,6 +1654,7 @@
     IC.Deal.close();
     IC.PoliceUI.close();
     IC.JobsUI.close();
+    IC.QuestsUI.hide();
     IC.RoadUI.hide();
     IC.ClimbUI.hide();
     IC.DealsUI.close();

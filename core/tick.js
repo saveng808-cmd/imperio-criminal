@@ -249,6 +249,7 @@
     IC.Barrio.tick(state, isOffline, summary, now);
     IC.Shop.tick(state, summary);
     IC.Road.tick(state, isOffline || !!(IC.Coop && IC.Coop.isActingAsGuest()), summary);
+    if (!(IC.Coop && IC.Coop.isActingAsGuest())) IC.Quests.tick(state, isOffline, summary);
 
     // 0a-bis. Los proveedores venden a otros y traen género nuevo (core/supplier.js) + vencimiento de deudas
     IC.Supplier.tick(state, summary);
@@ -859,8 +860,6 @@
                     text: trapTpl.text.replace(IC.State.firstName(trapTpl.claimedRefName), IC.State.firstName(fakeRef.name)),
                   })
                 : trapTpl;
-              const allStrainIds = Object.keys(IC.Catalog.WEED_STRAINS);
-              const trapStrainId = allStrainIds[Math.floor(Math.random() * allStrainIds.length)];
               newMsg = {
                 id: `msg_trap_${now}_${Math.floor(Math.random() * 9999)}`,
                 contactId: `trap_${now}`,
@@ -868,7 +867,7 @@
                 roleTag: `¿De parte de ${IC.State.firstName(trap.claimedRefName)}?`,
                 kind: 'client_order',
                 locationId: trap.locationId,
-                requestedStrainId: trapStrainId,
+                requestedStrainId: 'any',
                 requestedGrams: trap.grams,
                 clientBudget: trap.payout,
                 urgency: 'urgent',

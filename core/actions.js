@@ -71,6 +71,7 @@
 
   function pushPhoneMessage(state, msg) {
     if (typeof msg.vMin !== 'number') msg.vMin = Math.floor(state.worldMinutes || 570);
+    IC.State.matchRequest(msg);
     state.phone.messages.unshift(msg);
     // Se olvidan las conversaciones cerradas más viejas, nunca una abierta
     for (let i = state.phone.messages.length - 1; i > 0 && state.phone.messages.length > 46; i--) {
@@ -91,6 +92,9 @@
     // Volver a Tu Piso siempre es gratis (0⚡) para no quedarte nunca atrapado sin descansar
     if (locationId === 'piso') return 0;
     if (state.street && state.street.location === locationId) return 0;
+    // El bus de Abel, de noche (core/quests.js)
+    const hour = ((state.worldMinutes || 570) % 1440) / 60;
+    if ((hour >= 21 || hour < 6) && IC.Quests.perk(state, 'bus')) return 0;
     return IC.Skills.travelEnergy(state.stats.fuerza, !!state.street && state.street.location === 'piso');
   }
 
@@ -2084,6 +2088,7 @@
     state.respect += qDef.tier >= 3 ? 4 : qDef.tier >= 2 ? 2 : 1;
     const worth = finalGrams * IC.Catalog.getStreetPricePerGram(st.id, qualityId);
     IC.Road.onHarvest(state, qDef.tier, finalGrams, worth);
+    IC.Quests.on(state, 'crop', { strainId: st.id, tier: qDef.tier });
 
     IC.State.addLog(
       state,
@@ -2441,6 +2446,7 @@
 
     msg.status = 'done';
     IC.Road.check(state);
+    IC.Quests.on(state, 'sale', { g: grams });
 
     if (state.tutorialStep === 1) {
       state.tutorialStep = 2;
@@ -3176,6 +3182,12 @@
     leapEra,
     answerBoss: (state, issueId, optId) => IC.Road.answer(state, issueId, optId),
     startShowdown: (state) => IC.Road.startFight(state),
+    // Las misiones que te llegan (core/quests.js)
+    questAnswer: (state, uid, choice) => IC.Quests.answer(state, uid, choice),
+    questDo: (state, uid, what) => IC.Quests.act(state, uid, what),
+    questLater: (state, uid) => IC.Quests.shelve(state, uid),
+    questResume: (state, uid) => IC.Quests.resume(state, uid),
+    questClaim: (state, uid) => IC.Quests.claim(state, uid),
     answerStreet: (state, optId, now) => IC.Barrio.answer(state, optId, now),
     dismissStreet: (state) => IC.Barrio.dismiss(state),
     faceRival: (state, now) => IC.Barrio.face(state, now),

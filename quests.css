@@ -1,0 +1,103 @@
+/* Imperio Criminal — las misiones que te llegan (las pinta ui/quests.js) */
+
+/* --- LA TARJETA --- */
+.ms { gap: 12px; padding: 16px 18px 18px; container-type: inline-size; }
+.ms > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ms h3 { margin: 0; font-family: var(--font-serif); font-size: 1.4rem; line-height: 1.15; }
+.ms > header button { min-height: 40px; margin: -8px -8px -8px 0; padding: 0 8px; border: 0; background: none; color: #f3c469; font-size: 0.94rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ms > header button:hover { color: #ffe0a0; }
+.ms button:focus-visible, .ms-win button:focus-visible, .ms-list button:focus-visible { outline: 3px solid #fff3d6; outline-offset: 3px; }
+
+.ms-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 2px solid #000; border-radius: 10px; background: #1f2a2a; }
+.ms-row.offer { background: #243040; }
+.ms-row.ready { background: #47301c; }
+.ms-face { flex: none; padding: 0; border: 0; background: none; cursor: pointer; transition: transform 0.15s ease-out; }
+.ms-face:hover { transform: translateY(-2px); }
+.ms-say { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ms-say h4 { margin: 0; font-family: var(--font-serif); font-size: 1.16rem; line-height: 1.2; }
+.ms-say p { max-width: 68ch; margin: 0; color: #dbe0da; font-size: 0.96rem; line-height: 1.42; text-wrap: pretty; }
+.ms-say .ms-quote { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: #f4ecdc; font-family: var(--font-serif); font-style: italic; }
+.ms-say small { color: #c6cdc6; font-size: 0.9rem; line-height: 1.35; }
+.ms-prize { display: flex; align-items: center; gap: 8px; color: #f3c469 !important; }
+.ms-prize svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ms-row .btn { flex: none; max-width: 210px; min-height: 44px; padding: 8px 18px; font-size: 0.98rem; line-height: 1.2; white-space: normal; }
+.ms-row .btn:disabled { max-width: 180px; font-size: 0.92rem; }
+
+@container (max-width: 620px) {
+  .ms-row { flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+  .ms-row .btn, .ms-row .btn:disabled { width: 100%; max-width: none; }
+}
+
+/* El pin de quien te espera en la calle */
+.ms-spot .bldg-pin-card { border-color: #f3c469; }
+
+/* --- LA VENTANA --- */
+.ms-modal { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; overflow-y: auto; padding: 16px; background: rgba(5, 5, 6, 0.82); }
+.ms-win { display: flex; gap: 26px; width: min(760px, 100%); padding: 28px 30px 26px; border: 2px solid #000; border-radius: 14px; background: linear-gradient(160deg, #2b2f2c, #171817 70%); box-shadow: 0 26px 70px rgba(0, 0, 0, 0.7); }
+.ms-win-face { flex: none; filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.6)); }
+.ms-win-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; outline: none; }
+.ms-win-who { margin: 0; color: #f3c469; font-size: 1rem; font-weight: 600; }
+.ms-win h2 { margin: -8px 0 0; font-family: var(--font-serif); font-size: clamp(1.5rem, 4.4vw, 2rem); line-height: 1.12; text-wrap: balance; }
+.ms-speech { display: flex; flex-direction: column; gap: 8px; }
+.ms-speech p { max-width: 60ch; margin: 0; color: #f4ecdc; font-family: var(--font-serif); font-size: 1.1rem; line-height: 1.45; text-wrap: pretty; }
+.ms-todo { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 9px; background: #101211; }
+.ms-todo strong { font-size: 1rem; line-height: 1.4; }
+.ms-todo small { color: #c6cdc6; font-size: 0.92rem; line-height: 1.35; }
+.ms-opts, .ms-goods { display: flex; flex-direction: column; gap: 8px; }
+.ms-opts button, .ms-goods button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; padding: 9px 16px; border: 2px solid #000; border-radius: 9px; background: #35513f; color: #f5fff8; font-size: 1.02rem; font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer; transition: background 0.15s ease-out, transform 0.15s ease-out; }
+.ms-opts button:hover:not(:disabled), .ms-goods button:hover:not(:disabled) { background: #42684f; transform: translateY(-1px); }
+.ms-opts button:disabled { background: #262a27; color: #a9b0aa; cursor: default; }
+.ms-opts small, .ms-goods small { display: block; margin-top: 2px; color: #d3e3d8; font-size: 0.9rem; font-weight: 400; }
+.ms-opts button:disabled small { color: #a9b0aa; }
+.ms-opts b, .ms-goods b { flex: none; color: #f3c469; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.ms-opts b.good { color: #a5e6b8; }
+.ms-opts b.low { color: #ffb09c; }
+.ms-win-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
+.ms-win .btn { min-height: 46px; padding: 8px 20px; font-size: 1rem; line-height: 1.2; white-space: normal; }
+.ms-win-main > .btn { align-self: flex-start; min-width: 160px; justify-content: center; }
+.ms-chips { justify-content: flex-start; }
+.ms-perk { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 9px; background: #4a3518; }
+.ms-perk svg { flex: none; width: 28px; height: 28px; fill: none; stroke: #ffd98b; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ms-perk strong, .ms-perk span { display: block; }
+.ms-perk strong { font-size: 1.05rem; }
+.ms-perk span { color: #f1e2c6; font-size: 0.96rem; line-height: 1.4; }
+
+@media (max-width: 640px) {
+  .ms-modal { padding: 10px; }
+  .ms-win { flex-direction: column; align-items: stretch; gap: 14px; padding: 20px 18px 18px; }
+  .ms-win-face { align-self: center; }
+  .ms-win-face .npc-sprite-frame { width: 118px !important; height: 118px !important; }
+  .ms-win-who, .ms-win h2 { text-align: center; }
+  .ms-win-btns .btn, .ms-win-main > .btn { flex: 1 1 100%; width: 100%; justify-content: center; }
+  .ms-chips { justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ms-win { animation: ms-in 0.24s ease-out; }
+  @keyframes ms-in { from { opacity: 0; transform: translateY(14px); } }
+}
+
+/* --- EN EL MÓVIL DEL JUEGO --- */
+.t-quests { background: #54428f; }
+.ms-foot { flex: none; display: flex; flex-direction: column; gap: 9px; padding: 11px 14px 13px; border-top: 1px solid var(--line); }
+.ms-foot > div { display: flex; flex-direction: column; gap: 6px; }
+.ms-foot span { font-size: 15px; line-height: 1.35; }
+.ms-foot small { color: var(--soft); font-size: 13.500px; line-height: 1.35; }
+.ms-foot .btn, .ms-app .btn, .ms-line .btn { justify-content: center; min-height: 44px; padding: 8px 14px; font-size: 15px; line-height: 1.2; white-space: normal; }
+.ms-list { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 14px; }
+.ms-h { margin: 12px 0 0; color: #f0e4d0; font-size: 16px; font-weight: 700; }
+.ms-empty { margin: 8px 4px; color: #d8cdbd; font-size: 15px; line-height: 1.5; }
+.ms-app { display: flex; flex-direction: column; gap: 9px; padding: 13px; border-radius: 14px; background: #1f2a2a; }
+.ms-app.offer { background: #243040; }
+.ms-app.ready { background: #47301c; }
+.ms-app-top { display: flex; align-items: center; gap: 12px; }
+.ms-app-top strong { display: block; font-family: var(--font-serif); font-size: 18px; line-height: 1.2; }
+.ms-app-top small, .ms-note { color: #c6cdc6; font-size: 13.500px; line-height: 1.35; }
+.ms-app p { margin: 0; font-size: 15px; line-height: 1.42; }
+.ms-app-btns { display: flex; gap: 8px; }
+.ms-app-btns .btn { flex: 1; }
+.ms-line { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #211d1a; }
+.ms-line > div:not(.npc-sprite-frame) { flex: 1; min-width: 0; }
+.ms-line strong { display: block; font-size: 15px; line-height: 1.25; }
+.ms-line small { display: block; margin-top: 2px; color: #cbbfae; font-size: 13.500px; line-height: 1.35; }
+.ms-line.perk { background: #3a2c17; }
+.ms-line .btn { flex: none; }

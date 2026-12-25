@@ -478,7 +478,9 @@
     const p = ensure(state);
     const st = state.street;
     const v = vNow(state);
-    const out = { lost: takeBag ? IC.Stash.lose(state, Infinity) : 0, fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
+    // Lo que va cosido en el forro no lo encuentran (core/quests.js)
+    const all = IC.Quests.perk(state, 'forro') ? Math.max(0, Math.floor(carriedGrams(state)) - IC.Quests.FORRO) : Infinity;
+    const out = { lost: takeBag ? IC.Stash.lose(state, all) : 0, fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
     out.unpaid = f.fine - out.fine;
     state.cash -= out.fine;
     p.record += 1;

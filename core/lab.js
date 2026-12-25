@@ -420,6 +420,7 @@
     d.batch = null;
     state.respect += tier >= 2 ? 2 : 1;
     IC.Climb.count(state, 'lots', 1);
+    IC.Quests.on(state, 'lab', {});
     if (state.era >= 2) state.exports.tonsStock = Number((state.exports.tonsStock + 0.35).toFixed(2));
     IC.State.addLog(state, `Laboratorio: ${amount(b.item, units)} de ${inText(b.item)}, calidad ${IC.Catalog.WEED_QUALITIES[qualityId].name.toLowerCase()}.`, 'success');
     if (!h) return;
