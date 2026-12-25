@@ -108,7 +108,7 @@
 
   // Antes repartías tú la hierba a cada uno: lo que no había vendido vuelve al almacén en cuanto quepa
   function giveBack(state, h) {
-    if (!h.stash || !(h.stash.grams > 0) || !IC.Crew.isFree(h) || !IC.State.canFitInventoryLot(state, h.stash.strainId, h.stash.qualityId)) return;
+    if (!h.stash || !(h.stash.grams > 0) || !IC.Crew.isFree(h) || !IC.State.canFitInventoryLot(state, h.stash.strainId, h.stash.qualityId, h.stash.grams)) return;
     IC.State.addInventoryLot(state, h.stash.strainId, h.stash.qualityId, h.stash.grams);
     h.stash = null;
     h.sellProgress = 0;
@@ -136,6 +136,7 @@
   // Al montar la banda, tus clientes dejan de escribirte: lo que estaba a medias se cierra. Las citas ya hechas, no
   function handOver(state) {
     const v = vNow(state);
+    IC.Stash.readyAll(state);
     const phones = [IC.Coop ? IC.Coop.hostPhoneOf(state) : state.phone].concat(Object.values((state.coop && state.coop.profiles) || {}).map((p) => p.phone));
     phones.forEach((phone) =>
       ((phone && phone.messages) || []).forEach((m) => {
@@ -369,7 +370,7 @@
       const rem = dis && IC.Catalog.GROW_REMEDIES[dis.remedyId];
       if (rem && !((state.grow.supplies || {})[rem.id] > 0) && (IC.Shop.suppliesLeft(state, rem.id) < 1 || state.cash < rem.cost * 2)) return { kind: 'remedio', text: `Falta ${rem.name.split(' · ')[0].toLowerCase()} para ${place(state, plotId)}` };
     }
-    if (b.status === 'ready_bag' && !IC.State.canFitInventoryLot(state, b.strainId, IC.Garden.qualityAt(IC.Garden.finalPts(state, b, false)))) return { kind: 'lleno', text: 'No cabe la cosecha en el almacén' };
+    if (b.status === 'ready_bag' && !IC.State.canFitInventoryLot(state, b.strainId, IC.Garden.qualityAt(IC.Garden.finalPts(state, b, false)), A.cropGrams(state, b, false))) return { kind: 'lleno', text: 'No cabe la cosecha en el almacén' };
     return null;
   }
 

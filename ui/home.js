@@ -13,6 +13,7 @@
   const ICONS = {
     bed: svg('<path d="M3 19v-6.500h18V19M3 16.500h18M5 12.500V8.500A1.500 1.500 0 0 1 6.500 7h11A1.500 1.500 0 0 1 19 8.500v4M8 12.500V10.500h3.500v2"/>'),
     moon: svg('<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'),
+    bag: svg('<path d="M7 6h10v13a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 7 19z"/><path d="M6 3.500h12V6H6zM10 11h4"/>'),
     cash: svg('<rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.500" r="2.600"/><path d="M6.500 10.500v4M17.500 10.500v4"/>'),
   };
 
@@ -26,13 +27,20 @@
 
   const goTo = (id, text, more) => Object.assign({ text, label: 'Ir', action: 'travel-loc', id }, more);
 
-  // La cita más cercana con un cliente, si toca ir saliendo o ya estás allí
+  // La cita más cercana con un cliente, si toca ir saliendo o ya estás allí. En casa, primero la bolsa
   function meeting(state, v) {
-    const m = state.phone.messages.filter((x) => x.kind === 'client_order' && x.status === 'accepted').sort((a, b) => (a.meetAtV || 0) - (b.meetAtV || 0))[0];
-    if (!m) return null;
+    const list = IC.Stash.board(state);
+    if (!list.length) return null;
+    const { msg: m, a, how } = list[0];
+    const strain = (x) => (IC.Catalog.WEED_STRAINS[x.a.strainId] || { name: 'hierba' }).name;
+    const undone = list.find((x) => x.how === 'casa');
+    if (undone && IC.Stash.atHome(state)) return { text: `Prepara la bolsa de ${first(undone.msg.sender)}: ${undone.a.grams} g de ${strain(undone)} para las ${hm(undone.msg.meetAtV)}`, label: 'Embolsar', action: 'open-bags', id: undone.msg.id };
     const left = (m.meetAtV || 0) - v;
     const learning = (state.tutorialStep || 0) < 3;
     if (left > SOON && !learning) return null;
+    const late = left <= 0;
+    if (how === 'casa') return { text: late ? `${first(m.sender)} te está esperando y no llevas su bolsa` : `${first(m.sender)} te espera a las ${hm(m.meetAtV)} y su bolsa está por hacer`, label: 'Ir al piso', action: 'go-bag', id: m.id, hot: late };
+    if (how === 'nada' && state.street.location !== 'trastero') return goTo('trastero', `No tienes los ${a.grams} g de ${strain(list[0])} de ${first(m.sender)}. Es a las ${hm(m.meetAtV)}`, { label: 'Ir a Proveedores', hot: late });
     if (state.street.location === m.locationId) return { text: left > 0 ? `${first(m.sender)} llega aquí a las ${hm(m.meetAtV)}` : `${first(m.sender)} ha llegado. Haz el pase` };
     return goTo(m.locationId, left > 0 ? `${first(m.sender)} te espera a las ${hm(m.meetAtV)} en ${place(m.locationId)}` : `${first(m.sender)} te está esperando en ${place(m.locationId)}`, { hot: left <= 0 });
   }
@@ -41,6 +49,12 @@
   function unread(state) {
     const m = state.phone.messages.filter((x) => x.kind === 'client_order' && x.status === 'unread' && !x.promised).sort((a, b) => (a.expiresAtV || 1e12) - (b.expiresAtV || 1e12))[0];
     return m ? { text: `${first(m.sender)} te ha escrito`, label: 'Contestar', action: 'rival-chat', id: m.contactId || m.sender } : null;
+  }
+
+  // Con todo suelto no se puede vender nada en la calle. Se dice hasta que haces los primeros chivatos
+  function loose(state) {
+    if (state.street.packed > 1 || !IC.Stash.atHome(state) || IC.Stash.list(state, 'home').some((l) => l.pack && l.pack <= IC.Stash.POCKET)) return null;
+    return { text: 'Toda tu hierba está sin embolsar. Hazte unos chivatos para la calle', label: 'Embolsar', action: 'open-bags' };
   }
 
   // Los tres primeros pasos
@@ -77,7 +91,7 @@
       unread(state) ||
       boss ||
       (IC.State.getTotalGrams(state) > 0
-        ? null
+        ? loose(state)
         : st.location === 'trastero'
         ? { text: 'No te queda hierba. Compra algo para vender' }
         : goTo('trastero', 'No te queda hierba para vender', { label: 'Ir a Proveedores' })) ||
@@ -117,7 +131,9 @@
   }
   function flatSpots(state) {
     const gain = IC.Skills.restGain(state.stats.fuerza);
+    const todo = IC.Stash.board(state).filter((x) => x.how === 'casa').length;
     return (
+      spot(71, 75, 'open-bags', 'bag', 'Embolsar', todo ? `${todo === 1 ? '1 bolsa' : `${todo} bolsas`} por hacer` : 'chivatos de 1 g a 1 kg', 'Preparar los encargos y hacer chivatos') +
       spot(19, 64, 'rest-piso', 'bed', 'Descansar', `45 min, +${gain} de energía`, `Pasan 45 minutos y recuperas ${gain} de energía`) +
       spot(19, 77, 'sleep-morning', 'moon', 'Dormir', 'hasta las 09:00', 'Hasta las 09:00: toda la energía y 10 % menos de calor') +
       spot(45, 72, 'open-stash', 'cash', 'Escondite', `${money(state.street.mattressCash)} a salvo`, 'Esconder dinero o sacarlo')
@@ -127,15 +143,21 @@
   // =========================================================================
   // LO QUE LLEVAS
   // =========================================================================
-  function bag(state, chips) {
-    if (chips.length === 0) return ''; // Vacía no dice nada que no diga ya la barra de arriba
+  function bag(state) {
     const st = state.street;
+    const out = state.era === 0 && st.location !== 'piso';
+    const chip = (l) => IC.View.util.weedChip(l.strainId, l.qualityId, l.grams);
+    const mine = IC.Stash.lots(state, out ? 'out' : 'home');
+    const bags = out ? IC.Stash.orders(state).filter((m) => m.bag).map((m) => Object.assign({ who: first(m.sender) }, m.bag)) : [];
+    const chips = bags.map(chip).concat(mine.map(chip), out ? [] : IC.State.getContrabandSlots(state).map((x) => IC.View.util.slotChip(state, x.sl)));
+    const home = out ? IC.Stash.lots(state, 'home').reduce((n, l) => n + l.grams, 0) : 0;
+    if (!chips.length && !home) return ''; // Vacía no dice nada que no diga ya la barra de arriba
     const left = chips.length - 4;
-    const out = st.atHome && st.location !== 'piso' ? `Encima llevas ${IC.State.formatWeight(IC.Police.carriedGrams(state))}, el resto está en casa` : IC.State.formatWeight(IC.State.getTotalGrams(state));
+    const all = IC.State.formatWeight(out ? IC.Police.carriedGrams(state) : IC.State.getTotalGrams(state));
     return `
       <button class="card hm-bag" data-action="open-backpack">
-        <span class="hm-head"><strong>${state.era > 0 ? 'Almacén' : 'Tu mochila'}</strong><em>${out}</em></span>
-        <span class="backpack-strip">${chips.slice(0, 4).join('')}${left > 0 ? `<em class="hm-more">y ${left} más</em>` : ''}</span>
+        <span class="hm-head"><strong>${state.era > 0 ? 'Almacén' : out ? 'Llevas encima' : 'Tu alijo'}</strong><em>${out && home ? `${chips.length ? all : 'nada'}, y ${IC.State.formatWeight(home)} en casa` : all}</em></span>
+        ${chips.length ? `<span class="backpack-strip">${chips.slice(0, 4).join('')}${left > 0 ? `<em class="hm-more">y ${left} más</em>` : ''}</span>` : ''}
       </button>`;
   }
 

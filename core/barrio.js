@@ -125,12 +125,16 @@
 
   // De lo que llevas encima, qué se lleva y por cuánto
   function pickSale(state, from, to) {
-    const lots = IC.Police.carried(state).filter((l) => l.grams >= from && IC.Catalog.WEED_STRAINS[l.strainId]);
+    // Solo se vende lo que ya va embolsado, así que se lleva lo que salga justo con tus bolsas
+    const lots = IC.Police.carried(state)
+      .filter((l) => IC.Catalog.WEED_STRAINS[l.strainId])
+      .map((l) => Object.assign(l, { can: IC.Stash.amounts(state, l, from, to) }))
+      .filter((l) => l.can.length);
     if (!lots.length) return null;
     let r = Math.random() * lots.reduce((n, l) => n + l.grams, 0);
     const lot = lots.find((l) => (r -= l.grams) <= 0) || lots[0];
-    const grams = Math.min(lot.grams, between(from, to));
-    const unit = IC.Catalog.getStreetPricePerGram(lot.strainId, lot.qualityId) * (0.92 + Math.random() * 0.22) * (occasion(state, state.street.location) ? 1.1 : 1);
+    const grams = pick(lot.can);
+    const unit = IC.Catalog.fairUnit(lot.strainId, lot.qualityId, grams) * (0.92 + Math.random() * 0.22) * (occasion(state, state.street.location) ? 1.1 : 1);
     return { strain: lot.strainId, q: lot.qualityId, g: grams, p: Math.max(grams, Math.round(grams * unit)) };
   }
 
@@ -196,7 +200,8 @@
     corredor: (state) => {
       const strain = pick(Object.keys(IC.Catalog.WEED_STRAINS));
       const q = Math.random() < 0.6 ? 'mala' : 'neutra';
-      return IC.State.canFitInventoryLot(state, strain, q) ? { strain, q, g: between(3, 7), p: between(8, 14) * priceScale(state) } : null;
+      const g = between(3, 7);
+      return IC.State.canFitInventoryLot(state, strain, q, g, 'bags') ? { strain, q, g, p: between(8, 14) * priceScale(state) } : null;
     },
     vecina: () => ({}),
     vinos: () => ({}),
@@ -399,9 +404,9 @@
     if (o.energy && state.energy < o.energy) return `Necesitas ${o.energy} de energía`;
     if (o.give && IC.Police.carriedGrams(state) < o.give) return 'No llevas nada encima';
     if (o.giveAll && IC.Police.carriedGrams(state) < d.g) return `No llevas ${d.g} g encima`;
-    if ((salePrice(o) || o.win.swap) && IC.Police.carriedOf(state, d.strain, d.q) < d.g) return 'Ya no la llevas';
-    if (o.win.swap && !IC.State.canFitInventoryLot(state, d.strain2, d.q2)) return `No te cabe ${IC.State.inStore(state)}`;
-    if (o.win.get && !IC.State.canFitInventoryLot(state, d.strain, d.q)) return `No te cabe ${IC.State.inStore(state)}`;
+    if ((salePrice(o) || o.win.swap) && !IC.Stash.canHand(state, d.strain, d.q, d.g)) return 'Ya no la llevas';
+    if (o.win.swap && !IC.State.canFitInventoryLot(state, d.strain2, d.q2, d.g, 'bags')) return `No te cabe ${IC.State.inStore(state)}`;
+    if (o.win.get && !IC.State.canFitInventoryLot(state, d.strain, d.q, d.g, 'bags')) return `No te cabe ${IC.State.inStore(state)}`;
     return '';
   }
 
@@ -425,15 +430,7 @@
   }
 
   // Gasta gramos de lo que llevas encima, empezando por lo peor
-  function takeWorst(state, grams) {
-    const lots = IC.Police.carried(state).slice().sort((a, b) => IC.Catalog.getStreetPricePerGram(a.strainId, a.qualityId) - IC.Catalog.getStreetPricePerGram(b.strainId, b.qualityId));
-    let left = grams;
-    lots.forEach((l) => {
-      const n = Math.min(left, l.grams);
-      if (n > 0) IC.State.removeInventoryLot(state, l.strainId, l.qualityId, n);
-      left -= n;
-    });
-  }
+  const takeWorst = (state, grams) => IC.Stash.lose(state, grams);
 
   // El rival se queda, comparte o se va
   function settle(state, ev, v, r) {
@@ -473,12 +470,12 @@
     }
     if (r.swap) {
       IC.State.removeInventoryLot(state, d.strain, d.q, d.g);
-      IC.State.addInventoryLot(state, d.strain2, d.q2, d.g);
+      IC.State.addInventoryLot(state, d.strain2, d.q2, d.g, 'bags');
       got.push({ text: `+${d.g} g de ${strainName(d.strain2)}, ${qualityOf(d.q2).name.toLowerCase()}`, good: true });
       got.push({ text: `-${d.g} g de ${strainName(d.strain)}`, good: false });
     }
     if (r.get) {
-      IC.State.addInventoryLot(state, d.strain, d.q, d.g);
+      IC.State.addInventoryLot(state, d.strain, d.q, d.g, 'bags');
       got.push({ text: `+${d.g} g de ${strainName(d.strain)}`, good: true });
     }
     if (r.cash) {

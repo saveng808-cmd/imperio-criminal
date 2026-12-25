@@ -186,6 +186,7 @@
     IC.JobsUI.refresh(state, (res) => handleActionResult(res, 'click'));
     IC.TrainUI.refresh(state);
     IC.HomeUI.refresh(state);
+    IC.Bags.refresh(state);
     IC.HqUI.refresh(state);
     IC.HaggleUI.refresh(state);
     IC.DealsUI.refresh(state);
@@ -193,7 +194,15 @@
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
     IC.ClimbUI.refresh(state, () => handleActionResult(IC.Actions.closeClimb(state), 'click'));
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
+
+  // La mesa de embolsar solo está en el piso: si estás en la calle, vas y se abre al llegar
+  let bagTrip = null; // Para qué cita y con qué hierba: [id, variedad|calidad]
+  function openBags(msgId, lotKey) {
+    IC.Phone.toggle(false);
+    IC.View.closeBackpackModal();
+    IC.Bags.open(state, msgId, lotKey, (res) => handleActionResult(Object.assign({}, res, res.ok ? { message: '' } : null), 'click'));
+  }
 
   function simulateTimeSkip(seconds) {
     if (IC.Coop.onlineCount() > 0) {
@@ -535,6 +544,9 @@
           break;
         case 'travel-loc': {
           const there = state.street.location === id && !state.street.travelingTo;
+          bagTrip = null;
+          IC.Bags.close();
+          IC.View.closeBackpackModal();
           IC.View.leaveHq(state);
           IC.SkillsUI.close();
           if (there || btn.closest('.sk')) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -562,6 +574,23 @@
         case 'close-stash':
           if (IC.FX) IC.FX.playSfx('click');
           IC.HomeUI.closeStash();
+          break;
+        case 'open-bags':
+          if (IC.FX) IC.FX.playSfx('click');
+          openBags(id, btn.dataset.lot);
+          break;
+        case 'go-bag':
+          if (IC.Stash.atHome(state)) {
+            if (IC.FX) IC.FX.playSfx('click');
+            openBags(id, btn.dataset.lot);
+            break;
+          }
+          IC.SkillsUI.close();
+          IC.View.closeBackpackModal();
+          IC.View.setTab('sede', state);
+          IC.Phone.toggle(false);
+          bagTrip = [id, btn.dataset.lot];
+          handleActionResult(IC.Actions.travelToLocation(state, 'piso', now), 'click', btn);
           break;
         case 'open-map':
           if (IC.FX) IC.FX.playSfx('click');
@@ -1095,7 +1124,7 @@
           break;
         }
 
-        // Mochila o almacén (dividir / juntar)
+        // Tu alijo o el almacén
         case 'open-backpack':
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.openBackpackModal(state);
@@ -1104,24 +1133,14 @@
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.selectBackpackSlot(Number(id), state);
           break;
-        case 'bp-split-half':
-          handleActionResult(IC.Actions.splitSlotHalf(state, Number(id)), 'click', btn, '÷2 DIVIDIDO', 'amber');
+        case 'bag-open':
+          handleActionResult(IC.Actions.openBags(state, Number(id)), 'snip', btn);
           break;
-        case 'bp-split-kg':
-          handleActionResult(IC.Actions.splitSlotKilosAndGrams(state, Number(id)), 'click', btn, '⚖ SEPARADO', 'amber');
-          break;
-        case 'bp-split-custom': {
-          const inp = document.getElementById('bp-split-amount');
-          const unitSel = document.getElementById('bp-split-unit');
-          const rawVal = parseFloat(inp ? inp.value : '0');
-          const unit = unitSel ? unitSel.value : 'g';
-          const grams = Number.isFinite(rawVal) ? Math.round(rawVal) : 0;
-          handleActionResult(IC.Actions.splitInventorySlot(state, Number(id), grams), 'click', btn, '✂ SEPARADO', 'amber');
+        case 'bag-pack': {
+          const [strainId, qualityId] = id.split('|');
+          handleActionResult(IC.Actions.packUp(state, strainId, qualityId), 'stamp', btn);
           break;
         }
-        case 'bp-merge-slot':
-          handleActionResult(IC.Actions.mergeInventorySlot(state, Number(id)), 'upgrade', btn, '🔗 JUNTADO', 'green');
-          break;
         case 'bp-go-banda':
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.closeBackpackModal();
@@ -1479,6 +1498,9 @@
     announceAround();
     if (summary.arrivedLocation) {
       if (IC.FX) IC.FX.playSfx('click');
+      const trip = bagTrip;
+      bagTrip = null;
+      if (trip && summary.arrivedLocation === 'piso') openBags(...trip);
       // Si al llegar ya hay un cliente esperándote en persona en esta zona, te saluda en Animalese!
       const waitingHere = (state.phone.messages || []).find(
         (m) =>

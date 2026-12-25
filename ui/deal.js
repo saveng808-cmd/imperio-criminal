@@ -1,6 +1,6 @@
 // Imperio Criminal — ui/deal.js
-// El pase en la calle: arrastras la bolsa a la báscula, la hierba cae gramo a gramo mientras la aguantas encima,
-// y coges el dinero. Puedes darle justo, de más, de menos u otra calidad: lo que pase lo decide IC.Actions.completePhoneMeetup.
+// El pase en la calle: das las bolsas que traes de casa (la del encargo o chivatos sueltos) y coges el dinero. Puedes darle
+// justo, de más, de menos u otra calidad: lo que pase lo decide IC.Actions.completePhoneMeetup. Embolsar es cosa de ui/bags.js.
 // La ventana vive fuera de lo que se repinta con el reloj, así que un arrastre nunca se corta.
 
 (function (global) {
@@ -10,15 +10,6 @@
 
   const CLEAN_SECS = 9; // Hasta aquí nadie se fija
   const LOUD_SECS = 30; // Y a partir de aquí das el cante (los mismos límites que en core/actions.js)
-  const MAX_BUDS = 22; // Cogollos que se dibujan en el plato
-
-  // Lo que él cree que lleva la bolsa cuando le das algo peor
-  const EXPECTS = {
-    before: 'La última era mejor.',
-    photo: 'No es la de la foto.',
-    promise: 'No es lo que prometiste.',
-    price: 'Por ese dinero espera algo mejor.',
-  };
 
   let d = null; // Pase abierto
   const startedAt = {}; // Cuándo sacaste la mochila con cada cliente: cerrar y abrir no reinicia el tiempo
@@ -27,8 +18,20 @@
   const strain = (id) => IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' };
   const quality = (id) => IC.Catalog.WEED_QUALITIES[id] || IC.Catalog.WEED_QUALITIES.neutra;
   const findMsg = () => d.state.phone.messages.find((m) => m.id === d.id);
-  // Solo lo que llevas encima: si saliste con lo justo, el resto está en casa
-  const lots = () => IC.Police.carried(d.state).map((l) => Object.assign({ key: `${l.strainId}|${l.qualityId}` }, l));
+  // Lo que llevas encima: la bolsa que le has hecho, los chivatos y, si vienes de comprar, lo que aún va suelto
+  function items() {
+    const msg = findMsg();
+    const right = (l) => (l.strainId !== d.agreed.strainId ? 2 : l.qualityId !== d.agreed.qualityId ? 1 : 0);
+    const list = IC.Stash.list(d.state, 'out')
+      .map((l) => Object.assign({ key: IC.Stash.keyOf(l), n: l.pack ? l.grams / l.pack : 0, off: !l.pack || l.pack > IC.Stash.POCKET }, l))
+      .sort((a, b) => a.off - b.off || right(a) - right(b) || a.qualityId.localeCompare(b.qualityId) || a.pack - b.pack);
+    return msg && msg.bag ? [Object.assign({ key: 'bag', pack: msg.bag.grams, n: 1 }, msg.bag)].concat(list) : list;
+  }
+  // Lo que tienes en la mano para darle: { key: cuántas }
+  const lotOf = (l) => `${l.strainId}|${l.qualityId}`;
+  const inHand = () => items().filter((l) => d.hand[l.key]);
+  const { tenth, nice } = IC.Stash;
+  const handGrams = () => tenth(inHand().reduce((n, l) => n + d.hand[l.key] * l.pack, 0));
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const sfx = (kind) => IC.FX && IC.FX.playSfx(kind);
   const secsSoFar = () => (Date.now() - startedAt[d.id]) / 1000;
@@ -68,73 +71,44 @@
   function bagHtml(l) {
     const q = quality(l.qualityId);
     const right = l.strainId === d.agreed.strainId;
-    const exact = right && l.qualityId === d.agreed.qualityId;
-    const used = d.lot === l.key ? d.grams : 0;
-    const left = l.grams - used;
-    const n = left <= 0 ? 0 : left < 3 ? 1 : left < 10 ? 2 : 3;
+    const exact = right && !l.off && l.qualityId === d.agreed.qualityId;
+    const left = l.n - (d.hand[l.key] || 0);
+    const name = l.key === 'bag' ? `Su bolsa` : esc(strain(l.strainId).name);
+    const what = l.off ? 'sin embolsar' : esc(q.name);
+    const art = l.off ? IC.Bags.icon(l, 74, IC.State.formatWeight(l.grams)) : IC.Bags.icon(Object.assign({}, l, { pack: l.key === 'bag' ? (l.grams < 5 ? 5 : l.grams < 15 ? 10 : 50) : l.pack }), 74, `${nice(l.pack)} g`);
     return `
-      <button class="deal-bag ${exact ? 'exact' : right ? '' : 'other'}" style="--q:${q.color}" data-lot="${l.key}" ${left <= 0 ? 'data-empty="1"' : ''} aria-label="${esc(strain(l.strainId).name)}, calidad ${esc(q.name)}, ${left} gramos">
-        <span class="deal-zip">${Array.from({ length: n }, () => IC.Plants.renderBudIcon(l.strainId, l.qualityId, 40)).join('')}<b>${IC.State.formatWeight(left)}</b></span>
-        <small>${esc(strain(l.strainId).name)}<em>${esc(q.name)}</em></small>
+      <button class="deal-bag ${exact ? 'exact' : right ? '' : 'other'} ${l.off ? 'dead' : ''}" style="--q:${q.color}" data-key="${l.key}" ${l.off ? 'disabled' : `data-lot="${l.key}"`} ${left <= 0 ? 'data-empty="1"' : ''} aria-label="${name}, ${what}, ${l.off ? IC.State.formatWeight(l.grams) : `${left} de ${nice(l.pack)} gramos`}">
+        ${art}${l.n > 1 ? `<u>${left}</u>` : ''}
+        <small>${name}<em>${what}</em></small>
       </button>`;
-  }
-
-  // Sitio de cada cogollo en el plato: siempre el mismo para que el montón no baile
-  function budStyle(i) {
-    const a = i * 2.399;
-    const r = Math.sqrt(i) * 14;
-    return `left:calc(50% + ${(Math.cos(a) * r * 1.5).toFixed(1)}px);bottom:${(12 + Math.max(0, 13 - Math.abs(Math.sin(a) * r * 0.55)) + (i % 3) * 5).toFixed(1)}px;--r:${(i * 67) % 120 - 60}deg`;
   }
 
   // --- PINTAR CADA ZONA ---
   function paintPack() {
-    const list = lots();
-    const other = IC.State.getContrabandSlots(d.state).slice(0, Math.max(0, 9 - list.length));
-    const empty = Math.max(0, (list.length + other.length > 6 ? 9 : 6) - list.length - other.length);
-    $('.deal-slots').innerHTML =
-      list.map(bagHtml).join('') +
-      other.map((x) => `<span class="deal-bag dead"><span class="deal-zip">${(IC.Catalog.CONTRABAND_CATALOG[x.sl.itemId] || { icon: '' }).icon}</span></span>`).join('') +
-      Array.from({ length: empty }, () => '<span class="deal-bag none"></span>').join('');
+    const list = items();
+    const empty = Math.max(0, 6 - list.length);
+    IC.Paint.into($('.deal-slots'), list.map(bagHtml).join('') + Array.from({ length: empty }, (_, i) => `<span class="deal-bag none" data-key="none${i}"></span>`).join(''));
   }
 
-  function paintScale() {
+  function paintHand() {
     const want = d.agreed.grams;
-    const diff = d.grams - want;
-    const el = $('.deal-scale');
-    el.classList.toggle('ok', diff === 0);
-    el.classList.toggle('has', d.grams > 0);
-    $('.deal-lcd strong').textContent = d.grams;
-    $('.deal-lcd span').textContent = `de ${want} g`;
-    const plate = $('.deal-plate');
-    const shown = Math.min(MAX_BUDS, d.grams);
-    while (plate.children.length > shown) plate.lastElementChild.remove();
-    if (d.grams > 0) {
-      const [s, q] = d.lot.split('|');
-      while (plate.children.length < shown) {
-        const bud = document.createElement('i');
-        bud.style.cssText = budStyle(plate.children.length);
-        bud.innerHTML = IC.Plants.renderBudIcon(s, q, 50);
-        plate.append(bud);
-      }
-    }
-    const risk = d.lot ? IC.People.risk(d.state, findMsg() || {}, d.agreed, d.lot.split('|')[1]) : { gap: 0 };
-    const note =
-      d.grams === 0
-        ? 'Arrastra la bolsa a la báscula y aguántala encima. O tócala y se llena sola.'
-        : diff < 0
-        ? `Le faltan ${-diff} g. A ver si cuela.`
-        : risk.gap > 0
-        ? `${EXPECTS[risk.why]} ${risk.spot ? 'Entiende mucho: te pilla' : 'No lo ve; al probarla lo nota'} ${Math.round(risk.p * 100)} de cada 100 veces.`
-        : diff > 0
-        ? `Le regalas ${diff} g. Se va a acordar.`
-        : 'Clavado.';
-    $('.deal-note').textContent = note;
-    $('.deal-back').disabled = d.grams === 0;
+    const grams = handGrams();
+    const held = inHand();
+    const v = held.length ? IC.Bags.verdict(d.state, findMsg() || {}, d.agreed, grams, held[0].qualityId) : null;
+    const el = $('.deal-hand');
+    el.classList.toggle('ok', !!v && v.ok);
+    IC.Paint.into(el, `
+      <div class="deal-held">${held
+        .flatMap((l) => Array.from({ length: Math.min(12, d.hand[l.key]) }, (_, i) => `<button data-key="${l.key}-${i}" data-deal="back" data-id="${l.key}" aria-label="Guardar esta bolsa de ${nice(l.pack)} gramos">${IC.Bags.icon(Object.assign({}, l, { pack: l.key === 'bag' ? (l.grams < 5 ? 5 : l.grams < 15 ? 10 : 50) : l.pack }), held.length + d.hand[l.key] > 5 ? 50 : 66, `${nice(l.pack)} g`)}</button>`))
+        .join('')}</div>
+      <p class="deal-sum"><strong>${nice(grams)} g</strong> de ${want} g</p>`);
+    const some = items().some((l) => !l.off && l.strainId === d.agreed.strainId);
+    $('.deal-note').textContent = v ? v.text : some ? 'Toca la bolsa que le vas a dar, o arrástrala hasta aquí.' : `No llevas ${strain(d.agreed.strainId).name} en bolsas. Se embolsa en casa.`;
   }
 
   function paintCash() {
     const el = $('.deal-money');
-    const ready = d.grams > 0;
+    const ready = handGrams() > 0;
     const pays = d.short ? d.msgShort : d.agreed.price;
     el.classList.toggle('ready', ready);
     $('.deal-cash').disabled = !ready;
@@ -188,22 +162,26 @@
     el.querySelector('span').textContent = ['Nadie mira', 'Os están mirando', 'Estáis dando el cante'][lvl];
   }
 
-  // --- ECHAR HIERBA ---
-  function addGram(key) {
-    const l = lots().find((x) => x.key === key);
-    if (!l || d.busy) return false;
-    if (d.lot !== key) {
-      d.lot = key;
-      d.grams = 0;
-      $('.deal-plate').innerHTML = '';
-    }
-    if (d.grams >= l.grams || d.grams >= d.agreed.grams * 2 + 5) return false;
-    d.grams += 1;
-    sfx('drop');
-    paintScale();
+  // --- PASARLE LAS BOLSAS ---
+  function repaint() {
+    paintHand();
     paintPack();
-    if (d.grams === 1 || d.grams === d.agreed.grams + 1) paintCash();
-    if (d.grams === d.agreed.grams + 1) mood('happy');
+    paintCash();
+  }
+  // Mete una bolsa en la mano. Solo se le da de una calidad: al coger de otra, lo que tenías vuelve a la mochila
+  function put(key) {
+    const l = items().find((x) => x.key === key);
+    if (!l || l.off || d.busy || (d.hand[key] || 0) >= l.n) return false;
+    const other = inHand()[0];
+    if (other && lotOf(other) !== lotOf(l)) d.hand = {};
+    if (handGrams() + l.pack > d.agreed.grams * 2 + 5) {
+      $('.deal-note').textContent = 'Eso ya es demasiado para lo que habéis hablado.';
+      return false;
+    }
+    d.hand[key] = (d.hand[key] || 0) + 1;
+    sfx('drop');
+    if (handGrams() > d.agreed.grams + IC.People.slack(d.agreed.grams)) mood('happy');
+    repaint();
     return true;
   }
 
@@ -214,88 +192,54 @@
     say(`¿${name}? Habíamos quedado en ${strain(d.agreed.strainId).name}.`, 'suspicious');
   }
 
-  // Justo al llegar a lo acordado se para un momento: así es fácil soltar a tiempo
-  const pourMs = () => (d.grams === d.agreed.grams ? 750 : Math.max(70, Math.min(360, 1700 / d.agreed.grams)));
-
-  function pour() {
-    const drag = d && d.drag;
-    if (!drag || !drag.over) return;
-    if (!addGram(drag.key)) return;
-    drag.timer = setTimeout(pour, pourMs());
-  }
-
-  // Un toque: echa lo que falta hasta lo acordado
-  function autoFill(key) {
-    if (d.filling) return;
+  // Un toque con la mano vacía: si con tus chivatos salen los gramos justos, se cogen todos
+  function tapBag(key) {
+    const l = items().find((x) => x.key === key);
+    if (!l || l.off) return;
+    if (l.strainId !== d.agreed.strainId) {
+      wrongStrain(key);
+      return;
+    }
+    const bags = key === 'bag' || handGrams() > 0 ? [] : items().filter((x) => x.key !== 'bag' && !x.off && lotOf(x) === lotOf(l));
+    const use = IC.Stash.combo(bags, d.agreed.grams);
+    if (!use) {
+      put(key);
+      return;
+    }
+    const list = Object.keys(use).flatMap((p) => Array.from({ length: use[p] / p }, () => `${lotOf(l)}|${p}`));
     const step = () => {
-      if (!d) return;
-      const enough = d.lot === key && d.grams >= d.agreed.grams;
-      d.filling = !enough && addGram(key) ? setTimeout(step, Math.max(35, Math.min(150, 700 / d.agreed.grams))) : null;
+      if (!d || !list.length || !put(list.shift())) return;
+      d.filling = list.length ? setTimeout(step, 90) : null;
     };
+    clearTimeout(d.filling);
     step();
   }
 
-  // --- ARRASTRAR ---
-  const inside = (el, x, y, pad) => {
-    const r = el.getBoundingClientRect();
-    return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
-  };
-
-  function onDown(e) {
-    if (!d || d.busy || d.drag || e.button > 0) return;
-    const bag = e.target.closest('.deal-bag[data-lot]');
-    const cash = !bag && e.target.closest('.deal-cash');
-    if (!bag && !(cash && !cash.disabled)) return;
-    if (bag && bag.dataset.empty) return;
-    e.preventDefault();
-    clearTimeout(d.filling);
-    d.filling = null;
-    const src = bag ? bag.querySelector('.deal-zip') : cash;
-    const r = src.getBoundingClientRect();
-    d.drag = { key: bag ? bag.dataset.lot : null, src, id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, ghost: null, over: false };
-  }
-
-  function onMove(e) {
-    const drag = d && d.drag;
-    if (!drag || e.pointerId !== drag.id) return;
-    if (!drag.ghost) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
-      drag.ghost = drag.src.cloneNode(true);
-      drag.ghost.classList.add('deal-ghost');
-      drag.ghost.style.width = `${drag.w}px`;
-      document.getElementById('modal-deal').append(drag.ghost);
-      $('.deal-box').classList.add(drag.key ? 'dragging-bag' : 'dragging-cash');
-    }
-    const over = inside(drag.key ? $('.deal-scale') : $('.deal-pack'), e.clientX, e.clientY, 14);
-    const wrong = drag.key && drag.key.split('|')[0] !== d.agreed.strainId;
-    drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy - (over && drag.key ? 34 : 0)}px) rotate(${over && drag.key && !wrong ? 128 : 4}deg)`;
-    if (over !== drag.over) {
-      drag.over = over;
-      clearTimeout(drag.timer);
-      if (over && drag.key) {
-        if (wrong) wrongStrain(drag.key);
-        else drag.timer = setTimeout(pour, 130);
+  const root = document.getElementById('modal-deal');
+  IC.Bags.dragger(root, {
+    pick(e) {
+      if (!d || d.busy) return null;
+      const bag = e.target.closest('.deal-bag[data-lot]');
+      const cash = !bag && e.target.closest('.deal-cash');
+      if ((!bag && !(cash && !cash.disabled)) || (bag && bag.dataset.empty)) return null;
+      clearTimeout(d.filling);
+      return bag ? { key: bag.dataset.lot, src: bag.querySelector('.zb-art'), into: () => $('.deal-hand') } : { key: null, src: cash, into: () => $('.deal-pack') };
+    },
+    lift: (g) => $('.deal-box').classList.add(g.key ? 'dragging-bag' : 'dragging-cash'),
+    drop(g, broken) {
+      if (!d) return;
+      $('.deal-box').classList.remove('dragging-bag', 'dragging-cash');
+      if (broken) return;
+      if (!g.key) {
+        if (!g.ghost || g.over) finish(true);
+      } else if (!g.ghost) tapBag(g.key);
+      else if (g.over) {
+        const l = items().find((x) => x.key === g.key);
+        if (l && l.strainId !== d.agreed.strainId) wrongStrain(g.key);
+        else put(g.key);
       }
-    }
-  }
-
-  function onUp(e) {
-    const drag = d && d.drag;
-    if (!drag || e.pointerId !== drag.id) return;
-    d.drag = null;
-    clearTimeout(drag.timer);
-    $('.deal-box').classList.remove('dragging-bag', 'dragging-cash');
-    if (drag.ghost) drag.ghost.remove();
-    if (e.type === 'pointercancel') return;
-    if (drag.key) {
-      if (!drag.ghost) tapBag(drag.key);
-    } else if (!drag.ghost || drag.over) finish(true);
-  }
-
-  function tapBag(key) {
-    if (key.split('|')[0] !== d.agreed.strainId) wrongStrain(key);
-    else autoFill(key);
-  }
+    },
+  });
 
   function onClick(e) {
     if (!d) return;
@@ -304,12 +248,11 @@
       const act = b.dataset.deal;
       if (act === 'close') close();
       else if (act === 'demand') finish(false);
-      else if (act === 'back' && d.grams > 0 && !d.busy) {
-        d.grams -= 1;
+      else if (act === 'back' && !d.busy && d.hand[b.dataset.id]) {
+        d.hand[b.dataset.id] -= 1;
+        if (!d.hand[b.dataset.id]) delete d.hand[b.dataset.id];
         sfx('click');
-        paintScale();
-        paintPack();
-        paintCash();
+        repaint();
       }
       return;
     }
@@ -322,11 +265,13 @@
 
   // --- CERRAR EL PASE ---
   function finish(credit) {
-    if (d.busy || d.grams <= 0) return;
+    const held = inHand();
+    if (d.busy || !held.length) return;
     d.busy = true;
     clearTimeout(d.filling);
     const deal = d;
-    const res = IC.Actions.completePhoneMeetup(d.state, d.id, credit, IC.State.nowSec(), d.lot.split('|')[1], d.grams, Math.round(secsSoFar()));
+    const packs = held.map((l) => `${l.key === 'bag' ? 'bag' : l.pack}:${d.hand[l.key]}`).join(';');
+    const res = IC.Actions.completePhoneMeetup(d.state, d.id, credit, IC.State.nowSec(), held[0].qualityId, handGrams(), Math.round(secsSoFar()), packs);
     const done = (real) => {
       if (d !== deal) return deal.onDone(real); // Cerró la ventana mientras contestaba el anfitrión
       if (!real.ok) {
@@ -362,6 +307,7 @@
           ${o.trust ? chip(`${sign(o.trust)} de confianza`, o.trust > 0 ? 'good' : 'bad') : ''}
           ${chip(`+${o.heat} de calor`, o.heat <= 1 ? 'good' : '')}
           ${o.fooled ? chip('No se ha dado cuenta', 'warn') : ''}
+          ${o.unseen ? chip('No ha visto que va de más') : ''}
           ${o.waits ? chip('Te dirá qué tal') : ''}
           ${o.lasts ? chip(`Tiene para ${o.lasts}`) : ''}
           ${o.isNew ? chip('Nuevo en tu agenda', 'good') : ''}
@@ -380,14 +326,13 @@
     const agreed = agreedOf(msg);
     const contact = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
     const short = !msg.isTrap && msg.shortOffer > 0 && msg.shortOffer < agreed.price;
-    d = { state, id: msgId, onDone, agreed, short, msgShort: msg.shortOffer, seed: msg.contactId || msg.sender, name: msg.sender, lot: null, grams: 0, drag: null, busy: false };
+    d = { state, id: msgId, onDone, agreed, short, msgShort: msg.shortOffer, seed: msg.contactId || msg.sender, name: msg.sender, hand: {}, busy: false };
     startedAt[msgId] = startedAt[msgId] || Date.now();
     IC.Actions.openBag(state, msgId);
     const loc = IC.Catalog.STREET_LOCATIONS[msg.locationId] || {};
     const trust = contact ? Math.round(contact.trust || 0) : null;
     const face = trust === null || trust < 30 ? 'suspicious' : trust >= 70 ? 'happy' : 'neutral';
     const st = strain(agreed.strainId).name;
-    const root = document.getElementById('modal-deal');
     root.innerHTML = `
       <div class="deal-box">
         <section class="deal-street" style="background-image:url('${loc.art || 'assets/scene_esquina.jpg'}')">
@@ -404,10 +349,7 @@
         <section class="deal-table">
           <div class="deal-pack"><h3>Lo que llevas</h3><div class="deal-slots"></div></div>
           <div class="deal-mid">
-            <div class="deal-scale">
-              <div class="deal-plate"></div>
-              <div class="deal-body"><div class="deal-lcd"><strong>0</strong><span></span></div><button class="deal-back" data-deal="back">Quitar 1 g</button></div>
-            </div>
+            <div class="deal-hand"></div>
             <p class="deal-note"></p>
           </div>
           <div class="deal-money"><h3>Su dinero</h3><button class="deal-cash"></button><div class="deal-owe"></div></div>
@@ -415,9 +357,7 @@
         </section>
       </div>`;
     root.classList.remove('hidden');
-    paintPack();
-    paintScale();
-    paintCash();
+    repaint();
     paintEyes();
     d.clock = setInterval(() => {
       if (!d || d.busy) return;
@@ -445,20 +385,13 @@
     if (!d) return;
     clearInterval(d.clock);
     clearTimeout(d.filling);
-    if (d.drag) clearTimeout(d.drag.timer);
     if (!d.finished) IC.Actions.closeBag(d.state);
     d = null;
-    const root = document.getElementById('modal-deal');
     root.classList.add('hidden');
     root.innerHTML = '';
   }
 
-  const root = document.getElementById('modal-deal');
-  root.addEventListener('pointerdown', onDown);
   root.addEventListener('click', onClick);
-  document.addEventListener('pointermove', onMove);
-  document.addEventListener('pointerup', onUp);
-  document.addEventListener('pointercancel', onUp);
 
   IC.Deal = { open, close, isOpen: () => !!d };
 })(window);

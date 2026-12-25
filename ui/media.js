@@ -58,7 +58,7 @@
     const shot = pic.k === 'scale' ? 'scale' : pic.k === 'joint' ? 'joint' : mine ? ['one', 'zip', 'scale'][hash(seed) % 3] : 'one';
     const inner =
       shot === 'scale'
-        ? `<span class="ph-scale">${pile(s, q, Math.min(5, g), seed, g > 3 ? 54 : 64)}<em><b>${g},0</b> g</em></span>`
+        ? `<span class="ph-scale">${pile(s, q, Math.min(5, g), seed, g > 3 ? 54 : 64)}<em><b>${Math.max(0.1, Number(pic.g) || 1).toFixed(1).replace('.', ',')}</b> g</em></span>`
         : shot === 'zip'
         ? `<span class="ph-zip" style="--q:${IC.Catalog.WEED_QUALITIES[q].color}">${pile(s, q, Math.min(4, Math.max(2, g)), seed, 72)}</span>`
         : shot === 'joint'

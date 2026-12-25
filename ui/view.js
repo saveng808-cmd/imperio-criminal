@@ -278,7 +278,7 @@
     const slotCount = IC.State.slotCount(state);
     if (bpSlotsEl) bpSlotsEl.textContent = `${usedSlots}/${slotCount} huecos`;
     if (bpBtn) {
-      bpBtn.title = `${state.era > 0 ? 'El almacén' : 'Tu mochila'}: ${IC.State.formatWeight(totalG)}, ${usedSlots} de ${slotCount} huecos`;
+      bpBtn.title = `${state.era > 0 ? 'El almacén' : 'Tu alijo'}: ${IC.State.formatWeight(totalG)}, ${usedSlots} de ${slotCount} huecos`;
       bpBtn.classList.toggle('store', state.era > 0);
     }
 
@@ -914,8 +914,9 @@
           const ag = m.agreed || { strainId: m.requestedStrainId || 'og_kush', grams: m.grams || 2, price: m.payout || 6 };
           const stName = esc((IC.Catalog.WEED_STRAINS[ag.strainId] || { name: 'hierba' }).name);
           const early = Math.max(0, (m.meetAtV || 0) - vCurr);
-          const hasAny = IC.Police.carried(state).some((l) => l.strainId === ag.strainId);
-          const atHome = !hasAny && (st.inventory || []).some((l) => l.strainId === ag.strainId && l.grams > 0);
+          // Vale con llevar algo de esa variedad en bolsas: darle de menos o de otra calidad es cosa tuya
+          const hasAny = !!m.bag || IC.Stash.list(state, 'out').some((l) => l.strainId === ag.strainId && l.pack && l.pack <= IC.Stash.POCKET);
+          const atHome = !hasAny && (IC.Stash.statusOf(state, m) || {}).how === 'casa';
           const body =
             early > 0
               ? `<strong>${esc(m.sender)}</strong><p>Llega a las ${IC.State.formatVirtualHM(m.meetAtV)}, faltan ${early} min</p>${
@@ -925,8 +926,8 @@
                   hasAny
                     ? `<button class="btn btn-amber" data-action="open-deal" data-id="${m.id}">Hacer el pase</button>`
                     : atHome
-                    ? `<button class="btn btn-secondary" data-action="travel-loc" data-id="piso">La tienes en casa. Ir a por ella</button>`
-                    : `<button class="btn btn-secondary" data-action="travel-loc" data-id="trastero">No llevas ${stName}. Ir a Proveedores</button>`
+                    ? `<button class="btn btn-secondary" data-action="go-bag" data-id="${m.id}">Ir al piso a embolsarla</button>`
+                    : `<button class="btn btn-secondary" data-action="travel-loc" data-id="trastero">No te queda ${stName}. Ir a Proveedores</button>`
                 }`;
           return `
             <div class="scene-client-card ${early > 0 ? 'early' : ''}" data-key="${m.id}" style="left:${waitingHere.length > 1 ? (idx === 0 ? 70 : 29) : 56}%">
@@ -953,9 +954,6 @@
            <span class="tag">+${st.travelingTo.virtualMinutesCost || 5} min en la ciudad</span>
          </div>`
       : '';
-
-    const slots = IC.State.getSlots(state);
-    const chips = slots.filter((s) => s && s.grams > 0).map((s) => renderSlotChip(state, s));
 
     return `
       <div class="home ${state.era === 0 ? 'two' : ''}">
@@ -984,7 +982,7 @@
 
       <aside>
         ${IC.RoadUI.card(state)}
-        ${IC.HomeUI.bag(state, chips)}
+        ${IC.HomeUI.bag(state)}
         ${(state.tutorialStep || 0) < 3 ? '' : IC.SkillsUI.mini(state)}
       </aside>
       </div>
@@ -1694,6 +1692,7 @@
     renderActiveTab(state, IC.State.nowSec());
   }
 
+  const keyed = (list) => list.reduce((o, l) => Object.assign(o, { [IC.Stash.keyOf(l)]: l.grams }), {});
   function renderBackpackModal(state) {
     const modal = document.getElementById('modal-backpack');
     const body = document.getElementById('backpack-modal-body');
@@ -1704,7 +1703,6 @@
     const totalG = IC.State.getTotalBackpackUnits(state);
     const total = IC.State.slotCount(state);
     const store = state.era > 0;
-    const hasEmpty = used < total;
     const totalValue = Math.round(slots.reduce((sum, sl) => sum + (sl && sl.grams > 0 ? sl.grams * IC.State.getSlotUnitValue(sl) : 0), 0));
     // Lo reservado no lo toca tu gente. Unas joyas no las vende nadie de la banda
     const keyOf = (sl) => (store && (!IC.State.isContrabandSlot(sl) || IC.LabData.GOODS[sl.itemId]) ? IC.Staff.lotKey(sl) : '');
@@ -1714,7 +1712,18 @@
     const weightEl = document.getElementById('bp-total-weight');
     if (countEl) countEl.textContent = `${used} de ${total} huecos`;
     if (weightEl) weightEl.textContent = IC.State.formatWeight(totalG);
-    document.getElementById('bp-title').textContent = store ? 'Almacén' : 'Tu mochila';
+    document.getElementById('bp-title').textContent = store ? 'Almacén' : 'Tu alijo';
+    // Qué hay encima y qué ha quedado en casa. Las bolsas de las citas van aparte: no ocupan hueco
+    const out = !store && state.street.location !== 'piso';
+    const pools = out ? [['Encima', keyed(IC.Stash.list(state, 'out'))]] : [];
+    const tagOf = (sl) => {
+      const k = IC.Stash.keyOf(sl);
+      const hit = pools.find(([, left]) => left[k] > 0);
+      if (!hit || IC.State.isContrabandSlot(sl)) return '';
+      hit[1][k] -= sl.grams;
+      return hit[0];
+    };
+    const bags = store ? [] : IC.Stash.orders(state).filter((m) => m.bag);
 
     if (selectedBackpackSlot < 0 || !slots[selectedBackpackSlot]) {
       selectedBackpackSlot = slots.findIndex((s) => s && s.grams > 0);
@@ -1735,7 +1744,9 @@
             </div>
           `;
         }
+        const weed = !IC.State.isContrabandSlot(sl);
         const x = look(state, sl, 40);
+        const tag = tagOf(sl);
         return `
           <button
             class="bp-slot occupied ${selectedBackpackSlot === idx ? 'selected' : ''} ${isHeld(sl) ? 'held' : ''}"
@@ -1743,9 +1754,9 @@
             data-action="select-bp-slot"
             data-id="${idx}"
           >
-            <span class="bp-slot-num">${numStr}</span>
-            <span class="bp-slot-qdot" style="background:${x.color}" title="${x.q ? esc(x.q.name) : ''}"></span>
-            <div class="bp-slot-art">${x.art}</div>
+            ${tag ? `<span class="bp-on">${tag}</span>` : ''}
+            ${weed && sl.pack && sl.grams > sl.pack ? `<span class="bp-count">×${sl.grams / sl.pack}</span>` : ''}
+            <div class="bp-slot-art">${weed ? IC.Bags.icon(sl, 60) : x.art}</div>
             <div class="bp-slot-footer">
               <div class="bp-slot-name">${esc(x.name)}</div>
               <div class="bp-slot-weight-row">
@@ -1760,9 +1771,9 @@
 
     let inspectorHtml = `
       <div class="bp-inspector bp-inspector-empty">
-        <strong style="color:#fde68a;font-size:1rem">${store ? 'El almacén está vacío' : 'No llevas nada'}</strong>
+        <strong style="color:#fde68a;font-size:1rem">${store ? 'El almacén está vacío' : 'No te queda nada'}</strong>
         <p class="muted-sm" style="margin:0;text-align:center">
-          ${store ? 'Aquí va lo que cosechas, lo que compras y lo que mueve tu gente.' : 'Cada variedad y cada calidad ocupa un hueco, y en cada hueco cabe lo que quieras.'}
+          ${store ? 'Aquí va lo que cosechas, lo que compras y lo que mueve tu gente.' : 'En cada hueco caben 200 g sueltos, 20 bolsas iguales o un kilo. Cuanto más grande la bolsa, menos sitio ocupa.'}
         </p>
       </div>
     `;
@@ -1771,9 +1782,6 @@
     if (sel && sel.grams > 0) {
       const isContra = IC.State.isContrabandSlot(sel);
       const x = look(state, sel, isContra ? 48 : 52);
-      const unitStr = isContra ? (IC.Catalog.CONTRABAND_CATALOG[sel.itemId] || {}).unit || 'g' : 'g';
-      const lotId = IC.Staff.lotKey(sel);
-      const dupCount = slots.filter((s) => s && s.grams > 0 && IC.Staff.lotKey(s) === lotId).length;
       const made = isContra && IC.LabData.GOODS[sel.itemId];
       const how = !isContra
         ? ''
@@ -1784,18 +1792,37 @@
         : made.night
         ? 'Lo venden tus chavales de noche. También lo puede llevar un repartidor a otros barrios.'
         : 'En tu calle no se puede vender. Que lo lleve un repartidor a otros barrios, o véndeselo a un proveedor.';
-      const remGrams = sel.grams % 1000;
-      const wholeKgs = Math.floor(sel.grams / 1000);
-      const canSplit = hasEmpty && sel.grams >= 2;
+      const n = sel.pack ? sel.grams / sel.pack : 0;
+      const amount = !sel.pack ? IC.State.formatSlotAmount(sel) : sel.pack >= 1000 ? 'Un kilo' : `${n} de ${sel.pack} g`;
+      const lot = !isContra && IC.Stash.lots(state, 'home').find((l) => l.strainId === sel.strainId && l.qualityId === sel.qualityId);
+      const cap = isContra ? 1000 : IC.Stash.capOf(sel.pack);
+      const fits = isContra
+        ? 'En cada hueco cabe un kilo o mil unidades.'
+        : !sel.pack
+        ? `Suelta. Caben ${cap} g en un hueco.`
+        : sel.pack >= 1000
+        ? 'Un kilo ocupa un hueco entero.'
+        : `Caben ${cap / sel.pack} de ${sel.pack} g en un hueco.`;
+      const stays = isContra || store ? '' : !sel.pack ? 'Para venderla hay que embolsarla.' : sel.pack > IC.Stash.POCKET ? 'Es demasiado para la calle: se queda en casa.' : state.street.light ? 'A la calle sales solo con lo de tus citas.' : 'Va contigo cuando sales de casa.';
+      const room = store && used >= total ? 'Está lleno: la próxima cosecha no se podrá recoger hasta que vendas algo o amplíes el local.' : store && !isContra ? 'Tu gente la junta en kilos y en bolsas de 100 g para que ocupe menos.' : '';
+      const act = (action, data, text, cls) => `<button class="btn ${cls || 'btn-secondary'}" data-action="${action}" ${data}>${text}</button>`;
+      const lotKey = `${sel.strainId}|${sel.qualityId}`;
+      const acts =
+        isContra || store
+          ? ''
+          : out
+          ? act('go-bag', `data-id="" data-lot="${lotKey}"`, 'Ir al piso a embolsar')
+          : act('open-bags', `data-lot="${lotKey}"`, 'Hacer chivatos', 'btn-amber') +
+            (sel.pack ? act('bag-open', `data-id="${selectedBackpackSlot}"`, sel.pack >= 1000 ? 'Abrir el kilo' : sel.pack >= 50 && n > 1 ? 'Abrir una' : n > 1 ? 'Abrirlas' : 'Abrirla') : '') +
+            (lot && (lot.loose >= 100 || lot.loose + (lot.packs[100] || 0) * 100 >= 1000) ? act('bag-pack', `data-id="${lotKey}"`, 'Juntar en bolsas grandes') : '');
       const holdKey = keyOf(sel);
       const held = isHeld(sel);
 
       inspectorHtml = `
         <div class="bp-inspector" style="--q-color:${x.color};--q-bg:${x.bg}">
           <div class="bp-insp-hero">
-            <div class="bp-insp-icon">${x.art}</div>
+            <div class="bp-insp-icon">${isContra ? x.art : IC.Bags.icon(sel, 54, '')}</div>
             <div style="min-width:0;flex:1">
-              <div class="mono-tag" style="font-size:0.65rem">HUECO ${String(selectedBackpackSlot + 1).padStart(2, '0')}</div>
               <div class="bp-insp-title">${esc(x.name)}</div>
               <div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap">
                 ${x.q ? `<span class="tag" style="color:${x.color};border-color:${x.color}">${x.q.stars} ${esc(x.q.name)}</span>` : ''}
@@ -1807,8 +1834,8 @@
           <div class="bp-insp-metrics">
             <div class="bp-metric-box">
               <span class="mono-tag">CANTIDAD</span>
-              <strong style="color:#fde68a;font-size:1rem">${IC.State.formatSlotAmount(sel)}</strong>
-              ${!isContra && sel.grams > 999 ? `<small class="mono-tag">${sel.grams.toLocaleString('es-ES')}g</small>` : ''}
+              <strong style="color:#fde68a;font-size:1rem">${amount}</strong>
+              ${n > 1 ? `<small class="mono-tag">${IC.State.formatWeight(sel.grams)}</small>` : ''}
             </div>
             <div class="bp-metric-box">
               <span class="mono-tag">VALOR EST.</span>
@@ -1817,44 +1844,14 @@
           </div>
 
           ${how ? `<p class="bp-how">${how}</p>` : ''}
+          <p class="bp-where">${[fits, stays, room].filter(Boolean).join(' ')}</p>
+          ${acts ? `<div class="bp-acts">${acts}</div>` : ''}
           ${
             holdKey
               ? `<button class="btn btn-sm bp-hold ${held ? 'btn-amber' : 'btn-secondary'}" data-action="store-hold" data-id="${esc(holdKey)}" aria-pressed="${held}">${held ? 'En reserva: que se pueda vender' : 'Reservar: que no se venda'}</button>`
               : ''
           }
 
-          <div class="bp-insp-section">
-            <div class="mono-tag" style="margin-bottom:6px">DIVISIÓN RÁPIDA</div>
-            <div class="btn-row">
-              <button class="btn btn-amber btn-sm" style="flex:1" data-action="bp-split-half" data-id="${selectedBackpackSlot}" ${canSplit ? '' : 'disabled'}>
-                ÷2 Mitad (${IC.State.formatSlotAmount({ ...sel, grams: Math.floor(sel.grams / 2) })})
-              </button>
-              ${
-                unitStr === 'g' && sel.grams > 1000
-                  ? `<button class="btn btn-secondary btn-sm" style="flex:1" data-action="bp-split-kg" data-id="${selectedBackpackSlot}" ${canSplit ? '' : 'disabled'}>
-                       ${remGrams > 0 ? `⚖ ${wholeKgs}kg / ${remGrams}g` : '📦 Sacar 1 kg'}
-                     </button>`
-                  : ''
-              }
-            </div>
-          </div>
-
-          <div class="bp-insp-section">
-            <div class="mono-tag" style="margin-bottom:6px">SEPARAR CANTIDAD EXACTA</div>
-            <div class="bp-split-form">
-              <input type="number" id="bp-split-amount" data-key="${selectedBackpackSlot}|${sel.grams}" class="bp-num-input" min="0.001" step="any" placeholder="Ej: 5" ${canSplit ? '' : 'disabled'} />
-              <select id="bp-split-unit" class="select-dark" ${canSplit ? '' : 'disabled'}>
-                <option value="g">${unitStr === 'u' ? 'uds' : 'g'}</option>
-                ${unitStr === 'g' ? '<option value="kg">kg</option>' : ''}
-              </select>
-              <button class="btn btn-amber btn-sm" style="flex:1" data-action="bp-split-custom" data-id="${selectedBackpackSlot}" ${canSplit ? '' : 'disabled'}>
-                ✂ Separar
-              </button>
-            </div>
-            ${!hasEmpty ? '<div class="muted-sm" style="margin:5px 0 0;color:#fca5a5;font-size:0.7rem">Todo lleno: junta las que sean iguales para hacer hueco.</div>' : ''}
-          </div>
-
-          ${dupCount > 1 ? `<button class="btn btn-green btn-sm" data-action="bp-merge-slot" data-id="${selectedBackpackSlot}">🔗 Juntar iguales (${dupCount})</button>` : ''}
         </div>
       `;
     }
@@ -1864,6 +1861,7 @@
       <div class="bp-case-layout">
         <div class="bp-leather-tray">
           <div class="backpack-grid">${gridHtml}${show < total ? `<p class="bp-more">Y ${total - show} huecos libres más</p>` : ''}</div>
+          ${bags.length ? `<p class="bp-ready">Aparte, ${bags.length === 1 ? 'la bolsa' : 'las bolsas'} de ${bags.map((m) => `${esc(IC.State.firstName(m.sender))} (${IC.Stash.nice(m.bag.grams)} g)`).join(', ')}.</p>` : ''}
           <div class="bp-tray-footer">
             <span class="mono-tag">Huecos: <strong>${used} de ${total}</strong></span>
             <span class="mono-tag">En la calle vale: <strong style="color:#4ade80">${totalValue.toLocaleString('es-ES')}€</strong></span>
@@ -2190,7 +2188,7 @@
     renderAll,
     deliveries,
     getTab: () => activeTab,
-    util: { esc, formatRichChatText, formatDuration, formatVirtualDuration, formatClock },
+    util: { esc, weedChip: renderWeedChip, slotChip: renderSlotChip, formatRichChatText, formatDuration, formatVirtualDuration, formatClock },
     renderHeader,
     renderActiveTab,
     renderLog,

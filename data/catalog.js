@@ -829,6 +829,13 @@
     return st.prices[qualityId] || 3;
   }
 
+  // Lo que se pide por gramo en la calle. Un gramo suelto no baja de 5 €, y dos no bajan de 9, salvo que sea mala
+  function fairUnit(strainId, qualityId, grams) {
+    const unit = getStreetPricePerGram(strainId, qualityId);
+    if (qualityId === 'mala' || grams > 2) return unit;
+    return Math.max(unit, grams > 1 ? 4.5 : 5);
+  }
+
   function getWholesaleCost(strainId, qualityId, grams) {
     const retail = getStreetPricePerGram(strainId, qualityId);
     // Descuento realista por volumen (5g ~75% del retail, 10g ~65%, 25g ~58%)
@@ -1858,6 +1865,7 @@
     SIDE_ERRAND_TEMPLATES,
     CAMOUFLAGE_METHODS,
     getStreetPricePerGram,
+    fairUnit,
     getWholesaleCost,
     getTrustTierInfo,
     getDealerOfferPrice,

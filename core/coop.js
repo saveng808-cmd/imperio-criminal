@@ -11,7 +11,7 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   const HOST = 'host';
-  const STREET_KEYS = ['location', 'travelingTo', 'lastRestAt', 'light', 'atHome', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
+  const STREET_KEYS = ['location', 'travelingTo', 'lastRestAt', 'light', 'carry', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
   const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op', 'barrio'];
   const REST_COOLDOWN_SECS = 45;
 
@@ -227,6 +227,8 @@
     sleeping.delete(pid);
     const p = state.coop.profiles[pid];
     p.travelingTo = null;
+    p.carry = {}; // Lo que llevaba encima se queda en casa
+    IC.Stash.release(state, p.phone);
     const moved = state.coop.autoTransfer ? transferContacts(state, pid) : 0;
     IC.State.addLog(state, `👥 ${p.name} sale de la partida${moved > 0 ? ` y te deja ${moved} contacto(s)` : ''}.`, 'info');
     return moved;
@@ -276,7 +278,8 @@
     return runAs(state, pid, (s) => {
       const parts = {};
       Object.keys(s).forEach((k) => {
-        if (k !== 'coop') parts[k] = JSON.stringify(s[k]);
+        // Lo que llevan encima los demás no está en casa, y eso su navegador no puede calcularlo
+        if (k !== 'coop') parts[k] = JSON.stringify(k === 'street' ? Object.assign({}, s.street, { others: othersCarry(s) }) : s[k]);
       });
       parts.coopView = JSON.stringify(view);
       return parts;
@@ -291,6 +294,18 @@
     return out;
   }
 
+  // La hierba que llevan encima los demás jugadores que están en la calle, por bolsa (core/stash.js)
+  function othersCarry(state) {
+    const sum = {};
+    const count = (p) => {
+      if (!p || (p.location === 'piso' && !p.travelingTo) || !p.carry) return;
+      Object.keys(p.carry).forEach((k) => (sum[k] = (sum[k] || 0) + p.carry[k]));
+    };
+    if (current) count(saved.street);
+    online.forEach((pid) => pid !== current && count(state.coop.profiles[pid]));
+    return sum;
+  }
+
   // --- ACCIONES ---
   const HOST_ONLY = ['foundOwnCartel', 'leapEra', 'debugAdvanceEra'];
   const SHARED_ACTIONS = [
@@ -299,7 +314,7 @@
     'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
     'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
-    'splitInventorySlot', 'splitSlotHalf', 'splitSlotKilosAndGrams', 'mergeInventorySlot',
+    'prepareBag', 'undoBag', 'makeBags', 'openBags', 'packUp',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'fitOutRoom', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'labSeat', 'labStart', 'labRepeat', 'labStop', 'labOrder', 'labAuto', 'labUpgrade', 'labStamp', 'labCheck', 'deliverContrabandToCartel',
@@ -426,6 +441,7 @@
     whoIsDealingWith,
     getBusyElsewhereIds,
     getTakenContactIds,
+    othersCarry,
     handlesContact,
     isActingAsGuest: () => !!current,
     isClockShared: () => online.size > 0,

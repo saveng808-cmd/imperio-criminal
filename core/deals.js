@@ -622,7 +622,16 @@
     d.plan = { car: d.kind === 'vuelo' ? 'avion' : sel.car || '', driver: sel.driver || '', guard: sel.guard || '', lots: p.lots.map((l) => ({ strainId: l.strainId, itemId: l.itemId, qualityId: l.qualityId, g: l.g, fits: l.fits })), goV: p.goV, backV: p.backV, one: p.one || 0 };
   }
   const take = (state, l) => (l.itemId ? IC.State.removeContrabandLot(state, l.itemId, l.qualityId, l.g) : IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.g));
-  const give = (state, l) => (l.itemId ? IC.State.addContrabandLot(state, l.itemId, l.g, l.qualityId) : IC.State.addInventoryLot(state, l.strainId, l.qualityId, l.g));
+  // Mete lo que quepa, kilo a kilo. Devuelve lo que se queda fuera
+  function give(state, l) {
+    let left = Math.floor(l.g);
+    while (left > 0) {
+      const n = Math.min(IC.Stash.KILO, left);
+      if (!(l.itemId ? IC.State.addContrabandLot(state, l.itemId, n, l.qualityId) : IC.State.addInventoryLot(state, l.strainId, l.qualityId, n))) break;
+      left -= n;
+    }
+    return left;
+  }
 
   // Lo que vuelve al almacén. Si no cabe, espera en el maletero
   function store(state, lots) {
@@ -630,12 +639,13 @@
       const g = Math.floor(l.g);
       if (g < 1) return;
       const lot = { strainId: l.strainId, itemId: l.itemId, qualityId: l.qualityId, g };
-      if (!give(state, lot)) state.deals.trunk.push(lot);
+      const left = give(state, lot);
+      if (left > 0) state.deals.trunk.push(Object.assign(lot, { g: left }));
     });
   }
   function emptyTrunk(state) {
     const n = state.deals;
-    if (n.trunk.length) n.trunk = n.trunk.filter((l) => !give(state, l));
+    if (n.trunk.length) n.trunk = n.trunk.filter((l) => (l.g = give(state, l)) > 0);
   }
 
   function unpack(state, d) {

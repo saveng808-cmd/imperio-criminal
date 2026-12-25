@@ -161,7 +161,7 @@
       .join('');
     const on = !!state.street.light;
     return `
-      <button class="pl-light ${on ? 'on' : ''}" role="switch" aria-checked="${on}" data-action="set-light" data-on="${on ? '' : '1'}"><span><strong>Salir con lo justo</strong><small>${on ? 'Solo coges lo de tus citas y 2 g por si acaso. El resto se queda en casa' : 'Ahora sales de casa con toda la hierba encima'}</small></span><i></i></button>
+      <button class="pl-light ${on ? 'on' : ''}" role="switch" aria-checked="${on}" data-action="set-light" data-on="${on ? '' : '1'}"><span><strong>Salir con lo justo</strong><small>${on ? 'Solo coges los chivatos de tus citas. Los demás se quedan en casa' : 'Ahora sales de casa con todos los chivatos que tengas hechos'}</small></span><i></i></button>
       <h3 class="ph-group">Patrullas</h3>
       <ul class="pl-notes">${rows}</ul>
       <p class="ph-empty small">Se apuntan solas cuando las ves. También hablando con los vecinos o repasando la libreta. Los turnos cambian cada semana.</p>`;
@@ -354,7 +354,7 @@
   function signature(state) {
     const st = state.street || {};
     if (!state.patrol) return '';
-    return [JSON.stringify(state.patrol.known), st.light ? 1 : 0, st.jailUntilV || 0, JSON.stringify(st.atHome || 0), IC.Police.notebook(state).map((n) => (n.now ? 1 : 0) + n.hidden * 2).join('')].join('|');
+    return [JSON.stringify(state.patrol.known), st.light ? 1 : 0, st.jailUntilV || 0, JSON.stringify(IC.Stash.signature(state)), IC.Police.notebook(state).map((n) => (n.now ? 1 : 0) + n.hidden * 2).join('')].join('|');
   }
 
   function announce(summary) {

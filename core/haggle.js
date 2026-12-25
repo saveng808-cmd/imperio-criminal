@@ -108,7 +108,7 @@
     const half = credit ? Math.floor(price / 2) : 0;
     if (half > creditOf(state, id)) return { why: `${def.dealerName} no te fía tanto.` };
     if (state.cash < price - half) return { why: `Te faltan ${euros(price - half - state.cash)}.` };
-    if (!IC.State.canFitInventoryLot(state, lot.strainId, lot.qualityId)) return { why: IC.State.noRoom(state) };
+    if (!IC.State.canFitInventoryLot(state, lot.strainId, lot.qualityId, g, 'packed')) return { why: IC.State.noRoom(state) };
     return { def, rel, lot, grams: g, money: price, credit: !!credit };
   }
 
@@ -168,7 +168,7 @@
       owe = Math.round(owe * k);
       now = Math.floor(Math.max(0, state.cash));
     }
-    if (g < 1 || !IC.State.addInventoryLot(state, o.strainId, o.qualityId, g)) return null;
+    if (g < 1 || !IC.State.addInventoryLot(state, o.strainId, o.qualityId, g, 'packed', { force: true })) return null;
     state.cash -= now;
     let due = '';
     if (owe > 0) {

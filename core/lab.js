@@ -409,11 +409,11 @@
     const h = chemistOf(state, d);
     const f = h ? forecast(state, h, Object.assign({ gear: d.gear }, b), b, true) : { pts: 45 };
     const qualityId = b.done || (b.done = qualityAt(f.pts + rnd(-4, 4)));
-    if (!IC.State.canFitContraband(state, b.item, qualityId)) {
+    const units = outOf(b);
+    if (!IC.State.canFitContraband(state, b.item, qualityId, units)) {
       b.wait = true; // Se queda en la mesa hasta que haya sitio
       return;
     }
-    const units = outOf(b);
     const tier = IC.Catalog.WEED_QUALITIES[qualityId].tier;
     IC.State.addContrabandLot(state, b.item, units, qualityId);
     d.last = { v, item: b.item, q: qualityId, units, who: h ? first(h) : '', events: b.events };

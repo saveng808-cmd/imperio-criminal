@@ -182,8 +182,7 @@
   function gift(state, empId, qualityId, grams) {
     const stock = ((state.street.employers[empId] || {}).stock || []).map((x) => x.strainId);
     const strainId = pick(stock.length ? stock : Object.keys(IC.Catalog.WEED_STRAINS));
-    if (!IC.State.canFitInventoryLot(state, strainId, qualityId)) return null;
-    IC.State.addInventoryLot(state, strainId, qualityId, grams);
+    if (!IC.State.addInventoryLot(state, strainId, qualityId, grams, 'bags')) return null;
     return `${grams} g de ${IC.Catalog.WEED_STRAINS[strainId].name}`;
   }
 

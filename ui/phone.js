@@ -35,6 +35,7 @@
     grid: '<path d="M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z"/>',
     lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
     eye: '<path d="M3 12c2.500-4 5.500-6 9-6s6.500 2 9 6c-2.500 4-5.500 6-9 6s-6.500-2-9-6z"/><circle cx="12" cy="12" r="2.600"/>',
+    scale: '<path d="M4 8.500h16M12 8.500v3M5 20l1.500-8.500h11L19 20zM9.500 16h5M7 8.500 6 5h12l-1 3.500"/>',
     heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11z"/>',
   };
   const ico = (name) => `<svg class="ph-ico" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
@@ -119,6 +120,8 @@
 
   // --- LA OFERTA QUE PREPARAS ---
   const unitPrice = (d) => IC.Catalog.getStreetPricePerGram(d.strainId, d.qualityId);
+  // Lo que vale en la calle: de uno en uno sale más caro
+  const fairPrice = (d, qualityId) => Math.max(2, Math.round(d.grams * IC.Catalog.fairUnit(d.strainId, qualityId || d.qualityId, d.grams)));
   const tierOf = (qualityId) => (IC.Catalog.WEED_QUALITIES[qualityId] || { tier: 0 }).tier;
   // Lo bueno se enseña; lo flojo, solo si tú quieres
   const withPhoto = (msg, lot) => tierOf(lot.qualityId) >= 2 && !IC.Chat.hasSeen(msg, lot);
@@ -154,7 +157,7 @@
     d.price = no
       ? Math.max(1, Math.round((last.price / last.grams) * d.grams * 0.8))
       : !same
-      ? Math.max(2, d.grams * unitPrice(d))
+      ? fairPrice(d)
       : !co
       ? Math.max(1, Math.round(last.price * 0.85))
       : co.grams === last.grams
@@ -179,7 +182,7 @@
       const msg = state.phone.messages.find((m) => m.id === msgId);
       if (!next) return;
       Object.assign(d, { strainId, qualityId, grams: Math.max(1, Math.min(msg.requestedGrams || d.grams, next.grams)), pitchTone: toneFor(qualityId), photo: withPhoto(msg, next), pick: false });
-      d.price = Math.max(2, d.grams * unitPrice(d));
+      d.price = fairPrice(d);
     }
     if (typeof patch.deltaGrams === 'number') {
       const g = IC.State.clamp(d.grams + patch.deltaGrams, 1, lot ? lot.grams : 1);
@@ -189,11 +192,11 @@
     }
     if (typeof patch.deltaPrice === 'number') d.price = Math.max(1, d.price + patch.deltaPrice);
     if (patch.tone) {
-      const fair = d.grams * unitPrice(d);
+      const fair = fairPrice(d);
       if (patch.tone === 'top') {
         d.pitchTone = d.pitchTone === 'premium' ? 'normal' : 'premium';
         const q = d.pitchTone === 'premium' ? (tierOf(d.qualityId) >= 2 ? d.qualityId : 'buena') : tierOf(d.qualityId) >= 2 ? 'neutra' : d.qualityId;
-        d.price = Math.max(2, d.grams * IC.Catalog.getStreetPricePerGram(d.strainId, q));
+        d.price = fairPrice(d, q);
       } else {
         d.price = Math.max(2, patch.tone === 'push' ? Math.max(fair + 1, Math.round(fair * 1.2)) : patch.tone === 'deal' ? Math.round(fair * 0.85) : fair);
       }
@@ -367,7 +370,7 @@
       const refund = m.refundAmt || 3;
       return `
         <div class="ph-card">
-          <p>Tiene razón: ${m.missing ? `le diste ${m.missing} g de menos` : WHY_UPSET[m.why] || WHY_UPSET.price}. Espera tu respuesta hasta las ${IC.State.formatVirtualHM(m.expiresAtV || vNow(state) + 600)}.</p>
+          <p>Tiene razón: ${m.missing ? `le diste ${IC.Stash.nice(m.missing)} g de menos` : WHY_UPSET[m.why] || WHY_UPSET.price}. Espera tu respuesta hasta las ${IC.State.formatVirtualHM(m.expiresAtV || vNow(state) + 600)}.</p>
           <button data-action="resolve-dispute" data-id="${m.id}" data-choice="calm">Darle una excusa<small>Depende de tu Labia y su confianza</small></button>
           <button data-action="resolve-dispute" data-id="${m.id}" data-choice="compensate" ${state.cash >= refund ? '' : 'disabled'}>Devolverle ${refund}€<small>Sube su confianza seguro</small></button>
           <button class="danger" data-action="resolve-dispute" data-id="${m.id}" data-choice="tough">Ponerte serio<small>Puede que no vuelva a escribirte</small></button>
@@ -494,7 +497,7 @@
         : '';
     const d = getOrInitDraft(state, m);
     if (!d) {
-      return `<div class="ph-comp">${vet}<p class="ph-warn">No llevas hierba encima para ofrecerle.</p>${quick || `<button class="ph-main" data-action="phone-decline" data-id="${id}">${m.promised ? 'Decirle que al final no' : 'Decirle que no tienes'}</button>`}<div class="ph-mini">${block}</div></div>`;
+      return `<div class="ph-comp">${vet}<p class="ph-warn">No te queda hierba para ofrecerle.</p>${quick || `<button class="ph-main" data-action="phone-decline" data-id="${id}">${m.promised ? 'Decirle que al final no' : 'Decirle que no tienes'}</button>`}<div class="ph-mini">${block}</div></div>`;
     }
 
     // Te ha hecho una contraoferta: lo normal es contestarle a eso, y así se lee bien la charla
@@ -514,7 +517,7 @@
     const det = IC.Actions.computeNegotiationDetails(state, m, d.strainId, d.qualityId, d.grams, d.price, d.pitchTone, d.shortMode, d.photo);
     const [oddsText, oddsColor] = readOdds(det.chance, det.life && det.life.block, det.again);
     const asked = !m.picked && (m.isOutgoing || m.requestedStrainId === 'any') ? null : m.requestedStrainId || 'og_kush';
-    const fair = Math.max(2, d.grams * unitPrice(d));
+    const fair = fairPrice(d);
     const step = d.price >= 80 ? 5 : d.price >= 30 ? 2 : 1;
     const mine = IC.Catalog.WEED_QUALITIES[d.qualityId];
     const others = inv.length - 1;
@@ -612,19 +615,30 @@
     const here = state.street.location === m.locationId && !state.street.travelingTo;
     const cost = IC.Actions.getTravelEnergyCost(state, m.locationId);
     const loc = IC.Catalog.STREET_LOCATIONS[m.locationId] || {};
+    // Primero la bolsa y luego la cita. Desde aquí se puede hacer todo
+    const bag = IC.Stash.statusOf(state, m);
+    const trip = `+${IC.Actions.getTravelCostMins(state)} min`;
+    const main = (action, target, text, small) => `<button class="ph-main" data-action="${action}" data-id="${target}">${text}<small>${small}</small></button>`;
+    const go =
+      bag && bag.how === 'casa'
+        ? IC.Stash.atHome(state)
+          ? main('open-bags', m.id, 'Preparar la bolsa', bag.short ? `Te faltan ${bag.short} g` : 'Estás en el piso')
+          : main('go-bag', m.id, 'Ir al piso a prepararla', bag.short ? `${trip}. Te faltan ${bag.short} g` : trip)
+        : bag && bag.how === 'nada' && state.street.location !== 'trastero'
+        ? main('travel-loc', 'trastero', 'Ir a Proveedores', `No te queda ${esc(strainName(a.strainId))}`)
+        : here
+        ? main('travel-loc', m.locationId, 'Ya estás aquí', 'Guardar el móvil')
+        : main('travel-loc', m.locationId, 'Ir para allá', `${trip}${cost > 0 ? `, -${cost} energía` : ''}`);
+    const ready = bag && IC.Stash.isReady(bag);
     return `
       <div class="ph-meet">
         ${loc.art ? `<img src="${loc.art}" alt="" />` : ''}
         <div class="ph-meet-info">
           <strong>${IC.State.formatVirtualHM(m.meetAtV || v)}, ${esc(placeName(m.locationId))}</strong>
           <span>${a.grams}g de ${esc(strainName(a.strainId))} por ${a.price}€</span>
-          <small>${mins > 0 ? `Faltan ${mins} min` : 'Te está esperando'}</small>
+          <small>${mins > 0 ? `Faltan ${mins} min` : 'Te está esperando'}${ready ? `, <b>${bag.how === 'bolsa' ? 'bolsa lista' : 'lo llevas en chivatos'}</b>` : ''}</small>
         </div>
-        ${
-          here
-            ? `<button class="ph-main" data-action="travel-loc" data-id="${m.locationId}">Ya estás aquí<small>Guardar el móvil</small></button>`
-            : `<button class="ph-main" data-action="travel-loc" data-id="${m.locationId}">Ir para allá<small>+${IC.Actions.getTravelCostMins(state)} min${cost > 0 ? `, -${cost} energía` : ''}</small></button>`
-        }
+        ${go}
       </div>`;
   }
 
@@ -652,7 +666,7 @@
     if (state.era > 0) return sellerBar(state, c);
     const wait = Math.max(0, (c.cooldownUntilV || 0) - vNow(state));
     const empty = IC.State.getTotalGrams(state) <= 0;
-    const why = empty ? 'No llevas hierba encima' : wait > 0 ? `Acabáis de hablar. Dale ${wait >= 60 ? `${Math.ceil(wait / 60)}h` : `${wait} min`}` : '';
+    const why = empty ? 'No te queda hierba' : wait > 0 ? `Acabáis de hablar. Dale ${wait >= 60 ? `${Math.ceil(wait / 60)}h` : `${wait} min`}` : '';
     return `<div class="ph-comp slim"><button class="ph-main" data-action="start-outgoing-pitch" data-id="${esc(c.id)}" ${why ? 'disabled' : ''}>${why || `Ofrecerle algo a ${esc(firstName(c.name))}`}</button></div>`;
   }
 
@@ -751,6 +765,7 @@
         { icon: 'eye', text: know.id === 'entendido' ? 'Entiende mucho: ve la calidad a simple vista' : 'A simple vista no distingue la buena de la mala' },
         { icon: 'pin', text: `${state.era > 0 ? 'Suele estar' : 'Queda contigo'} en ${placeName(c.locationId)}` },
         c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId] ? { icon: 'heart', text: `Le gustó tu ${strainName(c.liked.strainId)}${paysFor(c, c.liked.strainId)}` } : null,
+        c.owesMore ? { icon: 'scale', text: 'Le dijiste que en la próxima bolsa le echarías de más' } : c.weight > 0 ? { icon: 'scale', text: 'Sabe que le echas de más: se fía de tus bolsas y regatea menos' } : c.weight < 0 ? { icon: 'scale', text: 'Le diste alguna bolsa corta: ahora se fija más en el peso' } : null,
       ])
       .filter(Boolean);
     const busy = state.phone.messages.some((m) => threadKey(m) === c.id && m.kind === 'client_order' && isOpen(m));

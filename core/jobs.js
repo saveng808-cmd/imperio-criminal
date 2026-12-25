@@ -108,7 +108,7 @@
 
   // --- LA MERCANCÍA DE LA VENTA RÁPIDA ---
   // En casa eliges de todo lo que tienes; en la calle, solo de lo que llevas
-  const stockOf = (state) => (state.street.location === 'piso' ? (state.street.inventory || []).filter((l) => l.grams > 0) : IC.Police.carried(state));
+  const stockOf = (state) => IC.Stash.lots(state, 'out');
   function saleOf(state, def, key) {
     const stock = stockOf(state).slice().sort((a, b) => IC.Catalog.getStreetPricePerGram(a.strainId, a.qualityId) - IC.Catalog.getStreetPricePerGram(b.strainId, b.qualityId));
     const total = stock.reduce((n, l) => n + l.grams, 0);
@@ -169,7 +169,7 @@
     else if (sale && !sale.ok) why = sale.total < def.grams && state.street.location !== 'piso' && IC.State.getTotalGrams(state) >= def.grams ? 'Te has dejado la hierba en casa' : `Necesitas ${def.grams} g`;
     else if (state.energy < energy) why = `Necesitas ${energy} de energía`;
     else if (def.stake && state.cash < def.stake) why = `Necesitas ${def.stake} € para sentarte`;
-    else if (f.msg && !IC.State.canFitContraband(state, f.msg.itemId)) why = `No te cabe ${IC.State.inStore(state)}`;
+    else if (f.msg && !IC.State.canFitContraband(state, f.msg.itemId, 'neutra', f.msg.amount)) why = `No te cabe ${IC.State.inStore(state)}`;
     return {
       id, kind: f.kind, key: f.key, def, item: f.item || null, msg: f.msg || null, sale,
       title: def.title, place: placeOf(def), zone: def.zone || '', hours: hoursText(def), open,
@@ -445,16 +445,16 @@
       end.money = have.money;
       state.cash += have.money;
       if (op.kind === 'errand' && have.items) {
-        IC.State.addContrabandLot(state, op.itemId, have.items);
+        IC.State.addContrabandLot(state, op.itemId, have.items, 'neutra', true);
         end.items = amountText(op.itemId, have.items);
       }
       if (op.goods) {
-        // Lo que no se ha vendido vuelve a la mochila
+        // Lo que no se ha vendido vuelve contigo, en chivatos
         let left = Math.max(0, op.goods.reduce((n, l) => n + l.grams, 0) - Math.round(op.goods.reduce((n, l) => n + l.grams, 0) * Math.min(1, op.loot)));
         end.back = left;
         op.goods.forEach((l) => {
           const g = Math.min(left, l.grams);
-          if (g > 0) IC.State.addInventoryLot(state, l.strainId, l.qualityId, g);
+          if (g > 0) IC.State.addInventoryLot(state, l.strainId, l.qualityId, g, 'bags', { force: true });
           left -= g;
         });
       }

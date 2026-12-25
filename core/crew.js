@@ -262,7 +262,7 @@
       .map((o) => {
         const cost = o.cost ? issue.data[o.cost] || 0 : 0;
         let why = cost > state.cash ? `Te faltan ${money(cost - state.cash)} €` : '';
-        if (!why && issue.kind === 'negocio' && o.id === 'comprar' && !IC.State.canFitInventoryLot(state, issue.data.strainId, issue.data.qualityId)) why = `No te cabe ${IC.State.inStore(state)}`;
+        if (!why && issue.kind === 'negocio' && o.id === 'comprar' && !IC.State.canFitInventoryLot(state, issue.data.strainId, issue.data.qualityId, issue.data.grams)) why = `No te cabe ${IC.State.inStore(state)}`;
         return { id: o.id, label: fill(state, h, issue.data, o.label), hint: o.hint ? fill(state, h, issue.data, o.hint) : '', cost, stat: o.stat || '', luck: o.luck !== undefined, chance: o.stat ? chanceOf(state, h, o) : o.luck !== undefined ? luckOf(h, o) : 0, why };
       });
   }
@@ -420,7 +420,7 @@
     negocio: {
       comprar(state, h, i) {
         const good = Math.random() < clamp(0.6 + (h.iq - 85) * 0.006, 0.45, 0.92);
-        IC.State.addInventoryLot(state, i.data.strainId, good ? i.data.qualityId : 'mala', i.data.grams);
+        IC.State.addInventoryLot(state, i.data.strainId, good ? i.data.qualityId : 'mala', i.data.grams, '', { force: true });
         return { lose: !good };
       },
     },
@@ -534,7 +534,7 @@
     if (how === 'bien') {
       back = Math.floor(h.pendingCash || 0);
       IC.Books.move(state, 'barrio', back);
-      if (h.stash && h.stash.grams > 0) IC.State.addInventoryLot(state, h.stash.strainId, h.stash.qualityId, h.stash.grams);
+      if (h.stash && h.stash.grams > 0) IC.State.addInventoryLot(state, h.stash.strainId, h.stash.qualityId, h.stash.grams, '', { force: true });
     }
     state.henchmen = state.henchmen.filter((x) => x !== h);
     IC.Staff.onLeave(state, h);

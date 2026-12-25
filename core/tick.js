@@ -163,8 +163,8 @@
     const p = `${fb.paidNow}€`;
     if (fb.missing) {
       return [
-        `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${fb.missing}g. ¿Me ves cara de tonto o qué?`,
-        `Oye, que tengo báscula. Pagué por ${fb.grams + fb.missing}g y aquí hay ${fb.grams}. ¿Dónde está el resto?`,
+        `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${IC.Stash.nice(fb.missing)}g. ¿Me ves cara de tonto o qué?`,
+        `Oye, que tengo báscula. Pagué por ${IC.Stash.nice(fb.grams + fb.missing)}g y aquí hay ${IC.Stash.nice(fb.grams)}. ¿Dónde está el resto?`,
       ];
     }
     if (fb.why === 'photo') return [`Esta ${name} no es la de la foto que me mandaste. ¿Te crees que no miro?`, 'Me enseñas una cosa y me das otra. Muy bonito.'];
@@ -178,6 +178,12 @@
       ? [`Llevo años en esto: por ${p} esa ${name} tendría que ser mucho mejor. Me has tomado el pelo.`, `¿${p} por esta ${name}? La he probado y no vale ni la mitad.`]
       : [`Me ha dicho un amigo que entiende que por ${p} me has dado una ${name} muy floja. ¿Es verdad?`, `Oye, por ${p} esperaba bastante más de esa ${name}. No pega casi nada.`];
   }
+
+  // Cuando pesa la bolsa en casa y resulta que le has echado de más
+  const GIFT = {
+    alone: (g) => [`Acabo de pesar la bolsa y me has puesto ${g}g de más. Eres grande.`, `Oye, que aquí hay ${g}g más de lo hablado. No sé si ha sido sin querer, pero gracias.`, `${g}g de propina, me he dado cuenta al pesarla. Así da gusto pillar.`],
+    also: (g) => [`Y encima venía con ${g}g de más. Se agradece.`, `Ah, y he visto los ${g}g de más. Qué detalle.`],
+  };
 
   function processTick(state, nowTs, isOffline) {
     const now = nowTs || IC.State.nowSec();
@@ -280,11 +286,11 @@
       const b = state.lab.activeBatch;
       state.lab.activeBatch = null;
       if (b.kind === 'contraband' && b.itemId) {
-        IC.State.addContrabandLot(state, b.itemId, b.grams);
+        IC.State.addContrabandLot(state, b.itemId, b.grams, 'neutra', true);
         const itemDef = IC.Catalog.CONTRABAND_CATALOG[b.itemId];
         IC.State.addLog(state, `🧪 ¡Lote listo! Sintetizados ${IC.State.formatWeight(b.grams)} de ${itemDef ? `${itemDef.icon} ${itemDef.name}` : b.itemId}.`, 'success', now);
       } else {
-        IC.State.addInventoryLot(state, b.strainId, b.qualityId, b.grams);
+        IC.State.addInventoryLot(state, b.strainId, b.qualityId, b.grams, '', { force: true });
         const stN = IC.Catalog.WEED_STRAINS[b.strainId]?.name;
         const qN = IC.Catalog.WEED_QUALITIES[b.qualityId]?.name;
         IC.State.addLog(state, `🧪 ¡Lote listo! Procesados ${IC.State.formatWeight(b.grams)} de ${stN} (${qN}).`, 'success', now);
@@ -358,6 +364,8 @@
         }
       });
 
+      IC.Stash.sweep(state); // Las bolsas de las citas que se han caído
+
       // Resolución de deudas de clientes (3-6 horas virtuales después)
       (state.phone.contacts || []).forEach((c) => {
         // La respuesta le llega a quien le vendió
@@ -420,13 +428,34 @@
           const fb = c.pendingFeedback;
           c.pendingFeedback = null;
           if (state.era > 0) {
-            c.trust = IC.State.clamp((c.trust || 40) + (fb.type === 'praise' ? 4 : fb.type === 'real_scam' ? -10 : 0) + (fb.later ? fb.later.trust : 0), 0, 100);
+            c.trust = IC.State.clamp((c.trust || 40) + (fb.type === 'praise' ? 4 : fb.type === 'real_scam' ? -10 : 0) + (fb.extra ? fb.weightTrust : 0) + (fb.later ? fb.later.trust : 0), 0, 100);
             return;
           }
           const stName = IC.Catalog.WEED_STRAINS[fb.strainId]?.name || 'hierba';
           const qDef = IC.Catalog.WEED_QUALITIES[fb.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
+          const gift = fb.extra > 0 ? IC.Stash.nice(fb.extra) : '';
+          if (gift) {
+            c.trust = IC.State.clamp((c.trust || 40) + fb.weightTrust, 0, 100);
+            IC.People.weighed(c, 1);
+          }
 
-          if (fb.type === 'praise') {
+          if (fb.type === 'gift') {
+            const giftMsg = {
+              id: `msg_gift_${now}_${c.id}`,
+              contactId: c.id,
+              sender: c.name,
+              roleTag: 'Agradece el detalle',
+              kind: 'boss_note',
+              text: pick(GIFT.alone(gift)),
+              status: 'unread',
+              ts: now,
+              vMin: vCurr,
+              expiresAtV: 0,
+            };
+            IC.Actions.pushPhoneMessage(state, giftMsg);
+            IC.State.addLog(state, `${c.name} ha visto que le echaste ${gift} g de más (+${fb.weightTrust} Confianza).`, 'success', now);
+            summary.newPhoneMsg = giftMsg;
+          } else if (fb.type === 'praise') {
             // Quien no entiende se entera ahora de lo buena que era
             const extraTrust = (qDef.tier >= 3 ? (fb.wasPremiumPitch ? 8 : 5) : 4) + (fb.later ? fb.later.trust : 0);
             c.trust = IC.State.clamp((c.trust || 40) + extraTrust, 0, 100);
@@ -474,7 +503,7 @@
               roleTag: '⭐ Encantado',
               kind: 'boss_note',
               lastOfferedQualityId: fb.qualityId,
-              text: praiseTexts[Math.floor(Math.random() * praiseTexts.length)],
+              text: pick(praiseTexts) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -501,7 +530,7 @@
                 lost < -5
                   ? [`La ${stName} es flojita, eh. Por ${fb.paidNow}€ esperaba un poco más.`, `He probado la ${stName} y ni fu ni fa. Para lo que es, la próxima más barata.`]
                   : [`Flojita la ${stName}, pero por ese precio ya me lo imaginaba.`, `La ${stName} sabe a hierba seca, jaja. Barata era, eso sí.`]
-              ),
+              ) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -512,11 +541,15 @@
             summary.newPhoneMsg = weakMsg;
           } else if (fb.type === 'real_scam') {
             // Ya no te vuelve a pagar lo mismo por ella, y la próxima vez mirará más
-            IC.People.forget(c, fb.strainId);
-            if (c.liked && c.liked.strainId === fb.strainId) c.liked = null;
-            c.burnt = (c.burnt || 0) + 1;
-            c.trust = IC.State.clamp((c.trust || 40) - 8, 0, 100);
-            const refundAmt = Math.max(2, Math.round((fb.paidNow || 10) * 0.25));
+            const lost = fb.missing ? Math.min(-4, (fb.weightTrust || -8) - 1) : -8;
+            if (fb.missing) IC.People.weighed(c, -1);
+            else {
+              IC.People.forget(c, fb.strainId);
+              if (c.liked && c.liked.strainId === fb.strainId) c.liked = null;
+              c.burnt = (c.burnt || 0) + 1;
+            }
+            c.trust = IC.State.clamp((c.trust || 40) + lost, 0, 100);
+            const refundAmt = Math.max(2, Math.round((fb.paidNow || 10) * (fb.missing ? (fb.missing / (fb.grams + fb.missing)) * 1.3 : 0.25)));
             const dispText = pick(complaint(c.weedKnowledge || 'habitual', fb, stName));
             const disputeMsg = {
               id: `msg_disp_${now}_${c.id}`,
@@ -533,7 +566,7 @@
               missing: fb.missing || 0,
               text: dispText,
               // Te manda la prueba
-              chatLog: [{ from: 'client', text: dispText, vMin: vCurr, pic: { k: fb.missing ? 'scale' : 'bud', s: fb.strainId, q: fb.qualityId, g: Math.max(1, fb.grams || 1) } }],
+              chatLog: [{ from: 'client', text: dispText, vMin: vCurr, pic: { k: fb.missing ? 'scale' : 'bud', s: fb.strainId, q: fb.qualityId, g: fb.grams || 1 } }],
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -542,7 +575,7 @@
             IC.Actions.pushPhoneMessage(state, disputeMsg);
             IC.State.addLog(
               state,
-              `😡 ${c.name} te reclama en el móvil: ${fb.missing ? 'ha pesado la bolsa en casa' : 'no era la hierba que esperaba'} (-8 Confianza).`,
+              `😡 ${c.name} te reclama en el móvil: ${fb.missing ? 'ha pesado la bolsa en casa' : 'no era la hierba que esperaba'} (${lost} Confianza).`,
               'warning',
               now
             );

@@ -7,7 +7,7 @@
 
   const SAVE_KEY = 'imperio_criminal_rattle_save_v8'; // Partida única de versiones anteriores
   const SAVE_PREFIX = 'imperio_criminal_partida_';
-  const BACKPACK_SLOTS = 9; // Los huecos de la mochila. Con local propio, lo que cabe en el almacén: slotCount
+  const BACKPACK_SLOTS = 9; // Los huecos para tu hierba en la Era I. Con local propio, los del almacén: slotCount. Lo que cabe en cada uno: core/stash.js
 
   function formatWeight(grams) {
     const g = Math.max(0, Math.round(Number(grams) || 0));
@@ -29,11 +29,11 @@
     return new Array(BACKPACK_SLOTS).fill(null);
   }
 
-  // En la Era I llevas una mochila. Con local propio es un almacén, y crece con él
+  // En la Era I es tu alijo: lo de casa y lo que llevas encima. Con local propio es un almacén, y crece con él
   const slotCount = (state) => (state.era > 0 ? 6 + 6 * Math.max(1, (state.buildings && state.buildings.garito) || 1) : BACKPACK_SLOTS);
-  const storeName = (state) => (state.era > 0 ? 'almacén' : 'mochila');
-  const inStore = (state) => (state.era > 0 ? 'en el almacén' : 'en la mochila');
-  const noRoom = (state) => (state.era > 0 ? 'El almacén está lleno. Haz hueco o amplía el local.' : 'Tienes la mochila llena. Haz hueco antes.');
+  const storeName = (state) => (state.era > 0 ? 'almacén' : 'alijo');
+  const inStore = (state) => (state.era > 0 ? 'en el almacén' : 'en tu alijo');
+  const noRoom = (state) => (state.era > 0 ? 'No cabe en el almacén. Vende algo o amplía el local.' : 'No te caben: vende algo o junta lo suelto en bolsas más grandes.');
 
   function ensureSlots(state) {
     if (!state.street) state.street = {};
@@ -118,16 +118,10 @@
     return ensureSlots(state).findIndex((s) => !s || s.grams <= 0);
   }
 
-  function canFitInventoryLot(state, strainId, qualityId) {
-    const slots = ensureSlots(state);
-    if (slots.some((s) => s && !isContrabandSlot(s) && s.strainId === strainId && s.qualityId === qualityId)) return true;
-    return slots.some((s) => !s || s.grams <= 0);
-  }
-
-  function canFitContraband(state, itemId, qualityId) {
-    const slots = ensureSlots(state);
-    return slots.some((s) => sameItem(s, itemId, qualityId)) || slots.some((s) => !s || s.grams <= 0);
-  }
+  // Cuánto cabe en un hueco y en qué bolsas va cada cosa lo lleva core/stash.js
+  const canFitInventoryLot = (state, strainId, qualityId, grams, how) => IC.Stash.canAdd(state, strainId, qualityId, grams, how);
+  const canFitContraband = (state, itemId, qualityId, grams) =>
+    IC.Stash.fits(state, (slots) => IC.Stash.pour(slots, { itemId, qualityId: qualityId || 'neutra' }, Math.max(1, Math.floor(Number(grams) || 1))));
 
   const getContrabandGrams = (state, itemId, qualityId) => ensureSlots(state).reduce((sum, s) => sum + (sameItem(s, itemId, qualityId) ? s.grams : 0), 0);
 
@@ -219,35 +213,13 @@
     return Math.round(ensureSlots(state).reduce((sum, lot) => sum + (lot && lot.grams ? lot.grams * (UNIT_WEIGHT[lot.itemId] || 1) : 0), 0));
   }
 
-  function addInventoryLot(state, strainId, qualityId, grams) {
-    const g = Math.floor(Number(grams) || 0);
-    if (g <= 0) return false;
-    const slots = ensureSlots(state);
-    const existingIdx = slots.findIndex((s) => s && !isContrabandSlot(s) && s.strainId === strainId && s.qualityId === qualityId);
-    if (existingIdx !== -1) {
-      slots[existingIdx].grams += g;
-      syncLegacyInventory(state);
-      return true;
-    }
-    const emptyIdx = slots.findIndex((s) => !s || s.grams <= 0);
-    if (emptyIdx === -1) return false;
-    slots[emptyIdx] = { kind: 'weed', strainId, qualityId, grams: g };
-    syncLegacyInventory(state);
-    return true;
-  }
+  // how y opt: en qué bolsas llega y si entra aunque no quepa (core/stash.js)
+  const addInventoryLot = (state, strainId, qualityId, grams, how, opt) => IC.Stash.add(state, strainId, qualityId, grams, how, opt);
 
-  function addContrabandLot(state, itemId, grams, qualityId) {
+  function addContrabandLot(state, itemId, grams, qualityId, force) {
     const g = Math.floor(Number(grams) || 0);
-    if (g <= 0) return false;
-    const slots = ensureSlots(state);
-    const existingIdx = slots.findIndex((s) => sameItem(s, itemId, qualityId));
-    if (existingIdx !== -1) {
-      slots[existingIdx].grams += g;
-      return true;
-    }
-    const emptyIdx = slots.findIndex((s) => !s || s.grams <= 0);
-    if (emptyIdx === -1) return false;
-    slots[emptyIdx] = { kind: 'contraband', itemId, qualityId: qualityId || 'neutra', grams: g };
+    if (g <= 0 || (!force && !canFitContraband(state, itemId, qualityId, g))) return false;
+    IC.Stash.pour(ensureSlots(state), { itemId, qualityId: qualityId || 'neutra' }, g);
     return true;
   }
 
@@ -265,28 +237,7 @@
     return true;
   }
 
-  function removeInventoryLot(state, strainId, qualityId, grams) {
-    const gNeed = Math.floor(Number(grams) || 0);
-    if (gNeed <= 0) return true;
-    const slots = ensureSlots(state);
-    if (getGramsOf(state, strainId, qualityId) < gNeed) return false;
-
-    const matchingIndices = slots
-      .map((s, idx) => ({ s, idx }))
-      .filter((x) => x.s && !isContrabandSlot(x.s) && x.s.strainId === strainId && x.s.qualityId === qualityId)
-      .sort((a, b) => a.s.grams - b.s.grams);
-
-    let left = gNeed;
-    for (const item of matchingIndices) {
-      if (left <= 0) break;
-      const take = Math.min(left, item.s.grams);
-      item.s.grams -= take;
-      left -= take;
-      if (item.s.grams <= 0) slots[item.idx] = null;
-    }
-    syncLegacyInventory(state);
-    return true;
-  }
+  const removeInventoryLot = (state, strainId, qualityId, grams) => IC.Stash.take(state, strainId, qualityId, grams);
 
   function rollHenchmanIQ(role, trait) {
     let min = 70;
@@ -595,7 +546,9 @@
         activeEmployer: 'tuerto',
         location: 'piso',
         travelingTo: null,
-        slots: createEmptySlots(), // 9 slots stackeables infinito (g -> kg)
+        slots: createEmptySlots(), // Cada hueco tiene un tope: core/stash.js
+        packed: 1,
+        carry: null, // Lo que llevas encima cuando estás en la calle
         inventory: [], // Resumen agregado sincronizado automáticamente
         mattressCash: 0,
         lastRestAt: 0,
@@ -926,7 +879,7 @@
     const ev = player.pendingEvent;
     const errand = street.activeErrand || (ev && ev.errand) || null;
     if (errand) {
-      addContrabandLot(state, errand.itemId, errand.amount);
+      addContrabandLot(state, errand.itemId, errand.amount, 'neutra', true);
       const msg = ((player.phone && player.phone.messages) || []).find((m) => m.id === errand.msgId);
       if (msg) msg.status = 'done';
     }
@@ -970,6 +923,7 @@
     Object.values((parsed.coop && parsed.coop.profiles) || {}).forEach((p) =>
       repairPhone(p.phone, parsed.phone.contacts.concat(p.phone.contacts))
     );
+    IC.Stash.migrate(parsed);
     if (typeof parsed.lastWorkerSalesV !== 'number') {
       parsed.lastWorkerSalesV = Math.floor(parsed.worldMinutes || 570);
     }

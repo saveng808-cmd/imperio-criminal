@@ -4,7 +4,7 @@
 //   Horario: cada zona tiene sus pasadas, las mismas todos los días. Salen de la seed y cambian cada semana.
 //            Con más Calor hay más pasadas. Las que ves (o te cuentan) quedan apuntadas en state.patrol.known.
 //   Control: si la patrulla está delante y llevas género, puede pararte. state.policeStop = el control abierto.
-//   Lo que llevas encima (carried) es la mochila menos lo que dejaste en casa (street.atHome).
+//   Lo que llevas encima (carried) son los chivatos con los que has salido de casa (core/stash.js).
 //   street.watch   = la patrulla que tienes delante          street.hidden = zona donde has escondido la bolsa
 //   street.handoff = el pase que estás haciendo ahora mismo  street.jailUntilV = hasta cuándo estás en el calabozo
 
@@ -162,39 +162,21 @@
   }
 
   // --- LO QUE LLEVAS ENCIMA ---
-  function carried(state) {
-    const st = state.street;
-    const home = st.location === 'piso' ? null : st.atHome;
-    return (st.inventory || [])
-      .map((l) => (home && home[keyOf(l)] ? Object.assign({}, l, { grams: Math.max(0, l.grams - home[keyOf(l)]) }) : l))
-      .filter((l) => l.grams > 0);
-  }
-  const carriedGrams = (state) => carried(state).reduce((n, l) => n + l.grams, 0);
+  const carried = (state) => IC.Stash.lots(state, 'out');
+  // Con las bolsas de tus citas, que también cuentan si te registran
+  const carriedGrams = (state) => carried(state).reduce((n, l) => n + l.grams, 0) + IC.Stash.bagGrams(state);
   function carriedOf(state, strainId, qualityId) {
     const lot = carried(state).find((l) => l.strainId === strainId && l.qualityId === qualityId);
     return lot ? lot.grams : 0;
   }
 
-  // Al salir de casa: con todo, o solo con lo de tus citas. Del almacén del local no sale nada más
+  // Al salir de casa: con todos los chivatos, o solo con los de tus citas. Del almacén del local no sale nada más
   function onLeave(state) {
     const st = state.street;
     st.hidden = null;
     st.handoff = null;
     if (st.location !== 'piso' || st.travelingTo) return;
-    if (!st.light && !state.era) {
-      st.atHome = null;
-      return;
-    }
-    const need = {};
-    state.phone.messages.forEach((m) => {
-      if (m.kind !== 'client_order' || m.status !== 'accepted' || !m.agreed) return;
-      need[keyOf(m.agreed)] = (need[keyOf(m.agreed)] || 0) + m.agreed.grams + SPARE;
-    });
-    st.atHome = {};
-    (st.inventory || []).forEach((l) => {
-      const left = l.grams - (need[keyOf(l)] || 0);
-      if (left > 0) st.atHome[keyOf(l)] = left;
-    });
+    IC.Stash.leave(state);
   }
 
   function setLight(state, on) {
@@ -202,7 +184,7 @@
     state.street.light = !!on;
     IC.State.saveState(state);
     const out = state.street.location !== 'piso';
-    return { ok: true, message: on ? `Saldrás solo con lo de tus citas.${out ? ' Cuenta la próxima vez que salgas de casa.' : ''}` : 'Saldrás con todo lo que tengas.' };
+    return { ok: true, message: on ? `Saldrás solo con lo de tus citas.${out ? ' Cuenta la próxima vez que salgas de casa.' : ''}` : 'Saldrás con todos los chivatos que tengas hechos.' };
   }
 
   function hideBag(state) {
@@ -496,9 +478,7 @@
     const p = ensure(state);
     const st = state.street;
     const v = vNow(state);
-    const lots = takeBag ? carried(state) : [];
-    lots.forEach((l) => IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.grams));
-    const out = { lost: lots.reduce((n, l) => n + l.grams, 0), fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
+    const out = { lost: takeBag ? IC.Stash.lose(state, Infinity) : 0, fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
     out.unpaid = f.fine - out.fine;
     state.cash -= out.fine;
     p.record += 1;

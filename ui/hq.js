@@ -70,44 +70,18 @@
   // =========================================================================
   // EL ALMACÉN: cada bolsa es un hueco ocupado. El color es el de su calidad, y el tamaño, lo que hay dentro
   // =========================================================================
-  // Una bolsa, un saco o un montón de ladrillos, con la base en (0, 0)
+  // Una bolsa, un paquete o una caja, con la base en (0, 0). Las bolsas las dibuja ui/bags.js
   function parcel(lot) {
-    const contra = IC.State.isContrabandSlot(lot);
-    const c = contra ? IC.Catalog.CONTRABAND_CATALOG[lot.itemId] : IC.Catalog.WEED_QUALITIES[lot.qualityId];
-    const color = (c && c.color) || '#e3d6c3';
+    if (!lot.itemId) return `${lot.many ? `<g transform="translate(-10 -4) scale(0.9)">${IC.Bags.shape(lot)}</g>` : ''}${IC.Bags.shape(lot)}`;
+    const color = (IC.Catalog.CONTRABAND_CATALOG[lot.itemId] || { color: '#e3d6c3' }).color;
     const line = `stroke="${INK}" stroke-width="3" stroke-linejoin="round"`;
-    const shadow = '<ellipse cx="0" cy="0" rx="27" ry="4" fill="#000" opacity="0.45"/>';
-    if (contra) {
-      return `${shadow}<path d="M-19 0V-31H19V0Z" fill="#cfc6b6" ${line}/><path d="M-22 -31H22V-41H-22Z" fill="${color}" ${line}/><path d="M-19 -22H19V-8H-19Z" fill="${color}" stroke="${INK}" stroke-width="2"/><path d="M-13 -27V-5" stroke="#fff" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>`;
-    }
-    if (lot.grams >= 1000) {
-      const n = Math.min(3, Math.floor(lot.grams / 1000));
-      return (
-        shadow +
-        Array.from({ length: n }, (_, i) => {
-          const y = -i * 17;
-          const x = (i % 2 ? 2 : -1) * (n > 1 ? 1 : 0);
-          return `<path d="M${x - 26} ${y}V${y - 17}H${x + 26}V${y}Z" fill="#b48a55" ${line}/><path d="M${x - 7} ${y}V${y - 17}H${x + 7}V${y}Z" fill="${color}" stroke="${INK}" stroke-width="2"/><path d="M${x - 22} ${y - 13}H${x - 11}" stroke="#f1d6ab" stroke-width="2.400" stroke-linecap="round" opacity="0.7"/>`;
-        }).join('')
-      );
-    }
-    const big = lot.grams >= 100;
-    const w = big ? 24 : 16;
-    const h = big ? 50 : 36;
-    const src = IC.Plants.budSrc(lot.strainId);
-    const bud = (x, y, s) => `<image href="${src}" x="${f1(x - s / 2)}" y="${f1(y - s)}" width="${s}" height="${s}"/>`;
-    return `${shadow}
-      <path d="M${-w} 0C${-w - 3} ${-h * 0.4} ${-w - 2} ${-h * 0.7} ${-w + 1} ${-h}H${w - 1}C${w + 2} ${-h * 0.7} ${w + 3} ${-h * 0.4} ${w} 0C${w * 0.5} 3 ${-w * 0.5} 3 ${-w} 0Z" fill="#26302a" ${line}/>
-      ${big ? bud(-9, -2, 27) + bud(10, -3, 26) + bud(0, -17, 27) : bud(0, -3, 27)}
-      <path d="M${-w} 0C${-w - 3} ${-h * 0.4} ${-w - 2} ${-h * 0.7} ${-w + 1} ${-h}H${w - 1}C${w + 2} ${-h * 0.7} ${w + 3} ${-h * 0.4} ${w} 0C${w * 0.5} 3 ${-w * 0.5} 3 ${-w} 0Z" fill="#dff1ea" fill-opacity="0.16"/>
-      <path d="M${-w + 4} ${-h * 0.72}C${-w + 2} ${-h * 0.45} ${-w + 2} ${-h * 0.3} ${-w + 4} ${-h * 0.14}" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="2.200" stroke-linecap="round"/>
-      <path d="M${-w - 1} ${-h - 6}H${w + 1}V${-h + 1}H${-w - 1}Z" fill="${color}" ${line}/>`;
+    return `<ellipse cx="0" cy="0" rx="27" ry="4" fill="#000" opacity="0.45"/><path d="M-19 0V-31H19V0Z" fill="#cfc6b6" ${line}/><path d="M-22 -31H22V-41H-22Z" fill="${color}" ${line}/><path d="M-19 -22H19V-8H-19Z" fill="${color}" stroke="${INK}" stroke-width="2"/><path d="M-13 -27V-5" stroke="#fff" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>`;
   }
 
   const WALL = 'assets/scene_piso_empty.jpg';
   function storeArt(state) {
     const slots = IC.State.getSlots(state);
-    const lots = slots.map((l) => (l && l.grams > 0 ? { strainId: l.strainId, qualityId: l.qualityId, itemId: l.itemId, type: l.type, kind: l.kind, grams: l.grams >= 1000 ? Math.min(3, Math.floor(l.grams / 1000)) * 1000 : l.grams >= 100 ? 100 : 1 } : 0));
+    const lots = slots.map((l) => (l && l.grams > 0 ? { strainId: l.strainId, qualityId: l.qualityId, itemId: IC.State.isContrabandSlot(l) ? l.itemId : '', pack: l.pack || 0, many: l.pack > 0 && l.pack < 1000 && l.grams >= l.pack * 4, grams: l.pack ? l.pack : l.grams >= 60 ? 60 : 1 } : 0));
     return once('store', lots, () => {
       const cols = Math.ceil(slots.length / 3);
       const cell = 600 / cols;

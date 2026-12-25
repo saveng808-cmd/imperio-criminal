@@ -201,7 +201,12 @@
     const affordable = Math.floor((n.wallet * 0.9) / unit);
     const tight = affordable < grams;
     grams = IC.State.clamp(tight ? affordable : grams, 1, 40);
-    return { grams, budget: Math.max(2, Math.min(euros(n.wallet), Math.round(grams * unit))), flush: flush && n.p.payEvery > 1, tight, urgent: n.stash <= 0 };
+    // De vez en cuando se lleva una bolsa redonda: de 5 o de 10
+    const round = grams < 5 ? 5 : grams < 10 ? 10 : 0;
+    if (!tight && round && affordable >= round && Math.random() < 0.13) grams = round;
+    // Un gramo suelto son 5 €, y dos no bajan de 9
+    const each = Math.max(unit, grams === 1 ? 5 : grams === 2 ? 4.5 : 0);
+    return { grams, budget: Math.max(2, Math.min(euros(n.wallet), Math.round(grams * each))), flush: flush && n.p.payEvery > 1, tight, urgent: n.stash <= 0 };
   }
 
   function orderText(contact, plan, strainName, liked, hour, v) {
@@ -308,6 +313,35 @@
     const spot = sees ? notes * 0.8 : 0;
     const home = notes * (sees ? 0.5 : 0.75);
     return { gap, why: want.why, spot, home, p: 1 - (1 - spot) * (1 - home) };
+  }
+
+  // --- EL PESO DE LA BOLSA ---
+  // La pesas tú a mano, así que puede ir algo larga o algo corta. Cada uno lo nota según lo que entiende: al cogerla o, si
+  // tiene báscula, en casa. contact.weight (-3 a 3) es lo que recuerda: si te ha pillado bolsas cortas, la próxima mira
+  // más; si sabe que le echas de más, mira menos y regatea menos. contact.owesMore: le prometiste echarle de más
+  const slack = (grams) => Math.max(0.1, Math.round(grams * 0.4) / 10); // Por tan poco nadie dice nada
+  const IN_HAND = { novato: 1, habitual: 1.8, entendido: 3 };
+  const AT_HOME = { novato: 0.2, habitual: 0.5, entendido: 0.85 };
+
+  // diff: gramos de más, o de menos en negativo. spot y home: probabilidad de que lo note al dársela o en casa; p: de una
+  // forma o de otra. trust: lo que cambia su confianza si lo nota
+  function weighing(state, msg, a, grams) {
+    const real = Math.round((grams - a.grams) * 10) / 10;
+    const diff = Math.abs(real) <= slack(a.grams) + 0.01 ? 0 : real;
+    if (!diff) return { real, diff: 0, spot: 0, home: 0, p: 0, trust: 0 };
+    const contact = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
+    const knows = IC.Actions.getContactKnowledge(state, msg.contactId, msg).id;
+    const mem = (contact && contact.weight) || 0;
+    const rel = Math.min(1, Math.abs(diff) / a.grams);
+    const wary = diff > 0 ? 1.4 : mem < 0 ? 1 - mem * 0.35 : 1 - mem * 0.15; // Lo que va de más se ve con mejores ojos
+    const spot = IC.State.clamp(rel * (IN_HAND[knows] || IN_HAND.habitual) * wary, 0.02, 0.97);
+    const home = IC.State.clamp((AT_HOME[knows] || AT_HOME.habitual) * Math.min(1, 0.3 + rel * 4) * wary, 0.03, 0.95);
+    return { real, diff, spot, home, p: 1 - (1 - spot) * (1 - home), trust: diff > 0 ? Math.min(8, Math.round(2 + rel * 18)) : -Math.round(3 + rel * 22) };
+  }
+  function weighed(contact, by) {
+    const n = IC.State.clamp((contact.weight || 0) + by, -3, 3);
+    if (n) contact.weight = n;
+    else delete contact.weight;
   }
 
   // --- QUÉ PUEDE Y QUÉ QUIERE GASTAR EN TU OFERTA ---
@@ -495,5 +529,5 @@
     return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
-  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
+  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, slack, weighing, weighed, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
 })(window);

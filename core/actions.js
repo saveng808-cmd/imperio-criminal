@@ -428,7 +428,7 @@
     // La ha elegido en la foto de todo y te acaba de preguntar a cuánto está
     const asksPrice = !!msg.ask && msg.ask.kind === 'howmuch';
 
-    const baseNeutraUnit = IC.Catalog.getStreetPricePerGram(strainId, 'neutra');
+    const baseNeutraUnit = IC.Catalog.fairUnit(strainId, 'neutra', grams);
     const topRefUnit = IC.Catalog.getStreetPricePerGram(strainId, 'excelente');
     const askedUnit = price / Math.max(1, grams);
 
@@ -662,6 +662,13 @@
     if (tries >= 2 && !asksPrice) {
       score -= (tries - 1) * 8;
       reasons.push('Se está cansando de darle vueltas');
+    }
+
+    // Cómo le has pesado las otras bolsas
+    const weight = (contact && contact.weight) || 0;
+    if (weight) {
+      score += weight * (weight > 0 ? 3 : 4);
+      reasons.push(weight > 0 ? `Sabe que le echas de más (+${weight * 3}%)` : `Le diste bolsas cortas (${weight * 4}%)`);
     }
 
     // Con foto delante, quien entiende juzga la calidad
@@ -1251,6 +1258,7 @@
       const delta = calmed ? 6 : -6;
       if (contact) contact.trust = IC.State.clamp((contact.trust || 40) + delta, 0, 100);
       if (calmed) state.moral = IC.State.clamp(state.moral + 2, -100, 100);
+      if (msg.missing && contact) contact.owesMore = 1; // Se lo has dicho, y se va a acordar
       msg.chatLog.push({
         from: 'client',
         text: calmed
@@ -1348,7 +1356,7 @@
     const g = Math.max(1, Math.floor(Number(grams) || 5));
     if (g < Math.min(def.least || 1, slot.stockGrams)) return fail(`${def.dealerName} no vende menos de ${def.least} g.`);
     if (slot.stockGrams < g) return fail(`Solo le quedan ${IC.State.formatWeight(slot.stockGrams)} de este lote.`);
-    if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId)) {
+    if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId, g, 'packed')) {
       return fail(IC.State.noRoom(state));
     }
 
@@ -1358,7 +1366,7 @@
 
     state.cash -= cost;
     slot.stockGrams -= g;
-    IC.State.addInventoryLot(state, slot.strainId, slot.qualityId, g);
+    IC.State.addInventoryLot(state, slot.strainId, slot.qualityId, g, 'packed');
     state.street.activeEmployer = def.id;
 
     IC.Road.onBuy(state, def.id, g);
@@ -1408,7 +1416,8 @@
     const isFirstTutorial = state.tutorialStep === 0 && def.id === 'tuerto';
     const g = isFirstTutorial ? 5 : Math.max(1, Math.min(slot.stockGrams, Math.floor(Number(grams) || 5)));
     if (g < Math.min(def.least || 1, slot.stockGrams)) return fail(`${def.dealerName} no vende menos de ${def.least} g.`);
-    if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId)) {
+    const how = isFirstTutorial ? 'ones' : 'packed'; // La primera vez te la da ya en chivatos
+    if (!IC.State.canFitInventoryLot(state, slot.strainId, slot.qualityId, g, how)) {
       return fail(IC.State.noRoom(state));
     }
 
@@ -1446,7 +1455,7 @@
     const dueV = vCurr + deadlineHours * 60;
     slot.stockGrams -= g;
     IC.Supplier.clear(state, def, rel);
-    IC.State.addInventoryLot(state, slot.strainId, slot.qualityId, g);
+    IC.State.addInventoryLot(state, slot.strainId, slot.qualityId, g, how);
     rel.debt = (rel.debt || 0) + debtAdd;
     rel.debtDueAtV = rel.debtDueAtV > vCurr ? Math.min(rel.debtDueAtV, dueV) : dueV;
     rel.debtOverdueNotified = false;
@@ -1460,7 +1469,7 @@
 
     rel.lastMood = 'suspicious';
     rel.lastDialogue = isFirstTutorial
-      ? `Venga, por ser el primer día te fío estos 5g de ${stName} por 12€. Tráeme la pasta antes del Día ${dueDay} a las ${dueHM} y nos llevaremos bien.`
+      ? `Venga, por ser el primer día te fío cinco chivatos de un gramo, de ${stName}, por 12€. Tráeme la pasta antes del Día ${dueDay} a las ${dueHM} y nos llevaremos bien.`
       : `Vale, te fío ${g}g de ${stName} (${debtAdd}€ deuda). Quiero el dinero antes del Día ${dueDay} a las ${dueHM} (${deadlineHours}h). No me falles.`;
 
     IC.State.addLog(
@@ -2036,6 +2045,14 @@
     return ok(`✂️ Cortada y secando en ${dryDef.icon} ${dryDef.name} (${hrs}h virtuales).`);
   }
 
+  // Los gramos que salen de una planta al embolsarla
+  function cropGrams(state, b, wet) {
+    const { dryDef } = computeGrowExpectedQuality(state, b, wet);
+    const dryYieldMult = wet ? 0.9 : (dryDef && dryDef.yieldMult) || 1.0;
+    const careYieldMult = 0.72 + (IC.State.clamp(b.careScore || 0, 0, 100) / 100) * 0.34;
+    return Math.max(3, Math.round(b.grams * dryYieldMult * careYieldMult));
+  }
+
   function collectDriedPlant(state, envId, now, forcedWetSkip) {
     const ts = now || IC.State.nowSec();
     const b = getPlant(state, envId);
@@ -2047,13 +2064,10 @@
     const qualityId = IC.Garden.qualityAt(IC.Garden.finalPts(state, b, !!forcedWetSkip));
     const qDef = IC.Catalog.WEED_QUALITIES[qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
 
-    if (!IC.State.canFitInventoryLot(state, st.id, qualityId)) {
+    const finalGrams = cropGrams(state, b, !!forcedWetSkip);
+    if (!IC.State.canFitInventoryLot(state, st.id, qualityId, finalGrams)) {
       return fail(IC.State.noRoom(state));
     }
-
-    const dryYieldMult = forcedWetSkip ? 0.9 : (evalQ.dryDef && evalQ.dryDef.yieldMult) || 1.0;
-    const careYieldMult = 0.72 + (IC.State.clamp(b.careScore || 0, 0, 100) / 100) * 0.34;
-    const finalGrams = Math.max(3, Math.round(b.grams * dryYieldMult * careYieldMult));
 
     IC.State.addInventoryLot(state, st.id, qualityId, finalGrams);
     if (qDef.tier >= 2) IC.Skills.practice(state, 'astucia', 0.2);
@@ -2141,6 +2155,9 @@
   // Lo que dice el cliente al abrir la bolsa
   const HANDOVER_LINES = {
     missing: ['Oye, aquí falta. Te pago lo que hay y da gracias.', '¿Te crees que no sé pesar? Esto no llega. Te pago lo justo.'],
+    pinch: ['Va un pelín corta, ¿no? Te pago lo que hay.', 'Mmm, esto no llega. Te quito lo que falta y ya está.'],
+    owed: ['¿No me ibas a echar de más esta vez?', 'Pues lo de compensarme se te ha olvidado, ¿eh?'],
+    paidBack: ['Ahora sí. De más, como dijiste. Así da gusto.', 'Mira, eres de palabra. Lo de la otra vez, olvidado.'],
     swapped: ['Esto no es lo que me vendiste por el móvil. Te doy lo que vale y punto.', '¿Crema? Esto lo dejo yo secando en el balcón. Toma lo que vale.'],
     other: ['Esta no es la de la otra vez, ¿eh? Te doy lo que vale y punto.', 'Por ese dinero la última era mucho mejor. Toma lo que vale esta.'],
     extra: ['Hostia, si aquí hay de más. ¡Qué grande eres!', '¿Me has echado un poco de propina? Contigo da gusto.'],
@@ -2152,8 +2169,9 @@
     owe: ['Te lo pago en cuanto cobre, palabra.', 'No te arrepentirás de fiarme. Te escribo.'],
   };
 
-  // give*: lo que metes de verdad en la bolsa (otra calidad, de menos o de más). secs: lo que has tardado en dársela
-  function completePhoneMeetup(state, msgId, allowCredit, now, giveQualityId, giveGrams, secs) {
+  // give*: lo que le das de verdad (otra calidad, de menos o de más). secs: lo que has tardado en dárselo
+  // packs: con qué bolsas, 'bag:1;5:2' (core/stash.js)
+  function completePhoneMeetup(state, msgId, allowCredit, now, giveQualityId, giveGrams, secs, packs) {
     const ts = now || IC.State.nowSec();
     if (state.injuredUntil > ts) return fail('Estás herido. Espera a recuperarte.');
     const stuck = IC.Police.blocked(state);
@@ -2188,17 +2206,18 @@
       grams: msg.grams || 2,
       price: msg.payout || (msg.grams || 2) * 3,
     };
-    const qualityId = IC.Catalog.WEED_QUALITIES[giveQualityId] ? giveQualityId : agreed.qualityId;
-    const grams = IC.State.clamp(Math.floor(Number(giveGrams) || agreed.grams), 1, agreed.grams * 2 + 5);
+    const qualityId = IC.Catalog.WEED_QUALITIES[giveQualityId] ? giveQualityId : msg.bag && !packs ? msg.bag.qualityId : agreed.qualityId;
+    const give = IC.Stash.hand(state, msg, qualityId, giveGrams, packs);
+    const { grams } = give;
+    if (grams > agreed.grams * 2 + 5) return fail('Eso es demasiado para lo que habéis hablado.');
     let fullPrice = agreed.price;
     const isShort = msg.shortOffer && msg.shortOffer < fullPrice;
-    const ownedLot = state.street.inventory.find((l) => l.strainId === agreed.strainId && l.qualityId === qualityId);
 
     if (isShort && !allowCredit) {
       const eff = IC.State.getEffectiveStats(state);
       // A quien de verdad no lo tiene no hay labia que se lo saque
       const persuadeChance = msg.brokeForReal ? 0 : Math.min(0.8, Math.max(0.3, 0.3 + (eff.labia - 2) * 0.12));
-      if (Math.random() < persuadeChance && ownedLot && ownedLot.grams >= grams) {
+      if (Math.random() < persuadeChance && grams > 0) {
         msg.shortOffer = 0;
         IC.Skills.practice(state, 'labia', 0.15);
         IC.State.addLog(state, `🗣 Convences a ${msg.sender} de que saque el resto: paga los ${fullPrice}€ completos.`, 'success', ts);
@@ -2218,31 +2237,31 @@
       }
     }
 
-    if (!ownedLot || ownedLot.grams < grams) {
-      const stN = IC.Catalog.WEED_STRAINS[agreed.strainId]?.name || 'hierba';
-      const qN = IC.Catalog.WEED_QUALITIES[qualityId]?.name || '';
-      return fail(`Te faltan ${grams}g de ${stN} (${qN}).`);
-    }
-    if (IC.Police.carriedOf(state, agreed.strainId, qualityId) < grams) return fail('Eso lo has dejado en casa.');
+    if (!grams) return fail(give.why);
 
     // ¿Se da cuenta de que le das de menos, o de que no es la que espera? La calidad solo la sabes tú (core/people.js)
-    const baseNeutraUnit = IC.Catalog.getStreetPricePerGram(agreed.strainId, 'neutra');
+    const baseNeutraUnit = IC.Catalog.fairUnit(agreed.strainId, 'neutra', agreed.grams);
     const askedUnit = agreed.price / Math.max(1, agreed.grams);
     const wasPremiumPitch = !!agreed.pitchedAsPremium || !!msg.pitchedAsPremium || askedUnit >= baseNeutraUnit * 1.45;
     const knows = getContactKnowledge(state, msg.contactId, msg).id;
-    const eye = { novato: 0.3, habitual: 0.55, entendido: 0.85 }[knows] || 0.55;
     // Solo quien entiende mucho ve a simple vista lo buena que es. Los demás lo saben al probarla
     const sees = knows === 'entendido' || (state.tutorialStep || 0) < 3;
-    const missing = Math.max(0, agreed.grams - grams);
-    const extra = Math.max(0, grams - agreed.grams);
+    const weight = IC.People.weighing(state, msg, agreed, grams);
+    const missing = Math.max(0, -weight.diff);
+    const extra = Math.max(0, weight.diff);
+    const say = IC.Stash.nice;
     const risk = IC.People.risk(state, msg, agreed, qualityId);
-    const sawMissing = missing > 0 && Math.random() < eye + (missing / agreed.grams) * 0.5;
+    const sawMissing = missing > 0 && Math.random() < weight.spot;
     const sawSwap = !sawMissing && Math.random() < risk.spot;
+    // Le dijiste que esta vez le echarías de más: lo mira seguro
+    const client = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
+    const owedMore = !!(client && client.owesMore);
+    const sawExtra = extra > 0 && !sawSwap && (owedMore || Math.random() < weight.spot);
     if (sawMissing) fullPrice = Math.max(1, Math.floor((agreed.price * grams) / agreed.grams));
     if (sawSwap) fullPrice = Math.max(1, Math.min(fullPrice, Math.round(IC.Catalog.getStreetPricePerGram(agreed.strainId, qualityId) * grams)));
 
     // Ya gastaste la energía al desplazarte hasta aquí: entregar el paquete no gasta energía
-    IC.State.removeInventoryLot(state, agreed.strainId, qualityId, grams);
+    give.commit();
 
     const paidNow = isShort && allowCredit ? Math.min(msg.shortOffer, fullPrice) : fullPrice;
     const owedNow = fullPrice - paidNow;
@@ -2267,7 +2286,8 @@
     const fooled = risk.gap > 0 && !sawSwap;
     const findsOut = fooled && Math.random() < risk.home;
     const hiddenMissing = sawMissing ? 0 : missing;
-    const weighs = hiddenMissing > 0 && Math.random() <= eye * 0.8;
+    const weighs = hiddenMissing > 0 && Math.random() <= weight.home;
+    const giftHome = extra > 0 && !sawExtra && !sawSwap && !findsOut && Math.random() <= weight.home;
 
     if (fooled) {
       satisfactionTrust = 3;
@@ -2294,14 +2314,17 @@
       satisfactionNote = 'aún no la ha probado (+4 Confianza)';
     }
     if (sawMissing) {
-      satisfactionTrust = -8 - Math.round((missing / agreed.grams) * 14);
-      satisfactionNote = `pilla que faltan ${missing}g (${satisfactionTrust} Confianza)`;
+      satisfactionTrust = weight.trust;
+      satisfactionNote = `pilla que ${missing === 1 ? 'falta' : 'faltan'} ${say(missing)} g (${satisfactionTrust} Confianza)`;
     } else if (sawSwap) {
       satisfactionTrust = -12;
       satisfactionNote = `nota que no es lo prometido (-12 Confianza)`;
-    } else if (extra > 0 && satisfactionTrust > 0) {
-      satisfactionTrust += Math.min(8, extra * 3);
-      satisfactionNote = `encantado con ${extra}g de regalo (+${satisfactionTrust} Confianza)`;
+    } else if (sawExtra && satisfactionTrust > 0) {
+      satisfactionTrust += weight.trust + (owedMore ? 4 : 0);
+      satisfactionNote = `ve que le pones ${say(extra)} g de más (+${satisfactionTrust} Confianza)`;
+    } else if (owedMore && !extra) {
+      satisfactionTrust -= 5;
+      satisfactionNote = `esperaba algo de más, como le dijiste (${satisfactionTrust > 0 ? '+' : ''}${satisfactionTrust} Confianza)`;
     }
 
     state.cash += paidNow;
@@ -2354,6 +2377,10 @@
         contact.liked = null;
       }
       if (sawSwap) contact.burnt = (contact.burnt || 0) + 1; // Quien te pilla una vez, mira más la siguiente
+      // Y se acuerda de cómo pesas. Con una bolsa justa se le va pasando el enfado
+      if (sawMissing || sawExtra) IC.People.weighed(contact, sawMissing ? -1 : 1);
+      else if (!missing && contact.weight < 0) IC.People.weighed(contact, 1);
+      delete contact.owesMore;
       // Y lo que pagó a gusto: la próxima vez ese precio no le sorprenderá
       if (satisfactionTrust > 0) IC.People.remember(contact, agreed.strainId, qualityId, agreed.price / Math.max(1, agreed.grams));
       else IC.People.forget(contact, agreed.strainId);
@@ -2378,6 +2405,8 @@
           fbType = 'praise';
         } else if (later) {
           fbType = 'weak'; // Floja, pero le costó poco: te lo dice y ya está
+        } else if (giftHome) {
+          fbType = 'gift'; // Ha pesado la bolsa en casa y hay de más
         }
         // Si aún no te había dicho qué tal la anterior, cuenta igual
         const was = contact.pendingFeedback;
@@ -2393,6 +2422,8 @@
             wasPremiumPitch,
             why: weighs ? 'missing' : risk.why,
             missing: weighs ? hiddenMissing : 0,
+            extra: giftHome ? extra : 0,
+            weightTrust: weighs || giftHome ? weight.trust : 0,
             later,
           };
         }
@@ -2408,7 +2439,7 @@
     }
 
     const stName = IC.Catalog.WEED_STRAINS[agreed.strainId]?.name || 'hierba';
-    const lines = HANDOVER_LINES[sawMissing ? 'missing' : sawSwap ? (risk.why === 'before' ? 'other' : 'swapped') : owedNow > 0 ? 'owe' : extra > 0 ? 'extra' : !sees ? 'blind' : fooled ? 1 : Math.min(3, qualDef.tier)];
+    const lines = HANDOVER_LINES[sawMissing ? (missing / agreed.grams < 0.2 ? 'pinch' : 'missing') : sawSwap ? (risk.why === 'before' ? 'other' : 'swapped') : owedNow > 0 ? 'owe' : sawExtra ? (owedMore ? 'paidBack' : 'extra') : owedMore && !extra ? 'owed' : !sees ? 'blind' : fooled ? 1 : Math.min(3, qualDef.tier)];
     const outcome = {
       paid: paidNow,
       owed: owedNow,
@@ -2416,6 +2447,7 @@
       heat: finalHeat,
       bad: satisfactionTrust < 0,
       fooled: fooled || (hiddenMissing > 0 && !sawSwap),
+      unseen: extra > 0 && !sawExtra && !sawSwap,
       waits: !!later,
       isNew: addedNewContact,
       lasts: contact ? IC.People.lastsText(contact, state.worldMinutes) : '',
@@ -2424,8 +2456,8 @@
     IC.State.addLog(
       state,
       owedNow > 0
-        ? `🤝 Pase de ${grams}g ${stName} (${qualDef.name}) con ${msg.sender}: cobras ${paidNow}€, debe ${owedNow}€ · ${satisfactionNote}.`
-        : `🤝 Pase de ${grams}g ${stName} (${qualDef.name}) con ${msg.sender}: +${paidNow}€ · ${satisfactionNote}${addedNewContact ? ' (★ ¡Añadido a tu agenda!)' : ''}.`,
+        ? `🤝 Pase de ${say(grams)}g ${stName} (${qualDef.name}) con ${msg.sender}: cobras ${paidNow}€, debe ${owedNow}€ · ${satisfactionNote}.`
+        : `🤝 Pase de ${say(grams)}g ${stName} (${qualDef.name}) con ${msg.sender}: +${paidNow}€ · ${satisfactionNote}${addedNewContact ? ' (★ ¡Añadido a tu agenda!)' : ''}.`,
       qualDef.tier === 0 ? 'warning' : 'success',
       ts
     );
@@ -2513,80 +2545,6 @@
 
   function payBossDebt(state, now) {
     return payDealerDebt(state, state.street.activeEmployer, now);
-  }
-
-  // =========================================================================
-  // MOCHILA O ALMACÉN: DIVIDIR Y JUNTAR LO QUE HAY EN CADA HUECO
-  // =========================================================================
-
-  function splitInventorySlot(state, slotIdx, amountGrams) {
-    const slots = IC.State.getSlots(state);
-    const idx = Number(slotIdx);
-    const slot = slots[idx];
-    if (!slot || slot.grams <= 1) return fail('Este slot no se puede dividir (necesita al menos 2g).');
-
-    const amt = Math.floor(Number(amountGrams) || 0);
-    if (amt <= 0 || amt >= slot.grams) {
-      return fail(`Introduce una cantidad entre 1 y ${IC.State.formatSlotAmount({ ...slot, grams: slot.grams - 1 })}.`);
-    }
-    const emptyIdx = IC.State.getFirstEmptySlotIndex(state);
-    if (emptyIdx === -1) {
-      return fail('No queda ningún hueco libre. Junta antes lo que tengas repetido.');
-    }
-
-    slot.grams -= amt;
-    if (IC.State.isContrabandSlot(slot)) {
-      slots[emptyIdx] = { kind: 'contraband', itemId: slot.itemId, qualityId: IC.State.gradeOf(slot), grams: amt };
-    } else {
-      slots[emptyIdx] = { kind: 'weed', strainId: slot.strainId, qualityId: slot.qualityId, grams: amt };
-    }
-    IC.State.syncLegacyInventory(state);
-    IC.State.saveState(state);
-    return ok(`Separado: ${IC.State.formatSlotAmount(slot)} y ${IC.State.formatSlotAmount(slots[emptyIdx])}.`);
-  }
-
-  function splitSlotHalf(state, slotIdx) {
-    const slots = IC.State.getSlots(state);
-    const slot = slots[Number(slotIdx)];
-    if (!slot || slot.grams < 2) return fail('Necesitas al menos 2g para dividir por la mitad.');
-    const half = Math.floor(slot.grams / 2);
-    return splitInventorySlot(state, slotIdx, half);
-  }
-
-  function splitSlotKilosAndGrams(state, slotIdx) {
-    const slots = IC.State.getSlots(state);
-    const slot = slots[Number(slotIdx)];
-    if (!slot || slot.grams <= 1000) return fail('Este stack no supera 1 kg.');
-    const remGrams = slot.grams % 1000;
-    const splitAmt = remGrams > 0 ? remGrams : 1000;
-    return splitInventorySlot(state, slotIdx, splitAmt);
-  }
-
-  function mergeInventorySlot(state, slotIdx) {
-    const slots = IC.State.getSlots(state);
-    const idx = Number(slotIdx);
-    const target = slots[idx];
-    if (!target || target.grams <= 0) return fail('Slot vacío.');
-
-    let mergedCount = 0;
-    const isContra = IC.State.isContrabandSlot(target);
-    for (let i = 0; i < slots.length; i++) {
-      if (i === idx) continue;
-      const other = slots[i];
-      if (!other) continue;
-      const match = isContra
-        ? IC.State.isContrabandSlot(other) && other.itemId === target.itemId && IC.State.gradeOf(other) === IC.State.gradeOf(target)
-        : !IC.State.isContrabandSlot(other) && other.strainId === target.strainId && other.qualityId === target.qualityId;
-      if (match) {
-        target.grams += other.grams;
-        slots[i] = null;
-        mergedCount += 1;
-      }
-    }
-    if (mergedCount === 0) return fail('No hay más huecos con lo mismo para juntar.');
-    IC.State.syncLegacyInventory(state);
-    IC.State.saveState(state);
-    return ok(`Todo junto: ${IC.State.formatSlotAmount(target)}.`);
   }
 
   // --- VENDERLE A UN PROVEEDOR LO QUE NO ES HIERBA: lo de los encargos y, desde la Era II, lo del laboratorio ---
@@ -2833,13 +2791,7 @@
 
       // Si se pierde la mercancía al huir de una trampa de cliente
       if (fx.loseTrapGrams && pending.trapGrams) {
-        let toLose = pending.trapGrams;
-        while (toLose > 0 && state.street.inventory.length > 0) {
-          const lot = state.street.inventory[0];
-          const take = Math.min(toLose, lot.grams);
-          IC.State.removeInventoryLot(state, lot.strainId, lot.qualityId, take);
-          toLose -= take;
-        }
+        IC.Stash.lose(state, pending.trapGrams);
       }
 
       if (fx.injuryRisk) {
@@ -3093,7 +3045,20 @@
     return res;
   };
 
+  // Cerrar un trato por el chat: al final le contestas si lo llevas encima o si vas a preparárselo
+  const sealing = (run) => (state, msgId, ...args) => {
+    const res = run(state, msgId, ...args);
+    if (res.ok && IC.Stash.promise(state, msgId)) IC.State.saveState(state);
+    return res;
+  };
+
   IC.Actions = {
+    // La hierba en bolsas (core/stash.js)
+    prepareBag: saved((state, msgId, qualityId, grams) => IC.Stash.prepare(state, msgId, qualityId, grams)),
+    undoBag: saved((state, msgId) => IC.Stash.undo(state, msgId)),
+    makeBags: saved((state, strainId, qualityId, packs) => IC.Stash.make(state, strainId, qualityId, packs)),
+    openBags: saved((state, slotIdx) => IC.Stash.open(state, slotIdx)),
+    packUp: saved((state, strainId, qualityId) => IC.Stash.packUp(state, strainId, qualityId)),
     // Los negocios grandes, los coches de la empresa y El Pirri
     dealAnswer: saved((state, id, what) => IC.Deals.answer(state, id, what)),
     dealAsk: saved((state, id, money, grams, days) => IC.Deals.ask(state, id, money, grams, days)),
@@ -3126,10 +3091,10 @@
     stashMattressCash,
     withdrawMattressCash,
     restInApartment,
-    acceptPhoneMessage,
+    acceptPhoneMessage: sealing(acceptPhoneMessage),
     declinePhoneMessage,
     showMenu: (state, msgId, now) => IC.Chat.showMenu(state, msgId, now),
-    answerClient: (state, msgId, choice, now) => IC.Chat.answer(state, msgId, choice, now),
+    answerClient: sealing((state, msgId, choice, now) => IC.Chat.answer(state, msgId, choice, now)),
     blockPhoneContact,
     vetReferralMessage,
     URGENCY_META,
@@ -3137,8 +3102,8 @@
     computeNegotiationDetails,
     computeNegotiationChance,
     buildOfferLine,
-    submitChatOffer,
-    acceptCounterOffer,
+    submitChatOffer: sealing(submitChatOffer),
+    acceptCounterOffer: sealing(acceptCounterOffer),
     startOutgoingPitch,
     resolveClientDispute,
     completePhoneMeetup,
@@ -3161,10 +3126,6 @@
       return creditLimit(state, def, rel);
     },
     buyEmployerSlot,
-    splitInventorySlot,
-    splitSlotHalf,
-    splitSlotKilosAndGrams,
-    mergeInventorySlot,
     getGrowEquipTier,
     getMissingGrowGear,
     getGrowDryingUpgrade,
@@ -3191,6 +3152,7 @@
     getRipeness,
     getTraining,
     cutAndDryPlant,
+    cropGrams,
     collectDriedPlant,
     upgradeGrowDrying,
     getCartelContrabandOffer,
