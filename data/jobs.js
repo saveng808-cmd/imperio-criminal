@@ -236,7 +236,7 @@
       text: 'Una furgoneta blanca espera con el motor en marcha al final de la bajada. «La caja», dice el conductor, sin bajar el cristal del todo.',
       opts: [
         o('labia', 'Primero el dinero, luego la caja', 0.52, r('Se ríe, pero te lo pasa por la rendija. Un poco de más, por la cara.', 0.75, 0), r('Se la queda sin contar nada. «Tu jefe ya te dará lo tuyo».', 0.2, 12)),
-        o('astucia', 'Fijarte en la matrícula y decirla en voz alta', 0.56, r('Se pone serio y te paga hasta el último euro. Y no vuelve a llamarte chaval.', 0.65, 3, { respect: 1 }), r('No le ha hecho ninguna gracia.', 0.25, 20)),
+        o('astucia', 'Fijarte en la matrícula y decirla en voz alta', 0.56, r('Se pone serio y te paga hasta el último euro. Y no vuelve a tutearte.', 0.65, 3, { respect: 1 }), r('No le ha hecho ninguna gracia.', 0.25, 20)),
         s('Dar la caja y coger lo que te den', r('Un sobre finito. Podría ser peor.', 0.3, 0)),
       ],
     },

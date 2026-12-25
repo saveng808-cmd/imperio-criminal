@@ -27,6 +27,11 @@
   const SOME = 0.72; // Franjas del día en las que hay ambiente en algún sitio
   const RIVAL_EVERY = 1.5 * DAY;
   const RETRY = 90; // Lo que tardas en poder volver a plantarle cara
+  const KNOCK = [110, 260]; // Lo que espera quien llama a tu puerta: en el piso y en el local
+  const DOOR_GAP = [[1500, 2900], [800, 1600]]; // Y cada cuánto llama alguien
+  const HEARD = 130; // Frases que se recuerdan para no repetirlas
+  // Lo que venía con cola: con qué suerte y cuándo
+  const LATER = { revancha: { id: 'revancha', p: 0.55, in: [700, 2400] }, dueno: { id: 'dueno', p: 0.55, in: [700, 2400] } };
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -48,6 +53,8 @@
     if (!b || typeof b !== 'object' || !Array.isArray(b.later)) {
       b = state.barrio = { ev: null, nextV: 0, at: '', day: -1, n: 0, last: [], later: [], rivals: {}, gone: {}, watch: null, rivalV: vNow(state) + DAY / 2, friendV: 0 };
     }
+    // seen: cuándo pasó cada cosa · marks: lo que se recuerda de ti · heard: lo último que te han dicho · crowd: un corro de gente · doorV: cuándo puede llamar alguien
+    if (!b.seen) Object.assign(b, { seen: {}, marks: {}, heard: [], crowd: null, doorV: 0 });
     if (b.ev && !(b.ev.id === 'numero' || defOf(b.ev.id))) b.ev = null;
     return b;
   }
@@ -74,7 +81,8 @@
   }
   const occasion = (state, zone) => {
     const v = vNow(state);
-    return today(state).find((o) => o.zone === zone && o.fromV <= v) || null;
+    const c = state.barrio && state.barrio.crowd;
+    return today(state).find((o) => o.zone === zone && o.fromV <= v) || (c && c.zone === zone && c.toV > v ? c : null);
   };
 
   // =========================================================================
@@ -88,11 +96,14 @@
 
   const meetsHere = (state) => state.phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted' && m.locationId === state.street.location);
 
-  // ¿Estás en la calle y sin nada entre manos?
-  function idle(state) {
+  // ¿Sin nada entre manos, en la calle o en casa?
+  function free(state) {
     const st = state.street;
-    return !inTutorial(state) && !st.travelingTo && ZONES.includes(st.location) && !st.jailUntilV && !state.op && !state.policeStop && !state.pendingEvent && !(state.skills && state.skills.act);
+    return !inTutorial(state) && !st.travelingTo && !st.jailUntilV && !state.op && !state.policeStop && !state.pendingEvent && !(state.skills && state.skills.act);
   }
+  const idle = (state) => ZONES.includes(state.street.location) && free(state);
+  const atHome = (state) => state.street.location === 'piso' && free(state);
+  const isDoor = (ev) => !!(defOf(ev.id) || {}).door;
 
   function clearFor(state, v) {
     const meets = meetsHere(state);
@@ -115,7 +126,7 @@
     const busy = new Set(state.phone.messages.filter((m) => m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted')).map((m) => m.contactId));
     if (IC.Coop) IC.Coop.getBusyElsewhereIds(state).forEach((id) => busy.add(id));
     const phase = IC.State.getDayPhase(v).id;
-    return (state.phone.contacts || []).filter((c) => !c.ghosted && !c.blockedByPlayer && !busy.has(c.id) && (c.trust || 0) >= 15 && IC.People.peek(c, v).p.phases.includes(phase));
+    return (state.phone.contacts || []).filter((c) => !c.ghosted && !c.blockedByPlayer && !busy.has(c.id) && (c.trust || 0) >= 15 && !IC.People.isAway(state, c, v) && IC.People.peek(c, v).p.phases.includes(phase));
   }
 
   function strangers(state, v) {
@@ -142,6 +153,25 @@
     const b = ensure(state);
     return pick(ZONES.filter((z) => z !== zone && !b.rivals[z])) || ZONES.find((z) => z !== zone);
   };
+
+  // Los precios de los recados: suben con la era
+  const some = (state, a, b) => between(a, b) * priceScale(state);
+  const house = (state, a, b) => round5(between(a, b) * [1, 5, 9, 16][Math.min(3, state.era)]);
+  // Un amigo tuyo que ande por aquí y se fíe de ti
+  const buddy = (state, v, trust) => pick(friends(state, v).filter((c) => (c.trust || 0) >= trust));
+  function bargain(state) {
+    const mine = new Set((state.street.inventory || []).map((l) => l.strainId));
+    const strain = pick(Object.keys(IC.Catalog.WEED_STRAINS).filter((id) => !mine.has(id) && !IC.Breed.isMade(id)));
+    const r = Math.random();
+    const q = r < 0.25 ? 'mala' : r < 0.72 ? 'neutra' : 'buena';
+    const g = between(4, 8);
+    return strain && IC.State.canFitInventoryLot(state, strain, q, g, 'bags') ? { strain, q, g, p: Math.max(g, Math.round(g * IC.Catalog.getStreetPricePerGram(strain, q) * 0.45)) } : null;
+  }
+  function bill(state) {
+    const s = pickSale(state, 1, 3);
+    return s && s.p <= 45 && state.cash >= 50 - s.p ? Object.assign(s, { change: 50 - s.p }) : null;
+  }
+  const oldRival = (state) => ({ rival: pick(D.RIVALS.filter((id) => ensure(state).gone[id])) || pick(D.RIVALS) });
 
   // Los números de cada cosa. null = ahora no puede pasar
   const MAKE = {
@@ -206,6 +236,80 @@
     vecina: () => ({}),
     vinos: () => ({}),
     pelea: () => ({}),
+    exigente: (state) => {
+      const s = pickSale(state, 1, 4);
+      return s && Object.assign(s, { p2: Math.max(s.p + 1, Math.round(s.p * 1.35)) });
+    },
+    fiado: (state) => pickSale(state, 1, 3),
+    billete: bill,
+    billete_malo: bill,
+    lote: (state) => {
+      const s = pickSale(state, 12, 20);
+      return s && Object.assign(s, { p: Math.round(s.p * 0.86), p2: Math.round(s.p * 1.08) });
+    },
+    trae: (state, zone, v) => {
+      const c = buddy(state, v, 25);
+      const other = c && pick(strangers(state, v));
+      const s = other && pickSale(state, 1, 3);
+      return s ? Object.assign(s, { contact: c.id, pool: other.id, name: other.name }) : null;
+    },
+    musico: (state, zone) => (occasion(state, zone) ? null : { p: some(state, 3, 5) }),
+    sargento: (state) => (IC.Police.carriedGrams(state) > 0 ? {} : null),
+    sargento2: () => ({}),
+    agente: (state) => (state.heat >= 12 ? { p: 3 * priceScale(state) } : null),
+    colecta: (state) => ({ p: some(state, 5, 8), p2: some(state, 14, 20) }),
+    saldo: bargain,
+    oregano: bargain,
+    carga: (state) => ({ p: some(state, 9, 14) }),
+    moto: () => ({}),
+    taxi: (state) => ({ p: some(state, 8, 12), p2: some(state, 7, 11) }),
+    ajedrez: (state) => ({ p: some(state, 5, 9) }),
+    pulso: (state) => ({ p: some(state, 6, 10) }),
+    rifa: (state) => ({ p: 3 * priceScale(state), p2: 8 * priceScale(state), p3: 45 * priceScale(state) }),
+    prestamo: (state, zone, v) => {
+      const c = buddy(state, v, 30);
+      const p = some(state, 5, 9) * 2;
+      return c ? { contact: c.id, p, p2: p / 2 } : null;
+    },
+    movil: (state) => ({ p: some(state, 8, 12), p2: some(state, 18, 26) }),
+    lluvia: () => ({}),
+    camara: (state) => ({ p: some(state, 6, 9) }),
+    directo: () => ({}),
+    caida: () => ({}),
+    portal: () => ({}),
+    mural: (state) => ({ p: some(state, 20, 30) }),
+    // --- Los que llaman a la puerta ---
+    olor_piso: (state) => {
+      const b = state.grow.indoor;
+      return b && (b.status === 'drying' || IC.Actions.getGrowPct(b) > 55) ? { p: 12 } : null;
+    },
+    contador: (state) => (state.grow.indoor && state.grow.indoor.status === 'growing' ? { p: between(12, 20) } : null),
+    pizza: () => ({ p: 9 }),
+    visita: (state, zone, v) => {
+      const c = buddy(state, v, 30);
+      return c ? { contact: c.id } : null;
+    },
+    vecina_sal: () => ({}),
+    olor_local: (state) => ({ p: house(state, 12, 20) }),
+    luz_local: (state) => ({ p: house(state, 12, 22) }),
+    curro: (state) => (state.henchmen.length ? { p: house(state, 5, 8), p2: house(state, 10, 14) } : null),
+    tierra: (state) => {
+      const p = house(state, 12, 18);
+      return { p, p2: round5(p * 0.6) };
+    },
+    rutina: (state) => (state.heat >= 15 ? { p: house(state, 16, 26) } : null),
+    rival_local: (state) => Object.assign(oldRival(state), { p: house(state, 14, 20) }),
+    paquete: (state) => ({ p: house(state, 18, 30) }),
+    alquiler: (state) => {
+      const p = house(state, 14, 24);
+      return { p, p2: round5(p * 1.4) };
+    },
+    verbena: (state) => (state.henchmen.length ? { p: house(state, 16, 26) } : null),
+    apagon: (state) => (state.henchmen.length ? { p: house(state, 12, 20) } : null),
+    antiguo: (state, zone, v) => {
+      const c = buddy(state, v, 15);
+      return c ? { contact: c.id } : null;
+    },
   };
 
   function rivalNumbers(state, zone, v, who) {
@@ -215,6 +319,8 @@
 
   const friendName = (state, id) => plain((state.phone.contacts.find((c) => c.id === id) || {}).name) || 'Alguien';
   const nameOf = (state, ev) => {
+    if (ev.knock) return 'Llaman a la puerta';
+    if (!ev.who) return (defOf(ev.id) || {}).name || '';
     if (ev.d.contact && ev.who === ev.d.contact) return friendName(state, ev.who);
     return D.PEOPLE[ev.who] || 'Alguien del barrio';
   };
@@ -225,13 +331,26 @@
       g: d.g, h: strainName(d.strain), h2: strainName(d.strain2), p: d.p, p2: d.p2, q: qualityOf(d.q2).name.toLowerCase(),
       c: d.contact ? friendName(state, d.contact) : '', prov: d.emp ? IC.Catalog.STREET_EMPLOYERS[d.emp].dealerName : '',
       r: d.rival ? D.PEOPLE[d.rival] : '', otra: d.other ? placeName(d.other) : '', hasta: d.untilV ? IC.State.formatVirtualHM(d.untilV) : '', n: d.name || '',
+      p3: d.p3, q1: qualityOf(d.q).name.toLowerCase(), cambio: d.change,
     };
     return String(text).replace(/\{(\w+)\}/g, (all, k) => (map[k] === undefined ? all : map[k]));
   }
 
-  function speak(state, ev, from) {
-    const list = Array.isArray(from.say) ? from.say : from.say[ev.who];
-    const i = Math.floor(Math.random() * list.length);
+  // De una lista de frases, una que no hayas oído hace poco. Si las has oído todas, la más antigua
+  function fresh(b, key, n) {
+    const age = Array.from({ length: n }, (x, i) => b.heard.lastIndexOf(`${key}${i}`));
+    const left = age.map((a, i) => (a < 0 ? i : -1)).filter((i) => i >= 0);
+    const i = left.length ? pick(left) : age.indexOf(Math.min(...age));
+    const id = `${key}${i}`;
+    b.heard = b.heard.filter((x) => x !== id).concat(id).slice(-HEARD);
+    return i;
+  }
+
+  function speak(state, ev, from, key) {
+    const b = ensure(state);
+    const again = from.again ? Object.keys(from.again).find((m) => b.marks[m]) : '';
+    const list = again ? from.again[again] : Array.isArray(from.say) ? from.say : from.say[ev.who];
+    const i = fresh(b, `${ev.id}.${Array.isArray(from.say) ? '' : ev.who}${key || ''}${again || ''}.`, list.length);
     ev.text = fill(state, ev, list[i]);
     ev.tell = Array.isArray(from.tell) ? !!from.tell[i] : !!from.tell;
   }
@@ -239,23 +358,36 @@
   function start(state, id, d, who, v) {
     const b = ensure(state);
     const def = defOf(id);
-    const ev = { id, zone: state.street.location, who, d, used: [], got: [], fromV: v, untilV: v + PATIENCE, end: null };
-    if (id === 'rival' || id === 'revancha') ev.who = d.rival;
+    const ev = { id, zone: state.street.location, who, d, used: [], got: [], fromV: v, untilV: v + (def.door ? KNOCK[state.era > 0 ? 1 : 0] : PATIENCE), end: null };
+    if (def.door) ev.knock = true;
+    if (def.who === 'rival') ev.who = d.rival;
     speak(state, ev, def);
     // Con buen ojo se nota antes
     ev.hint = def.hint && IC.State.getEffectiveStats(state).astucia >= 5 && Math.random() < 0.7 ? def.hint : '';
     b.ev = ev;
     b.n += 1;
     b.last = b.last.concat(id).slice(-5);
+    b.seen[id] = v;
     return ev;
   }
 
-  function spawn(state, v) {
+  // Lo que ya pasó tarda unos días en repetirse, y lo que hace más que no ves sale antes
+  function ripe(b, id, def, v) {
+    const seen = b.seen[id];
+    if ((def.if && !b.marks[def.if]) || (def.not && b.marks[def.not]) || (def.once && seen !== undefined)) return 0;
+    if (def.sale && b.last.slice(-1).includes(id)) return 0;
+    const days = seen === undefined ? 99 : (v - seen) / DAY;
+    if (days < (def.every === undefined ? (def.sale ? 0 : 1) : def.every)) return 0;
+    return def.sale ? 1 : clamp(days / 4, 0.25, 1.4);
+  }
+
+  // door: quien llama a tu puerta, y no quien se te acerca en la calle
+  function spawn(state, v, door) {
     const b = ensure(state);
     const zone = state.street.location;
     const h = ((v % DAY) + DAY) % DAY / 60;
     const era = state.era > 0 ? 1 : 0;
-    const fits = (def) => (def.era === undefined || def.era === era) && (!def.zones || def.zones.includes(zone)) && ((h >= def.hours[0] && h < def.hours[1]) || h < def.hours[1] - 24);
+    const fits = (def) => !!def.door === !!door && (def.era === undefined || def.era === era) && (!def.zones || def.zones.includes(zone)) && ((h >= def.hours[0] && h < def.hours[1]) || h < def.hours[1] - 24);
     // Lo que venía con cola va antes
     const due = b.later.find((x) => x.v <= v && fits(defOf(x.id)));
     if (due) {
@@ -267,8 +399,8 @@
     const pool = [];
     Object.keys(MAKE).forEach((id) => {
       const def = defOf(id);
-      if (!fits(def) || b.last.slice(def.sale ? -1 : -5).includes(id)) return;
-      let w = def.w;
+      if (!fits(def)) return;
+      let w = def.w * ripe(b, id, def, v);
       if (def.sale) w *= rival ? (rival.share ? 0.5 : 0) : busy ? 1.8 : 1;
       if (w > 0) pool.push({ id, w });
     });
@@ -303,9 +435,24 @@
   // Se va sin que le hayas contestado
   function giveUp(state, ev, v, text) {
     const b = ensure(state);
-    if (ev.id === 'revancha' || ev.id === 'dueno') b.later.push({ id: ev.id, v: v + between(500, 1300), who: ev.who, d: ev.d });
+    if (ev.id === 'revancha' || ev.id === 'dueno' || ev.id === 'paga') b.later.push({ id: ev.id, v: v + between(500, 1300), who: ev.who, d: ev.d });
     if (ev.id === 'rival') settle(state, ev, v, { stays: true });
-    finish(ev, v, text, true);
+    const { gone } = defOf(ev.id) || {};
+    finish(ev, v, gone ? fill(state, ev, gone) : text, true);
+  }
+
+  // Alguien llama a tu puerta. Con una cita encima, que llamen luego
+  function knock(state, b, v, summary) {
+    const gap = DOOR_GAP[state.era > 0 ? 1 : 0];
+    if (!b.doorV) b.doorV = v + between(gap[0] / 2, gap[1] / 2);
+    if (v < b.doorV) return;
+    if (state.phone.messages.some((m) => m.kind === 'client_order' && m.status === 'accepted' && (m.meetAtV || 0) - v < 60)) {
+      b.doorV = v + 30;
+      return;
+    }
+    const ev = spawn(state, v, true);
+    b.doorV = v + (ev ? between(...gap) : 90);
+    if (ev && summary) summary.street = ev;
   }
 
   function tick(state, isOffline, summary, now) {
@@ -319,21 +466,28 @@
     }
     Object.keys(b.rivals).forEach((z) => v >= b.rivals[z].untilV && delete b.rivals[z]);
     if (b.watch && v >= b.watch.untilV) b.watch = null;
+    if (b.crowd && v >= b.crowd.toV) b.crowd = null;
     if (state.era > 0) {
       b.rivals = {};
-      b.later = b.later.filter((x) => defOf(x.id).era !== 0);
+      b.later = b.later.filter((x) => defOf(x.id) && defOf(x.id).era !== 0);
     }
     if (st.travelingTo) b.at = '';
     else arrive(state, b, v);
     if (b.ev) {
       const ev = b.ev;
-      if (isOffline || !idle(state) || st.location !== ev.zone) b.ev = null;
+      const door = isDoor(ev);
+      if (isOffline || !(door ? atHome(state) : idle(state)) || st.location !== ev.zone) b.ev = null;
       else if (ev.end) {
         if (v >= ev.end.untilV) dismiss(state);
+      } else if (door) {
+        if (v < ev.untilV) return;
+        if (ev.knock) b.ev = null; // Se cansan de llamar
+        else giveUp(state, ev, v, 'Se cansa de esperar y se va.');
       } else if (st.watch && v >= st.watch.startV) giveUp(state, ev, v, 'Ve el coche patrulla y desaparece por la primera calle.');
       else if (v >= ev.untilV) giveUp(state, ev, v, 'Se cansa de esperar y se va.');
       return;
     }
+    if (!isOffline && atHome(state)) return knock(state, b, v, summary);
     if (isOffline || v < b.nextV || !clearFor(state, v)) return;
     const ev = spawn(state, v);
     b.nextV = v + (ev ? 10 : 0) + gap(state, st.location, v);
@@ -388,8 +542,10 @@
   // =========================================================================
   const optsOf = (ev) => (ev.id === 'numero' ? D.NUMBER.opts : defOf(ev.id).opts).filter((o) => !ev.used.includes(o.id));
   const num = (ev, x) => (typeof x === 'string' ? ev.d[x] || 0 : x || 0);
-  const salePrice = (o) => o.win.sell || (o.win.sting ? 'p' : '');
-  const asks = (o) => !!(o.lose && o.lose.stay);
+  // show: lo que parece que vas a cobrar, que no siempre es lo que cobras
+  const salePrice = (o) => o.win.sell || o.win.show || (o.win.sting ? 'p' : '');
+  const asks = (o) => !!((o.lose && o.lose.stay) || o.test);
+  const TEST = { good: (ev) => qualityOf(ev.d.q).tier >= 2 };
   const sharedClock = (state) => !!IC.Coop && (IC.Coop.isClockShared() || IC.Coop.isGuest());
 
   function chanceOf(state, o) {
@@ -404,7 +560,8 @@
     if (o.energy && state.energy < o.energy) return `Necesitas ${o.energy} de energía`;
     if (o.give && IC.Police.carriedGrams(state) < o.give) return 'No llevas nada encima';
     if (o.giveAll && IC.Police.carriedGrams(state) < d.g) return `No llevas ${d.g} g encima`;
-    if ((salePrice(o) || o.win.swap) && !IC.Stash.canHand(state, d.strain, d.q, d.g)) return 'Ya no la llevas';
+    if (o.change && d.change > state.cash) return `No llevas ${d.change} € para el cambio`;
+    if ((salePrice(o) || o.win.swap || o.win.lend) && !IC.Stash.canHand(state, d.strain, d.q, d.g)) return 'Ya no la llevas';
     if (o.win.swap && !IC.State.canFitInventoryLot(state, d.strain2, d.q2, d.g, 'bags')) return `No te cabe ${IC.State.inStore(state)}`;
     if (o.win.get && !IC.State.canFitInventoryLot(state, d.strain, d.q, d.g, 'bags')) return `No te cabe ${IC.State.inStore(state)}`;
     return '';
@@ -415,7 +572,10 @@
     const ev = ensure(state).ev;
     if (!ev || state.street.location !== ev.zone || state.street.travelingTo) return null;
     const v = vNow(state);
+    const wait = ev.knock ? KNOCK[state.era > 0 ? 1 : 0] : PATIENCE;
+    if (ev.knock) return { id: ev.id, knock: true, door: true, face: '', name: nameOf(state, ev), text: '', tell: true, hint: '', got: [], opts: [], end: null, left: clamp((ev.untilV - v) / wait, 0, 1) };
     return {
+      door: isDoor(ev),
       id: ev.id, face: ev.who, name: ev.id === 'numero' ? ev.d.name : nameOf(state, ev), got: ev.got, hint: ev.end ? '' : ev.hint,
       text: ev.end ? ev.end.text : ev.text, tell: ev.end ? ev.end.tell : ev.tell, end: ev.end, left: clamp((ev.untilV - v) / PATIENCE, 0, 1),
       opts: ev.end
@@ -424,6 +584,7 @@
             id: o.id, label: fill(state, ev, o.label), why: whyNot(state, ev, o), stat: o.stat || '', lvl: o.stat ? IC.State.getEffectiveStats(state)[o.stat] : 0,
             // Preguntar no es vender: si se viera el precio, se sabría quién va de paisano
             chance: o.stat ? chanceOf(state, o) : 0, pays: asks(o) ? 0 : num(ev, salePrice(o)), cost: num(ev, o.cost), energy: o.energy || 0, mins: sharedClock(state) ? 0 : o.mins || 0,
+            note: o.note ? fill(state, ev, o.note) : '',
             lot: salePrice(o) && !asks(o) ? `${ev.d.g} g de ${strainName(ev.d.strain)}` : '',
           })),
     };
@@ -453,6 +614,10 @@
     const got = [];
     const plus = (n, what) => got.push({ text: `${n > 0 ? '+' : '-'}${Math.abs(n)}${what}`, good: n > 0 });
     const contact = d.contact ? state.phone.contacts.find((c) => c.id === d.contact) : null;
+    if (r.lend) {
+      IC.State.removeInventoryLot(state, d.strain, d.q, d.g);
+      got.push({ text: `-${d.g} g de ${strainName(d.strain)}`, good: false });
+    }
     if (r.sell) {
       const price = d[r.sell];
       IC.State.removeInventoryLot(state, d.strain, d.q, d.g);
@@ -463,7 +628,7 @@
       got.push({ text: `-${d.g} g de ${strainName(d.strain)}`, good: false });
       IC.Skills.practice(state, 'labia', 0.05);
       IC.State.addLog(state, `Vendes ${d.g} g de ${strainName(d.strain)} en ${placeName(ev.zone)} por ${price} €.`, 'success', now);
-      if (contact) {
+      if (contact && ev.id !== 'trae') {
         IC.People.onSale(contact, d.g, price, v);
         IC.People.remember(contact, d.strain, d.q, price / d.g);
         contact.deals = (contact.deals || 0) + 1;
@@ -482,6 +647,11 @@
     if (r.cash) {
       state.cash += num(ev, r.cash);
       got.push({ text: `+${num(ev, r.cash)} €`, good: true, cash: num(ev, r.cash) });
+    }
+    if (r.pay) {
+      const n = Math.min(Math.floor(state.cash), num(ev, r.pay));
+      state.cash -= n;
+      if (n > 0) got.push({ text: `-${n} €`, good: false, cash: -n });
     }
     if (r.lost) {
       const n = Math.round(Math.min(state.cash * r.lost, 80 * priceScale(state)));
@@ -502,6 +672,32 @@
       plus(r.energy, ' de energía');
     }
     if (r.train) IC.Skills.practice(state, r.train, 0.12);
+    if (r.moral) state.moral = clamp((state.moral || 0) + r.moral, -100, 100);
+    if (r.mark) b.marks[r.mark] = v;
+    if (r.trustAll) {
+      state.phone.contacts.forEach((c) => (c.trust = clamp((c.trust || 0) + r.trustAll, 0, 100)));
+      got.push({ text: 'El barrio se fía más de ti', good: true });
+    }
+    if (r.crew && state.henchmen.length) {
+      state.henchmen.forEach((h) => (h.loyalty = clamp((h.loyalty || 0) + r.crew, 0, 100)));
+      got.push({ text: r.crew > 0 ? 'Tu gente está más contenta' : 'A tu gente no le ha hecho gracia', good: r.crew > 0 });
+    }
+    if (r.supply) {
+      const [id, n] = r.supply;
+      state.grow.supplies[id] = (state.grow.supplies[id] || 0) + n;
+      got.push({ text: `+${n} ${n === 1 ? 'abono completo' : 'abonos completos'}`, good: true });
+    }
+    if (r.seed) {
+      const all = Object.keys(IC.Catalog.WEED_STRAINS).filter((id) => !IC.Breed.isMade(id));
+      const id = pick(all.sort((x, y) => IC.Catalog.getSeedPrice(y) - IC.Catalog.getSeedPrice(x)).slice(0, 10));
+      state.grow.seeds[id] = (state.grow.seeds[id] || 0) + 1;
+      got.push({ text: `1 semilla de ${strainName(id)}`, good: true });
+    }
+    if (r.crowd && ZONES.includes(ev.zone)) {
+      b.crowd = { zone: ev.zone, text: D.CROWDS[ev.id] || 'gente alrededor', fromV: v, toV: v + r.crowd };
+      got.push({ text: `Hay gente hasta las ${IC.State.formatVirtualHM(b.crowd.toV)}`, good: true });
+    }
+    if (r.soon) b.nextV = v + between(4, 9);
     if (r.patrol || (r.tip && Math.random() < 0.5)) {
       const t = IC.Police.learnRandom(state);
       if (t) got.push({ text: t.replace(/^Apuntas una patrulla: /, 'Patrulla en ').replace(/\.$/, ''), good: true });
@@ -539,9 +735,11 @@
       if (c) got.push({ text: `${plain(c.name)} está en tu agenda`, good: true });
     }
     if (r.stays || r.share || r.gone || r.peace) settle(state, ev, v, r);
-    if (r.later && Math.random() < 0.55) {
-      const p = r.later === 'revancha' ? round5(14 + Math.min(110, state.respect) * 0.4) : Math.max(5, Math.round(d.g * IC.Catalog.getStreetPricePerGram(d.strain, d.q) * 1.2));
-      b.later.push({ id: r.later, v: v + between(700, 2400), who: r.later === 'revancha' ? d.rival : 'ba_bolsa', d: Object.assign({}, d, { p }) });
+    if (r.later) {
+      const l = LATER[r.later] || r.later;
+      const id = Math.random() < (l.p === undefined ? 1 : l.p) ? l.id : l.else;
+      const more = { revancha: () => ({ p: round5(14 + Math.min(110, state.respect) * 0.4) }), dueno: () => ({ p: Math.max(5, Math.round(d.g * IC.Catalog.getStreetPricePerGram(d.strain, d.q) * 1.2)) }) }[id];
+      if (id) b.later = b.later.concat({ id, v: v + between(...l.in), who: id === 'dueno' ? 'ba_bolsa' : ev.who, d: Object.assign({}, d, more ? more() : {}) }).slice(-10);
     }
     ev.got = got;
     return got;
@@ -551,7 +749,7 @@
   function offersNumber(state, ev, r, v) {
     const b = ensure(state);
     const def = IC.Road.strangers(state).find((c) => c.id === ev.d.pool);
-    if (!r.sell || !def || v < b.friendV) return false;
+    if (!r.sell || !def || ev.id === 'trae' || v < b.friendV) return false;
     // Solo quien entiende mucho ve si es buena; a los demás les da igual una que otra
     const p = def.weedKnowledge === 'entendido' ? [0.02, 0.16, 0.5, 0.7][Math.min(3, qualityOf(ev.d.q).tier)] : 0.27;
     if (Math.random() > p) return false;
@@ -565,6 +763,13 @@
     const stuck = IC.Police.blocked(state);
     if (stuck) return fail(stuck);
     if (!ev || ev.end || state.street.location !== ev.zone) return fail('Ya no está aquí.');
+    if (ev.knock) {
+      ev.knock = false;
+      ev.fromV = vNow(state);
+      ev.untilV = ev.fromV + PATIENCE * 2;
+      IC.State.saveState(state);
+      return { ok: true, win: true, cash: 0, message: '' };
+    }
     const o = optsOf(ev).find((x) => x.id === optId);
     if (!o) return fail('Ya no está aquí.');
     const why = whyNot(state, ev, o);
@@ -575,7 +780,7 @@
     if (o.energy) state.energy = clamp(state.energy - o.energy, 0, 100);
     if (o.give) takeWorst(state, o.give);
     if (o.giveAll) takeWorst(state, ev.d.g);
-    const win = !o.stat || Math.random() < chanceOf(state, o);
+    const win = o.test ? TEST[o.test](ev) : !o.stat || Math.random() < chanceOf(state, o);
     if (o.stat) IC.Skills.practice(state, o.stat, win ? 0.12 : 0.07);
     if (o.mins && !sharedClock(state)) state.worldMinutes += o.mins;
     const v = vNow(state);
@@ -593,14 +798,14 @@
       ev.used.push(o.id);
       ev.untilV = v + PATIENCE;
       ev.hint = '';
-      speak(state, ev, r);
+      speak(state, ev, r, `${o.id}${win ? '+' : '-'}`);
     } else {
-      speak(state, ev, r);
+      speak(state, ev, r, `${o.id}${win ? '+' : '-'}`);
       if (offersNumber(state, ev, r, v)) {
         ev.id = 'numero';
         ev.used = [];
         ev.untilV = v + PATIENCE;
-        speak(state, ev, D.NUMBER);
+        speak(state, ev, D.NUMBER, 'n');
       } else finish(ev, v, ev.text, ev.tell, o.id === 'no' || o.id === 'prisa' ? '' : win ? 'good' : 'bad');
     }
     IC.State.saveState(state);
@@ -632,8 +837,8 @@
     const b = state.barrio;
     if (!b) return '';
     const ev = b.ev;
-    return [ev ? `${ev.id}${ev.fromV}${ev.used.length}${ev.end ? 1 : 0}${ev.text.length}` : '', JSON.stringify(b.rivals), b.watch ? b.watch.untilV : 0, today(state).filter((o) => o.fromV <= vNow(state)).length].join('|');
+    return [ev ? `${ev.id}${ev.knock ? 'x' : ''}${ev.fromV}${ev.used.length}${ev.end ? 1 : 0}${ev.text.length}` : '', b.crowd ? b.crowd.toV : 0, JSON.stringify(b.rivals), b.watch ? b.watch.untilV : 0, today(state).filter((o) => o.fromV <= vNow(state)).length].join('|');
   }
 
-  IC.Barrio = { ZONES, ensure, tick, waitLimit, hang, answer, dismiss, face, view, occasion, today, idle, clearFor, watchMult, signature, start, placeName };
+  IC.Barrio = { ZONES, ensure, tick, waitLimit, hang, answer, dismiss, face, view, occasion, today, idle, clearFor, watchMult, signature, start, placeName, _test: { MAKE, spawn } };
 })(window);

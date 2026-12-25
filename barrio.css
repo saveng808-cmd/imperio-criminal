@@ -63,6 +63,11 @@
 .br-rival .bldg-pin-name, .br-rival small { color: #ffe7dc; }
 .br-rival .npc-sprite-frame { flex: none; border-width: 1px; border-radius: 6px; }
 
+/* Llaman a la puerta: se nota sin tener que leerlo */
+.br-knock .bldg-pin-card { border-color: #000; background: #8a5a14; animation: brKnock 2.6s ease-in-out infinite; }
+.br-knock .bldg-pin-name, .br-knock small { color: #fff3dc; }
+@keyframes brKnock { 0%, 62%, 100% { transform: none; } 66%, 74%, 82% { transform: translateX(-2px) rotate(-0.7deg); } 70%, 78%, 86% { transform: translateX(2px) rotate(0.7deg); } }
+
 /* --- EN EL MAPA DEL MÓVIL --- */
 .br-pin { position: absolute; left: -9px; bottom: -8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1f7a53; color: #fff; }
 .br-pin .hm-ico { width: 16px; height: 16px; }
@@ -89,9 +94,10 @@
   .stage-wrap:has(.br-talk) .scene-client-card { left: 70% !important; width: 58%; }
   .br-pill { font-size: 0.84rem; padding: 5px 10px 5px 8px; }
   .stage-title-pill ~ .br-pill { margin-left: 0; }
-  .br-rival, .scene-pins .br-hang:nth-child(odd) { grid-column: 1 / -1; }
+  .br-rival, .br-knock, .scene-pins .br-hang:nth-child(odd) { grid-column: 1 / -1; }
+  .br-knock { order: -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .br-talk { animation: none; }
+  .br-talk, .br-knock .bldg-pin-card { animation: none; }
   .br-left { transition: none; }
 }

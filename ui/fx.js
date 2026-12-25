@@ -95,6 +95,22 @@
           osc.start(now + idx * 0.07);
           osc.stop(now + idx * 0.07 + 0.23);
         });
+      } else if (kind === 'knock') {
+        // Tres golpes en una puerta de madera
+        [0, 0.17, 0.34].forEach((t, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(190 - i * 12, now + t);
+          osc.frequency.exponentialRampToValueAtTime(70, now + t + 0.07);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.setValueAtTime(0.16, now + t);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.09);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + t);
+          osc.stop(now + t + 0.1);
+        });
       } else if (kind === 'buzz') {
         // Vibración / notificación de móvil desechable
         [0, 0.14].forEach((offset) => {

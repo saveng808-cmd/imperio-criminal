@@ -327,7 +327,7 @@
       case 'crew':
         if (!(state.henchmen || []).length) return null;
         state.henchmen.forEach((h) => (h.loyalty = clamp((h.loyalty || 0) + a, 0, 100)));
-        return good('Tu gente está más contenta');
+        return a > 0 ? good('Tu gente está más contenta') : { text: 'Tu gente está menos contenta', tone: 'bad' };
       case 'fame': {
         const r = state.genes && state.genes.made && state.genes.made[rec.data.strainId];
         if (!r) return null;
@@ -352,7 +352,7 @@
       cash: () => (byEra(state, a) ? `${money(byEra(state, a))} €` : ''), respect: () => `+${a} de respeto`, contact: () => plural(a, 'contacto nuevo', 'contactos nuevos'),
       giver: () => 'más confianza', dealer: () => 'más confianza', seed: () => (a === 'cara' ? `${b === 1 ? 'una semilla' : `${b} semillas`} de las caras` : ''),
       fert: () => plural(a, 'abono', 'abonos'), gift: () => `${b} g de la buena`, rounds: () => 'las horas de la patrulla', faction: () => `${IC.Catalog.FACTIONS[a].name} contentos`,
-      crew: () => 'tu gente, más contenta', mat: () => plural(a, 'caja de material', 'cajas de material'),
+      crew: () => 'tu gente, más contenta', heat: () => (a < 0 ? 'menos calor' : ''), clients: () => 'más confianza de tus clientes', mat: () => plural(a, 'caja de material', 'cajas de material'),
     }[kind];
     return text ? text() : '';
   }
@@ -405,7 +405,7 @@
     if (f.giver === 'cliente') {
       const v = vNow(state);
       const all = (state.phone.contacts || []).filter(
-        (c) => (c.deals || 0) >= 1 && (c.trust || 0) >= 30 && !c.ghosted && !c.blockedByPlayer && !(c.owedToYou > 0) && !(c.stood && c.stood.n) && c.locationId !== 'piso' && IC.Catalog.STREET_LOCATIONS[c.locationId] && IC.People.isAwake(c, v) && !state.phone.messages.some((m) => m.contactId === c.id && ['unread', 'accepted'].includes(m.status))
+        (c) => (c.deals || 0) >= 1 && (c.trust || 0) >= 30 && !c.ghosted && !c.blockedByPlayer && !(c.owedToYou > 0) && !(c.stood && c.stood.n) && c.locationId !== 'piso' && IC.Catalog.STREET_LOCATIONS[c.locationId] && IC.People.isAwake(c, v) && !IC.People.isAway(state, c, v) && !state.phone.messages.some((m) => m.contactId === c.id && ['unread', 'accepted'].includes(m.status))
       );
       const c = all.length ? pick(all) : null;
       return c ? { who: { id: c.id, name: c.name, tag: c.relation }, zone: c.locationId } : null;
@@ -560,6 +560,21 @@
         const seed = Math.random() < 0.4 ? 'afghan' : dearSeed();
         state.grow.seeds[seed] = (state.grow.seeds[seed] || 0) + 1;
         IC.State.addLog(state, `Ramiro te ha dejado en el buzón una semilla de ${strainName(seed)}.`, 'success');
+      } else if (id === 'campo' && day >= from + 7) {
+        mine.day = day;
+        const g = byEra(state, p.weekly);
+        const strain = pick(['afghan', 'thai', 'mexican_sativa', 'colombian_gold', 'northern_lights'].filter(strainOf));
+        if (g && strain) {
+          IC.State.addInventoryLot(state, strain, 'buena', g, 'packed', { force: true, home: true });
+          IC.State.addLog(state, `Llega el saco de Villaseca: ${g} g de ${strainName(strain)}. Y dos pepinos.`, 'success');
+        }
+      } else if (id === 'cenas') {
+        mine.day = day;
+        (state.henchmen || []).forEach((h) => (h.loyalty = Math.max(h.loyalty || 0, Math.min(85, (h.loyalty || 0) + 1))));
+      } else if (id === 'mostrador') {
+        mine.day = day;
+        const seen = state.era === 0 ? IC.Police.learnRandom(state) : '';
+        if (seen) IC.State.addLog(state, `Desde el estanco. ${seen}`, 'info');
       }
     });
     if (!sum) return;

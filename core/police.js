@@ -438,10 +438,10 @@
     // En cooperativo el reloj es de todos: una hora esperando a que te suelten
     if (IC.Coop && IC.Coop.isClockShared()) {
       st.location = 'comisaria';
-      st.jailUntilV = v + 60;
+      st.jailUntilV = v + (IC.Quests.perk(state, 'placa') ? 20 : 60);
       return st.jailUntilV;
     }
-    const until = releaseAt(v);
+    const until = IC.Quests.perk(state, 'placa') ? Math.min(v + 180, releaseAt(v)) : releaseAt(v); // Iván te abre la puerta
     state.worldMinutes = until;
     state.energy = Math.max(state.energy, 50);
     st.location = 'piso';

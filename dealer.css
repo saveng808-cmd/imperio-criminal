@@ -1,8 +1,43 @@
-/* Imperio Criminal — los proveedores: el día que te los presentan (ui/dealer.js) */
+/* Imperio Criminal — los proveedores (ui/dealer.js): su mesa en la Era I, la primera vez y el día que te los presentan.
+   La cabecera, las filas de la mesa y la deuda son las de haggle.css */
 
 .dealer-ahead { margin: 0; color: #f0c46b; font-size: 0.88rem; line-height: 1.35; }
 
-/* --- EL PRIMER DÍA --- */
+/* --- SU MESA --- */
+.dl-body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: 'table trade' 'table ask'; grid-template-rows: auto 1fr; gap: 14px 20px; align-items: start; }
+.dl-body > .hg-table { grid-area: table; }
+.dl-body > .dl-trade, .dl-body > .dealer-shut { grid-area: trade; }
+.dl-body > .hg-ask { grid-area: ask; }
+.dl-shop .hg-lot:disabled { opacity: 0.55; }
+.dl-trade { display: flex; flex-direction: column; gap: 11px; }
+.dl-trade .hg-sum { margin: 0; }
+.dl-qty { display: flex; flex-wrap: wrap; gap: 7px; }
+.dl-shop .dl-qty button { flex: 1 1 auto; min-width: 56px; min-height: 44px; padding: 4px 12px; border: 2px solid #000; border-radius: 9px; background: #352d26; box-shadow: 0 0 0 1px #5a4d3f; color: #efe4d2; font-size: 1rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.dl-shop .dl-qty button:hover { background: #4a3d30; }
+.dl-shop .dl-qty button.on { background: #453214; box-shadow: 0 0 0 2px #f0b440; color: #fff1d4; }
+.dl-pay { display: grid; gap: 9px; }
+.dl-pay.two { grid-template-columns: 1fr 1fr; }
+.dl-shop .dl-pay button { min-height: 60px; padding: 7px 10px 8px; border: 2px solid #000; border-radius: 10px; font-size: 1.08rem; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
+.dl-shop .dl-pay small { display: block; margin-top: 2px; font-size: 0.88rem; font-weight: 500; }
+.dl-buy { background: #3f7f57; box-shadow: inset 0 2px 0 rgba(200, 255, 220, 0.22); color: #fff; }
+.dl-buy:hover:not(:disabled) { background: #4a9266; }
+.dl-buy:disabled { background: #3b352e; box-shadow: none; color: #b8ab99; cursor: default; }
+.dl-lend { background: #d98f1f; box-shadow: inset 0 2px 0 rgba(255, 236, 190, 0.35); color: #1b1207; }
+.dl-lend:hover { background: #eba332; }
+.dl-nolend { margin: 0; color: #b8ab99; font-size: 0.93rem; line-height: 1.4; }
+
+/* --- LA PRIMERA VEZ --- */
+.dl-shop.first .hg-says { font-size: 1.2rem; }
+.dl-gift { display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 12px; border: 2px solid #000; border-radius: 12px; background: #2b241d; box-shadow: 0 0 0 1px #5a4a37; }
+.dl-gift .bud { flex: none; line-height: 0; }
+.dl-gift p { margin: 0; }
+.dl-gift strong { display: block; color: #fff1da; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.25; }
+.dl-gift small { display: block; margin-top: 4px; color: #d3c7b5; font-size: 0.98rem; line-height: 1.4; }
+.dl-shop .dl-big { width: 100%; min-height: 62px; border: 2px solid #000; border-radius: 12px; background: #e2982a; box-shadow: inset 0 3px 0 rgba(255, 240, 200, 0.4), 0 4px 0 #7d4d0c; color: #1b1207; font-size: 1.2rem; font-weight: 800; cursor: pointer; }
+.dl-shop .dl-big:hover { background: #f0ab40; }
+.dl-shop .dl-big:active { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255, 240, 200, 0.3), 0 1px 0 #7d4d0c; }
+
+/* --- EL DÍA QUE TE LO PRESENTAN --- */
 .dl-meet { display: flex; flex-direction: column; gap: 14px; }
 .dl-scene { position: relative; display: flex; align-items: flex-end; gap: 18px; min-height: 236px; margin: -16px -16px 0; padding: 24px 20px 0; overflow: hidden; background: #14110f url('assets/art_muelles.jpg') 60% 42% / 150%; }
 .dl-scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 11, 9, 0.35), rgba(14, 11, 9, 0.72) 62%), linear-gradient(0deg, #1b1917 0, rgba(27, 25, 23, 0) 34%); }
@@ -24,6 +59,9 @@
 .dl-tip { margin: 0; color: #b8ab99; font-size: 0.94rem; line-height: 1.4; }
 
 @media (max-width: 700px) {
+  .dl-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'table' 'trade' 'ask'; grid-template-rows: none; }
+  /* Comprar siempre a mano, sin bajar hasta el final */
+  .dl-body > .dl-trade { position: sticky; bottom: -16px; z-index: 5; margin: 0 -14px; padding: 12px 14px 14px; border-top: 1px solid #4a4036; background: #1b1917; }
   .dl-scene { min-height: 200px; margin: -16px -14px 0; padding: 18px 14px 0; gap: 12px; background-size: 260%; }
   .dl-scene[data-who='barbero'] { background-size: 420%; }
   .dl-scene[data-who='loba'] { background-size: 460%; }

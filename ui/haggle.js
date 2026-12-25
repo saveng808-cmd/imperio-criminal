@@ -243,15 +243,18 @@
       </section>`;
   }
 
-  function head(def, rel, talk) {
+  // o: { plain: sin la confianza, extra: lo que sube o baja el precio por cómo os lleváis }
+  function head(def, rel, talk, o = {}) {
     const tier = IC.Catalog.getTrustTierInfo(rel.trust);
-    const off = Math.round((1 - tier.priceMult) * 100);
+    const mood = o.extra || 1;
+    const off = Math.round((1 - tier.priceMult * mood) * 100);
+    const why = mood > 1 ? '. Está mosqueado contigo' : mood < 1 ? '. Está contento contigo' : '';
     return `
       <header class="dl-scene hg-head" data-who="${def.id}">
         <div id="dealer-active-sprite-wrap">${face(def, 136, rel.lastMood)}</div>
         <div class="dl-plate">
           <h2>${esc(def.dealerName)}</h2><p>${esc(talk.title)}</p>
-          <div class="hg-trust" style="--n:${rel.trust}%"><span>Confianza <b>${rel.trust}</b></span><i></i><small>${esc(tier.label)}. ${off > 0 ? `Te cobra un ${off} % menos` : `Te cobra un ${-off} % más`}</small></div>
+          ${o.plain ? '' : `<div class="hg-trust" style="--n:${rel.trust}%"><span>Confianza <b>${rel.trust}</b></span><i></i><small>${esc(tier.label)}. ${off === 0 ? 'Te cobra lo justo' : off > 0 ? `Te cobra un ${off} % menos` : `Te cobra un ${-off} % más`}${why}</small></div>`}
         </div>
         <button class="dl-x" data-action="close-dealer" aria-label="Cerrar">✕</button>
       </header>`;
@@ -706,7 +709,7 @@
 
   IC.HaggleUI = {
     init: (h) => (hooks = h),
-    render, tab, refresh, reset, busy,
+    render, tab, refresh, reset, busy, head, debt,
     _test: { offer: () => on, game: () => g, finish, fix, set: (o) => Object.assign(on, { slotId: '' }, o) },
   };
 })(window);

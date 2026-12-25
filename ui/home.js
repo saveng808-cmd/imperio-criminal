@@ -104,6 +104,8 @@
 
   // Desde la Era II solo dice qué falta para la siguiente
   function later(state) {
+    const now = IC.BarrioUI.urgent(state);
+    if (now) return now;
     const quest = IC.QuestsUI.urgent(state);
     if (quest) return quest;
     if (IC.Climb.active(state)) return IC.ClimbUI.line(state);
@@ -136,11 +138,13 @@
   function flatSpots(state) {
     const gain = IC.Skills.restGain(state.stats.fuerza);
     const todo = IC.Stash.board(state).filter((x) => x.how === 'casa').length;
+    // En los primeros pasos solo sale lo que ya sirve de algo
+    const now = (useful, html) => ((state.tutorialStep || 0) >= 3 || useful ? html : '');
     return (
-      spot(71, 75, 'open-bags', 'bag', 'Embolsar', todo ? `${todo === 1 ? '1 bolsa' : `${todo} bolsas`} por hacer` : 'chivatos de 1 g a 1 kg', 'Preparar los encargos y hacer chivatos') +
-      spot(19, 64, 'rest-piso', 'bed', 'Descansar', `45 min, +${gain} de energía`, `Pasan 45 minutos y recuperas ${gain} de energía`) +
-      spot(19, 77, 'sleep-morning', 'moon', 'Dormir', 'hasta las 09:00', 'Hasta las 09:00: toda la energía y 10 % menos de calor') +
-      spot(45, 72, 'open-stash', 'cash', 'Escondite', `${money(state.street.mattressCash)} a salvo`, 'Esconder dinero o sacarlo')
+      now(IC.State.getTotalGrams(state) > 0, spot(71, 75, 'open-bags', 'bag', 'Embolsar', todo ? `${todo === 1 ? '1 bolsa' : `${todo} bolsas`} por hacer` : 'chivatos de 1 g a 1 kg', 'Preparar los encargos y hacer chivatos')) +
+      now(state.energy < 75, spot(19, 64, 'rest-piso', 'bed', 'Descansar', `45 min, +${gain} de energía`, `Pasan 45 minutos y recuperas ${gain} de energía`)) +
+      now(state.energy < 75 || IC.State.getDayPhase(state.worldMinutes).id === 'noche', spot(19, 77, 'sleep-morning', 'moon', 'Dormir', 'hasta las 09:00', 'Hasta las 09:00: toda la energía y 10 % menos de calor')) +
+      now(state.cash >= 50 || state.street.mattressCash > 0, spot(45, 72, 'open-stash', 'cash', 'Escondite', `${money(state.street.mattressCash)} a salvo`, 'Esconder dinero o sacarlo'))
     );
   }
 

@@ -585,7 +585,7 @@
             sender: 'El Tuerto',
             roleTag: 'Proveedor',
             kind: 'boss_note',
-            text: 'Oye chaval, me dijo tu primo que andas sin un duro. Pásate por mi Almacén (+15 min andando) y te fío 5g de ' + strainName(tuertoStock[0].strainId) + ' (Azul · Neutra) por 12€ de deuda para empezar. Hoy también tengo ' + strainName(tuertoStock[1].strainId) + ' Morada y ' + strainName(tuertoStock[2].strainId) + '.',
+            text: 'Me ha dicho tu primo que andas sin un duro. Pásate por mi almacén, que está a quince minutos, y te fío 5 g de ' + strainName(tuertoStock[0].strainId) + '. Cuando los vendas, me traes 12 € y tan amigos.',
             status: 'unread',
             ts: now,
             vMin: startVMin,
@@ -718,6 +718,7 @@
     red += eff.hackerHeatReduction;
     // Gente que te debe una (core/quests.js)
     if (IC.Quests.perk(state, 'aviso')) red += 1;
+    if (IC.Quests.perk(state, 'ventanas')) red += 1;
     if (IC.Quests.perk(state, 'licencia')) red += 2;
     if (IC.Quests.perk(state, 'toga')) red += 2;
     return red;

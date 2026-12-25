@@ -22,12 +22,9 @@
   .stage-note strong { color: var(--text-main); }
   .main-panel > .stage-note { margin-top: -6px; }
 
-  .scene-pins .dealer-scene-pin { position: static; transform: none; grid-column: 1 / -1; width: 100%; padding: 8px 12px 8px 8px; gap: 12px; box-shadow: none; }
+  .scene-pins .dealer-scene-pin { position: static; transform: none; grid-column: 1 / -1; width: 100%; max-width: none; padding: 8px 12px 8px 8px; gap: 12px; box-shadow: none; }
   .scene-pins .dealer-scene-pin .dealer-pin-meta { flex: 1; min-width: 0; gap: 3px; }
-  .scene-pins .dealer-scene-pin .inline-pair { justify-content: space-between; }
-  .scene-pins .dealer-scene-pin .tag { width: fit-content; }
-  .scene-pins .dealer-pin-name { font-size: 1rem; }
-  .scene-pins .dealer-pin-sub { font-size: 0.74rem; }
+  .scene-pins .dealer-pin-name { font-size: 1.06rem; }
 
   .scene-pins .bldg-pin-card { width: 100%; }
   .scene-pins .vault-loot-bubble { position: static; transform: none; animation: none; grid-column: 1 / -1; padding: 10px 14px; border-radius: 10px; font-size: 0.95rem; }
@@ -65,9 +62,6 @@
   .event-hero-banner { height: 170px; }
   .event-hero-overlay, .event-modal-body { padding-left: 16px; padding-right: 16px; }
   .event-opt-head { flex-direction: column; align-items: flex-start; gap: 6px; }
-
-  /* Comprar siempre a mano, sin bajar hasta el final */
-  .dealer-talk-pane > .dealer-action-box:last-child { position: sticky; bottom: -16px; z-index: 5; box-shadow: 0 -12px 18px rgba(14, 12, 11, 0.85); }
 
   /* --- PARA EL DEDO --- */
   .gta-pill-btn { min-height: 36px; padding: 6px 11px; font-size: 0.76rem; }

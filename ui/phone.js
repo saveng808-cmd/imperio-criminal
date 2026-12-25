@@ -1230,6 +1230,7 @@
 
   // Alguien se te ha acercado en la calle mientras mirabas otra cosa
   function notifyStreet(s) {
+    if (s.knock) return pushBanner('open-door', '', '', 'Llaman a la puerta', 'Toca aquí para abrir.', 9000);
     pushBanner('goto-street', '', avatar(s.face, s.name, 42), s.name, s.text, 9000);
   }
 

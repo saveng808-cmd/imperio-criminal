@@ -93,7 +93,7 @@
   // {n}: dinero
   const ASKS = {
     visto: {
-      text: ['Me han dicho que vas mucho por el almacén y que no siempre es para verme a mí. ¿Ya no te gusta lo mío, chaval?'],
+      text: ['Me han dicho que vas mucho por el almacén y que no siempre es para verme a mí. ¿Ya no te gusta lo mío?'],
       opts: [
         { id: 'jurar', label: 'Tú siempre vas a ser el primero', stat: 'labia', base: 0.58 },
         { id: 'comprar', label: 'Mañana mismo te compro a ti', hint: 'Tienes dos días para comprarle algo' },
@@ -137,7 +137,7 @@
     comproSi: ['Así me gusta. Da gusto con la gente de palabra.', 'Has cumplido. Olvidado queda.'],
     comproNo: ['Dijiste que vendrías a comprarme. Dos días llevo esperando. Tomo nota.'],
     precio: ['Donde te sale mejor. Vale. Cada uno elige a sus amigos.'],
-    vistoNada: ['Me lees y no contestas. Muy bien, chaval. Muy bien.'],
+    vistoNada: ['Me lees y no contestas. Muy bien. Muy bien.'],
     pagar: ['Ves qué fácil. Así da gusto. Si alguien te molesta en la esquina, me lo dices.'],
     tratoSi: ['Mira, eso me gusta más que un billete. Pero que lo vea yo, ¿eh?'],
     tratoNo: ['No me vengas con cuentos. Te he pedido una cosa y me sales con otra.'],
@@ -153,7 +153,7 @@
     no: ['Entonces ya está todo dicho. A partir de hoy no me compras ni el aire. Y ándate con ojo.'],
     plantado: ['Una hora esperándote bajo la lluvia. Eso no se lo hace nadie al Tuerto. Se acabó.'],
     paz: ['Llevo treinta años viendo pasar chavales por esa esquina. Casi todos se creen más listos que yo. Tú me has respetado. Cuando quieras montar lo tuyo, el local te lo consigo yo por {n} €.'],
-    subida: ['Ha subido todo, chaval. Ya sabes cómo está la vida. Para ti, un poco más.'],
+    subida: ['Ha subido todo. Ya sabes cómo está la vida. Para ti, un poco más.'],
     cerrado: ['¿Tú aquí? Fuera de mi vista.', 'Para ti no hay ni una hebra. Fuera.', 'Te he dicho que se acabó.'],
     vencido: ['Tú mandas. ¿Qué te pongo?'],
   };
@@ -219,7 +219,7 @@
     },
     tuerto_cara: {
       who: 'tuerto',
-      text: 'El Tuerto sale por fin a la luz, con las manos en los bolsillos y el sombrero calado. «Yo te di los primeros cinco gramos, chaval. Yo te los puedo quitar todos».',
+      text: 'El Tuerto sale por fin a la luz, con las manos en los bolsillos y el sombrero calado. «Yo te di los primeros cinco gramos. Yo te los puedo quitar todos».',
       opts: [
         o('labia', 'Decirle delante de los suyos que se ha acabado', 0.52, r('«Ya no te escuchan a ti. Me escuchan a mí». Mira a los lados. Nadie se mueve. Se quita el sombrero.', 0.48, 0), r('Se ríe. Los otros se ríen después, que es lo que les pagan por hacer.', 0.1, 12)),
         o('fuerza', 'Quitarle las llaves del almacén de la mano', 0.52, r('Aprietas y él suelta. Las llaves pesan más de lo que esperabas.', 0.5, 8), r('El viejo tiene un puño como una piedra. Lo descubres con la mandíbula.', 0.1, 10, { hurt: true })),
@@ -233,7 +233,7 @@
   // Cómo acaba el encuentro, y lo que se cuenta al cerrar la Era I
   const ENDS = {
     win: { heading: 'La esquina es tuya', quote: 'Treinta años. Y me la quita alguien a quien le fié cinco gramos. Cuídala, por lo menos.' },
-    lose: { heading: 'Te echan de la esquina', quote: 'Vuelve a casa, chaval. Y dale las gracias al Tuerto por dejarte volver.' },
+    lose: { heading: 'Te echan de la esquina', quote: 'Vuelve a casa. Y dale las gracias al Tuerto por dejarte volver.' },
     left: { heading: 'Te vas a tiempo', quote: 'Corre, corre. La esquina no se mueve de aquí. Y yo tampoco.' },
     caught: { heading: 'Os pilla la policía', quote: 'Yo solo pasaba por aquí, agente. A ese no lo conozco de nada.' },
   };
@@ -286,7 +286,7 @@
     planesCallarNo: ['Cuando alguien contesta con una pregunta, ya ha contestado.'],
     planesNada: ['Me dejas con la pregunta en la boca. Vale. Ya me enteraré.'],
     avisoAyudaSi: ['Le llevo treinta años riendo los chistes. Contigo. Pero si sale mal, yo no te conozco.'],
-    avisoAyudaNo: ['Yo estoy con mi cama y con mi manta. Lo siento, chaval.'],
+    avisoAyudaNo: ['Yo estoy con mi cama y con mi manta. Lo siento.'],
     avisoAvisa: ['Eso sí te lo puedo prometer. Estate pendiente del móvil.'],
     avisoNadaDices: ['Pues debería. A mí me lo da, y le conozco desde que llevaba flequillo.'],
     avisoNada: ['Bueno. Yo ya te lo he dicho.'],

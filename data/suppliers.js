@@ -135,7 +135,7 @@
       sorry: ['De {s}, nada, no ha habido manera. Si la sigues queriendo, dímelo y pruebo otra vez.'],
       order: ['Mañana pregunto por ahí, a ver si te la traigo.'],
       more: ['Mira que eres pesado. {g} de {s}.', 'Rebuscando, rebuscando… {g} de {s}.'],
-      none: ['Lo que ves es lo que hay, chaval.', 'Hoy ando seco. Apáñate con lo de la mesa.'],
+      none: ['Lo que ves es lo que hay.', 'Hoy ando seco. Apáñate con lo de la mesa.'],
       done: ['Ya te lo he sacado todo. ¿Qué quieres, el colchón?', 'Se acabó, no queda ni una hebra. Mañana será otro día.'],
       yes: ['¿{s}? Estás de suerte: me quedan {g} atrás.', '{s}… Sí, algo guardaba. {g}, para ti.'],
       no: ['De {s} no me queda nada hoy. Prueba con otro.', '¿{s}? Eso vuela. Hoy no tengo.'],

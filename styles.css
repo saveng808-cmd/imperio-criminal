@@ -1808,6 +1808,8 @@ select.select-dark {
 /* --- PINES DE PROVEEDORES CON SPRITE EN EL ALMACÉN --- */
 .dealer-scene-pin {
   position: absolute;
+  width: max-content;
+  max-width: 240px;
   transform: translate(-50%, -50%);
   z-index: 7;
   display: flex;
@@ -1839,106 +1841,26 @@ select.select-dark {
 }
 .dealer-pin-name {
   font-family: var(--font-serif);
-  font-size: 0.88rem;
+  font-size: 1rem;
   font-weight: 800;
+  line-height: 1.2;
   color: #fff;
 }
-.dealer-pin-sub {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  color: var(--text-muted);
-}
+.dealer-pin-sub { color: #c4b8a7; font-size: 0.86rem; line-height: 1.25; }
+.dealer-pin-note { color: #e6dac7; font-size: 0.88rem; line-height: 1.25; }
+.dealer-pin-note b { color: #f3c25a; font-weight: 700; }
+.dealer-pin-note.good { color: #9be0b2; }
+.dealer-pin-note.bad, .dealer-pin-note .bad { color: #f3a58f; }
 
-/* --- MODAL DE PROVEEDOR (GTA CHINATOWN WARS x PAPERS PLEASE) --- */
+/* --- VENTANA DE PROVEEDOR (el resto, en dealer.css) --- */
 .dealer-modal-card {
   max-width: 820px;
   padding: 16px;
 }
-.dealer-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: 14px;
-  align-items: stretch;
-}
-@media (max-width: 740px) {
-  .dealer-split { grid-template-columns: 1fr; }
-}
-.dealer-inv-pane {
-  background: linear-gradient(180deg, #161412, #11100e);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  padding: 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.dealer-inv-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.dealer-inv-item {
-  width: 100%;
-  text-align: left;
-  background: linear-gradient(180deg, var(--q-bg, rgba(217,119,6,0.12)), #161513 85%);
-  border: 1.5px solid var(--q-color, var(--border-strong));
-  border-radius: 8px;
-  padding: 8px 10px;
-  color: var(--text-main);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
-}
-.dealer-next { color: #c9beae; font-size: 0.86rem; }
-.dealer-taken { margin: 2px 2px 0; color: #c9beae; font-size: 0.92rem; line-height: 1.4; }
 .dealer-note { display: inline-block; margin-top: 4px; padding: 1px 8px 2px; border-radius: 5px; background: #3a332b; color: #f3e7d2; font-size: 0.8rem; font-style: normal; }
 .dealer-note.new { background: #1f5a37; color: #dcffe8; }
 .dealer-note.you { background: #d98a12; color: #1b1207; }
 .dealer-note.last { background: #8e2b22; color: #ffeae4; }
-.dealer-inv-item:hover {
-  transform: translateX(2px);
-}
-.dealer-inv-item.selected {
-  border-width: 2px;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32);
-}
-.dealer-talk-pane {
-  background: linear-gradient(180deg, #211d18, #141210);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.dealer-portrait-stage {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.dealer-speech-box {
-  background: rgba(10, 10, 12, 0.88);
-  border: 1.5px solid rgba(217, 169, 98, 0.45);
-  border-left: 4px solid var(--dealer-col, var(--amber-bright));
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 0.84rem;
-  line-height: 1.44;
-  color: #f3eadb;
-  min-height: 66px;
-}
-.dealer-action-box {
-  background: var(--bg-inset);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 9px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 /* Lo que le dices tú, a la derecha, como en una conversación */
 .dealer-you {
   align-self: flex-end;

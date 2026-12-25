@@ -20,22 +20,24 @@
   const CROWD = '<svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.200"/><path d="M3 19.500c0-3.600 2.400-5.700 6-5.700s6 2.100 6 5.700"/><path d="M15.500 5.700a3.200 3.200 0 0 1 0 5.700M17.500 14.200c2.200.8 3.500 2.600 3.500 5.300"/></svg>';
   const EYE = '<svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12C5 7.700 8.200 5.700 12 5.700s7 2 9.500 6.300c-2.500 4.300-5.700 6.300-9.500 6.300S5 16.300 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
 
+  const DOOR = '<svg class="hm-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20.500V4.500c0-.600.400-1 1-1h10c.600 0 1 .400 1 1v16M3.500 20.500h17"/><circle cx="14.500" cy="12.500" r="1.100"/></svg>';
+
   // =========================================================================
   // QUIÉN TIENES DELANTE
   // =========================================================================
   function optHtml(o) {
-    const sub = o.why || cap([o.lot, o.stat && `${STAT[o.stat]} ${o.lvl}`, o.energy && `gasta ${o.energy} de energía`, o.mins && `${o.mins} min`].filter(Boolean).join(', '));
+    const sub = o.why || cap([o.lot, o.note, o.stat && `${STAT[o.stat]} ${o.lvl}`, o.stat && o.cost && `cuesta ${o.cost} €`, o.energy && `gasta ${o.energy} de energía`, o.mins && `${o.mins} min`].filter(Boolean).join(', '));
     const side = o.why ? '' : o.stat ? `<b class="${tone(o.chance)}">${pct(o.chance)}</b>` : o.pays ? `<b class="good">+${o.pays} €</b>` : o.cost ? `<b class="low">-${o.cost} €</b>` : '';
     return `<button class="br-opt" data-action="street-answer" data-id="${o.id}" ${o.why ? 'disabled' : ''}><span>${glue(o.label)}${sub ? `<small>${glue(sub)}</small>` : ''}</span>${side}</button>`;
   }
 
   function panel(state) {
     const s = IC.Barrio.view(state);
-    if (!s) return '';
+    if (!s || s.knock) return ''; // Hasta que no abras no se sabe quién es
     const mood = s.end ? { good: 'happy', bad: 'angry' }[s.end.tone] || 'neutral' : 'neutral';
     return `
       <section class="br-talk ${s.end ? `done ${s.end.tone}` : ''}" data-key="${esc(`${s.id}-${s.face}`)}" aria-label="${esc(s.name)}">
-        <div class="br-who">${portrait(s.face, s.name, 150, mood)}</div>
+        ${s.face ? `<div class="br-who">${portrait(s.face, s.name, 150, mood)}</div>` : ''}
         <header><strong>${esc(s.name)}</strong>${s.end ? '' : `<i class="br-left" style="--left:${pct(s.left).replace(' ', '')}" title="Lo que va a esperar"></i>`}</header>
         <p class="br-say ${s.tell ? 'tell' : ''}">${s.tell ? glue(s.text) : `«${glue(s.text)}»`}</p>
         ${s.hint ? `<p class="br-hint">${EYE}${esc(s.hint)}</p>` : ''}
@@ -61,7 +63,18 @@
   const alone = (state) => !IC.Coop.getPresence(state);
   const canHang = (state) => alone(state) && !state.street.watch && IC.Barrio.clearFor(state, Math.floor(state.worldMinutes)) && !(state.barrio && state.barrio.ev);
 
+  // El botón de la puerta: en Tu Piso y, desde la Era II, junto al local
+  function doorSpot(state) {
+    const s = IC.Barrio.view(state);
+    if (!s || !s.knock) return '';
+    const [x, y] = state.era > 0 ? [25, 40] : [82, 90];
+    return `<button class="bldg-hotspot sk-spot br-knock" style="left:${x}%;top:${y}%" data-action="open-door" title="Ver quién es">
+        <div class="bldg-pin-card"><span class="bldg-lvl-shield">${DOOR}</span><span class="bldg-pin-name">Llaman a la puerta <small>abrir</small></span></div>
+      </button>`;
+  }
+
   function spots(state, zone) {
+    if (zone === 'piso') return state.barrio ? doorSpot(state) : '';
     if (!IC.Barrio.ZONES.includes(zone) || !IC.Barrio.idle(state) || !state.barrio) return '';
     const r = state.barrio.rivals[zone];
     const early = state.phone.messages.some((m) => m.kind === 'client_order' && m.status === 'accepted' && m.locationId === zone);
@@ -83,8 +96,10 @@
   // LA LÍNEA «AHORA» Y EL MAPA DEL MÓVIL
   // =========================================================================
   function urgent(state) {
-    const s = IC.Barrio.view(state);
-    return s && !s.end ? { text: s.tell ? `Está pasando algo en ${IC.Barrio.placeName(state.street.location)}` : `${s.name} te está hablando`, label: 'Ver', action: 'goto-street' } : null;
+    const s = state.barrio ? IC.Barrio.view(state) : null;
+    if (!s || s.end) return null;
+    if (s.knock) return { text: 'Llaman a la puerta', label: 'Abrir', action: 'open-door' };
+    return { text: !s.face ? s.name : s.tell ? `Está pasando algo en ${IC.Barrio.placeName(state.street.location)}` : `${s.name} te está hablando`, label: 'Ver', action: 'goto-street' };
   }
 
   function line(state) {
@@ -132,14 +147,20 @@
     if (key === heard) return;
     heard = key;
     if (!s || !IC.FX) return;
-    const box = document.querySelector('.br-who .npc-sprite-frame');
     const drawer = document.getElementById('burner-phone');
-    const watching = box && box.offsetParent && drawer.classList.contains('hidden');
-    if (!watching) {
+    const seen = (sel) => {
+      const el = document.querySelector(sel);
+      return el && el.offsetParent && drawer.classList.contains('hidden') ? el : null;
+    };
+    const box = seen('.br-who .npc-sprite-frame');
+    if (s.knock) {
+      IC.FX.playSfx('knock');
+      if (!seen('.br-knock')) IC.Phone.notifyStreet(s);
+    } else if (!box && !seen('.br-talk')) {
       if (s.end) return;
       IC.FX.playSfx('buzz');
       IC.Phone.notifyStreet(s);
-    } else if (s.tell) IC.FX.playSfx('click');
+    } else if (s.tell || !box) IC.FX.playSfx('click');
     else IC.FX.triggerSpriteTalk(box, s.face, s.text, s.name);
   }
 

@@ -1436,7 +1436,7 @@
     if (!isFirstTutorial && rel.debt > 0 && rel.debtDueAtV > 0 && vCurr >= rel.debtDueAtV) {
       rel.trust = IC.State.clamp((rel.trust || 0) - 4, 0, 100);
       rel.lastMood = 'angry';
-      rel.lastDialogue = `¿Otra vez pidiendo fiado cuando ya me debes ${rel.debt}€ fuera de plazo? Págame primero antes de volver a abrir la boca.`;
+      rel.lastDialogue = `¿Otra vez pidiendo fiado? Me debes ${rel.debt} € y se te ha pasado el plazo. Primero me pagas y luego hablamos.`;
       IC.State.saveState(state);
       return fail(`${def.dealerName} se niega: tienes ${rel.debt}€ vencidos (-4 Confianza).`);
     }
@@ -1454,8 +1454,8 @@
       rel.lastMood = overRatio > 1.45 ? 'angry' : 'suspicious';
       rel.lastDialogue =
         overRatio > 1.45
-          ? `¿Tú te crees que nací ayer? Pedirme ${g}g (${debtAdd}€) fiados con esta confianza es echarle mucha cara. Límite actual: ${maxLimit}€.`
-          : `Demasiado riesgo, chaval. Con tu confianza actual (${rel.trust}/100) solo te fío hasta ${maxLimit}€ en total. Pide menos o paga al contado.`;
+          ? `¿Tú te crees que nací ayer? Pedirme ${debtAdd} € fiados es echarle mucha cara. Te fío ${maxLimit} € y gracias.`
+          : `Demasiado riesgo. Hasta que nos conozcamos mejor te fío ${maxLimit} € en total. Pide menos o paga ahora.`;
       IC.State.addLog(state, `🗣 ${def.dealerName} rechaza fiarte ${g}g (${debtAdd}€) — confianza insuficiente (-${trustLoss} Confianza).`, 'warning', ts);
       IC.State.saveState(state);
       return fail(`${def.dealerName} rechaza el fiado (-${trustLoss} Confianza). Límite: ${maxLimit}€.`);
@@ -1480,8 +1480,8 @@
 
     rel.lastMood = 'suspicious';
     rel.lastDialogue = isFirstTutorial
-      ? `Venga, por ser el primer día te fío cinco chivatos de un gramo, de ${stName}, por 12€. Tráeme la pasta antes del Día ${dueDay} a las ${dueHM} y nos llevaremos bien.`
-      : `Vale, te fío ${g}g de ${stName} (${debtAdd}€ deuda). Quiero el dinero antes del Día ${dueDay} a las ${dueHM} (${deadlineHours}h). No me falles.`;
+      ? `Cinco bolsitas de un gramo, de ${stName}. Tráeme los 12 € antes de mañana a las ${dueHM} y nos llevaremos bien.`
+      : `Vale, te fío ${g} g de ${stName}. Quiero mis ${debtAdd} € antes del día ${dueDay} a las ${dueHM}. No me falles.`;
 
     IC.State.addLog(
       state,
@@ -1526,8 +1526,8 @@
       IC.Road.onDebtPaid(state, def.id, onTime);
       rel.lastMood = onTime ? 'happy' : 'neutral';
       rel.lastDialogue = onTime
-        ? `¡Así me gusta! Puntual hasta el último euro (+${trustBonus} Confianza). Sigue así y te daré precios de socio.`
-        : `Ya era hora de ver mi dinero. Queda saldado, pero la próxima vez no te retrases.`;
+        ? `Así me gusta, hasta el último euro y sin tener que ir a buscarte. Sigue así y te haré mejor precio.`
+        : `Ya era hora de ver mi dinero. Estamos en paz, pero la próxima vez no me hagas esperar.`;
       IC.State.addLog(
         state,
         `💶 Deuda saldada con ${def.dealerName} (${pay}€ · ${onTime ? `A TIEMPO +${trustBonus} Confianza` : 'con retraso'}).`,
@@ -1538,7 +1538,7 @@
     } else {
       rel.trust = IC.State.clamp((rel.trust || 0) + 3, 0, 100);
       rel.lastMood = 'neutral';
-      rel.lastDialogue = `Me quedo estos ${pay}€, pero todavía me debes ${rel.debt}€. Trae el resto antes de que venza el plazo.`;
+      rel.lastDialogue = `Me quedo estos ${pay} €, pero todavía me debes ${rel.debt} €. Trae el resto a tiempo.`;
       IC.State.addLog(state, `Pagas ${pay}€ a cuenta a ${def.dealerName}. Pendiente: ${rel.debt}€.`, 'info', ts);
     }
 
@@ -2544,7 +2544,7 @@
         sender: 'El Tuerto',
         roleTag: 'Proveedor',
         kind: 'boss_note',
-        text: 'Bien hecho chaval, eres de palabra y ya no me debes nada. A partir de ahora, siempre que quieras puedes preguntarme por aquí si tengo algo y pasarte a reponer. Cuanto más te lleves de golpe, más barato te sale.',
+        text: 'Tienes palabra y ya no me debes nada. Cuando quieras más, pregúntame por aquí o pásate. Y un consejo: cuanto más te lleves de golpe, más barato te sale.',
         status: 'read',
         ts,
         expiresAtV: 0,

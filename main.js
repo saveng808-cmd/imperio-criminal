@@ -1013,6 +1013,18 @@
           IC.View.setTab('sede', state);
           handleActionResult(IC.Actions.hangAround(state), 'click');
           break;
+        // Abrir la puerta: de dónde estés, a la puerta (data/door.js)
+        case 'open-door':
+          IC.Phone.toggle(false);
+          IC.View.closeDealerModal();
+          IC.View.setTab('sede', state);
+          IC.View.leaveHq(state);
+          if (btn.classList.contains('ph-banner')) btn.remove();
+          whenDone(IC.Actions.answerStreet(state, 'abrir'), (res) => {
+            handleActionResult(res, 'click');
+            if (res.ok) IC.BarrioUI.reveal();
+          });
+          break;
         case 'goto-street':
           if (IC.FX) IC.FX.playSfx('click');
           IC.Phone.toggle(false);

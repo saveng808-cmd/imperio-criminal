@@ -861,9 +861,9 @@
         >
           ${renderPersonSprite('nico_growshop', { size: 54, mood: 'happy', name: 'Nico' })}
           <div class="dealer-pin-meta">
-            <span class="dealer-pin-name">Nico · Grow Shop</span>
-            <span class="dealer-pin-sub">La Hoja Verde (Mostrador)</span>
-            <span class="tag tag-green" style="font-size:0.62rem">🏪 Semillas · Luces · Fertilizantes</span>
+            <span class="dealer-pin-name">Nico</span>
+            <span class="dealer-pin-sub">La Hoja Verde</span>
+            <span class="dealer-pin-note">Semillas, luces y abonos</span>
           </div>
         </button>
       `;
@@ -879,7 +879,6 @@
           const rel = st.employers[emp.id];
           const unlocked = state.respect >= emp.minRespect;
           const pos = dealerPositions[emp.id] || { left: '50%', top: '55%' };
-          const tier = IC.Catalog.getTrustTierInfo(rel.trust);
           const stockCount = (rel.stock || []).filter((s) => s.stockGrams > 0).length;
           return `
             <button
@@ -891,18 +890,15 @@
               ${renderPersonSprite(emp.id, { size: 52, mood: rel.lastMood || 'neutral', name: emp.dealerName })}
               <div class="dealer-pin-meta">
                 <span class="dealer-pin-name">${esc(emp.dealerName)}</span>
-                <span class="dealer-pin-sub">${esc(emp.name.split(' (')[0])}</span>
+                <span class="dealer-pin-sub">${esc((/\((.+)\)/.exec(emp.name) || [0, emp.name])[1])}</span>
                 ${
                   IC.Road.closed(state, emp.id)
-                    ? '<span class="tag tag-red" style="font-size:0.62rem">Ya no te vende</span>'
+                    ? '<span class="dealer-pin-note bad">Ya no te vende</span>'
                     : rel.meet
-                    ? '<span class="tag tag-green" style="font-size:0.62rem">Quiere conocerte</span>'
+                    ? '<span class="dealer-pin-note good">Quiere conocerte</span>'
                     : unlocked
-                    ? `<div class="inline-pair" style="gap:4px">
-                         <span class="tag" style="color:${tier.color};border-color:${tier.color};font-size:0.62rem">Conf. ${rel.trust} · ${tier.label}</span>
-                         ${rel.debt > 0 ? `<span class="tag tag-red" style="font-size:0.62rem">Debe ${rel.debt}€</span>` : `<span class="mono-tag" style="font-size:0.62rem">${stockCount} lotes</span>`}
-                       </div>`
-                    : `<span class="tag tag-red" style="font-size:0.62rem">🔒 Requiere ${emp.minRespect} Respeto</span>`
+                    ? `<span class="dealer-pin-note">${rel.debt > 0 ? `<b class="bad">Le debes ${rel.debt} €</b>` : (state.tutorialStep || 0) === 0 ? '<b>Te está esperando</b>' : `${stockCount === 0 ? 'No le queda nada' : stockCount === 1 ? 'Tiene una variedad' : `Tiene ${stockCount} variedades`}`}</span>`
+                    : `<span class="dealer-pin-note">Te recibe con ${emp.minRespect} de respeto</span>`
                 }
               </div>
             </button>
@@ -1112,7 +1108,7 @@
           </div>
         </div>
       </div>
-      <div class="scene-pins">${lootBubbleHtml}${hotspotsHtml}</div>
+      <div class="scene-pins">${IC.BarrioUI.panel(state) || lootBubbleHtml + hotspotsHtml + IC.BarrioUI.spots(state, 'piso')}</div>
       <p class="stage-note">Entra en tu local para plantar y guardar${IC.Lab.isOpen(state) ? ', y en el laboratorio para hacer lo demás' : ''}. Toca los demás edificios para comprarlos o mejorarlos.</p>
       ${IC.SkillsUI.panel(state)}
       </div>
@@ -1908,12 +1904,8 @@
     const id = empId || activeDealerId || 'tuerto';
     activeDealerId = id;
     const { def, rel } = IC.Actions.getDealerState(state, id);
-    const vCurr = Math.floor(state.worldMinutes || 570);
-    const tier = IC.Catalog.getTrustTierInfo(rel.trust);
-    const maxCreditLimit = IC.Actions.getCreditLimit(state, id);
     const talk = IC.Supplier.view(state, id);
     const shut = IC.Road.closed(state, id); // El Tuerto, cuando ya no te vende
-    const extra = IC.Road.priceMult(state, id);
     const stockList = !shut && Array.isArray(rel.stock) ? rel.stock : [];
     const speak = (line) => {
       const spriteEl = modal.querySelector('#dealer-active-sprite-wrap .npc-sprite-frame');
@@ -1934,41 +1926,9 @@
       selectedDealerSlotId = selSlot ? selSlot.slotId : null;
     }
 
-    const invItemsHtml =
-      stockList.length === 0
-        ? `<div class="muted-sm">${shut ? 'Ha tapado la mesa con una lona.' : 'No le queda nada.'}</div>`
-        : stockList
-            .map((sl) => {
-              const st = IC.Catalog.WEED_STRAINS[sl.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
-              const q = IC.Catalog.WEED_QUALITIES[sl.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-              const isSel = selSlot && selSlot.slotId === sl.slotId;
-              const few = Math.max(5, least);
-              const unit5 = IC.Road.dealerPrice(state, def.id, sl.strainId, sl.qualityId, few, rel.trust);
-              const perG = String(Math.round((unit5 / few) * 10) / 10).replace('.', ',');
-              const note = talk.notes[sl.slotId];
-              return `
-                <button
-                  class="dealer-inv-item ${isSel ? 'selected' : ''}"
-                  style="--q-color:${q.color};--q-bg:${q.bg}"
-                  data-action="dealer-select-slot"
-                  data-id="${sl.slotId}"
-                >
-                  <div style="display:flex;align-items:center;gap:8px">
-                    <span class="weed-bag-icon">${renderWeedIconSvg(sl.strainId, sl.qualityId)}</span>
-                    <div>
-                      <div style="font-weight:800;font-size:0.84rem">${esc(st.name)} <span style="font-size:0.65rem;color:${(IC.Catalog.WEED_LINEAGES[st.lineage] || {}).color || '#4ade80'}">${(IC.Catalog.WEED_LINEAGES[st.lineage] || {}).icon || ''}</span></div>
-                      <div style="font-size:0.7rem;color:${q.color}">${q.stars} ${esc(q.name)} · ~${perG}€/g</div>
-                      ${note ? `<em class="dealer-note ${note.tone}">${note.text}</em>` : ''}
-                    </div>
-                  </div>
-                  <div style="text-align:right">
-                    <div class="hotspot-stock-pill" style="margin:0">${IC.State.formatWeight(sl.stockGrams)}</div>
-                    <div class="mono-tag" style="margin-top:2px;font-size:0.65rem">${few}g = ${unit5}€</div>
-                  </div>
-                </button>
-              `;
-            })
-            .join('');
+    if (selSlot && selSlot.stockGrams > 0) {
+      dealerOrderGrams = Math.max(Math.min(least, selSlot.stockGrams), Math.min(selSlot.stockGrams, dealerOrderGrams || 5));
+    }
 
     // Hablar con él: si guarda algo más y si tiene lo que te han pedido
     const askHtml = shut ? '' : `
@@ -1978,86 +1938,6 @@
           .map((w) => `<button data-action="dealer-ask-strain" data-id="${w.strainId}" ${w.refused ? 'disabled' : ''}>¿Tienes ${esc(w.name)}? <small>${w.coming ? (talk.later ? 'Intentará traerla' : 'Mañana intenta traerla') : w.refused ? 'Hoy no le queda' : `Te la ${w.who.length > 1 ? 'piden' : 'pide'} ${esc(w.who.join(' y '))}`}</small></button>`)
           .join('')}
       </div>`;
-
-    const isTut0 = state.tutorialStep === 0 && def.id === 'tuerto';
-    let tradeBoxHtml = shut
-      ? '<div class="dealer-shut"><p>No te va a vender nada más. O fundas tu cártel por tu cuenta o vas a por él cuando cierre.</p><button class="btn btn-amber" data-action="goto-road">Ver cómo ir a por él</button></div>'
-      : '<div class="muted-sm" style="margin:0">Vuelve cuando traiga más.</div>';
-
-    if (selSlot && selSlot.stockGrams > 0) {
-      const g = Math.max(Math.min(least, selSlot.stockGrams), Math.min(selSlot.stockGrams, dealerOrderGrams || 5));
-      dealerOrderGrams = g;
-      const stN = IC.Catalog.WEED_STRAINS[selSlot.strainId]?.name || 'Hierba';
-      const qD = IC.Catalog.WEED_QUALITIES[selSlot.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-      const buyCost = IC.Road.dealerPrice(state, def.id, selSlot.strainId, selSlot.qualityId, g, rel.trust);
-      const creditFee = tier.tier >= 2 ? 1.06 : 1.15;
-      const creditCost = isTut0 && g === 5 ? 12 : Math.max(g * 2, Math.round(buyCost * creditFee));
-      const wouldExceed = !isTut0 && (rel.debt || 0) + creditCost > maxCreditLimit;
-
-      const qtyBtns = (least > 1 ? def.packSizes : [1, 5, 10, 20])
-        .filter((n, i) => n <= selSlot.stockGrams || i === 0)
-        .map(
-          (n) =>
-            `<button class="gta-pill-btn ${g === Math.min(n, selSlot.stockGrams) ? 'active' : ''}" data-action="dealer-qty" data-grams="${Math.min(n, selSlot.stockGrams)}">${Math.min(n, selSlot.stockGrams)}g</button>`
-        )
-        .join('');
-
-      tradeBoxHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-          <strong style="color:${qD.color};font-size:0.84rem">${esc(stN)} [${esc(qD.name)}] · ${g}g</strong>
-          <div class="inline-pair" style="gap:4px">
-            ${qtyBtns}
-            <button class="gta-pill-btn ${g === selSlot.stockGrams ? 'active' : ''}" data-action="dealer-qty" data-grams="${selSlot.stockGrams}">Todo (${IC.State.formatWeight(selSlot.stockGrams)})</button>
-          </div>
-        </div>
-        ${
-          isTut0
-            ? `<button class="btn btn-amber" style="width:100%" data-action="dealer-credit" data-id="${selSlot.slotId}" data-grams="5">
-                 📌 Pedir 5g fiados de inicio (+12€ deuda · plazo 24h)
-               </button>`
-            : `<div class="btn-row">
-                 <button class="btn btn-green btn-sm" style="flex:1" data-action="dealer-buy" data-id="${selSlot.slotId}" data-grams="${g}" ${state.cash < buyCost ? 'disabled' : ''}>
-                   💵 Comprar ${g}g (${buyCost}€)
-                 </button>
-                 <button class="btn ${wouldExceed ? 'btn-danger' : 'btn-amber'} btn-sm" style="flex:1" data-action="dealer-credit" data-id="${selSlot.slotId}" data-grams="${g}" title="Límite actual según tu confianza: ${maxCreditLimit}€">
-                   🤝 Pedir fiado (${creditCost}€ · ${tier.creditHours}h)
-                 </button>
-               </div>
-               <div class="muted-sm" style="margin:0;font-size:0.7rem">
-                 ${
-                   wouldExceed
-                     ? `<span style="color:#fca5a5">⚠ Supera tu límite de confianza (${maxCreditLimit}€). Si insistes lo rechazará y bajará tu confianza.</span>`
-                     : `Límite fiado con ${esc(def.dealerName)}: <strong>${maxCreditLimit}€</strong> · Pagar antes del plazo sube mucho la confianza.`
-                 }
-               </div>`
-        }
-      `;
-    }
-
-    let debtBoxHtml = '';
-    if ((rel.debt || 0) > 0) {
-      const overdue = (rel.debtDueAtV || 0) > 0 && vCurr >= rel.debtDueAtV;
-      const dueDay = rel.debtDueAtV ? IC.State.getVirtualDay(rel.debtDueAtV) : 0;
-      const dueHM = rel.debtDueAtV ? IC.State.formatVirtualHM(rel.debtDueAtV) : '';
-      const minsLeft = rel.debtDueAtV ? Math.max(0, rel.debtDueAtV - vCurr) : 0;
-      debtBoxHtml = `
-        <div class="dealer-action-box" style="border-color:${overdue ? 'var(--red)' : 'var(--amber)'}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <div>
-              <strong style="color:${overdue ? '#fca5a5' : '#fde68a'};font-size:0.82rem">
-                ${overdue ? '🚨 DEUDA VENCIDA' : '⏳ Deuda pendiente'}: ${rel.debt}€
-              </strong>
-              <div class="mono-tag" style="font-size:0.68rem">
-                ${overdue ? 'Plazo superado — paga ya para recuperar trato' : `Plazo: Día ${dueDay} ${dueHM} (${Math.ceil(minsLeft / 60)}h restantes)`}
-              </div>
-            </div>
-            <button class="btn btn-green btn-sm" data-action="dealer-pay-debt" data-id="${def.id}" ${state.cash < 1 ? 'disabled' : ''}>
-              💶 Pagar (${Math.min(Math.floor(state.cash), rel.debt)}€)
-            </button>
-          </div>
-        </div>
-      `;
-    }
 
     // Lo que no es hierba también te lo compra: lo de los encargos y, con laboratorio, lo que hagas en él
     const loads = IC.State.getContrabandSlots(state);
@@ -2097,68 +1977,9 @@
       return;
     }
 
-    body.innerHTML = `
-      <div class="modal-header-row" style="margin-bottom:10px">
-        <div>
-          <span class="stamp-amber" style="margin-bottom:2px">TRATO INDEPENDIENTE · ${esc(def.name.toUpperCase())}</span>
-          <h2 class="modal-title" style="color:${def.color};font-size:1.25rem">${esc(def.dealerName)}</h2>
-        </div>
-        <div class="inline-pair">
-          <span class="mono-tag">Tu efectivo: <strong style="color:#4ade80">${Math.floor(state.cash).toLocaleString('es-ES')}€</strong></span>
-          <button class="btn btn-ghost btn-sm" data-action="close-dealer">✕</button>
-        </div>
-      </div>
-
-      <div class="dealer-split">
-        <div class="dealer-inv-pane">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <strong style="font-size:0.95rem;color:#fde68a">En la mesa</strong>
-            ${shut ? '' : `<span class="dealer-next">Trae más ${talk.next}</span>`}
-          </div>
-          <div class="dealer-inv-grid">${invItemsHtml}</div>
-          ${talk.taken && !shut ? `<p class="dealer-taken">Otros se han llevado ${esc(talk.taken)}</p>` : ''}
-        </div>
-
-        <div class="dealer-talk-pane" style="--dealer-col:${def.color}">
-          <div class="dealer-portrait-stage">
-            <div id="dealer-active-sprite-wrap">
-              ${renderPersonSprite(def.id, { size: 86, mood: rel.lastMood || 'neutral', name: def.dealerName })}
-            </div>
-            <div style="flex:1;display:flex;flex-direction:column;gap:5px">
-              <div style="font-weight:800;font-size:0.9rem">${esc(def.dealerName)}</div>
-              <div class="mono-tag" style="font-size:0.7rem">${esc(talk.title)}</div>
-              <div class="progress-wrap">
-                <div class="progress-labels">
-                  <span style="color:${tier.color}">Confianza: <strong>${rel.trust}/100 (${tier.label})</strong></span>
-                </div>
-                <div class="progress-bar" style="height:6px">
-                  <div class="progress-fill" style="width:${rel.trust}%;background:${tier.color}"></div>
-                </div>
-              </div>
-              ${talk.ahead ? `<p class="dealer-ahead">${talk.ahead}</p>` : ''}
-              <span class="tag" style="width:fit-content;color:${tier.color};border-color:${tier.color}">${tier.priceModLabel}</span>
-              ${!shut && extra !== 1 ? `<span class="tag ${extra > 1 ? 'tag-red' : 'tag-green'}" style="width:fit-content">${extra > 1 ? `Está mosqueado: +${Math.round((extra - 1) * 100)}%` : `Está contento: −${Math.round((1 - extra) * 100)}%`}</span>` : ''}
-            </div>
-          </div>
-
-          ${talk.last ? `<p class="dealer-you">${esc(talk.last)}</p>` : ''}
-          <div class="dealer-speech-box" id="dealer-speech-text">
-            "${formatRichChatText(rel.lastDialogue || def.greeting || '¿Qué necesitas?')}"
-          </div>
-          ${askHtml}
-
-          ${debtBoxHtml}
-          ${cartelDeliverHtml}
-
-          <div class="dealer-action-box">
-            ${tradeBoxHtml}
-          </div>
-        </div>
-      </div>
-    `;
-
+    const said = IC.DealerUI.shop(state, def, rel, talk, body, { ask: askHtml, goods: cartelDeliverHtml }, { sel: selSlot, grams: dealerOrderGrams, shut, extra: IC.Road.priceMult(state, id) });
     modal.classList.remove('hidden');
-    speak(rel.lastDialogue || def.greeting || '¿Qué necesitas?');
+    speak(said);
   }
 
   function openDealerModal(state, empId) {

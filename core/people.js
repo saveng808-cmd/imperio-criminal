@@ -148,6 +148,8 @@
 
   function awayToday(state, contact, v) {
     if ((state.tutorialStep || 0) < 3) return null;
+    // Quien te ha pedido un favor para estos días está por aquí
+    if (state.quests && (state.quests.list || []).some((r) => r.fav && r.who && r.who.id === contact.id && (r.st === 'offer' || r.st === 'on'))) return null;
     const roll = hash01(`${(state.world && state.world.seed) || ''}:${contact.id}:${Math.floor((v - 240) / DAY)}`);
     const id = roll < 0.035 ? 'limpio' : roll < 0.06 ? 'malo' : roll < 0.085 ? 'fuera' : roll < 0.12 ? 'liado' : null;
     return id && Object.assign({ id }, AWAY[id]);
@@ -529,5 +531,5 @@
     return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
-  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, slack, weighing, weighed, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v) };
+  IC.People = { ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, slack, weighing, weighed, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v), isAway: (state, c, v) => !!awayToday(state, c, v) };
 })(window);

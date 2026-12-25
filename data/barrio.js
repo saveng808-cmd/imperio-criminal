@@ -8,9 +8,16 @@
 //   tell  = lo que se lee no lo dice nadie: lo estás viendo
 //   opts  = las respuestas. win es lo que pasa; con stat y base puede salir mal y entonces pasa lose
 //           cost = euros (número o dato)   give = gramos que das   mins = lo que tardas   energy = lo que cansa
+//           test = sale bien o mal según lo que lleves, sin suerte de por medio   note = un aviso debajo
+//   every = días que tardan en repetirlo (1 si no se dice; lo de vender, cuando toque)   once = solo una vez
+//   if / not = solo si antes pasó eso o si no ha pasado (mark lo apunta)   again = lo que dice cuando ya os conocéis
+//   later = lo que viene después: { id, in: [de, a] en minutos, p: con qué suerte, else: qué pasa si no hay suerte }
+//   gone  = lo que se lee si no contestas a tiempo   name = para lo que no es una persona (who vacío)
+//   w: 0  = no sale por sí solo: es la continuación de otra cosa
+//   Quien llama a tu puerta está en data/door.js y usa estas mismas palabras
 //
 // En los textos: {g} gramos, {h} variedad, {p} y {p2} precios, {c} un cliente tuyo, {prov} un proveedor,
-//                {r} el rival, {otra} otra zona, {hasta} una hora.
+//                {r} el rival, {otra} otra zona, {hasta} una hora, {q1} cómo es la que llevas, {cambio} la vuelta.
 
 (function (global) {
   'use strict';
@@ -40,6 +47,22 @@
     ba_toni: 'Toni',
     ba_yoli: 'La Yoli',
     ba_cuco: 'Cuco',
+    ba_sibarita: 'Una que entiende',
+    ba_orquesta: 'El trompeta',
+    ba_musico: 'El de la guitarra',
+    ba_mudanza: 'El de las mudanzas',
+    ba_ajedrez: 'El maestro',
+    ba_forzudo: 'Uno del bar',
+    ba_tecnica: 'La del ayuntamiento',
+    ba_perro: 'El dueño de Sargento',
+    ba_agente: 'Una agente sin uniforme',
+    ba_video: 'Uno que está en directo',
+    ba_vocal: 'La de las fiestas',
+    ba_saldo: 'Uno que lo deja',
+    ba_saldo2: 'Una que se muda',
+    ba_ciclista: 'La de la bici',
+    ba_portal: 'El del segundo B',
+    ba_grafitera: 'La de los botes',
   };
 
   // Los que quieren tu sitio. De uno en uno, y se acuerdan de lo que pasó
@@ -160,9 +183,116 @@
         { id: 'no', label: 'Mejor por el móvil', win: { say: ['Vale, vale, luego te escribo.'] } },
       ],
     },
+    // Quiere verla antes de pagar: solo le vale si es buena de verdad
+    exigente: {
+      w: 5, sale: true, hours: [12, 27], who: ['ba_sibarita', 'ba_sibarita', 'nuevo'],
+      say: [
+        'Yo no compro a ciegas. Enséñame esos {g} g de {h} y te digo lo que valen.',
+        'Llevo dos semanas sin encontrar nada decente. Abre la bolsa, anda. Me llevaría {g} g.',
+        'Me han hablado de ti, pero la gente habla mucho. ¿Puedo olerla? Serían {g} g.',
+      ],
+      opts: [
+        {
+          id: 'oler', label: 'Dejar que la huela', note: 'La tuya es {q1}', test: 'good',
+          win: { sell: 'p2', say: ['Esto sí. Toma, {p2} €, y la próxima me la guardas.', 'Vale. Retiro lo de que la gente habla mucho. {p2} €.'] },
+          lose: { say: ['Esto se lo echo yo al pollo. Que te vaya bien.', 'Mmm. No. Pero gracias por dejarme mirar.'] },
+        },
+        {
+          id: 'precio', label: 'Cobrarle {p} € sin abrir nada', stat: 'labia', base: 0.5,
+          win: { sell: 'p', say: ['Qué morro. Venga, me has hecho gracia.', 'A ciegas, entonces. Como mis últimas tres citas.'] },
+          lose: { say: ['Sin oler no compro ni un melón.', 'Pues me quedo con la duda. Y con el dinero.'] },
+        },
+        { id: 'no', label: 'Esto no es una cata', win: { say: ['Todo es una cata, si te fijas.', 'Lástima. Hoy traía buena nariz.'] } },
+      ],
+    },
+    // Se lo lleva hoy y paga mañana. O no
+    fiado: {
+      w: 4, every: 2, sale: true, hours: [10, 26], who: ['ba_obrero', 'ba_camarero', 'ba_repartidor'],
+      say: [
+        'Cobro mañana. ¿Me dejas {g} g de {h} y te traigo los {p} € en cuanto los tenga? Te lo juro por mi moto.',
+        'Me he dejado la cartera en casa. {g} g ahora y mañana te doy los {p} €. Palabra.',
+        'Este mes voy justo. ¿Me fías {g} g? Son {p} €, los tengo apuntados aquí. En la mano.',
+      ],
+      opts: [
+        { id: 'fiar', label: 'Fiárselo', note: 'Te deberá {p} €', win: { lend: true, later: { id: 'paga', p: 0.72, else: 'esquiva', in: [900, 1900] }, say: ['Eres de ley. Mañana aquí, como un clavo.', 'No sabes el favor que me haces. Mañana nos vemos.'] } },
+        {
+          id: 'prenda', label: 'Que te deje algo en prenda', stat: 'astucia', base: 0.55,
+          win: { lend: true, later: { id: 'paga', in: [900, 1900] }, say: ['Toma, el reloj. Era de mi abuelo. Bueno, de un bazar. Mañana lo recojo.', 'Las llaves del trastero. Sin ellas no puedo ni coger la bici, así que volveré.'] },
+          lose: { stay: true, say: ['No llevo nada encima. Ni para el bus.', '¿En prenda? ¿El qué, los cordones?'] },
+        },
+        { id: 'no', label: 'Mañana, con el dinero', win: { say: ['Vale. Es justo.', 'Ya. Yo tampoco me fiaría.'] } },
+      ],
+    },
+    paga: {
+      w: 0, hours: [9, 27], who: 'ba_repartidor',
+      say: ['Lo prometido: {p} €. Y perdona la espera.', '¡Aquí estás! Llevo un rato buscándote. Toma, tus {p} €.'],
+      opts: [
+        { id: 'coger', label: 'Cogerlos', win: { cash: 'p', say: ['En paz. Hasta la próxima.', 'Qué a gusto se queda uno sin deber nada.'] } },
+        { id: 'gramo', label: 'Cogerlos y darle 1 g', give: 1, win: { cash: 'p', respect: 2, say: ['¿Encima? Se lo voy a contar a todo el mundo.', 'Así da gusto pagar.'] } },
+      ],
+    },
+    esquiva: {
+      w: 0, hours: [9, 27], who: 'ba_repartidor', tell: true, gone: 'Dobla la esquina. Tus {p} € doblan con él.',
+      say: ['Ahí va quien te debe {p} €. Te ha visto, ha saludado a una farola y ha cambiado de acera.'],
+      opts: [
+        { id: 'gritar', label: 'Saludarle bien alto', stat: 'labia', base: 0.52, win: { cash: 'p', say: ['Toma, toma, pero baja la voz, que está mi jefe.'] }, lose: { heat: 2, say: ['Saluda él también, más alto todavía, y se sube a un bus que ni siquiera era el suyo.'], tell: true } },
+        { id: 'correr', label: 'Ir detrás', stat: 'conduccion', base: 0.5, energy: 6, win: { cash: 'p', respect: 1, say: ['Justo iba a buscarte. En serio. Qué casualidad.'] }, lose: { say: ['Corre más que tú. Corre más que nadie. Lo tenía ensayado.'], tell: true } },
+        { id: 'dejar', label: 'Darlo por perdido', win: { say: ['Pierdes {p} € y te quitas un cliente de encima. Tampoco sale tan caro.'], tell: true } },
+      ],
+    },
+    // Dos billetes de 50 iguales a simple vista: uno vale 50 y el otro, nada
+    billete: {
+      w: 2, every: 2, sale: true, hours: [11, 27], who: ['ba_deportivas', 'ba_simpatica', 'nuevo'], twin: true,
+      say: ['{g} g de {h}. Son {p} €, ¿no? Vengo del cajero y solo me ha dado uno de 50. ¿Tienes cambio?', 'Quería {g} g. Perdona, es que solo llevo este billete de 50. ¿Me puedes dar la vuelta?'],
+      opts: [
+        { id: 'cobrar', label: 'Cobrarle y darle {cambio} € de vuelta', change: true, win: { sell: 'p', say: ['Gracias. Qué bien, alguien con cambio.', 'Perfecto. Con billetes de cinco, encima. Un detalle.'] } },
+        {
+          id: 'mirar', label: 'Mirar el billete a contraluz', stat: 'astucia', base: 0.62,
+          win: { sell: 'p', say: ['Es bueno. «Normal», te dice, «si acaba de salir del cajero».'], tell: true },
+          lose: { stay: true, say: ['Lo miras por un lado y por el otro. Tiene un puente. Hasta ahí llegas.'], tell: true },
+        },
+        { id: 'no', label: 'Sin cambio, no hay trato', win: { say: ['Vaya. Pues voy a comprar un chicle y vuelvo. O no.', 'Nada, nada. Otro día.'] } },
+      ],
+    },
+    billete_malo: {
+      w: 2, every: 3, sale: true, hours: [11, 27], who: ['ba_deportivas', 'ba_simpatica', 'ba_majo'], twin: true, hint: 'Ese billete tiene un color raro.',
+      say: ['{g} g de {h}. Toma, uno de 50. Quédate los {p} € y dame la vuelta rapidito, que me esperan.', 'Quería {g} g. Este de 50 está nuevecito, no lo dobles. ¿Me das el cambio? Con prisa, si puede ser.'],
+      opts: [
+        { id: 'cobrar', label: 'Cobrarle y darle {cambio} € de vuelta', change: true, win: { lend: true, show: 'p', pay: 'change', say: ['Se va silbando. Miras el billete otra vez: el puente está del revés.', 'Dobla la esquina muy deprisa. El billete mancha los dedos de azul.'], tell: true } },
+        {
+          id: 'mirar', label: 'Mirar el billete a contraluz', stat: 'astucia', base: 0.62,
+          win: { respect: 1, say: ['El puente está del revés. Cuando levantas la vista, ya va por la otra acera.'], tell: true },
+          lose: { stay: true, say: ['Lo miras por un lado y por el otro. Tiene un puente. Hasta ahí llegas.'], tell: true },
+        },
+        { id: 'no', label: 'Sin cambio, no hay trato', win: { say: ['Bueno, bueno. Ya se lo coloco a otro. Digo, ya compro en otro sitio.', 'Nada, nada. Otro día.'] } },
+      ],
+    },
+    lote: {
+      w: 2, every: 2, sale: true, big: true, hours: [11, 26], who: ['ba_orquesta', 'ba_mudanza'],
+      say: ['Somos nueve en la furgoneta y quedan seis horas de carretera. {g} g de {h} por {p} €, y así no paramos más.', 'Me los llevo todos de golpe: {g} g por {p} €. Sale un poco más barato, pero no tienes que ver a doce personas.'],
+      opts: [
+        { id: 'vender', label: 'Dárselo todo', win: { sell: 'p', heat: 2, say: ['Eres un ángel. Con mochila, pero un ángel.', 'Listo. Aquí no ha pasado nada y nosotros tampoco.'] } },
+        {
+          id: 'subir', label: 'Pedirle {p2} €', stat: 'labia', base: 0.44,
+          win: { sell: 'p2', heat: 2, say: ['Ay. Vale. Pero esta noche no cenamos.', 'Me has pillado con prisa y lo sabes.'] },
+          lose: { say: ['Ni hablar. Preguntamos en la próxima ciudad.', 'Uf. Con eso nos compramos otra furgoneta.'] },
+        },
+        { id: 'no', label: 'Es demasiado de una vez', win: { say: ['Cuidado sí que tienes, sí.', 'Pues nada, a cantar para no dormirnos.'] } },
+      ],
+    },
+    // Tu cliente viene con alguien
+    trae: {
+      w: 2.5, every: 3, sale: true, hours: [11, 27], who: 'contacto',
+      say: ['Mira, te presento a {n}. Es de fiar, respondo yo. Quería {g} g, lleva {p} €.', '¡Aquí está! ¿Ves, {n}? Te dije que existía. Dale {g} g, que tiene los {p} € contados.'],
+      opts: [
+        { id: 'numero', label: 'Vendérselo y guardar su número', win: { sell: 'p', friend: true, bond: 2, say: ['Ya sois dos los que me debéis una.', 'Me encanta juntar a la gente.'] } },
+        { id: 'vender', label: 'Vendérselo y ya está', win: { sell: 'p', say: ['Rápido y sin fotos. Lo que te decía.'] } },
+        { id: 'no', label: 'No conozco a tu amistad', win: { bond: -2, say: ['Uf, qué frío. Vale, vale. Lo entiendo.'] } },
+      ],
+    },
     trueque: {
-      w: 3, hours: [11, 27], who: 'ba_trueque',
-      say: ['Dinero no llevo. Pero tengo {g} g de {h2} que no me entra. ¿Me la cambias por {g} g de {h}?', '¿Cambias cromos? Te doy {g} g de {h2} por {g} g de tu {h}. A pelo.'],
+      w: 3, every: 2, hours: [11, 27], who: 'ba_trueque',
+      say: ['Dinero no llevo. Pero tengo {g} g de {h2} que no me entra. ¿Me la cambias por {g} g de {h}?', '¿Cambias cromos? Te doy {g} g de {h2} por {g} g de tu {h}. A pelo.', 'He leído que el dinero se va a acabar. ¿{g} g de {h2} por {g} g de {h}?'],
       opts: [
         { id: 'cambiar', label: 'Cambiar {g} g por {g} g', win: { swap: true, say: ['Trato hecho. Si algún día abres una tienda, avisa.'] } },
         { id: 'mirar', label: 'Olerla antes', stat: 'astucia', base: 0.62, win: { stay: true, reveal: true, say: ['Abres la bolsa y la hueles. Es {q}.'], tell: true }, lose: { stay: true, say: ['La hueles y ni idea. Huele a bolso.'], tell: true } },
@@ -172,8 +302,8 @@
 
     // --- TE CUENTAN ALGO ---
     soplo_patrulla: {
-      w: 4, hours: [7, 28], who: ['ba_taxista', 'ba_repartidor'],
-      say: ['Me paso el día en la calle y sé por dónde pasa el coche patrulla. {p} € y te digo una hora.', 'Los he visto salir de comisaría. Sé a dónde van y cuándo. {p} € y te lo cuento.'],
+      w: 4, every: 1.5, hours: [7, 28], who: ['ba_taxista', 'ba_repartidor'],
+      say: ['Me paso el día en la calle y sé por dónde pasa el coche patrulla. {p} € y te digo una hora.', 'Los he visto salir de comisaría. Sé a dónde van y cuándo. {p} € y te lo cuento.', 'He tenido el coche patrulla delante toda la mañana, así que me sé la ruta. {p} € y te la digo.', 'Hoy me han parado a mí. A mí, que llevo la furgoneta como un quirófano. {p} € y te digo por dónde andan.'],
       opts: [
         { id: 'pagar', label: 'Pagarle', cost: 'p', win: { patrol: true, say: ['Apunta. Y a mí no me has visto.'] } },
         { id: 'gramo', label: 'Darle 1 g y quedáis en paz', give: 1, win: { patrol: true, say: ['Hombre, así sí. Apunta.'] } },
@@ -181,24 +311,24 @@
       ],
     },
     soplo_cliente: {
-      w: 4, hours: [10, 26], who: ['ba_camarero', 'ba_repartidor', 'ba_enfermera'],
-      say: ['Acabo de ver a {c}. Dice que no le queda nada y que ha perdido tu número. ¿Se lo doy?', '¿Tú conoces a {c}? Anda preguntando por ahí. Le digo algo de tu parte si quieres.'],
+      w: 4, every: 1.5, hours: [10, 26], who: ['ba_camarero', 'ba_repartidor', 'ba_enfermera'],
+      say: ['Acabo de ver a {c}. Dice que no le queda nada y que ha perdido tu número. ¿Se lo doy?', '¿Tú conoces a {c}? Anda preguntando por ahí. Le digo algo de tu parte si quieres.', '{c} está en el bar de al lado, contando que se ha quedado a dos velas. ¿Le digo que estás aquí?', 'Vengo de ver a {c}. Tenía cara de domingo por la tarde. ¿Le digo que te escriba?'],
       opts: [
         { id: 'si', label: 'Que me escriba', win: { call: true, say: ['Hecho. Ya tiene el móvil en la mano.'] } },
         { id: 'no', label: 'Ahora no puedo', win: { say: ['Vale. Pues que se busque la vida.'] } },
       ],
     },
     soplo_mesa: {
-      w: 3, hours: [9, 24], who: 'ba_mozo',
-      say: ['Descargo para {prov}. Hay {h2} en la mesa y vuela. Por {p} € le digo que te la aparte hasta mañana.', 'Tú le compras a {prov}, ¿no? Le queda {h2} y no va a durar. {p} € y no se la vende a nadie más hoy.'],
+      w: 3, every: 2, hours: [9, 24], who: 'ba_mozo',
+      say: ['Descargo para {prov}. Hay {h2} en la mesa y vuela. Por {p} € le digo que te la aparte hasta mañana.', 'Tú le compras a {prov}, ¿no? Le queda {h2} y no va a durar. {p} € y no se la vende a nadie más hoy.', 'Acabo de colocar la mesa de {prov} y hay {h2}. Ha preguntado ya media ciudad. {p} € y pone tu nombre encima.'],
       opts: [
         { id: 'pagar', label: 'Que te la aparte', cost: 'p', win: { hold: true, say: ['Hecho. Pásate antes de mañana, que luego me lío.'] } },
         { id: 'no', label: 'Pasar', win: { say: ['Como quieras. Luego no llores.'] } },
       ],
     },
     pipas: {
-      w: 3, hours: [10, 24], who: 'ba_pipas',
-      say: ['Yo de este banco no me muevo. Por {p} € silbo en cuanto vea el coche.', 'Treinta años aquí sentado. Conozco a los de la patrulla por los andares. {p} € y te aviso.'],
+      w: 3, every: 1.5, hours: [10, 24], who: 'ba_pipas',
+      say: ['Yo de este banco no me muevo. Por {p} € silbo en cuanto vea el coche.', 'Treinta años aquí sentado. Conozco a los de la patrulla por los andares. {p} € y te aviso.', 'Hoy no hay fútbol, así que tengo los dos ojos libres. {p} € y los pongo en la calle.', 'Me han dicho que me siente en otro banco. ¡A mí! {p} € y te vigilo desde este.'],
       opts: [
         { id: 'pagar', label: 'Que vigile por ti', cost: 'p', win: { watch: 240, say: ['Tú a lo tuyo. Si oyes silbar, a correr.'] } },
         { id: 'pipas', label: 'Bajar a por una bolsa de pipas', cost: 1, mins: 10, win: { watch: 120, say: ['Con sal. Qué bien me conoces.'] } },
@@ -207,11 +337,58 @@
     },
     conocido: {
       w: 4, hours: [9, 27], who: 'contacto',
-      say: ['¡Hombre! ¿Qué haces por aquí? Yo iba para casa.', '¡Ey! Justo hablaba de ti. Bien, ¿eh? Bien.', 'Anda, qué sorpresa. ¿Tienes cinco minutos?'],
+      say: ['¡Hombre! ¿Qué haces por aquí? Yo iba para casa.', '¡Ey! Justo hablaba de ti. Bien, ¿eh? Bien.', 'Anda, qué sorpresa. ¿Tienes cinco minutos?', 'Vengo de comprar el pan y he acabado dando un rodeo de una hora. ¿Tú qué tal?', '¡Hombre! Tienes mejor cara que por mensaje.', 'Menos mal que te veo. Necesito contarle esto a alguien que no sea de mi familia.'],
       opts: [
         { id: 'charlar', label: 'Charlar un rato', mins: 15, win: { bond: 3, facts: true, say: ['Qué falta me hacía. Me voy, que me esperan.', 'Pues eso, que a ver si cobro ya. ¡Nos vemos!'] } },
         { id: 'invitar', label: 'Invitar: 1 g', give: 1, win: { bond: 8, say: ['¿Para mí? Esto no se olvida.', 'Eres de lo que no hay. Te debo una.'] } },
         { id: 'prisa', label: 'Vas con prisa', win: { say: ['Vale, vale. Pues ya hablamos.'] } },
+      ],
+    },
+
+    musico: {
+      w: 3, every: 1.5, hours: [11, 26], who: 'ba_musico',
+      say: ['Toco una hora aquí mismo si me pagas la primera canción. {p} €. Cuando canto, la gente se para. A veces hasta para bien.', 'Esta acera tiene muy buena acústica y muy poco público. Por {p} € arreglo lo segundo.'],
+      opts: [
+        { id: 'pagar', label: 'Pagarle la primera', cost: 'p', win: { crowd: 90, soon: true, say: ['Pues va por ti. Do, sol y lo que salga.', 'Hecho. Tú pon cara de que te gusta.'] } },
+        { id: 'cantar', label: 'Pedirle que empiece y ya veremos', stat: 'labia', base: 0.45, win: { crowd: 75, soon: true, say: ['Un reto. Me gustan los retos. ¡Buenas tardes, barrio!'] }, lose: { stay: true, say: ['El «ya veremos» no lo aceptan en el supermercado. Lo he intentado.'] } },
+        { id: 'no', label: 'Ahora no', win: { say: ['Otro crítico.', 'Tú te lo pierdes. Tenía una nueva.'] } },
+      ],
+    },
+    // Trabajó ocho años en la aduana y nadie le ha dicho que se ha jubilado
+    sargento: {
+      w: 3, every: 3, not: 'sargento', hours: [9, 24], who: 'ba_perro',
+      say: ['Sargento, siéntate. Perdona, es que trabajó ocho años en la aduana. Se jubiló, pero él no lo sabe.', 'No muerde. Solo señala. Sargento, por favor, deja en paz esa mochila.'],
+      opts: [
+        { id: 'comida', label: 'Darle tu bocadillo', energy: 8, win: { mark: 'sargento', say: ['¡Mira cómo mueve el rabo! Ya está, ya sois amigos. No se olvida de nadie que le dé jamón.'] } },
+        { id: 'jugar', label: 'Tirarle un palo bien lejos', stat: 'fuerza', base: 0.6, win: { say: ['Sale disparado. Hacía años que no corría así. Tienes diez minutos.'] }, lose: { heat: 6, say: ['Mira el palo, te mira a ti, ladra una vez y se sienta. Es lo que hacía en la aduana.'], tell: true } },
+        { id: 'irte', label: 'Irte despacio', mins: 10, win: { heat: 1, say: ['Te sigue cuatro calles. Luego ve una paloma.'], tell: true } },
+      ],
+    },
+    sargento2: {
+      w: 2.5, every: 3, if: 'sargento', hours: [9, 24], who: 'ba_perro',
+      say: ['Lleva todo el paseo tirando hacia aquí. Creo que eres su persona favorita. Yo soy la que le compra el pienso.', 'Sargento, saluda. Mira, si es que se pone tonto.'],
+      opts: [
+        { id: 'jugar', label: 'Jugar un rato con él', mins: 12, win: { energy: 6, heat: -2, say: ['Nadie sospecha de alguien que juega con un perro. Es un truco viejísimo.', 'Te ha llenado de pelos. Eso es que te quiere.'] } },
+        { id: 'oler', label: 'Preguntar qué ha olido hoy', win: { patrol: true, say: ['Se ha pasado la mañana sentado al lado de un coche blanco. Dentro había dos desayunando.', 'Ha ladrado a dos señores que leían el mismo periódico. El mismo ejemplar.'] } },
+        { id: 'no', label: 'Hoy vas con prisa', win: { say: ['Venga, Sargento, dile adiós. No, eso no es decir adiós.'] } },
+      ],
+    },
+    agente: {
+      w: 2.5, every: 4, hours: [10, 23], who: 'ba_agente',
+      say: ['Hoy libro. Mañana no. Y mañana me gustaría encontrarme esta acera vacía, ¿me explico?', 'Tranquilidad, que vengo a por el pan. Pero tengo ojos hasta cuando voy a por el pan.'],
+      opts: [
+        { id: 'vale', label: 'Mañana aquí no habrá nadie', win: { heat: -3, patrol: true, say: ['Así da gusto. Pasamos a la hora de siempre, por si te sirve.'] } },
+        { id: 'cafe', label: 'Invitarla a un café', cost: 'p', stat: 'labia', base: 0.5, win: { heat: -9, say: ['Con leche. Hacía años que nadie de esta acera me invitaba a nada.'] }, lose: { heat: 5, say: ['Eso ha sonado a soborno. De un café. Qué tristeza.'] } },
+        { id: 'no', label: 'No sabes de qué te habla', win: { heat: 3, say: ['Ya. Y esa mochila es de un amigo.'] } },
+      ],
+    },
+    colecta: {
+      w: 2, every: 7, hours: [10, 21], who: 'ba_vocal',
+      say: ['Estamos recogiendo para las fiestas. El año pasado no hubo orquesta y tocó mi sobrino. Tres horas. Por favor.', 'Para las fiestas del barrio, lo que puedas. Con {p} € hay guirnaldas. Con {p2} € hay orquesta.'],
+      opts: [
+        { id: 'poco', label: 'Poner {p} €', cost: 'p', win: { trustAll: 2, heat: -3, say: ['Muchas gracias. ¿Te ponemos en el cartel? Mejor no, ¿verdad?'] } },
+        { id: 'mucho', label: 'Poner {p2} €, y que haya orquesta', cost: 'p2', win: { trustAll: 5, respect: 4, heat: -5, say: ['¡Orquesta! ¡Va a haber orquesta! Mi sobrino lo va a superar, tranquilidad.'] } },
+        { id: 'no', label: 'Ahora no puedes', win: { heat: 1, say: ['Pues mi sobrino ya está ensayando. Tú sabrás.'] } },
       ],
     },
 
@@ -256,10 +433,191 @@
       ],
     },
 
+    // --- TE PROPONEN ALGO ---
+    // Alguien vende barato lo que le queda. Unas veces es verdad y otras es orégano
+    saldo: {
+      w: 2, every: 3, hours: [11, 26], who: ['ba_saldo', 'ba_saldo2'], twin: true,
+      say: ['Me ha salido un trabajo con horario y todo, así que lo dejo. Me quedan {g} g de {h}: {p} € y es tuya.', 'Me mudo mañana y esto no me lo puedo llevar en el avión. {g} g de {h} por {p} €. Me da hasta pena.'],
+      opts: [
+        { id: 'comprar', label: 'Comprársela', cost: 'p', win: { get: true, say: ['Toda tuya. Trátala bien.', 'Gracias. Un peso menos en la maleta.'] } },
+        { id: 'mirar', label: 'Abrir la bolsa antes de pagar', stat: 'astucia', base: 0.58, win: { stay: true, say: ['La abres. Es {h} de verdad, y es {q1}. Ni te mete prisa.'], tell: true }, lose: { stay: true, say: ['La abres y huele a bolsa de plástico. No sacas nada en claro.'], tell: true } },
+        { id: 'no', label: 'No te interesa', win: { say: ['Pues a la primera papelera que vea.', 'Bueno. Se la dejo a mi primo, que no pregunta.'] } },
+      ],
+    },
+    oregano: {
+      w: 2, every: 3, hours: [11, 26], who: ['ba_saldo', 'ba_saldo2'], twin: true, hint: 'Habla demasiado deprisa.',
+      say: ['{g} g de {h} por {p} €. Es que me sobra, ¿sabes? Pero no la abras aquí, que huele mucho. Muchísimo.', 'Te dejo {g} g de {h} en {p} € porque me caes genial. ¿Que cómo te llamas?'],
+      opts: [
+        { id: 'comprar', label: 'Comprársela', cost: 'p', win: { mark: 'oregano', say: ['La abres a la vuelta de la esquina. Es orégano. Del bueno, eso sí.', 'Un poco de césped, un poco de orégano y un tique del supermercado.'], tell: true } },
+        { id: 'mirar', label: 'Abrir la bolsa antes de pagar', stat: 'astucia', base: 0.58, win: { respect: 1, say: ['«Esto es orégano». «¿Ah, sí?». Os miráis. Os reís. Se va muy deprisa.'], tell: true }, lose: { stay: true, say: ['La abres y huele a bolsa de plástico. No sacas nada en claro.'], tell: true } },
+        { id: 'no', label: 'No te interesa', win: { say: ['Tú verás. Me la quitan de las manos. Mira, ¿ves? Bueno, ahora no hay nadie.', 'Pues nada, a hacer pizzas. Digo, a venderla.'] } },
+      ],
+    },
+    carga: {
+      w: 2.5, every: 2, hours: [8, 20], who: 'ba_mudanza',
+      say: ['Se me ha ido el compañero a media mudanza. Tengo doce cajas, un sofá y un cuarto sin ascensor. {p} € si me ayudas.', 'Es un piano. Pequeño. Bueno, es un piano. ¿{p} € por echarme una mano?'],
+      opts: [
+        { id: 'ayudar', label: 'Ayudarle con todo', mins: 25, energy: 14, win: { cash: 'p', train: 'fuerza', say: ['Te has ganado hasta la propina. Toma. Bebe agua.'] } },
+        { id: 'solo', label: 'Subirlo en un viaje, sin descansar', stat: 'fuerza', base: 0.45, mins: 8, energy: 9, win: { cash: 'p', respect: 1, say: ['Eso no es normal. ¿Te das cuenta de que eso no es normal? Toma.'] }, lose: { energy: -6, say: ['Se ha quedado atascado en el segundo. Ahora la vecina del segundo tiene un mueble nuevo.'] } },
+        { id: 'no', label: 'Hoy no puedes', win: { say: ['Pues nada, yo y el sofá. Como siempre.'] } },
+      ],
+    },
+    moto: {
+      w: 2, every: 3, hours: [12, 25], who: 'ba_repartidor',
+      say: ['No arranca y llevo cuatro pizzas. Cuatro. Se están enfriando mientras te lo cuento.', 'Hace «clac, clac» y se calla. ¿Tú entiendes de motos? Es que me descuentan los minutos.'],
+      opts: [
+        { id: 'arreglar', label: 'Mirarle el motor', stat: 'conduccion', base: 0.52, win: { energy: 18, say: ['¡Un cable suelto! Toma, quédate una pizza. Diré que la pidió un fantasma.'] }, lose: { say: ['Ahora hace «clac, clac, clac». Has añadido uno.'] } },
+        { id: 'empujar', label: 'Empujarla calle abajo', energy: 7, win: { respect: 1, train: 'conduccion', say: ['Arranca en la cuesta. Te da las gracias a gritos desde el semáforo.'], tell: true } },
+        { id: 'no', label: 'No tienes ni idea de motos', win: { say: ['Ni yo. Y reparto con una.'] } },
+      ],
+    },
+    taxi: {
+      w: 2, every: 4, hours: [9, 26], who: 'ba_taxista',
+      say: ['Me ha encajonado una furgoneta y llevo a una señora dentro con el contador en marcha. {p} € si me lo sacas de aquí.', 'Yo aparco de oído. Y hoy no oigo. ¿Me sacas el taxi de ese hueco por {p} €?'],
+      opts: [
+        { id: 'sacar', label: 'Sacarlo tú', stat: 'conduccion', base: 0.5, win: { cash: 'p', respect: 1, say: ['Ni un roce. La señora ha aplaudido.'] }, lose: { pay: 'p2', say: ['Eso era un retrovisor. Era. Vamos a medias, que son {p2} €.'] } },
+        { id: 'guiar', label: 'Guiarle desde la acera', mins: 10, win: { train: 'conduccion', say: ['Dale, dale, dale… ¡para! Ha salido. La señora ya se había ido en metro, pero ha salido.'], tell: true } },
+        { id: 'no', label: 'Que espere a la furgoneta', win: { say: ['La señora dice que ella también espera. Va por los doce euros.'] } },
+      ],
+    },
+    ajedrez: {
+      w: 2.5, every: 2, zones: ['parque', 'esquina'], hours: [10, 21], who: 'ba_ajedrez',
+      say: ['Treinta años en esta mesa y no me ha ganado nadie. {p} € la partida. Los hay que pagan solo por sentarse.', 'Juegas de pie, te lo noto. Siéntate. {p} €, y te dejo las blancas.'],
+      again: { mate: ['Desde el otro día no duermo. He repasado la partida cuarenta veces. Siéntate. {p} €.', 'Tú. Aquí. Ahora. {p} €. He estudiado.'] },
+      opts: [
+        { id: 'jugar', label: 'Jugarte {p} €', stat: 'astucia', base: 0.4, mins: 20, win: { cash: 'p', respect: 2, mark: 'mate', say: ['Mate. Mate. Que no se entere nadie. ¿Me oyes? Nadie.', 'Otra vez. Voy a tener que cambiar de parque.'] }, lose: { pay: 'p', say: ['Mate en siete. Lo has visto en el seis, que no está mal.', 'Has sacado la dama muy pronto. Todos la sacáis muy pronto.'] } },
+        { id: 'mirar', label: 'Sentarte a mirar una partida', mins: 20, win: { train: 'astucia', say: ['Fíjate en las manos, no en las piezas. Las manos siempre avisan.'] } },
+        { id: 'no', label: 'Otro día', win: { say: ['Eso dijo el campeón de la provincia. Lo dijo tres años.'] } },
+      ],
+    },
+    pulso: {
+      w: 2, every: 3, zones: ['esquina', 'callejon'], hours: [17, 28], who: 'ba_forzudo',
+      say: ['Dicen en el bar que no aguantas un pulso ni con el camarero. {p} €. Yo no digo nada, ¿eh? Lo dicen ellos.', 'Tengo la mesa, tengo el codo y tengo {p} €. Me falta alguien que pierda.'],
+      opts: [
+        { id: 'echar', label: 'Echarle el pulso', stat: 'fuerza', base: 0.44, energy: 6, win: { cash: 'p', respect: 2, say: ['¡Trampa! ¿No? Pues no. Toma. Que no se entere mi mujer.'] }, lose: { pay: 'p', say: ['Tienes buena muñeca. Para escribir.'] } },
+        { id: 'camarero', label: 'Convencerle de que rete al camarero', stat: 'labia', base: 0.55, win: { respect: 1, say: ['Ha ganado el camarero. Nadie se lo esperaba, y el camarero menos.'], tell: true }, lose: { respect: -1, say: ['Ya, ya. Que tienes miedo. Se lo digo a los del bar.'] } },
+        { id: 'no', label: 'Tienes la muñeca mal', win: { say: ['Todos tenéis la muñeca mal. Es una epidemia.'] } },
+      ],
+    },
+    rifa: {
+      w: 2, every: 6, hours: [10, 20], who: 'ba_paquita',
+      say: ['Vendo papeletas para el jamón. {p} € una, {p2} € las tres. Es para arreglar la campana, que da las doce a las once y cuarto.', '¿Una papeleta para la rifa? Es un jamón de nueve kilos. Lo tengo en casa y ya le hablo.'],
+      opts: [
+        { id: 'una', label: 'Una, por {p} €', cost: 'p', win: { heat: -1, later: { id: 'jamon', p: 0.3, else: 'jamon_no', in: [1100, 1900] }, say: ['El veintidós. Los dos patitos. Suerte.'] } },
+        { id: 'tres', label: 'Tres, por {p2} €', cost: 'p2', win: { heat: -2, later: { id: 'jamon', p: 0.6, else: 'jamon_no', in: [1100, 1900] }, say: ['Así se arregla una campana. Mañana es el sorteo.'] } },
+        { id: 'no', label: 'No comes jamón', win: { say: ['Pues tú te lo pierdes. Y la campana, también.'] } },
+      ],
+    },
+    jamon: {
+      w: 0, hours: [9, 22], who: 'ba_paquita',
+      say: ['¡El jamón! ¡Te ha tocado a ti! Nueve kilos. Baja con las dos manos.'],
+      opts: [
+        { id: 'comer', label: 'Llevártelo a casa', win: { energy: 45, say: ['Que te aproveche, corazón. El hueso, para mi caldo.'] } },
+        { id: 'repartir', label: 'Abrirlo aquí mismo y que coma todo el mundo', mins: 20, win: { trustAll: 5, respect: 4, crowd: 60, say: ['Ha venido gente de tres calles más allá. Uno ha traído pan. Nadie pregunta de dónde sale.'], tell: true } },
+        { id: 'vender', label: 'Vendérselo al del bar', win: { cash: 'p3', say: ['¿Venderlo? ¿Un jamón de la campana? Ay. En fin. Toma, {p3} €.'] } },
+      ],
+    },
+    jamon_no: {
+      w: 0, hours: [9, 22], who: 'ba_paquita',
+      say: ['El jamón le ha tocado al del cuarto B. Otra vez. Ya van tres años.'],
+      opts: [
+        { id: 'quien', label: 'Preguntar quién organiza la rifa', win: { respect: 1, say: ['Mi cuñado. El del cuarto B. Ay. Ay, espera.'] } },
+        { id: 'nada', label: 'Qué se le va a hacer', win: { heat: -2, say: ['Qué buen perder tienes. Toma, unas croquetas.'] } },
+      ],
+    },
+    // Un cliente tuyo que va justo
+    prestamo: {
+      w: 2, every: 5, hours: [10, 23], who: 'contacto',
+      say: ['Me da mucha vergüenza pedírtelo. ¿Me dejas {p} € unos días? Es por la luz. Me la cortan el jueves.', '¿Tú me dejarías {p} €? Te los devuelvo, de verdad. Es para el dentista, que ya mastico por un solo lado.'],
+      opts: [
+        { id: 'dejar', label: 'Dejarle {p} €', cost: 'p', win: { bond: 9, later: { id: 'devuelve', p: 0.85, in: [2200, 4200] }, say: ['Gracias. Gracias de verdad. No se lo he pedido a nadie más.'] } },
+        { id: 'mitad', label: 'Darle {p2} € y que no te deba nada', cost: 'p2', win: { bond: 5, say: ['¿Y ya está? Pues me has quitado un peso. Bueno, medio.'] } },
+        { id: 'no', label: 'Ahora no puedes', win: { bond: -3, say: ['Claro, claro. No pasa nada. No tenía que haber dicho nada.'] } },
+      ],
+    },
+    devuelve: {
+      w: 0, hours: [9, 27], who: 'contacto',
+      say: ['Tus {p} €. Y unos tomates de mi padre, que dice que gracias, aunque no sabe por qué.'],
+      opts: [
+        { id: 'coger', label: 'Cogerlo todo', win: { cash: 'p', energy: 8, say: ['Con un poco de sal. Ya me contarás.'] } },
+        { id: 'quedar', label: 'Que se quede el dinero', win: { bond: 10, respect: 2, say: ['¿Lo dices en serio? No sé qué decir. Los tomates sí te los quedas.'] } },
+      ],
+    },
+
     // --- COSAS QUE PASAN ---
+    movil: {
+      w: 1.5, every: 6, hours: [10, 26], who: '', name: 'Un móvil en un banco', tell: true, gone: 'Deja de sonar. Al rato pasa alguien y se lo lleva.',
+      say: ['Suena un móvil en el banco de al lado. No hay nadie. En la pantalla pone «MAMÁ».'],
+      opts: [
+        { id: 'coger', label: 'Contestar', mins: 15, win: { cash: 'p', respect: 1, say: ['«¿Y mi hijo?». El hijo, que tiene cuarenta y dos años, llega corriendo a los diez minutos. Te da {p} € y un abrazo.'], tell: true } },
+        { id: 'vender', label: 'Venderlo en el bazar', mins: 10, win: { cash: 'p2', heat: 3, moral: -4, say: ['Te dan {p2} €. Sigue sonando mientras los cuentan.'], tell: true } },
+        { id: 'no', label: 'Dejarlo sonar', win: { say: ['Suena cuatro veces más. Luego, un mensaje: «No pasa nada, hijo».'], tell: true } },
+      ],
+    },
+    lluvia: {
+      w: 1.5, every: 3, hours: [9, 27], who: '', name: 'Se pone a llover', tell: true, gone: 'Escampa antes de que te decidas.',
+      say: ['Cae un cubo de agua de golpe y la calle se vacía en diez segundos. Quedáis una paloma y tú.'],
+      opts: [
+        { id: 'portal', label: 'Meterte en un portal', mins: 20, win: { heat: -3, say: ['Compartes portal con un señor que te cuenta otras lluvias. Mejores, dice.'], tell: true } },
+        { id: 'quedar', label: 'Quedarte: quien salga, saldrá a por ti', energy: 9, win: { crowd: 60, soon: true, say: ['A los cinco minutos asoma una capucha. Luego otra. Con esta lluvia no hay ni patrullas.'], tell: true } },
+      ],
+    },
+    camara: {
+      w: 1.5, every: 7, hours: [9, 18], who: 'ba_tecnica',
+      say: ['Vengo a poner una cámara en esa farola. Orden del ayuntamiento. ¿Le importa apartarse un poco? Un poco más. Más.'],
+      opts: [
+        { id: 'sol', label: 'Decirle que ahí le va a dar el sol', stat: 'labia', base: 0.52, win: { heat: -4, say: ['Pues es verdad. La pongo mirando al contenedor, que también es del ayuntamiento.'] }, lose: { heat: 6, say: ['El sol no molesta. Y usted sale estupendamente.'] } },
+        { id: 'pagar', label: 'Invitarla a comer', cost: 'p', win: { heat: -4, say: ['Con el estómago lleno se ve todo más claro. Lo claro es que aquí no hace falta ninguna cámara.'] } },
+        { id: 'no', label: 'Apartarte', win: { heat: 4, say: ['Queda instalada. La lucecita roja te sigue cuando andas.'], tell: true } },
+      ],
+    },
+    directo: {
+      w: 1.5, every: 4, hours: [12, 26], who: 'ba_video',
+      say: ['¡Estamos en directo desde la calle más auténtica de la ciudad! ¡Saluda! ¡Hay cuatro mil personas viéndote!', '¡Gente, gente! ¡Personaje local! Cuéntanos, ¿tú qué haces aquí todo el día?'],
+      opts: [
+        { id: 'saludar', label: 'Saludar', win: { respect: 3, heat: 6, say: ['¡Qué carisma! Te están pidiendo que salgas mañana. ¿Vas a estar mañana? ¿A qué hora?'] } },
+        { id: 'borrar', label: 'Pedirle que te tape la cara', stat: 'labia', base: 0.52, win: { heat: -1, say: ['Vale, vale. Te pongo una sandía encima. Queda hasta mejor.'] }, lose: { heat: 4, say: ['Lo he preguntado en los comentarios y dicen que no.'] } },
+        { id: 'girar', label: 'Darte la vuelta con disimulo', stat: 'astucia', base: 0.6, win: { say: ['Solo sale tu espalda. Tiene muy buenos comentarios.'], tell: true }, lose: { heat: 4, say: ['Detrás había un escaparate. Sales dos veces.'], tell: true } },
+      ],
+    },
+    caida: {
+      w: 1.5, once: true, hours: [9, 22], who: 'ba_ciclista',
+      say: ['Ay. No, no, estoy bien. Una pregunta: ¿la rodilla tiene que doblarse para ese lado?'],
+      opts: [
+        { id: 'llevar', label: 'Acompañarla al ambulatorio', mins: 35, energy: 6, win: { respect: 3, heat: -3, later: { id: 'ciclista', in: [2600, 4600] }, say: ['Tres puntos y una pegatina. Me la han dado a mí, pero te la mereces tú.'] } },
+        { id: 'llamar', label: 'Llamar a urgencias y esperar con ella', mins: 12, win: { respect: 1, heat: 3, later: { id: 'ciclista', p: 0.5, in: [2600, 4600] }, say: ['Viene la ambulancia. Y detrás, por si acaso, una patrulla. Gracias, de verdad.'] } },
+        { id: 'no', label: 'Hacer como que no lo has visto', win: { respect: -1, say: ['Se va a la pata coja, con la bici a cuestas. Lo ha visto toda la terraza.'], tell: true } },
+      ],
+    },
+    ciclista: {
+      w: 0, hours: [9, 23], who: 'ba_ciclista',
+      say: ['¡Eres tú! La rodilla dobla ya para el lado bueno. Trabajo en un vivero y te he traído una cosa.'],
+      opts: [
+        { id: 'abono', label: 'Coger el abono', win: { supply: ['fert_green', 2], say: ['Es del que usamos con las orquídeas. Para tus tomates. Porque son tomates, ¿no?'] } },
+        { id: 'semilla', label: 'Preguntarle por semillas raras', win: { seed: 'cara', say: ['Alguna entra mezclada con las petunias y nadie la reclama. Toma.'] } },
+      ],
+    },
+    portal: {
+      w: 2, every: 4, zones: ['esquina', 'callejon'], hours: [10, 24], who: 'ba_portal',
+      say: ['Llevas tres tardes en mi portal. Mi suegra cree que eres el portero y te ha sacado la basura.', 'Perdona, vivo aquí. Es que cada vez que salgo te digo buenas tardes y empieza a ser una relación.'],
+      opts: [
+        { id: 'basura', label: 'Bajar tú la basura', mins: 6, energy: 3, win: { heat: -4, say: ['Dice mi suegra que eres lo mejor que le ha pasado a esta escalera.'] } },
+        { id: 'charla', label: 'Decirle que esperas a alguien', stat: 'labia', base: 0.58, win: { heat: -1, say: ['¿Tres días? Eso es amor. Suerte.'] }, lose: { heat: 3, say: ['Ya. Pues lo comento en la reunión de vecinos, a ver qué opinan.'] } },
+        { id: 'no', label: 'La calle es de todo el mundo', win: { heat: 3, say: ['El portal no.'] } },
+      ],
+    },
+    mural: {
+      w: 1.5, once: true, hours: [10, 21], who: 'ba_grafitera',
+      say: ['Esa pared pide algo grande. Por {p} € te pinto lo que quieras. Menos delfines. Estoy harta de delfines.'],
+      opts: [
+        { id: 'cara', label: 'Tu cara, de tres metros', cost: 'p', win: { respect: 6, heat: 6, say: ['Te he puesto las cejas un poco más mafiosas. De nada.'] } },
+        { id: 'barrio', label: 'Algo bonito para el barrio', cost: 'p', win: { trustAll: 4, heat: -3, crowd: 120, say: ['He pintado a doña Paquita con alas. Ha llorado media calle. Paquita la primera.'] } },
+        { id: 'no', label: 'La pared está bien así', win: { say: ['Pues delfín.'] } },
+      ],
+    },
     corredor: {
-      w: 2, hours: [12, 28], who: 'ba_corredor', tell: true,
-      say: ['Uno pasa corriendo, suelta una bolsa a tus pies y sigue sin mirar atrás. Detrás no viene nadie. De momento.'],
+      w: 2, every: 4, hours: [12, 28], who: 'ba_corredor', tell: true, gone: 'Alguien ha barrido la acera. La bolsa ya no está.',
+      say: ['Uno pasa corriendo, suelta una bolsa a tus pies y sigue sin mirar atrás. Detrás no viene nadie. De momento.', 'Un bulto cae rodando hasta tus zapatos. Quien lo llevaba ya va por el semáforo, y no parece que piense volver.'],
       opts: [
         { id: 'coger', label: 'Quedarte la bolsa', win: { get: true, heat: 3, later: 'dueno', say: ['{g} g de {h}. Y nadie te ha visto. Crees.'], tell: true } },
         { id: 'devolver', label: 'Correr detrás y dársela', energy: 8, win: { cash: 'p', respect: 1, say: ['¡Buf! Pensaba que la había perdido. Toma, por las molestias.'] } },
@@ -280,16 +638,16 @@
       ],
     },
     vecina: {
-      w: 2, hours: [9, 21], who: 'ba_paquita', zones: ['esquina', 'callejon'],
-      say: ['Ay, qué bien que estás aquí. ¿Me subes la compra? Es un tercero sin ascensor.', 'Tú que estás siempre ahí de pie, ¿me echas una mano con las bolsas?'],
+      w: 2, every: 2, hours: [9, 21], who: 'ba_paquita', zones: ['esquina', 'callejon'],
+      say: ['Ay, qué bien que estás aquí. ¿Me subes la compra? Es un tercero sin ascensor.', 'Tú que estás siempre ahí de pie, ¿me echas una mano con las bolsas?', 'He comprado patatas para todo el mes y el ascensor es un cartel que pone «próximamente». ¿Me ayudas?', 'Cuatro garrafas de agua y yo con esta cadera. ¿Tienes un momento?'],
       opts: [
         { id: 'subir', label: 'Subírsela', mins: 12, energy: 6, win: { train: 'fuerza', heat: -4, tip: true, say: ['Qué joya. Si preguntan por ti, yo no sé nada.', 'Toma, unas croquetas. Y ojo, que desde el balcón se ve todo.'] } },
         { id: 'no', label: 'Ahora no puedes', win: { heat: 1, say: ['Ya. Mucho trabajo, se ve. De pie. En la acera.'] } },
       ],
     },
     vinos: {
-      w: 2, hours: [18, 28], who: 'ba_vinos',
-      say: ['¡Atención, barrio! ¡Aquí! ¡Aquí hay de la buena! ¡Que lo sepa todo el mundo!'],
+      w: 2, every: 2, hours: [18, 28], who: 'ba_vinos',
+      say: ['¡Atención, barrio! ¡Aquí! ¡Aquí hay de la buena! ¡Que lo sepa todo el mundo!', '¡Esta persona! ¡Esta persona es lo mejor de esta calle! ¡Y vende!', '¡Señora! ¡Señora, no compre pan! ¡Compre aquí!'],
       opts: [
         { id: 'callar', label: 'Calmarle con buenas palabras', stat: 'labia', base: 0.55, win: { heat: -1, say: ['Perdona. Es que me emociono. Te quiero mucho.'] }, lose: { heat: 5, say: ['¿Que me calle? ¡Que me calle, dice! ¡EH! ¡DICE QUE ME CALLE!'] } },
         { id: 'cafe', label: 'Invitarle a un café', cost: 2, win: { say: ['Con leche. Y un bollo. Eres mejor persona que mi cuñado.'] } },
@@ -297,8 +655,8 @@
       ],
     },
     pelea: {
-      w: 2, hours: [17, 28], who: ['ba_obrero', 'ba_vinos'], tell: true,
-      say: ['Dos se empujan en mitad de la acera por un sitio para aparcar. La gente empieza a sacar el móvil. Como sigan, viene la policía.'],
+      w: 2, every: 3, hours: [17, 28], who: ['ba_obrero', 'ba_vinos'], tell: true, gone: 'Se cansan de gritar y se van cada uno por su lado.',
+      say: ['Dos se empujan en mitad de la acera por un sitio para aparcar. La gente empieza a sacar el móvil. Como sigan, viene la policía.', 'Hay dos gritándose por una plaza de aparcamiento. Ninguno de los dos lleva coche. Alguien ya está llamando.'],
       opts: [
         { id: 'separar', label: 'Meterte a separarlos', stat: 'fuerza', base: 0.5, win: { respect: 2, heat: -1, say: ['Vale, vale. Si el sitio era para motos.'] }, lose: { energy: -12, heat: 2, say: ['Te llevas un codo en la ceja que no era para ti.'], tell: true } },
         { id: 'irte', label: 'Quitarte de en medio', mins: 10, win: { say: ['Das una vuelta a la manzana. Cuando vuelves están abrazados.'], tell: true } },
@@ -316,5 +674,8 @@
     ],
   };
 
-  IC.BarrioData = { PEOPLE, RIVALS, SLOTS, OCCASIONS, EVENTS, NUMBER };
+  // Lo que se lee en la escena mientras dura el corro
+  const CROWDS = { musico: 'corro con guitarra', jamon: 'cola para el jamón', lluvia: 'gente con capucha', mural: 'gente mirando la pared' };
+
+  IC.BarrioData = { PEOPLE, RIVALS, SLOTS, OCCASIONS, EVENTS, NUMBER, CROWDS };
 })(window);
