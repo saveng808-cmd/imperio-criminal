@@ -418,7 +418,7 @@
     'useFantasmasHeatClear', 'startHit', 'guardCrew', 'joinDefense', 'hireDefense', 'answerRival', 'callRival', 'collectDistrictTax', 'recruitHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'refreshRecruitPool', 'staffTone', 'inspectStaff', 'setRoomKeeper', 'setRoomPlan', 'setKeeperShops',
     'dealAnswer', 'dealAsk', 'dealPrep', 'dealUndo', 'dealCancel', 'dealChoose', 'dealShare', 'carBuy', 'carSell', 'carPlates', 'pirriTalk', 'pirriReply',
-    'answerLive', 'helpSell', 'sendSpot', 'setContactSeller', 'toggleStoreHold', 'sendStaffTrip', 'stopStaffTrips', 'setAutoBribe', 'payHenchmanBonus', 'dismissHenchman', 'answerCrew', 'talkCrew', 'faceCrew', 'dayOffCrew', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
+    'answerLive', 'helpSell', 'sendSpot', 'setRule', 'dropRule', 'setAsking', 'sitPair', 'feedPair', 'setContactSeller', 'toggleStoreHold', 'sendStaffTrip', 'stopStaffTrips', 'setAutoBribe', 'payHenchmanBonus', 'dismissHenchman', 'answerCrew', 'talkCrew', 'faceCrew', 'dayOffCrew', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
   ];
 
   const deny = (message) => ({ ok: false, message });

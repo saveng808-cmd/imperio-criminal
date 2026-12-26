@@ -201,6 +201,7 @@
     IC.DealsUI.refresh(state);
     IC.BarrioUI.refresh(state);
     IC.LiveUI.refresh(state);
+    IC.BoardUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
     IC.ClimbUI.refresh(state, () => handleActionResult(IC.Actions.closeClimb(state), 'click'));
   }
@@ -338,6 +339,7 @@
     IC.TalkUI.init({ state: () => state, toast: IC.View.showToast, refresh: refreshAll });
     IC.FaceUI.init({ state: () => state, act: (res) => handleActionResult(res) });
     IC.MatesUI.init({ state: () => state, act: (res, btn) => handleActionResult(res, 'stamp', btn), refresh: refreshAll });
+    IC.BoardUI.init({ state: () => state, whenDone, act: (res, sfx) => handleActionResult(res, sfx || 'click') });
     IC.LiveUI.init({ state: () => state, whenDone, act: (res, sfx) => handleActionResult(res, sfx || 'click'), travel: (id) => travelTo(id), refresh: refreshAll });
     IC.DealsUI.init({
       state: () => state,
@@ -420,6 +422,7 @@
         IC.SkillsUI.close();
         IC.HomeUI.closeStash();
         IC.HqUI.closeBed();
+        IC.BoardUI.close();
         IC.View.hideWeedTooltip();
       }
     });

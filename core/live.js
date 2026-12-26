@@ -10,6 +10,8 @@
 //   later: lo que traerá cola { v, kind, who, d }
 //   seen:  cuándo salió cada una · heard: las últimas frases, para no repetirlas · who: los últimos clientes
 //   eyes:  sitios donde alguien os avisa de la policía { sitio: hasta cuándo } · cat: el gato del local, si se quedó
+//   rules: las normas de la casa { kind: { o: la respuesta, v, n: veces, cash: lo que ha dejado } }
+//   told:  lo último que habéis contestado, para poder hacerlo norma [{ kind, o }] · often: cada cuánto os preguntan
 // }
 // En h.work: spot { id, untilV, mine } dónde está si no va por libre · rest { untilV, why } · boost { k, untilV } · askV · helpV
 //
@@ -57,7 +59,9 @@
       const v = vNow(state);
       state.live = { atV: v, nextV: v + rnd(15, 40), n: 0, cur: null, last: null, later: [], seen: {}, heard: [], who: [], eyes: {}, cat: null };
     }
-    return state.live;
+    const L = state.live;
+    if (!L.rules) Object.assign(L, { rules: {}, told: [], often: 'normal' });
+    return L;
   }
 
   // =========================================================================
@@ -128,7 +132,7 @@
     const here = kids.filter((x) => at[x.id] === s.id).length;
     const fair = Math.ceil(kids.length / PLACES.length);
     const boost = h.work.boost && h.work.boost.untilV > v ? h.work.boost.k : 1;
-    return (s.crowd ? CROWD : 1) * Math.pow(0.85, Math.max(0, here - fair)) * boost;
+    return (s.crowd ? CROWD : 1) * Math.pow(0.85, Math.max(0, here - fair)) * IC.Ties.pace(state, h, at, s.id) * boost;
   }
   // Lo que se la juega: poco, menos cuando tiene a la policía delante y no la ha visto venir
   function danger(state, h, v) {
@@ -169,8 +173,8 @@
       .sort((a, b) => b.asks - a.asks);
   }
 
-  // Lo que sabes de un sitio para mandar a alguien: el ambiente y la próxima patrulla apuntada
-  function known(state, id) {
+  // Lo que sabes de un sitio para mandar a alguien: el ambiente, la próxima patrulla apuntada y con quién se va a encontrar
+  function known(state, id, h) {
     const v = vNow(state);
     const crowd = IC.Barrio.crowdAt(state, id, v);
     const soon = crowd ? null : IC.Barrio.today(state).find((o) => o.zone === id && o.fromV > v && o.fromV - v < 240);
@@ -181,6 +185,8 @@
     else if (soon) parts.push(`${soon.text} desde las ${IC.State.formatVirtualHM(soon.fromV)}`);
     if (now) parts.push('patrulla ahora mismo');
     else if (next && next.startV - v < 360) parts.push(`patrulla a las ${IC.State.formatVirtualHM(next.startV)}`);
+    const who = h ? IC.Ties.hint(state, h, id) : '';
+    if (who) parts.push(who);
     const text = parts.join(' · ') || 'nada apuntado';
     return { text: text.charAt(0).toUpperCase() + text.slice(1), crowd: !!crowd, patrol: !!now };
   }
@@ -241,11 +247,16 @@
     const sign = (n) => (n > 0 ? '+' : '−');
     const x = {
       state, h, d, v, chips, chip, stay: false, words: {},
+      sum: 0, // Lo que ha dejado o costado
+      hot: false, // Ha subido el Calor
+      ruled: false, // Lo ha decidido una norma
       client: d.client ? contactOf(state, d.client) : null,
+      other: d.other ? byId(state, d.other) : null, // De quién te está hablando (core/ties.js)
       cash(n) {
         if (!n) return;
         const real = n < 0 ? -Math.min(Math.floor(state.cash), -n) : n;
         IC.Books.move(state, n > 0 ? 'barrio' : 'gente', real);
+        x.sum += real;
         chip(`${sign(n)}${euros(Math.abs(real))}`, n > 0 ? 'good' : 'bad');
       },
       // Venta suelta: sale del almacén y el dinero lo guarda hasta que se lo cobres
@@ -258,7 +269,9 @@
         IC.Staff.take(state, h, lot, n, paid, opt.client ? 'contactos' : 'barrio', v);
         if (!opt.client) state.heat = clamp(state.heat + n * 0.012, 0, 100);
         chip(`${weight(n)} vendidos`, 'good');
-        chip(`+${euros(paid * (1 - IC.Staff.cutOf(h) / 100))}`, 'good');
+        const mine = paid * (1 - IC.Staff.cutOf(h) / 100);
+        x.sum += mine;
+        chip(`+${euros(mine)}`, 'good');
         return n;
       },
       // A un cliente, con su precio: cuenta como un pase más
@@ -300,7 +313,9 @@
       // Lo que cobra más tarde
       gets(n, from) {
         IC.Staff.take(state, h, null, 0, n, from || 'barrio', v);
-        chip(`+${euros(n * (1 - IC.Staff.cutOf(h) / 100))}`, 'good');
+        const mine = n * (1 - IC.Staff.cutOf(h) / 100);
+        x.sum += mine;
+        chip(`+${euros(mine)}`, 'good');
       },
       trust(n, who) {
         const c = who || x.client;
@@ -312,6 +327,21 @@
         IC.Crew.shift(h, n);
         chip(n > 0 ? `${first(h)}, más a gusto` : `A ${first(h)} no le ha gustado`, n > 0 ? 'good' : 'bad');
       },
+      // A la otra persona, a las dos, y lo que hay entre ellas
+      mate(n) {
+        IC.Crew.shift(x.other, n);
+        chip(n > 0 ? `${first(x.other)}, más a gusto` : `A ${first(x.other)} no le ha gustado`, n > 0 ? 'good' : 'bad');
+      },
+      both(n) {
+        [h, x.other].forEach((p) => IC.Crew.shift(p, n));
+        const two = `${first(h)} y ${first(x.other)}`;
+        chip(n > 0 ? `${two}, más a gusto` : `A ${two} no les ha gustado`, n > 0 ? 'good' : 'bad');
+      },
+      tie(n) {
+        if (!n) return;
+        IC.Ties.move(state, h, x.other, n);
+        chip(n > 0 ? 'Se llevan mejor' : 'Se llevan peor', n > 0 ? 'good' : 'bad');
+      },
       respect(n) {
         state.respect = Math.max(0, state.respect + n);
         chip(`${sign(n)}${Math.abs(n)} de respeto`, n > 0 ? 'good' : 'bad');
@@ -321,6 +351,7 @@
         state.heat = clamp(was + n, 0, 100);
         const real = Math.round(Math.abs(state.heat - was));
         if (real) chip(`${sign(n)}${real} % de Calor`, n > 0 ? 'bad' : 'good');
+        if (n > 0 && real) x.hot = true;
       },
       // En la carretera: llega más tarde
       delay(mins) {
@@ -372,7 +403,7 @@
         chip(`La planta va ${n > 0 ? 'mejor' : 'peor'}`, n > 0 ? 'good' : 'bad');
       },
       later(mins, data) {
-        L.later.push({ v: v + mins, kind: x.kind, who: h.id, d: Object.assign({ client: d.client, w: d.w }, data) });
+        L.later.push(Object.assign({ v: v + mins, kind: x.kind, who: h.id, d: Object.assign({ client: d.client, w: d.w }, data) }, x.ruled ? { ruled: true } : null));
       },
       cat() {
         if (!L.cat) L.cat = { name: pick(D.CATS), v };
@@ -1969,11 +2000,15 @@
   // =========================================================================
   const defOf = (kind) => D.KINDS[kind];
   const isKind = (kind) => !!K[kind] && !!defOf(kind);
+  const inner = (t) => t.replace(/«/g, '“').replace(/»/g, '”'); // Unas comillas dentro de otras
   // Lo que tarda en volver a salir: más cuantas menos formas tenga de contarse
   function again(kind) {
     const n = [].concat(...Object.values(defOf(kind).text)).length;
     return (n < 2 ? 9 : n < 3 ? 6 : 4) * DAY;
   }
+  // Lo de cada día en la calle y en los cuartos. Si ya es norma no molesta a nadie, así que puede pasar más a menudo
+  const DAILY = new Set(['fiado', 'moroso', 'regateo', 'nuevo', 'billete', 'trueque', 'pena', 'turistas', 'compra', 'agua']);
+  const isRoutine = (state, kind) => DAILY.has(kind) && !!state.live.rules[kind];
   const here = (state, c) => !!c.place && !!state.street && state.street.location === c.place && !state.street.travelingTo;
 
   function faceChance(state, o) {
@@ -2011,6 +2046,12 @@
   // Lo que sabes de quien compra, para decidir sin salir de la consulta
   function facts(state, c) {
     if (c.d.facts) return c.d.facts;
+    const h = byId(state, c.who);
+    const mate = c.d.other && byId(state, c.d.other);
+    if (h && mate) {
+      const id = IC.Ties.level(state, h, mate);
+      return id === 'nada' || id === 'pareja' ? [] : [`${first(h)} y ${first(mate)}: ${IC.TiesData.LEVELS[id].label.toLowerCase()}`];
+    }
     const who = ['fiado', 'moroso', 'regateo'].includes(c.kind) && contactOf(state, c.d.client);
     if (!who) return [];
     const known = IC.People.describe(state, who).facts;
@@ -2046,6 +2087,7 @@
     const list = Array.isArray(def.text) ? def.text : def.text[d.text];
     const w = Object.assign({ sitio: place ? placeName(place) : 'el local' }, d.w);
     d.w = w;
+    if (K[kind].begin) K[kind].begin(state, h, d, v); // Lo que ya ha pasado cuando te escribe
     const text = fill(state, h, w, newText(state, list, kind + (d.text || '')));
     const c = { id: `lv_${v}_${Math.floor(Math.random() * 1e6)}`, kind, who: h.id, d, v, untilV: Math.min(v + rnd(STAY[0], STAY[1]), closing(v)), text, ask: text, place: place || '', step: 0, asked: [], wait: null };
     L.cur = c;
@@ -2118,9 +2160,10 @@
       write(state, c.id, lines, false);
       return ok('', { live: c.id });
     }
-    close(state, h, c, lines.concat(notes(x)), { you: o.label, text, chips: x.chips, by });
-    IC.State.addLog(state, `${first(h)} te pregunta y le dices «${o.label}».${x.chips.length ? ` ${x.chips.map((k) => k.t).join(' · ')}.` : ''}`, x.chips.some((k) => k.k === 'bad') ? 'warning' : 'info');
-    IC.Tell.say(state, 'consulta', { who: h.name, item: o.label });
+    close(state, h, c, lines.concat(notes(x)), { you: o.label, o: o.id, text, chips: x.chips, by });
+    if (canRule(c.kind, o.id)) L.told = [{ kind: c.kind, o: o.id }].concat(L.told.filter((t) => t.kind !== c.kind)).slice(0, 8);
+    IC.State.addLog(state, `${first(h)} te pregunta y le dices «${inner(o.label)}».${x.chips.length ? ` ${x.chips.map((k) => k.t).join(' · ')}.` : ''}`, x.chips.some((k) => k.k === 'bad') ? 'warning' : 'info');
+    IC.Tell.say(state, 'consulta', { who: h.name, item: inner(o.label) });
     return ok('', { live: c.id });
   }
 
@@ -2166,6 +2209,95 @@
     close(state, h, c, [{ from: 'client', text: `${late} ${back}` }].concat(notes(x)), { you: '', text: back, chips: x.chips, by: '', auto: true });
   }
 
+  // =========================================================================
+  // LAS NORMAS DE LA CASA: lo que está en el corcho no te lo preguntan. Tampoco miran los detalles
+  // =========================================================================
+  const ASKING = { mucho: 0.65, normal: 1, poco: 2.2 }; // Lo que pasa entre una consulta y la siguiente
+  const ruleRoom = (state) => 1 + 3 * Math.max(1, state.buildings.garito || 1);
+  // Lo que se puede dejar de norma: las respuestas de siempre, no las que dependen de lo que haya
+  const ruleOpts = (kind) => (isKind(kind) && D.RULES[kind] ? defOf(kind).opts.filter((o) => !o.once).map((o) => ({ id: o.id, label: D.PLAIN[`${kind}.${o.id}`] || o.label })) : []);
+  const canRule = (kind, optId) => ruleOpts(kind).some((o) => o.id === optId);
+  const ruleTitle = (kind) => D.RULES[kind][0];
+  const ruleLabel = (kind, optId) => (ruleOpts(kind).find((o) => o.id === optId) || { label: '' }).label;
+  const ruleText = (kind, optId) => `${ruleTitle(kind).charAt(0).toLowerCase()}${ruleTitle(kind).slice(1)}, «${inner(ruleLabel(kind, optId))}»`;
+  const rulesOf = (state) =>
+    Object.entries((state.live && state.live.rules) || {})
+      .filter(([kind, r]) => canRule(kind, r.o))
+      .map(([kind, r]) => ({ kind, o: r.o, title: ruleTitle(kind), label: ruleLabel(kind, r.o), n: r.n, cash: r.cash, v: r.v }))
+      .sort((a, b) => a.v - b.v);
+  // Lo último que habéis contestado y todavía no es norma
+  const ruleIdeas = (state) =>
+    ((state.live && state.live.told) || [])
+      .filter((t) => canRule(t.kind, t.o) && !((state.live.rules || {})[t.kind] || {}).o)
+      .map((t) => ({ kind: t.kind, o: t.o, title: ruleTitle(t.kind), label: ruleLabel(t.kind, t.o) }));
+
+  function setRule(state, kind, optId) {
+    const L = ensure(state);
+    if (!L) return fail('Aún no tienes banda.');
+    if (!canRule(kind, optId)) return fail('Eso depende de cada caso: te lo tienen que preguntar.');
+    const was = L.rules[kind];
+    if (was && was.o === optId) return fail('Eso ya está en el corcho.');
+    if (!was && rulesOf(state).length >= ruleRoom(state)) return fail('En el corcho no cabe nada más. Quita una norma o amplía el local.');
+    L.rules[kind] = { o: optId, v: was ? was.v : vNow(state), n: 0, cash: 0 };
+    if (L.last && L.last.kind === kind) L.last.pin = newText(state, D.PINNED, 'corcho');
+    IC.State.addLog(state, `Norma de la casa: ${ruleText(kind, optId)}.`, 'info');
+    IC.Tell.say(state, 'norma', { item: ruleText(kind, optId) });
+    return ok('');
+  }
+  function dropRule(state, kind) {
+    const L = ensure(state);
+    const r = L && L.rules[kind];
+    if (!r) return fail('Esa norma ya no está.');
+    delete L.rules[kind];
+    if (L.last && L.last.kind === kind) L.last.pin = '';
+    IC.Tell.say(state, 'sinnorma', { item: ruleText(kind, r.o) });
+    return ok('Norma quitada. Te lo volverán a preguntar.');
+  }
+  function setAsking(state, id) {
+    const L = ensure(state);
+    if (!L) return fail('Aún no tienes banda.');
+    if (!ASKING[id]) return fail('Eso no se puede.');
+    if (L.often === id) return ok('');
+    const v = vNow(state);
+    L.nextV = v + Math.round((Math.max(0, L.nextV - v) * ASKING[id]) / (ASKING[L.often] || 1));
+    L.often = id;
+    const item = { mucho: 'más a menudo', normal: 'lo justo', poco: 'menos' }[id];
+    IC.Tell.say(state, 'preguntan', { item });
+    return ok(`Desde ahora te preguntarán ${item}.`);
+  }
+
+  // Lo que manda el corcho en este caso, si se puede hacer
+  function ruleFor(state, h, kind, d, place) {
+    const r = state.live.rules[kind];
+    if (!r || !canRule(kind, r.o)) return null;
+    d.w = Object.assign({ sitio: place ? placeName(place) : 'el local' }, d.w);
+    const o = options(state, { kind, who: h.id, d, place: '', step: 0, asked: [], wait: true }).find((x) => x.id === r.o);
+    return o && !o.why ? o : null;
+  }
+  // Lo hace y lo deja escrito en su conversación. Solo te avisa si se ha enterado la policía
+  function byRule(state, h, kind, d, o, summary) {
+    const L = state.live;
+    const v = vNow(state);
+    const r = L.rules[kind];
+    const x = kit(state, h, d);
+    x.ruled = true;
+    const text = outcome(state, h, { kind, d }, o, x);
+    const intro = fill(state, h, Object.assign({}, d.w, { paso: D.RULES[kind][1], que: inner(o.label) }), newText(state, D.RULED, 'norma'));
+    L.seen[kind] = v;
+    L.n += 1;
+    h.work.askV = v;
+    if (d.client) L.who = L.who.concat(d.client).slice(-5);
+    r.n += 1;
+    r.cash += Math.round(x.sum);
+    state.staff.now.ruled = (state.staff.now.ruled || 0) + 1;
+    quietly(state, h, [intro, text], x, summary);
+    IC.State.addLog(state, `${first(h)} sigue una norma: ${ruleText(kind, r.o)}.${x.chips.length ? ` ${x.chips.map((k) => k.t).join(' · ')}.` : ''}`, x.hot ? 'warning' : 'info');
+  }
+  function quietly(state, h, lines, x, summary) {
+    if (h.life) h.life.heard = { v: vNow(state), text: lines[lines.length - 1] };
+    IC.Pirri.post(state, lines.concat(notes(x)), x.hot ? summary : null, x.hot ? null : { status: 'done' }, null, cardOf(h));
+  }
+
   // --- Cuándo toca ---
   // ¿Está en su puesto, para poder preguntarte algo? trip: solo si va en la carretera
   function atWork(state, h, v) {
@@ -2189,8 +2321,9 @@
     if (h.role === 'conductor' && !!def.trip !== !!h.work.trip) return 0;
     if (!inHours(def, v)) return 0;
     const seen = state.live.seen[kind];
-    if (seen !== undefined && v - seen < again(kind)) return 0;
-    return def.w * (seen === undefined ? 1.5 : clamp((v - seen) / (8 * DAY), 0.4, 1.3));
+    const daily = isRoutine(state, kind);
+    if (seen !== undefined && v - seen < (daily ? 1200 : again(kind))) return 0;
+    return def.w * (daily ? 2 : 1) * (seen === undefined ? 1.5 : clamp((v - seen) / ((daily ? 2 : 8) * DAY), 0.4, 1.3));
   }
   const draw = (list) => {
     let r = Math.random() * list.reduce((n, x) => n + x.w, 0);
@@ -2218,6 +2351,14 @@
         pool = pool.filter((x) => x.kind !== kind);
         const d = K[kind].make(state, h, v, place);
         if (!d) continue;
+        const o = ruleFor(state, h, kind, d, place);
+        if (o) {
+          byRule(state, h, kind, d, o, summary);
+          state.live.nextV = v + Math.round((state.live.nextV - v) * 0.6);
+          return true;
+        }
+        // La norma no se puede seguir ahora (falta dinero o quien lo haga): se pregunta, pero no todos los días
+        if (isRoutine(state, kind) && v - (state.live.seen[kind] || LONG_AGO) < again(kind)) continue;
         const able = K[kind].solo && defOf(kind).solo && (!K[kind].soloIf || K[kind].soloIf(d));
         if (able && chance([0, 0, 0.05, 0.22, 0.45, 0.6][h.work.lvl])) alone(state, h, kind, d, summary);
         else start(state, h, kind, d, summary);
@@ -2227,18 +2368,23 @@
     return false;
   }
 
+  // Te hablaba de alguien que ahora no está
+  const away = (state, d) => !!d.other && !(byId(state, d.other) && IC.Crew.isFree(byId(state, d.other)));
+
   function deliver(state, x, summary) {
     const h = byId(state, x.who);
     const L = state.live;
-    if (!h || !isKind(x.kind) || !K[x.kind].later) return void (L.later = L.later.filter((o) => o !== x));
-    if (!IC.Crew.isFree(h)) return void (x.v += 180);
+    if (!h || !isKind(x.kind) || !K[x.kind].later || (x.d.other && !byId(state, x.d.other))) return void (L.later = L.later.filter((o) => o !== x));
+    if (!IC.Crew.isFree(h) || away(state, x.d)) return void (x.v += 180);
     L.later = L.later.filter((o) => o !== x);
     const k = kit(state, h, x.d);
     k.kind = x.kind;
     const res = K[x.kind].later(k);
     if (!res) return;
-    const text = typeof res === 'string' ? newText(state, defOf(x.kind).back[res], `${x.kind}.${res}`) : res.text;
-    post(state, h, [fill(state, h, Object.assign({}, x.d.w, k.words), text)], summary);
+    const text = fill(state, h, Object.assign({}, x.d.w, k.words), typeof res === 'string' ? newText(state, defOf(x.kind).back[res], `${x.kind}.${res}`) : res.text);
+    if (!x.ruled) return void post(state, h, [text], summary);
+    if (L.rules[x.kind]) L.rules[x.kind].cash += Math.round(k.sum);
+    quietly(state, h, [text], k, summary);
   }
 
   // Una vez por segundo de juego
@@ -2253,7 +2399,7 @@
     if (c) {
       const h = byId(state, c.who);
       // Le han detenido, se ha ido o está de baja: ya no hay nada que contestar
-      if (!h || !isKind(c.kind) || !IC.Crew.isFree(h)) close(state, null, c, [], {});
+      if (!h || !isKind(c.kind) || !IC.Crew.isFree(h) || away(state, c.d)) close(state, null, c, [], {});
       else if (v >= c.untilV) expire(state, h, c);
     }
     if (isOffline) return;
@@ -2266,7 +2412,7 @@
     // Con la policía delante, en un encargo o con otro asunto recién llegado, que espere
     if (IC.Police.blocked(state) || state.pendingEvent || state.street.travelingTo || (state.crew && state.crew.issues.some((i) => v - i.v < 20))) return;
     const n = state.henchmen.filter((h) => atWork(state, h, v)).length;
-    L.nextV = v + Math.round(rnd(GAP[0], GAP[1]) * (n < 2 ? 1.5 : 1) * (state.era > 1 ? 1.5 : 1));
+    L.nextV = v + Math.round(rnd(GAP[0], GAP[1]) * (n < 2 ? 1.5 : 1) * (state.era > 1 ? 1.5 : 1) * (ASKING[L.often] || 1));
     if (n) spawn(state, v, summary);
   }
 
@@ -2340,17 +2486,20 @@
     const next = s && IC.Police.nextKnown(state, s.id);
     const today = h.work.today || 0;
     let key = 'normal';
-    const w = { ambiente: s && s.crowd ? s.crowd.text : '', hoy: weight(today), hora: next ? IC.State.formatVirtualHM(next.startV) : '' };
+    const seed = `${h.id}|${Math.floor(v / 30)}`;
+    const mate = s && !s.off && IC.State.hashString(`con|${seed}`) % 5 < 3 ? IC.Ties.nearby(state, h, s.id)[0] : null;
+    const w = { ambiente: s && s.crowd ? s.crowd.text : '', hoy: weight(today), hora: next ? IC.State.formatVirtualHM(next.startV) : '', otro: mate ? first(mate.h) : '' };
     if (h.role === 'maton') key = 'maton';
     else if (!stock(state).length) key = 'seco';
     else if (!s || s.off) key = 'parado';
-    else if (s.crowd) key = 'lleno';
     else if (next && next.startV - v < 90) key = 'patrulla';
+    else if (mate) key = mate.level === 'pareja' ? 'pareja' : IC.Ties.RANK[mate.level] > 0 ? 'amigo' : 'pique';
+    else if (s.crowd) key = 'lleno';
     else if (hourOf(v) >= 23 || hourOf(v) < 4) key = 'noche';
     else if (hourOf(v) > 15 && today >= 45) key = 'bien';
     else if (hourOf(v) > 15 && today < 12) key = 'flojo';
     const list = D.HOLA[key];
-    return fill(state, h, w, list[IC.State.hashString(`${h.id}|${Math.floor(v / 30)}`) % list.length]);
+    return fill(state, h, w, list[IC.State.hashString(seed) % list.length]);
   }
 
   // Lo que cambia y hay que volver a pintar
@@ -2360,7 +2509,7 @@
     const v = vNow(state);
     const c = L.cur;
     const at = placesAt(state, v);
-    return [c ? `${c.id}.${c.step}` : '', L.last ? L.last.id : '', PLACES.map((id) => peopleAt(state, id, at).map((x) => x.h.id + (x.asks ? '?' : '')).join('+')).join('/'), state.henchmen.map((h) => (h.work && h.work.helpV) || 0).join(), selling(v) ? 1 : 0].join('|');
+    return [c ? `${c.id}.${c.step}` : '', L.last ? L.last.id + (L.last.pin || '') : '', L.often, rulesOf(state).map((r) => `${r.kind}.${r.o}.${r.n}`).join(), PLACES.map((id) => peopleAt(state, id, at).map((x) => x.h.id + (x.asks ? '?' : '')).join('+')).join('/'), state.henchmen.map((h) => (h.work && h.work.helpV) || 0).join(), selling(v) ? 1 : 0].join('|');
   }
 
   const action = (run) => (state, ...args) => {
@@ -2372,13 +2521,18 @@
     answerLive: action(answer),
     helpSell: action(help),
     sendSpot: action(send),
+    setRule: action(setRule),
+    dropRule: action(dropRule),
+    setAsking: action(setAsking),
   });
 
   IC.Live = {
     PLACES, HELP,
     ensure, tick, signature, placesAt, spotOf, standing, pace, danger, doing, where, peopleAt, known,
-    options, facts, here, hello, purse, whyNoHelp,
+    options, facts, here, hello, purse, whyNoHelp, closing, resting, clue,
+    addKinds: (more) => void Object.assign(K, more), // Las que van de otra persona de la banda (core/ties.js)
+    rulesOf, ruleIdeas, ruleOpts, ruleRoom, canRule,
     meets: (c) => K[c.kind] && K[c.kind].meet,
-    _test: { K, kit, start, alone, spawn, expire, deliver, fits, atWork, answer, paysBack },
+    _test: { K, kit, start, alone, spawn, expire, deliver, fits, atWork, answer, paysBack, ruleFor, byRule },
   };
 })(window);

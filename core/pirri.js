@@ -80,12 +80,13 @@
     return h ? { id: h.face || h.id, name: h.name, tag: IC.Crew.roleName(h) } : null;
   }
 
-  // from: quién escribe; only: a qué móviles (si no se dice, a todos)
+  // from: quién escribe; only: a qué móviles (si no se dice, a todos). Las líneas son texto, o { from: 'note', text } para una nota
   function post(state, lines, summary, extra, only, from) {
     const who = from || voice(state);
     if (!lines.length || !who) return null;
     const v = vNow(state);
     const mine = state.phone;
+    const log = lines.map((l) => (typeof l === 'string' ? { from: 'client', text: l } : l));
     let sent = null;
     try {
       (only || phones(state)).forEach((phone, i) => {
@@ -97,12 +98,12 @@
             sender: who.name,
             roleTag: who.tag,
             kind: 'crew_note',
-            text: lines[lines.length - 1],
+            text: log.filter((l) => l.from !== 'note').pop().text,
             status: 'unread',
             ts: IC.State.nowSec(),
             vMin: v,
             expiresAtV: 0,
-            chatLog: lines.map((text) => ({ from: 'client', text, vMin: v })),
+            chatLog: log.map((l) => Object.assign({ vMin: v }, l)),
           },
           extra
         );
@@ -505,6 +506,8 @@
       t.wages > 0 ? say(R.wages, { n: t.wages }) : '',
       t.short > 0 ? say(R.short, { n: t.short }) : ''
     );
+    (t.ties || []).forEach((x) => add(say(R.ties[x.l], x)));
+    if (t.ruled) add(say(t.ruled > 1 ? R.ruled : R.ruledOne, { k: t.ruled }));
     const seen = new Set();
     const slips = t.slips.filter((x) => !seen.has(x.who) && seen.add(x.who)).slice(-2);
     slips.forEach((x) => add(say(R.slip, { nombre: x.who, que: x.what })));

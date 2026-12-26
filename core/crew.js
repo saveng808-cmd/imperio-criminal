@@ -383,6 +383,7 @@
         const other = otherOf(state, i);
         if (!other) return;
         shift(other, -5);
+        IC.Ties.clash(state, h, other);
         const loser = Math.random() < 0.5 ? h : other;
         if (isFree(loser)) hurt(state, loser, 1);
         heat(state, h.trait === 'impulsivo' || other.trait === 'impulsivo' ? 6 : 3);
@@ -461,8 +462,14 @@
       cuentos: (state, h) => void (h.life.mute = true),
     },
     detenido: {
-      fianza: (state, h) => jail(state, h, vNow(state) + 180, 'fianza'),
-      sargento: (state, h) => jail(state, h, vNow(state) + 60, 'sargento'),
+      fianza(state, h) {
+        jail(state, h, vNow(state) + 180, 'fianza');
+        IC.Ties.onBail(state, h, true);
+      },
+      sargento(state, h) {
+        jail(state, h, vNow(state) + 60, 'sargento');
+        IC.Ties.onBail(state, h, true);
+      },
       oficio: (state, h, i, win) => {
         const luck = Math.random() < 0.5;
         jail(state, h, luck ? nextMorning(vNow(state)) : vNow(state) + 3 * DAY, 'oficio');
@@ -471,6 +478,7 @@
       },
       dentro(state, h) {
         jail(state, h, nextMorning(vNow(state), 4), 'dentro');
+        IC.Ties.onBail(state, h, false);
         const sings = { leal: 0.08, ex_policia: 0.15, codicioso: 0.5 }[h.trait] || 0.35;
         if (Math.random() < sings) later(state, vNow(state) + rnd(600, 1500), 'sing', h.id);
       },
@@ -521,14 +529,11 @@
     const other = otherOf(state, issue);
     if (!other) return;
     shift(other, loy);
-    if (Math.random() < chance) {
-      h.life.vs = '';
-      other.life.vs = '';
-    }
+    if (Math.random() < chance) IC.Ties.mend(state, h, other);
   }
 
-  // Deja la banda. how: bien (te devuelve lo tuyo) | robo | chivato | rival (se lleva lo que tenga)
-  function leave(state, h, how, stolen) {
+  // Deja la banda. how: bien (te devuelve lo tuyo) | robo | chivato | rival (se lleva lo que tenga). fired: lo has echado tú
+  function leave(state, h, how, stolen, fired) {
     const c = ensure(state);
     let back = 0;
     if (how === 'bien') {
@@ -538,7 +543,7 @@
     }
     state.henchmen = state.henchmen.filter((x) => x !== h);
     IC.Staff.onLeave(state, h);
-    state.henchmen.forEach((x) => x.life.vs === h.id && (x.life.vs = ''));
+    IC.Ties.onLeave(state, h, fired ? 'echar' : how); // Lo que le parece a quien se llevaba bien o mal con esa persona
     c.gone.push({ name: h.name, face: h.face, how, v: vNow(state), n: stolen || 0 });
     if (c.gone.length > 9) c.gone.shift();
     c.issues.filter((i) => i.who === h.id || i.data.other === h.id).forEach((i) => finish(state, i, []));
@@ -558,6 +563,9 @@
     jail(state, h, nextMorning(vNow(state), 4), 'dentro');
     h.life.off.open = true;
     h.life.riskV = 0;
+    // Quien mejor se lleva con esa persona te pedirá que le saques
+    const pal = IC.Ties.pal(state, h);
+    if (pal) later(state, vNow(state) + rnd(12, 30), 'beg', pal.id, otherData(h));
     const issue = open(state, 'detenido', h, { zona: zone, lugar: spot, g: got.text, variant: got.g ? '' : 'nada', n, m: round10(n * 0.35) }, summary);
     IC.State.addLog(state, `Detienen a ${h.name}${got.g ? ` con ${got.text}` : ''}${why === 'raid' ? ' en la redada' : ` en ${spot || ZONES[zone]}`}. Quiroga espera instrucciones.`, 'danger');
     return issue;
@@ -617,7 +625,8 @@
       deed(state, h, summary);
       return;
     }
-    const mate = state.henchmen.find((x) => x !== h && isFree(x) && !x.life.mute && x.loyalty >= 55 && x.life.vs !== h.id);
+    // Sus mejores amigos no te van a decir nada
+    const mate = state.henchmen.find((x) => x !== h && isFree(x) && !x.life.mute && x.loyalty >= 55 && x.life.vs !== h.id && IC.Ties.RANK[IC.Ties.level(state, x, h)] < 2);
     const told = state.crew.issues.concat(state.crew.later).some((x) => x.data.other === h.id);
     if (mate && !told && Math.random() < 0.6) later(state, v + rnd(40, 200), 'tip', mate.id, Object.assign(otherData(h), { banda: p.banda }));
   }
@@ -691,9 +700,16 @@
       note(state, D.LAWYER, say(state, h, {}, D.SAY.sang));
       IC.State.addLog(state, `${h.name} ha hablado en comisaría. +15 % de Calor.`, 'danger');
     },
+    beg(state, h, d, summary) {
+      const o = byId(state, d.other);
+      if (o && o.life.off && o.life.off.open && isFree(h)) note(state, h, IC.Ties.begs(h, o), summary);
+    },
     tip: (state, h, d, summary) => void (isFree(h) && !issueOf(state, h) && byId(state, d.other) && open(state, 'aviso', h, d, summary)),
     found: (state, h, d, summary) => void (isFree(h) && !issueOf(state, h) && open(state, 'encontrado', h, d, summary)),
   };
+
+  // Con quién puede acabar discutiendo, empezando por quien peor le cae. Con sus mejores amigos, nunca
+  const rivals = (s, h) => s.henchmen.filter((x) => x !== h && isFree(x) && !issueOf(s, x) && IC.Ties.RANK[IC.Ties.level(s, h, x)] < 2).sort((a, b) => IC.Ties.nOf(s, h, a) - IC.Ties.nOf(s, h, b));
 
   // --- LO QUE PUEDE PASAR UN DÍA CUALQUIERA ---
   // when: si puede pasarle a esta persona. w: cuánto pesa. make: las cantidades del caso
@@ -710,13 +726,12 @@
     deuda: { w: 2.5, when: (s, h) => h.life.story === 'juego', make: (s) => ({ n: round10(rnd(180, 320) * scaleOf(s)) }) },
     pelea: {
       w: 2.4,
-      when: (s, h) => s.henchmen.some((x) => x !== h && isFree(x) && !issueOf(s, x)),
+      when: (s, h) => rivals(s, h).length > 0,
       make(s, h) {
-        const list = s.henchmen.filter((x) => x !== h && isFree(x) && !issueOf(s, x));
-        const other = list.find((x) => x.id === h.life.vs) || pick(list);
-        h.life.vs = other.id;
-        other.life.vs = h.id;
-        return otherData(other);
+        const other = rivals(s, h)[0];
+        const was = IC.Ties.level(s, h, other);
+        IC.Ties.clash(s, h, other);
+        return Object.assign(otherData(other), { was });
       },
     },
     parte: {
@@ -750,7 +765,8 @@
       w: 0.8,
       when: (s, h) => s.henchmen.length >= 3 && h.loyalty >= 50 && !h.life.mute,
       make(s, h) {
-        const other = pick(s.henchmen.filter((x) => x !== h));
+        // Se fija más en quien no le cae bien, tenga o no motivos
+        const other = s.henchmen.filter((x) => x !== h).map((x) => ({ x, n: IC.Ties.nOf(s, h, x) + rnd(0, 45) })).sort((a, b) => a.n - b.n)[0].x;
         if (!other.life.signs.length) addSign(s, other, pick(D.SIGNS.any));
         return otherData(other);
       },
@@ -808,6 +824,7 @@
         addSign(state, h, pick(D.SIGNS.any)); // Una mala semana la tiene cualquiera
       }
     });
+    IC.Ties.newDay(state);
   }
 
   function back(state, h, summary) {
@@ -887,12 +904,13 @@
       const mood = L.plot && L.plot.stage > 0 ? D.MOODS[D.MOODS.length - 1] : moodOf(h);
       lines.push(say(state, h, {}, mood.talk));
       const foe = byId(state, L.vs);
+      const about = IC.Ties.speaks(state, h);
       if (foe) lines.push(`Con ${first(foe.name)} sigo sin hablarme, por si te lo preguntas.`);
       else if (!L.known && mood.min >= 25) {
         L.known = true;
         shift(h, 2);
         lines.push(fill(state, h, {}, D.STORIES[L.story].tell));
-      }
+      } else if (about) lines.push(about);
     }
     const msg = post(state, h, 'crew_talk', [{ from: 'me', text: pick(D.SAY.ask) }].concat(lines.map((text) => ({ text }))), { status: 'done' });
     return ok(`${first(h.name)}: ${lines.join(' ')}`, { msgId: msg.id });
@@ -982,9 +1000,9 @@
     if (h.work && h.work.trip) return fail(`${first(h.name)} está en la carretera con tu carga. Espera a que vuelva.`);
     const eff = IC.State.getEffectiveStats(state);
     const angry = h.loyalty < 35 && Math.random() < (eff.fuerza >= 7 ? 0.12 : 0.35);
-    const got = leave(state, h, 'bien');
+    const got = leave(state, h, 'bien', 0, true);
     if (angry) heat(state, 8);
-    IC.State.addLog(state, `${h.name} deja la banda.${got ? ` Te devuelve ${money(got)} €.` : ''}${angry ? ' Se va enfadado y habla de más: +8 % de Calor.' : ''}`, 'warning');
+    IC.State.addLog(state, `${h.name} deja la banda.${got ? ` Te devuelve ${money(got)} €.` : ''}${angry ? ' Se va de malas maneras y habla de más: +8 % de Calor.' : ''}`, 'warning');
     IC.Tell.say(state, 'echo', { who: h.name });
     return ok(angry ? `${first(h.name)} se va dando un portazo. Y hablando de más.` : `${first(h.name)} recoge sus cosas y se va.`);
   }
@@ -1001,6 +1019,7 @@
     return [
       state.crew.issues.map((i) => i.id).join(),
       state.henchmen.map((h) => (h.life ? [h.life.off ? h.life.off.why + h.life.off.untilV : '', h.life.signs.length, h.life.known ? 1 : 0, h.life.cut, h.life.vs ? 1 : 0, moodOf(h).id, h.life.owes, h.guard || ''].join('.') : '')).join(),
+      IC.Ties.signature(state),
       Math.floor(vNow(state) / 30),
     ].join('|');
   }
@@ -1012,6 +1031,7 @@
     open, // Un asunto nuevo que espera respuesta
     zoneName: (h, v) => ZONES[zoneOf(h, v)],
     tell: note, // Alguien de tu gente te cuenta algo
+    sign: addSign, // Algo que no te cuadra de esta persona
     injure: hurt,
     withHostPhone,
     deadline,

@@ -143,11 +143,13 @@
     const text = issue ? issue.text : h.life.heard && h.life.heard.text;
     if (!text) return '';
     const v = issue ? issue.v : h.life.heard.v;
+    const fact = issue && IC.Ties.fact(state, issue);
     return `
       <div class="cw-say ${issue ? 'open' : ''}">
         ${lawyer ? face(IC.CrewData.LAWYER.id, IC.CrewData.LAWYER.name, 52) : ''}
         <div>
           <p>${esc(text)}</p>
+          ${fact ? `<ul class="lv-facts"><li>${esc(fact)}</li></ul>` : ''}
           <small>${lawyer ? 'Quiroga, tu abogado, ' : ''}${whenSaid(state, v)}${issue ? `. Espera hasta ${IC.Crew.when(state, issue.untilV)}` : ''}</small>
         </div>
       </div>`;
@@ -170,9 +172,15 @@
     return [wage ? `Cobra ${euros(wage)} al día` : '', cut ? `se queda el ${cut} % de lo que ${h.role === 'conductor' ? 'trae' : 'vende'}` : ''].filter(Boolean).join(' y ').replace(/^./, (x) => x.toUpperCase());
   }
 
+  // Con quién se lleva bien o mal (core/ties.js)
+  const TIES = [['pareja', 'Está saliendo con'], ['una', 'Uña y carne con'], ['bien', 'Se lleva bien con'], ['mal', 'Se lleva mal con'], ['guerra', 'No se habla con']];
+  function tiesOf(state, h) {
+    const list = IC.Ties.listOf(state, h);
+    return TIES.map(([id, t]) => [t, list.filter((x) => x.level === id).map((x) => first(x.h.name))]).filter(([, who]) => who.length).map(([t, who]) => `${t} ${IC.Tell.listing(who)}`);
+  }
+
   function life(state, h) {
     const L = h.life;
-    const foe = L.vs && IC.Crew.byId(state, L.vs);
     const xp = IC.Staff.XP;
     const w = h.work;
     const facts = [
@@ -181,13 +189,14 @@
       L.known ? IC.CrewData.STORIES[L.story].fact : 'Apenas sabes nada de su vida. Pregúntale qué tal va',
       IC.Catalog.HENCHMAN_TRAITS[h.trait].desc,
       L.owes ? `Te debe ${euros(L.owes)}, que devuelve ${vNow(state) >= L.dueV ? 'hoy' : `el día ${IC.State.getVirtualDay(L.dueV)}`}` : '',
-      foe ? `No se habla con ${first(foe.name)}` : '',
+      ...tiesOf(state, h),
     ].filter(Boolean);
     return `
       <section class="cw-life">
         <h4>${esc(first(h.name))}</h4>
         ${L.signs.length ? `<ul class="cw-signs">${L.signs.map((s) => `<li>${esc(s.text)}<small>${whenSaid(state, s.v)}</small></li>`).join('')}</ul>` : ''}
         <ul class="cw-facts">${facts.map((f) => `<li>${esc(f.replace(/\.$/, ''))}</li>`).join('')}</ul>
+        ${state.henchmen.length > 1 ? `<button class="btn btn-secondary cw-ties" data-board="ties" data-id="${h.id}">Ver quién con quién</button>` : ''}
       </section>`;
   }
 
@@ -211,7 +220,8 @@
         .map((t) => `<button data-action="crew-face" data-id="${h.id}" data-choice="${t.id}"><span><strong>${t.label}</strong><small>Depende de tu ${statName(t.stat)}. ${t.hint}</small></span><b class="${t.chance >= 0.6 ? 'good' : t.chance >= 0.4 ? 'mid' : 'low'}">${Math.round(t.chance * 100)}%</b></button>`)
         .join('')}</div>`;
     } else if (panel === 'echar') {
-      more = `<div class="cw-sure"><p>¿Seguro que quieres echar a ${esc(name)}? Te devuelve el dinero que guarda, pero no vuelve.${h.loyalty < 35 ? ' Y se puede ir de la lengua.' : ''}</p><button class="btn btn-danger" data-action="dismiss-henchman" data-id="${h.id}">Echar</button><button class="btn btn-secondary" data-action="crew-panel" data-id="${h.id}" data-choice="">Se queda</button></div>`;
+      const sad = IC.Ties.loses(state, h).map((x) => first(x.name));
+      more = `<div class="cw-sure"><p>¿Seguro que quieres echar a ${esc(name)}? Te devuelve el dinero que guarda, pero no vuelve.${h.loyalty < 35 ? ' Y se puede ir de la lengua.' : ''}${sad.length ? ` A ${esc(IC.Tell.listing(sad))} no ${sad.length > 1 ? 'les' : 'le'} va a gustar.` : ''}</p><button class="btn btn-danger" data-action="dismiss-henchman" data-id="${h.id}">Echar</button><button class="btn btn-secondary" data-action="crew-panel" data-id="${h.id}" data-choice="">Se queda</button></div>`;
     }
     return `<div class="cw-acts">${list.join('')}</div>${more}`;
   }
@@ -335,7 +345,7 @@
     return `
       <header class="jb-head">
         <div><h2>Tu banda <small>${list.length} de ${IC.Staff.capacity(state)}</small></h2><p>${line}</p></div>
-        <div class="cw-top">${list.length ? camsButton(state) : ''}${total ? `<button class="btn btn-green" data-action="collect-all-worker-cash">Cobrar todo<small>${euros(total)}</small></button>` : ''}</div>
+        <div class="cw-top">${list.length ? IC.BoardUI.button(state) + camsButton(state) : ''}${total ? `<button class="btn btn-green" data-action="collect-all-worker-cash">Cobrar todo<small>${euros(total)}</small></button>` : ''}</div>
       </header>
       <nav class="cw-views" aria-label="Secciones de la banda">${views.map(([id, t]) => `<button class="${id === view ? 'on' : ''}" data-action="crew-view" data-id="${id}" ${calls[id] ? `data-n="${calls[id]}"` : ''} aria-pressed="${id === view}">${t}</button>`).join('')}</nav>
       ${view === 'contratar' ? hire(state) : view === 'cuentas' ? IC.BooksUI.tab(state) : view === 'comprar' ? IC.HaggleUI.tab(state) : view === 'negocios' ? IC.DealsUI.tab(state) : people(state)}`;

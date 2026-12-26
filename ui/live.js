@@ -10,6 +10,7 @@
   const BIG_MS = 26000; // Lo que se queda abierto si no le haces caso
   const TYPE_MS = 900; // Lo que tarda en contestarte
   const DONE_MS = 7500; // Lo que se ve cómo ha acabado
+  const RULE_MS = 11000; // Y si puede quedarse de norma, un poco más, para pensárselo
   const CALM_MS = 550; // Recién salido no hace caso a los toques: puede que fueras a pulsar otra cosa
 
   let app = null; // { state, act, whenDone, refresh }
@@ -73,6 +74,16 @@
     const list = IC.Live.facts(state, c);
     return list.length ? `<ul class="lv-facts">${list.map((t) => `<li>${glue(t)}</li>`).join('')}</ul>` : '';
   };
+  // «Que se haga siempre así»: lo que acabáis de contestar se clava en el corcho (ui/board.js)
+  const ruled = (state, last) => IC.Live.rulesOf(state).find((r) => r.kind === last.kind && r.o === last.o);
+  const canRule = (state, last) => !!last.o && !last.auto && IC.Live.canRule(last.kind, last.o) && !ruled(state, last);
+  function ruleHtml(state, last, cls) {
+    if (last.pin && ruled(state, last)) return `<p class="lv-pin-ok"><i class="ck-pin"></i><span>${esc(ruled(state, last).title)}: <b>${esc(ruled(state, last).label)}</b></span></p>`;
+    if (!canRule(state, last)) return '';
+    const other = IC.Live.rulesOf(state).some((r) => r.kind === last.kind);
+    const full = !other && IC.Live.rulesOf(state).length >= IC.Live.ruleRoom(state);
+    return `<button class="${cls} lv-rule" data-key="norma" data-live="${full ? 'board' : 'rule'}" data-id="${last.kind}" data-choice="${last.o}"><i class="ck-pin"></i><span>Que se haga siempre así${full ? '<small>El corcho está lleno: quita una norma</small>' : ''}</span></button>`;
+  }
   const chipsHtml = (chips) => (chips && chips.length ? `<ul class="br-got">${chips.map((x) => `<li class="${x.k === 'good' ? 'good' : x.k === 'bad' ? '' : 'flat'}">${glue(x.t)}</li>`).join('')}</ul>` : '');
 
   // Lo que dice y, si ya habéis hablado, a qué venía
@@ -108,8 +119,9 @@
     return `<button class="lv-dot ${left < 25 ? 'low' : ''}" data-key="lvd-${c.id}" data-live="big" style="--left:${left.toFixed(0)}%" aria-label="${esc(first(h.name))} espera que le contestes" title="${esc(first(h.name))} te ha preguntado algo">${face(h, 56)}<b>?</b></button>`;
   }
 
-  function doneCard(last, busy) {
+  function doneCard(state, last, busy) {
     const mine = sent && sent.id === last.id;
+    const pin = !busy && last.pin && ruled(state, last);
     const bad = last.chips.some((x) => x.k === 'bad');
     const good = last.chips.some((x) => x.k === 'good');
     const sub = last.auto ? 'No le has contestado' : mine || !last.by ? 'Ya está' : `Le ha contestado ${last.by}`;
@@ -118,7 +130,8 @@
         ${head(last, sub, 'close', 'Cerrar', CROSS, busy ? 'neutral' : bad && !good ? 'angry' : good ? 'happy' : 'neutral')}
         <div class="lv-body" role="status">
           ${last.you ? `<p class="lv-mine">${esc(mine && sent.say ? sent.say : last.you)}</p>` : ''}
-          ${busy ? DOTS : `<p class="lv-say ${last.tell ? 'tell' : ''}">${last.tell ? glue(last.text) : `«${glue(last.text)}»`}</p>${chipsHtml(last.chips)}`}
+          ${busy ? DOTS : pin ? `<p class="lv-say">«${glue(last.pin)}»</p>` : `<p class="lv-say ${last.tell ? 'tell' : ''}">${last.tell ? glue(last.text) : `«${glue(last.text)}»`}</p>${chipsHtml(last.chips)}`}
+          ${busy ? '' : ruleHtml(state, last, 'br-opt')}
         </div>
       </section>`;
   }
@@ -163,13 +176,13 @@
       // En su chat ya se lee todo
       if (!IC.Phone.isFront(threadOf(last))) {
         typing = now + (last.auto || last.tell ? 0 : TYPE_MS);
-        doneUntil = typing + DONE_MS;
+        doneUntil = typing + (canRule(state, last) ? RULE_MS : DONE_MS);
       }
     }
     const busy = typing > now;
     if (last && doneUntil > now) {
       if (!busy) speak(`${last.id}.fin`, last, last.tell ? '' : last.text, last.chips);
-      return doneCard(last, busy);
+      return doneCard(state, last, busy);
     }
     const h = personOf(state, c);
     if (!h || IC.Phone.isFront(threadOf(h))) return '';
@@ -230,6 +243,13 @@
       </div>`;
   }
 
+  // En su conversación, lo que acabas de contestarle todavía se puede dejar de norma
+  function after(state, thread) {
+    const last = (state.era > 0 && state.live && state.live.last) || null;
+    if (!last || threadOf(last) !== thread || vNow(state) - last.v > 90) return '';
+    return ruleHtml(state, last, '');
+  }
+
   // En el mapa: quién vende en cada sitio
   function pinBadge(state, place) {
     if (!(state.era > 0) || !IC.Live.PLACES.includes(place)) return '';
@@ -269,7 +289,7 @@
     const mine = h.work.spot && h.work.spot.mine;
     return (
       IC.Live.PLACES.filter((id) => id !== at)
-        .map((id) => `<button class="br-opt" data-key="p-${id}" data-live="send" data-id="${h.id}" data-choice="${id}"><span>${esc(IC.Barrio.placeName(id))}<small>${esc(IC.Live.known(state, id).text)}</small></span></button>`)
+        .map((id) => `<button class="br-opt" data-key="p-${id}" data-live="send" data-id="${h.id}" data-choice="${id}"><span>${esc(IC.Barrio.placeName(id))}<small>${esc(IC.Live.known(state, id, h).text)}</small></span></button>`)
         .join('') + (mine ? `<button class="br-opt" data-key="p-libre" data-live="send" data-id="${h.id}" data-choice=""><span>Donde vea más gente<small>Que decida por su cuenta</small></span></button>` : '')
     );
   }
@@ -311,7 +331,7 @@
     const mine = !!(h.work.spot && h.work.spot.mine && h.work.spot.untilV > v);
     const s = IC.Live.standing(state, h, v);
     const rows = IC.Live.PLACES.map((id) => {
-      const k = IC.Live.known(state, id);
+      const k = IC.Live.known(state, id, h);
       return `<button class="lv-place ${id === at && s ? 'on' : ''}" data-key="${id}" data-live="send" data-id="${h.id}" data-choice="${id}" ${id === at && mine ? 'disabled' : ''}><strong>${esc(IC.Barrio.placeName(id))}</strong><small>${esc(k.text)}</small></button>`;
     }).join('');
     return `
@@ -357,6 +377,17 @@
       doneUntil = 0;
       refresh(app.state());
     },
+    rule(id, btn) {
+      app.whenDone(IC.Actions.setRule(app.state(), id, btn.dataset.choice), (res) => {
+        if (res.ok && doneUntil) doneUntil = Date.now() + 5000;
+        app.act(res, 'stamp');
+      });
+    },
+    board() {
+      doneUntil = 0;
+      refresh(app.state());
+      IC.BoardUI.open(app.state(), 'normas');
+    },
     near(id) {
       const state = app.state();
       const c = cur(state);
@@ -393,7 +424,7 @@
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-live]');
       if (!btn || btn.disabled) return;
-      if (IC.FX && !/^(answer|help|ir)$/.test(btn.dataset.live)) IC.FX.playSfx('click');
+      if (IC.FX && !/^(answer|help|ir|rule)$/.test(btn.dataset.live)) IC.FX.playSfx('click');
       ACTS[btn.dataset.live](btn.dataset.id, btn);
     });
   }
@@ -413,7 +444,7 @@
   }
 
   IC.LiveUI = {
-    init, reset, refresh, urgent, replies, pinBadge, layer, panel, fileHtml,
+    init, reset, refresh, urgent, replies, after, pinBadge, layer, panel, fileHtml,
     open: () => ACTS.big(),
     again: () => app && refresh(app.state()), // Has abierto o cerrado el móvil o un chat
     leave: () => (near = ''),

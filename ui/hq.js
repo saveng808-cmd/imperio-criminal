@@ -124,7 +124,8 @@
   function painted(state, name, old) {
     const n = lookOf(state, name);
     // En el cuarto, lo que importa (la cama y la lámpara) está a la izquierda
-    return n ? `<svg class="hq-art" viewBox="0 0 300 246" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${IC.Painted.src(n)}" x="${name === 'cuarto' ? -14 : -69}" y="0" width="438" height="246" preserveAspectRatio="xMidYMid slice"/></svg>` : old;
+    const papers = n === 'despacho' && state.live ? IC.BoardUI.papers(state) : ''; // Las normas, clavadas en el corcho
+    return n ? `<svg class="hq-art" viewBox="0 0 300 246" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${IC.Painted.src(n)}" x="${name === 'cuarto' ? -14 : -69}" y="0" width="438" height="246" preserveAspectRatio="xMidYMid slice"/>${papers}</svg>` : old;
   }
 
   function ground(state) {

@@ -1882,5 +1882,100 @@
     });
   Object.keys(MORE).forEach((kind) => join(KINDS[kind], MORE[kind]));
 
-  IC.LiveData = { KINDS, LATE, GO, FACE, FACED, HELP, HELPED, HOLA, CATS };
+  // --- LAS NORMAS DE LA CASA: lo que ya no te preguntan ---
+  // De cada una, cómo se titula en el corcho y cómo te lo cuenta quien la ha seguido. Lo que falta aquí se pregunta siempre
+  const RULES = {
+    fiado: ['Si piden fiado', '{cliente} se lo quería llevar fiado'],
+    moroso: ['Si aparece alguien que nos debe dinero', 'Ha aparecido {cliente}, que nos debe {n}'],
+    regateo: ['Si regatean', '{cliente} ha intentado regatear'],
+    queja: ['Si se quejan de una bolsa', '{cliente} se ha quejado de la última bolsa'],
+    cumple: ['Si es el cumpleaños de un cliente', 'Hoy cumple años {cliente}'],
+    nuevo: ['Si viene alguien de parte de un cliente', 'Ha venido alguien que dice conocer a {cliente}'],
+    billete: ['Si pagan con un billete de 50', '{cliente} ha sacado un billete de 50'],
+    trueque: ['Si ofrecen cosas en vez de dinero', '{cliente} me ofrecía {cosa} en vez de dinero'],
+    pena: ['Si viene una peña entera', 'Ha venido una peña entera'],
+    turistas: ['Si vienen turistas', 'Han venido unos turistas'],
+    enfrente: ['Si alguien se pone a vender enfrente', 'Se ha puesto uno a vender enfrente'],
+    coche: ['Si se para un coche raro', 'Se ha parado un coche raro enfrente'],
+    ambiente: ['Si hay ambiente en otro sitio', 'Me han dicho que en {sitio2} había ambiente'],
+    tele: ['Si preguntan los de la tele', 'Me ha parado una periodista'],
+    compra: ['Si alguien va cargado con la compra', 'Una señora quería que le subiera la compra'],
+    perro: ['Si un perro no te quita ojo', 'Un perro no me quitaba ojo'],
+    bici: ['Si venden una bici que no es suya', 'Me vendían una bici clavada a la de {cliente}'],
+    cartera: ['Si encuentras una cartera', 'Me he encontrado una cartera'],
+    vecina: ['Si se quejan los vecinos', 'Se ha quejado la del primero'],
+    ligue: ['Si quieres salir antes por amor', 'He conocido a alguien en la parada del bus'],
+    lluvia: ['Si se pone a llover', 'Se ha puesto a llover'],
+    hambre: ['Si te entra hambre', 'Me ha entrado hambre'],
+    apuesta: ['Si proponen una apuesta', 'Me han propuesto una apuesta'],
+    video: ['Si te están grabando', 'Salía de fondo en un vídeo'],
+    borracho: ['Si alguien ha bebido de más', 'Uno que salía del bar no me soltaba'],
+    ex: ['Si aparece tu ex', 'Ha aparecido mi ex'],
+    kiosco: ['Si se queja la del kiosco', 'La del kiosco dice que le tapo las revistas'],
+    domino: ['Si te guardan sitio en el dominó', 'Me habían guardado sitio en el dominó'],
+    mochila: ['Si hay una mochila sin nadie', 'Había una mochila en el banco, sin nadie'],
+    cartel: ['Si quieres poner un cartel', 'Me apetecía poner un cartel'],
+    resena: ['Si quieren dejarnos una reseña', 'Un cliente quería dejarme una reseña'],
+    musico: ['Si se te pone un músico al lado', 'Se me ha puesto un músico al lado'],
+    agua: ['Si una planta tiene mala cara', 'La {cepa} de {cuarto} tenía mala cara'],
+    musica: ['Si ponéis música a las plantas', 'Le he puesto música a la {cepa}'],
+    olor: ['Si un vecino nota el olor', 'El del segundo dice que huele a campo'],
+    semilla: ['Si encuentras una semilla sin nombre', 'He encontrado una semilla sin nombre'],
+    gato: ['Si entra un gato', 'Se ha metido un gato en el local'],
+    bicho: ['Si ves un bicho en una planta', 'He visto un bicho en la {cepa}'],
+    nombre: ['Si quieres ponerle nombre a una planta', 'Le quería poner nombre a la {cepa}'],
+    tijeras: ['Si las tijeras están sucias', 'Han vuelto a cortar jamón con las tijeras'],
+    visita: ['Si viene tu familia a verte', 'Ha venido mi madre a verme'],
+    gatobillete: ['Si el gato trae un billete', '{gato} ha venido con un billete'],
+    gatomesa: ['Si el gato no deja trabajar', '{gato} no me dejaba trabajar'],
+    multa: ['Si os ponen una multa', 'Me han puesto una multa'],
+    lavado: ['Si el coche está sucio', 'El coche estaba para lavarlo'],
+    reserva: ['Si se enciende la luz de la gasolina', 'Se ha encendido la luz de la gasolina'],
+    peaje: ['Si falta suelto para el peaje', 'Me faltaba suelto para el peaje'],
+    cabras: ['Si hay un rebaño en la carretera', 'Había un rebaño en la carretera'],
+    silla: ['Si te cansas de estar de pie', 'Me dolían los pies de tanta puerta'],
+    paquete: ['Si llega un paquete que no es nuestro', 'Ha venido un mensajero con un paquete que no es nuestro'],
+    sonrisa: ['Si se te queda cara de enfado', 'Se me había quedado cara de enfado'],
+    banco: ['Si el banco hace preguntas', 'Han preguntado los del banco'],
+    tecla: ['Si falla la calculadora', 'A la calculadora no le iba el 7'],
+    bata: ['Si te falta ropa de trabajo', 'Me hacía falta una bata'],
+    olorraro: ['Si huele raro en el laboratorio', 'Olía raro en el laboratorio'],
+    clave: ['Si la contraseña es fácil', 'La clave del ordenador era «1234»'],
+    ruido: ['Si el coche hace ruido', 'El coche hacía «ñec»'],
+    sirena: ['Si se te pone la policía al lado', 'Se me ha puesto la policía al lado'],
+    autostop: ['Si hay alguien haciendo autostop', 'Había uno haciendo autostop con una planta'],
+    primo: ['Si viene alguien y dice que es familia mía', 'Ha venido uno con un melón. Dice que es familia tuya'],
+    pulso: ['Si te retan a un pulso', 'Me han retado a un pulso'],
+    puerta: ['Si chirría la puerta', 'La puerta chirriaba'],
+    factura: ['Si llega una factura rara', 'Ha llegado una factura rara de {n}'],
+    sobran: ['Si sobra dinero al hacer la caja', 'Me sobraban 3,20 €'],
+    wifi: ['Si un vecino usa nuestro wifi', 'Un vecino estaba usando nuestro wifi'],
+    cafe: ['Si se acaba el café', 'Se ha acabado el café'],
+    letrero: ['Si quieres poner un letrero', 'Quería poner un letrero en el laboratorio'],
+  };
+  // Las respuestas que cambian con cada caso, dichas de forma que valgan para todos
+  const PLAIN = { 'enfrente.maton': 'Que vaya un matón contigo', 'coche.vete': 'Vete a otro sitio', 'borracho.maton': 'Que lo lleve un matón', 'musico.sigue': 'Dale algo y que siga', 'musico.fuera': 'Dale algo y que se vaya' };
+  // Cuando siguen una norma. paso: lo que ha pasado. que: lo que pone
+  const RULED = [
+    '{paso}. Según el corcho: «{que}».',
+    '{paso}. He mirado el corcho y pone «{que}».',
+    '{paso}. En el corcho está claro: «{que}».',
+    '{paso}. No te lo pregunto, que está en el corcho: «{que}».',
+    '{paso}. Lo de siempre: «{que}».',
+  ];
+  // Al clavar una norma nueva
+  const PINNED = [
+    'Clavado en el corcho. Con chincheta roja, que impone más.',
+    'Puesto. He quitado una foto de 1994 para hacer sitio.',
+    'Apuntado. Una cosa menos que preguntarte.',
+    'Clavado. Lo he leído en voz alta para todo el local.',
+    'Hecho. He subrayado «siempre» dos veces.',
+    'Puesto. Con mi letra, así que igual surgen dudas.',
+    'Clavado. Ya parecemos una empresa.',
+    'Puesto al lado del menú del bar, que es lo que más se lee.',
+    'Clavado. He gastado la última chincheta buena.',
+    'Apuntado. Le he hecho un marco con rotulador.',
+  ];
+
+  IC.LiveData = { KINDS, LATE, GO, FACE, FACED, HELP, HELPED, HOLA, CATS, RULES, PLAIN, RULED, PINNED };
 })(window);

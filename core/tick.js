@@ -1232,6 +1232,7 @@
 
     // 8. La vida de tu gente: lo que piden, sus líos y sus traiciones
     IC.Books.as(state, 'gente', () => IC.Crew.tick(state, isOffline, summary));
+    IC.Ties.tick(state, isOffline, summary);
     IC.Live.tick(state, isOffline, summary);
 
     // 9. La guerra por los barrios: ataques, mensajes de los jefes e impuestos de cada día (Era 2+)

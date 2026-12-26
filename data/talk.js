@@ -121,6 +121,12 @@
     'consulta-mal': ['He ido a {place} a ayudar a {who} y no ha salido muy bien.'],
     ayudo: ['He estado vendiendo con {who} en {place}: {g} de {strain}, {money}.', '{who} y yo hemos vendido {g} de {strain} en {place}. Son {money}.'],
     mando: ['He mandado a {who} a {place}.', '{who} se va a vender a {place}.'],
+    norma: ['Norma nueva en el corcho: {item}.', 'He clavado una norma: {item}.'],
+    sinnorma: ['He quitado una norma del corcho: {item}.'],
+    preguntan: ['He dicho a la gente que nos pregunte {item}.'],
+    sienta: ['He sentado a hablar a {item}. Han hecho las paces.', '{item} ya se hablan. He tenido que ponerme en medio.'],
+    sientamal: ['He sentado a hablar a {item} y siguen igual.', 'He intentado que {item} hagan las paces. No ha habido manera.'],
+    comida: ['He invitado a comer a {item}. Han sido {money}.', '{item} comen hoy de nuestro bolsillo: {money}.'],
     barrios: ['He cobrado lo de nuestros barrios: {money}.'],
     soborno: ['El {item} ya está de nuestra parte. Han sido {money}.'],
     terreno: ['Ganamos terreno en {place}: ya tenemos un {n} %.[ Y {money} de su caja.]'],
@@ -179,9 +185,9 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'mision', 'pista', 'quienfue'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
-    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal'],
+    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal'],
     sleep: ['duermo'],
   };
 

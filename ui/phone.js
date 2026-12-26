@@ -457,8 +457,10 @@
     const issue = (state.crew ? state.crew.issues : []).find((i) => i.id === msg.issueId);
     if (!issue) return '';
     const left = issue.untilV - vNow(state);
+    const fact = IC.Ties.fact(state, issue);
     return `
       <div class="ph-replies ph-crew">
+        ${fact ? `<ul class="lv-facts"><li>${esc(fact)}</li></ul>` : ''}
         ${IC.Crew.options(state, issue)
           .map((o) => {
             const side = o.why ? '' : o.cost ? `<b>-${o.cost.toLocaleString('es-ES', { useGrouping: 'always' })} €</b>` : o.stat || o.luck ? `<b>${Math.round(o.chance * 100)}%</b>` : '';
@@ -472,7 +474,8 @@
 
   function crewBar(state, h) {
     const can = IC.Crew.canTalk(state, h);
-    return `<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button><button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
+    const rule = IC.LiveUI.after(state, openThread);
+    return `${rule ? `<div class="ph-replies ph-crew ph-rule">${rule}</div>` : ''}<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button><button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
   }
 
   // Un jefe rival: lo que puedes contestarle, y lo que puedes proponerle tú

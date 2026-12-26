@@ -98,6 +98,14 @@
     trips: ['{k} viajes, {n} €.', 'La carretera dejó {n} € en {k} viajes.'],
     slip: ['Habla con {nombre} por {que}.', '{nombre} la lió: {que}.', 'Ojo con {nombre}, por {que}.'],
     up: ['{nombre} va a más: {nivel}.', 'A {nombre} se le nota el tiempo: {nivel}.'],
+    // Lo que se ha hecho siguiendo las normas de la casa (core/live.js)
+    ruled: ['{k} cosas se resolvieron mirando el corcho.', 'El corcho resolvió {k} cosas ayer. Y no cobra.', 'Ayer tiraron {k} veces de tus normas. Así da gusto.'],
+    ties: {
+      una: ['{a} y {b} ya se terminan las frases. Que vendan en la misma calle, hazme caso.', 'Buenas noticias: {a} y {b} son uña y carne. No sé quién es la uña.'],
+      guerra: ['{a} y {b} no se hablan. Yo no los pondría en la misma calle. Ni en la misma ciudad.', 'Entre {a} y {b} hay guerra. De momento, de miradas.'],
+      pareja: ['{a} y {b} están saliendo. Yo ya lo sabía. Por los calcetines.', 'Amor en la empresa: {a} y {b}. Que nadie diga que aquí no hay futuro.'],
+    },
+    ruledOne: ['Una cosa se resolvió sola, mirando el corcho.', 'Ayer alguien miró el corcho y le hizo caso. Hay que celebrarlo.'],
     burnt: ['{nombre} se ha quedado en casa. Se le apretó demasiado.', '{nombre} hoy no viene. Está que no puede ni con los zapatos.'],
     friend: ['{nombre} ha traído a alguien nuevo: {otro}.', 'Hay cliente nuevo, {otro}. Viene de parte de {nombre}.'],
     unpaid: ['No llegó para pagar a {nombre}. Eso se arregla hoy o se nos va.'],

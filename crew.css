@@ -38,6 +38,7 @@
 .cw-say.open p { border: 2px solid #000; background: #f5ecd9; color: #1b1510; font-size: 1.12rem; font-weight: 600; }
 .cw-say small { display: block; margin: 5px 4px 0; color: #b8ab99; font-size: 0.86rem; }
 
+.cw-say .lv-facts { margin: 8px 0 6px; }
 .cw-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 9px; }
 .cw-answers button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; padding: 10px 14px; border: 2px solid #000; border-radius: 9px; background: #352d26; box-shadow: 0 0 0 1px #51463a; color: inherit; text-align: left; cursor: pointer; transition: background 0.12s ease; }
 .cw-answers button:not(:disabled):hover { background: #453a30; }
@@ -78,6 +79,7 @@
 .cw-acts small { color: #b8ab99; font-size: 0.85rem; line-height: 1.3; }
 .cw-acts button:disabled { border-color: #332d27; background: none; color: #9d9284; cursor: default; }
 .cw-acts button:disabled small { color: inherit; }
+.cw-ties { min-height: 42px; margin-top: 12px; }
 .cw-sure { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 13px 16px; border-radius: 9px; background: #43201a; }
 .cw-sure p { flex: 1 1 280px; margin: 0; font-size: 0.98rem; line-height: 1.4; }
 .cw-sure .btn { min-height: 44px; padding-inline: 20px; font-size: 0.95rem; }
