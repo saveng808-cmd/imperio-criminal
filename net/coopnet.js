@@ -275,8 +275,10 @@
       link.sent = new Map();
       link.budget = 20;
       IC.Talk.setOld(msg.pid, !msg.chat);
+      link.behind = IC.Fresh.compare(msg.ver); // Quién de los dos tiene el juego sin actualizar
       h.guests.set(msg.pid, link);
-      link.send({ t: 'welcome', now: IC.State.nowSec() });
+      link.send({ t: 'welcome', now: IC.State.nowSec(), ver: IC.Fresh.version });
+      IC.Fresh.met(link.pid, link.behind, link.name);
       if (!link.ready) h.cb.onNotice(`👥 ${link.name} está en la sala.`, 'info');
       updateRoom(h);
       return;
@@ -485,7 +487,7 @@
         onMessage: (_, m) => onHostMessage(g, m),
         onClose: () => onLinkLost(g),
       });
-      g.link.send({ t: 'hello', pid: playerId(), name: g.name, face: g.cb.getFace(), ready: g.ready, chat: true });
+      g.link.send({ t: 'hello', pid: playerId(), name: g.name, face: g.cb.getFace(), ready: g.ready, chat: true, ver: IC.Fresh.version });
       g.ping = setInterval(() => g.link && g.link.send({ t: 'ping' }), 5000);
     };
 
@@ -557,6 +559,8 @@
       IC.State.setClock(Number(msg.now) || Date.now() / 1000, 1);
       g.joined = true;
       g.tries = 0;
+      g.behind = IC.Fresh.compare(msg.ver);
+      IC.Fresh.met('host', g.behind, '');
     } else if (msg.t === 'room') {
       g.cb.onRoom(msg.room);
     } else if (msg.t === 'snap') {
@@ -570,7 +574,9 @@
     else if (msg.t === 'res') {
       const p = g.pending.get(msg.id);
       g.pending.delete(msg.id);
-      if (p) p.forEach((fn) => fn(msg.res));
+      // Un botón que la versión de quien ha abierto la partida todavía no conoce
+      const res = g.behind === 'them' && msg.res && msg.res.message === 'Acción no permitida.' ? { ok: false, message: 'Esto es nuevo, y quien ha abierto la partida tiene el juego sin actualizar.' } : msg.res;
+      if (p) p.forEach((fn) => fn(res));
     } else if (msg.t === 'bye') {
       const link = g.link;
       endGuest(g);
@@ -642,6 +648,8 @@
     kick,
     getHost: () => (host ? { code: host.code, status: host.status, ready: host.ready } : null),
     getRoom: () => (host ? buildRoom(host, null) : null),
+    getGuest: () => (guest ? { code: guest.code, ready: guest.ready, behind: guest.behind || '' } : null),
+    isBehind: (pid) => !!host && host.guests.has(pid) && host.guests.get(pid).behind === 'them',
     setHostReady,
     setGuestReady,
     joinGame,

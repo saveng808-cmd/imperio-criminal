@@ -1241,6 +1241,9 @@
     pushBanner('open-notif-chat', key, art, title, text, 6000, true);
   }
 
+  // Lo que avisa el propio juego y no alguien del barrio: que hay una versión nueva (ui/fresh.js)
+  const notifyGame = (action, art, title, text) => pushBanner(action, '', `<span class="ph-banner-ico">${art}</span>`, title, text, 11000, true);
+
   function notifyMessage(msg) {
     if (!msg) return;
     const key = threadKey(msg);
@@ -1280,5 +1283,5 @@
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { ico, whenLabel, isFront, notifyTalk, closePick, render, openChat, openJobs, openQuests, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
+  IC.Phone = { ico, whenLabel, isFront, notifyTalk, notifyGame, closePick, render, openChat, openJobs, openQuests, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
 })(window);

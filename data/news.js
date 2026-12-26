@@ -1,0 +1,87 @@
+// Imperio Criminal — data/news.js
+// Las novedades: lo que ha ido cambiando en el juego, contado para quien juega (las enseña ui/fresh.js).
+// Al publicar algo que se note jugando, una entrada más arriba del todo, con un id que no se haya usado nunca.
+// era: desde qué era se nota, si no es desde el principio. coop: si es cosa de jugar con más gente.
+
+(function (global) {
+  'use strict';
+  const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
+
+  IC.News = [
+    {
+      id: 'actualizar', day: '2026-12-26', title: 'El juego se actualiza con un botón',
+      lines: [
+        'Cuando sale una versión nueva, el juego te avisa. Pulsas «Actualizar» y vuelves a la misma partida.',
+        'Si en una partida entre varios alguien va con una versión anterior, os lo dice.',
+        'Y aquí irá saliendo todo lo que cambie.',
+      ],
+    },
+    {
+      id: 'corcho', day: '2026-12-26', era: 1, title: 'Quién se lleva bien con quién',
+      lines: [
+        'En Banda, «El corcho» tiene las fotos de tu gente unidas con hilos: amistades, piques y alguna pareja.',
+        'Dos que se llevan bien venden más en la misma calle. Dos que no se tragan, menos.',
+        'Puedes sentar a hablar a dos, o pagarles una comida.',
+      ],
+    },
+    {
+      id: 'normas', day: '2026-12-26', era: 1, title: 'Normas de la casa',
+      lines: [
+        'Cuando contestes a tu gente, pulsa «Que se haga siempre así» y no te lo vuelven a preguntar.',
+        'Las normas quedan clavadas en el corcho. Ahí las cambias, las quitas y eliges cada cuánto te preguntan.',
+      ],
+    },
+    {
+      id: 'directo', day: '2026-12-26', era: 1, title: 'Tu gente te pregunta en directo',
+      lines: [
+        'Un cliente que pide fiado, un billete raro, un gato en el local… Contestas de un toque y ves cómo acaba.',
+        'Con «Espera, que voy» te plantas allí y lo arreglas en persona.',
+        'Los chavales están de verdad en la calle y en el mapa. Puedes vender un rato a su lado o mandarlos a otro sitio.',
+      ],
+    },
+    {
+      id: 'casos', day: '2026-12-26', title: '¿Quién ha sido?',
+      lines: [
+        'Hay misiones con seis caras y tres pistas: vas descartando y acusas a quien quede. Cambian cada vez.',
+        'Y seis historias nuevas, del jamón de la rifa a la furgoneta de los helados.',
+      ],
+    },
+    {
+      id: 'duo', day: '2026-12-26', coop: true, title: 'Encargos entre dos',
+      lines: [
+        'En la app de encargos, «Hacerlo con...» se lo propone a la otra persona. Pagan más y cansan menos.',
+        'A mitad de cada encargo, cada uno ve una parte y os lo tenéis que decir.',
+      ],
+    },
+    {
+      id: 'retos', day: '2026-12-26', coop: true, title: 'Retos y parte de la mañana',
+      lines: [
+        'A las nueve, el chat cuenta lo que hizo cada uno el día anterior.',
+        'Con la copa del chat retas a alguien: quién saca más dinero, vende más o atiende a más gente hasta las nueve.',
+      ],
+    },
+    {
+      id: 'caras', day: '2026-12-26', coop: true, title: 'Tu cara, y veros en la calle',
+      lines: [
+        'Monta tu cara pieza a pieza o al azar desde el menú.',
+        'Si coincidís en un sitio, os veis de pie en la escena y lo que escribís sale en un bocadillo.',
+      ],
+    },
+    {
+      id: 'chat', day: '2026-12-26', coop: true, title: 'Chat entre jugadores',
+      lines: ['Escribid al grupo o en privado, con emoticonos y respuestas rápidas. Toca un mensaje para reaccionar o citarlo.'],
+    },
+    {
+      id: 'misiones', day: '2026-12-25', title: 'Misiones que te llegan',
+      lines: ['La gente te escribe con sus problemas. Lo que decides se recuerda, y muchas historias dejan una ventaja para siempre.'],
+    },
+    {
+      id: 'semillero', day: '2026-12-25', title: 'Cruza tus semillas',
+      lines: ['Junta dos variedades, mira qué ha heredado la hija, ponle nombre y sigue cruzando.'],
+    },
+    {
+      id: 'barrio', day: '2026-12-25', era: 1, title: 'El barrio cambia contigo',
+      lines: ['Cada edificio se ve distinto al subirlo de nivel, y tu local está dibujado por dentro.'],
+    },
+  ];
+})(window);

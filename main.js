@@ -423,6 +423,7 @@
         IC.HomeUI.closeStash();
         IC.HqUI.closeBed();
         IC.BoardUI.close();
+        IC.Fresh.close();
         IC.View.hideWeedTooltip();
       }
     });
@@ -1521,6 +1522,7 @@
       document.getElementById('tools-host-only').classList.toggle('hidden', IC.Coop.isGuest());
       document.getElementById('tools-game-name').textContent = state.meta.name;
       document.getElementById('current-seed').textContent = (state.world && state.world.seed) || 'anterior a las seeds';
+      IC.Fresh.tools();
       document.getElementById('modal-tools').classList.remove('hidden');
     });
     document.getElementById('btn-close-tools').addEventListener('click', () => {
@@ -1783,6 +1785,18 @@
     IC.State.migrateSingleSave();
     bindEvents();
     IC.Coop.setRemoteSender(IC.Net.sendAction);
+    IC.Fresh.init({
+      toast: IC.View.showToast,
+      inGame: () => playing || IC.Coop.isGuest(),
+      save: () => !playing || IC.State.saveState(state), // Falso si no ha cabido
+      // Dónde estás, para volver al mismo sitio: en la partida de otro, en la tuya o en el menú
+      where() {
+        const other = IC.Net.getGuest();
+        if (other) return { join: other.code, ready: other.ready };
+        const room = IC.Net.getHost();
+        return playing || room ? { save: state.meta.id, ready: playing || room.ready } : null;
+      },
+    });
     IC.CoopUI.init({
       getState: () => state,
       isPlaying: () => playing,
@@ -1804,6 +1818,11 @@
       onGuestSnapshot,
       onGuestSummary: announcePersonal,
     });
+    const back = IC.Fresh.takeBack();
+    if (back) {
+      IC.Menu.resume(back);
+      IC.Fresh.welcome(back);
+    }
     setTimeout(IC.Portraits.preload, 300);
     // Los dibujos del cultivo bajan mientras estás en el menú, cuando ya ha cargado lo demás
     setTimeout(() => {

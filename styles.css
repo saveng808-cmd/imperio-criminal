@@ -1272,7 +1272,7 @@ select.select-dark {
   position: fixed; inset: 0; z-index: 110; overflow-y: auto;
   background: linear-gradient(90deg, rgba(9, 8, 8, 0.95) 0%, rgba(9, 8, 8, 0.8) 42%, rgba(9, 8, 8, 0.25) 100%), url("assets/art_callejon.jpg") center / cover fixed;
 }
-.menu-panel { width: min(600px, 100%); min-height: 100%; padding: 9vh 24px 40px clamp(24px, 7vw, 110px); box-sizing: content-box; }
+.menu-panel { width: min(600px, 100%); min-height: calc(100% - 9vh - 40px); padding: 9vh 24px 40px clamp(24px, 7vw, 110px); box-sizing: content-box; }
 .menu-title { font-family: var(--font-serif); font-size: clamp(2.3rem, 6vw, 3.9rem); line-height: 1; margin: 0 0 34px; color: #f7ecd8; text-wrap: balance; }
 .menu-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .menu-item {

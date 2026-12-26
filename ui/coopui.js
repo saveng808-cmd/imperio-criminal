@@ -137,7 +137,7 @@
           <div class="coop-player">
             <div>
               ${IC.MatesUI.portrait(p.face, 40)}
-              <strong>${esc(p.name)}</strong> <span class="tag ${on ? 'tag-green' : ''}">${on ? 'Jugando' : 'Sin conexión'}</span>
+              <strong>${esc(p.name)}</strong> <span class="tag ${on ? 'tag-green' : ''}">${on ? 'Jugando' : 'Sin conexión'}</span>${on && IC.Net.isBehind(p.id) ? ' <span class="tag">Sin actualizar</span>' : ''}
               <div class="muted-sm">${n} contacto${n === 1 ? '' : 's'} propio${n === 1 ? '' : 's'}${on || n === 0 ? '' : ` · guardado${n === 1 ? '' : 's'} hasta que vuelva`}</div>
             </div>
             <div class="btn-row">
@@ -171,6 +171,7 @@
       <p class="modal-desc">Juegas en la partida de <strong>${esc(view ? view.hostName : '')}</strong>. Los contactos nuevos que consigas quedan guardados en tu perfil de esta partida.</p>
       ${view ? view.players.map((p) => `<div class="coop-player">${IC.MatesUI.portrait(p.face, 40)}<strong>${esc(p.name)}${p.you ? ' (tú)' : ''}</strong><span class="muted-sm">${esc(p.place)}</span></div>`).join('') : ''}
       ${view && !state.talk ? `<p class="muted-sm">Para que podáis escribiros, ${esc(view.hostName)} tiene que recargar el juego: su versión todavía no tiene chat.</p>` : ''}
+      ${view && state.talk && IC.Net.getGuest() && IC.Net.getGuest().behind === 'them' ? `<p class="muted-sm">${esc(view.hostName)} tiene el juego sin actualizar. Lo nuevo no os funcionará hasta que lo cierre y lo vuelva a abrir.</p>` : ''}
       <button class="btn btn-danger coop-gap" data-action="coop-exit">Salir al menú</button>`;
   }
 

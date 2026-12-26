@@ -61,9 +61,10 @@
     el('menu-body').innerHTML = html();
   }
 
-  // La sala cambia sola cuando entra alguien o le da a listo, y tú puedes estar pulsando justo entonces
+  // La sala cambia sola cuando entra alguien o le da a listo, y tú puedes estar pulsando justo entonces. La primera
+  // pantalla, cuando sale una versión nueva del juego
   function refresh() {
-    if (visible && screen === 'room') IC.Paint.into(el('menu-body'), html());
+    if (visible && (screen === 'room' || screen === 'main')) IC.Paint.into(el('menu-body'), html());
   }
 
   // --- PANTALLAS ---
@@ -84,6 +85,7 @@
     const last = saves[0];
     return `
       <nav class="menu-list">
+        ${IC.Fresh.menuTop()}
         ${last ? `<button class="menu-item" data-menu="play" data-id="${esc(last.id)}">Continuar<small>${esc(last.name)} · ${esc(describe(last))}</small></button>` : ''}
         <button class="menu-item" data-menu="new">Nueva partida</button>
         ${last ? `<button class="menu-item" data-menu="saves">Mis partidas<small>${saves.length} guardada${saves.length === 1 ? '' : 's'}</small></button>` : ''}
@@ -91,6 +93,7 @@
         <button class="menu-item" data-menu="import">Importar partida (JSON)</button>
         <button class="menu-item" data-menu="face">Tu cara<small>${IC.FaceUI.saved() ? 'Así te ven los demás. Puedes cambiarla' : 'Aún no has elegido ninguna'}</small></button>
         ${appHtml()}
+        ${IC.Fresh.menuNews()}
       </nav>
       <input type="file" id="menu-import" accept=".json" hidden />`;
   }
@@ -256,6 +259,10 @@
     if (code.length < 6) return app.showToast('El código tiene 6 letras o números.', 'error');
     if (!name) return app.showToast('Escribe tu nombre para entrar.', 'error');
     IC.FaceUI.keep(IC.FaceUI.current());
+    enter(code, name);
+  }
+
+  function enter(code, name) {
     error = '';
     status = 'Conectando con la partida...';
     go('connecting');
@@ -294,6 +301,19 @@
         el('menu-code').value = code;
       },
     });
+  }
+
+  // Recién actualizado el juego (ui/fresh.js): directo a la partida en la que estabas, sin pasar por el menú
+  function resume(back) {
+    if (back.save) {
+      const state = IC.State.loadState(back.save);
+      if (!state) return;
+      start(state);
+      if (state.meta.mode === 'coop' && back.ready) IC.Net.setHostReady(true);
+    } else if (back.join && IC.CoopUI.savedName()) {
+      enter(back.join, IC.CoopUI.savedName());
+      if (back.ready) IC.Net.setGuestReady(true);
+    }
   }
 
   function importFile(file) {
@@ -396,5 +416,5 @@
     go(IC.CoopUI.joinCodeFromUrl() ? 'join' : 'main');
   }
 
-  IC.Menu = { init, hide, showRoom, refresh };
+  IC.Menu = { init, hide, showRoom, refresh, resume };
 })(window);
