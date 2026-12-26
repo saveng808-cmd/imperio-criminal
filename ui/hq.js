@@ -129,9 +129,8 @@
   }
 
   function ground(state) {
-    const used = IC.State.getOccupiedSlotCount(state);
-    const total = IC.State.slotCount(state);
-    const full = used >= total;
+    const space = IC.Stash.room(state);
+    const full = space.full;
     const crew = state.henchmen || [];
     const faces = crew.slice(0, 3).map((h) => IC.Portraits.renderPortrait(h.face, { size: 38, name: h.name })).join('');
     return `
@@ -141,7 +140,7 @@
       </button>
       <button class="hq-room ${full ? 't-warn now' : ''}" data-key="store" data-action="open-backpack">
         ${storeArt(state)}
-        <span class="hq-plate"><strong>Almacén</strong><small>${used} de ${total} huecos</small></span>
+        <span class="hq-plate"><strong>Almacén</strong><small>${space.text}</small></span>
         <em>${full ? 'Lleno' : IC.State.formatWeight(IC.State.getTotalBackpackUnits(state))}</em>
       </button>
       <button class="hq-room" data-key="office" data-action="goto-tab" data-id="banda">

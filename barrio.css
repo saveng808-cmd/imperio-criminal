@@ -53,18 +53,18 @@
 }
 
 /* --- EN LA ESCENA --- */
-.br-pill { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px 6px 10px; border-radius: 6px; background: rgba(23, 60, 46, 0.92); color: #d6f5e2; font-size: 0.92rem; line-height: 1.25; }
+.br-pill { display: flex; align-items: center; gap: 8px; margin: 0; padding: 3px 11px 4px 8px; border: 2.5px solid var(--tinta); border-radius: 10px 8px 11px 7px; background: linear-gradient(#37895f, #1d5a3d); box-shadow: inset 0 1.5px 0 rgba(224, 255, 233, 0.38), 0 3px 0 rgba(0, 0, 0, 0.4); color: #effff4; font-size: 0.92rem; line-height: 1.25; }
 .br-pill .hm-ico { flex: none; width: 19px; height: 19px; }
-.br-pill small { font-size: 0.86rem; opacity: 0.86; }
+.br-pill small { font-size: 0.86rem; opacity: 0.92; }
 .stage-title-pill ~ .br-pill { margin-left: 8px; }
 .stage-hud-overlay:has(.br-pill) { justify-content: flex-start; align-items: center; }
 .stage-hud-overlay:has(.br-pill) .stage-actions-pill { margin-left: auto; }
-.br-rival .bldg-pin-card { border-color: #000; background: #7c2a22; }
+.br-rival .bldg-pin-card { --ring: #ff9a82; background: linear-gradient(#b23a2b, #6f1d16); }
 .br-rival .bldg-pin-name, .br-rival small { color: #ffe7dc; }
 .br-rival .npc-sprite-frame { flex: none; border-width: 1px; border-radius: 6px; }
 
 /* Llaman a la puerta: se nota sin tener que leerlo */
-.br-knock .bldg-pin-card { border-color: #000; background: #8a5a14; animation: brKnock 2.6s ease-in-out infinite; }
+.br-knock .bldg-pin-card { --ring: #ffd873; background: linear-gradient(#bd7d20, #7f500f); animation: brKnock 2.6s ease-in-out infinite; }
 .br-knock .bldg-pin-name, .br-knock small { color: #fff3dc; }
 @keyframes brKnock { 0%, 62%, 100% { transform: none; } 66%, 74%, 82% { transform: translateX(-2px) rotate(-0.7deg); } 70%, 78%, 86% { transform: translateX(2px) rotate(0.7deg); } }
 
@@ -92,7 +92,7 @@
   .br-who .npc-sprite-frame { width: 128px !important; height: 128px !important; }
   .br-say { font-size: 1rem; }
   .stage-wrap:has(.br-talk) .scene-client-card { left: 70% !important; width: 58%; }
-  .br-pill { font-size: 0.84rem; padding: 5px 10px 5px 8px; }
+  .br-pill { font-size: 0.86rem; padding: 2px 9px 3px 6px; }
   .stage-title-pill ~ .br-pill { margin-left: 0; }
   .br-rival, .br-knock, .scene-pins .br-hang:nth-child(odd) { grid-column: 1 / -1; }
   .br-knock { order: -1; }

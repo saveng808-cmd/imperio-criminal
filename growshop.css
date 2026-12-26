@@ -57,13 +57,13 @@
 .gs-buy { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: auto; }
 .gs-why { min-height: 1.35em; color: #c9bdac; font-size: 0.92rem; text-align: center; }
 
-.gs-main, .gs-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 92px; min-height: 54px; padding: 6px 12px; border: 2px solid #000; border-radius: 9px; cursor: pointer; font-size: 0.94rem !important; line-height: 1.2; }
+.gs-main, .gs-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 92px; min-height: 54px; padding: 6px 12px; border: 1px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; box-shadow: inset 0 2px 0 var(--shine, transparent), inset 0 -3px 0 var(--shade, transparent), 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); cursor: pointer; font-size: 0.94rem !important; line-height: 1.2; }
 .gs-main b, .gs-more b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
-.gs-main { background: #e6a02a; color: #1b1207; font-weight: 600 !important; }
-.gs-main:hover:not(:disabled) { background: #f5b748; }
+.gs-main { --shine: #fff0bd; --shade: #a9630e; background: linear-gradient(#ffd265, #ec9c22); color: #241304; font-weight: 600 !important; }
+.gs-main:hover:not(:disabled) { filter: brightness(1.1); }
 .gs-more { background: #463a2f; color: #f7eddc; }
 .gs-more:hover:not(:disabled) { background: #57493b; }
-.gs-main:disabled, .gs-more:disabled { background: #2b2622; color: #8d8274; cursor: default; }
+.gs-main:disabled, .gs-more:disabled { --shine: transparent; --shade: transparent; background: #2b2622; color: #8d8274; cursor: default; }
 .gs-main.wide { width: 100%; font-size: 1.08rem !important; }
 
 /* --- ABONOS Y EQUIPO --- */

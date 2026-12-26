@@ -1,0 +1,435 @@
+/* Imperio Criminal — El marcador (lo pinta ui/hud.js): la barra de arriba, con el cielo de la ciudad, y la balda de abajo */
+:root { --tinta: #14100d; --hud-h: 112px; --balda-h: 98px; }
+
+/* --- LOS DIBUJOS: una lámina de 6 × 5 casillas --- */
+.hd-i {
+  --s: 34px;
+  display: block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  background: url(assets/hud/objetos.webp) calc(var(--x) * 20%) calc(var(--y) * 25%) / 600% 500% no-repeat;
+}
+.i-fajo { --x: 0; --y: 0; }
+.i-rayo { --x: 1; --y: 0; }
+.i-sirena { --x: 2; --y: 0; }
+.i-sirena_on { --x: 3; --y: 0; }
+.i-corona { --x: 4; --y: 0; }
+.i-mochila_0 { --x: 5; --y: 0; }
+.i-mochila_1 { --x: 0; --y: 1; }
+.i-mochila_2 { --x: 1; --y: 1; }
+.i-cajas { --x: 2; --y: 1; }
+.i-movil { --x: 3; --y: 1; }
+.i-mapa { --x: 4; --y: 1; }
+.i-pin { --x: 5; --y: 1; }
+.i-gente { --x: 0; --y: 2; }
+.i-altavoz { --x: 1; --y: 2; }
+.i-altavoz_no { --x: 2; --y: 2; }
+.i-tuerca { --x: 3; --y: 2; }
+.i-edificio { --x: 4; --y: 2; }
+.i-sombrero { --x: 5; --y: 2; }
+.i-placa { --x: 0; --y: 3; }
+.i-bandera { --x: 1; --y: 3; }
+.i-avion { --x: 2; --y: 3; }
+.i-sol { --x: 3; --y: 3; }
+.i-luna { --x: 4; --y: 3; }
+.i-casa { --x: 5; --y: 3; }
+.i-reloj { --x: 0; --y: 4; }
+.i-zapatilla { --x: 1; --y: 4; }
+.i-maceta { --x: 2; --y: 4; }
+.i-brujula { --x: 3; --y: 4; }
+.i-chivato { --x: 4; --y: 4; }
+.i-candado { --x: 5; --y: 4; }
+
+/* --- LOS NÚMEROS PINTADOS: 16 signos por 3 colores. font-size es lo alto que son --- */
+.hd-n { display: inline-flex; height: 1em; font-size: 21px; line-height: 1; }
+.hd-n i {
+  flex: none;
+  width: calc(var(--w) * 1em / 66);
+  height: 1em;
+  margin-right: -0.055em;
+  background: url(assets/hud/cifras.webp) calc(var(--c) * -57em / 66) calc(var(--tone, 0) * -1em) / calc(912em / 66) 3em no-repeat;
+}
+/* El texto de verdad: no se ve, pero se lee en voz alta */
+.hd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* =========================================================================
+   LA BARRA
+   ========================================================================= */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: var(--hud-h);
+  padding: 0 16px 13px 14px;
+  margin: 0 -14px 12px;
+  color: #fff3dc;
+  filter: drop-shadow(0 7px 10px rgba(0, 0, 0, 0.55));
+}
+/* La viga de abajo */
+.topbar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 14px;
+  background: url(assets/hud/viga.webp) 0 0 / auto 14px repeat-x;
+}
+.topbar button { font: inherit; color: inherit; cursor: pointer; }
+.topbar button:focus-visible, .hd-dock button:focus-visible { outline: 3px solid #ffd873; outline-offset: 2px; }
+
+.hd-sky { position: absolute; inset: 0 0 12px; z-index: -2; overflow: hidden; background: #1d2646; }
+.hd-sky i { position: absolute; inset: 0; pointer-events: none; }
+.hd-stars {
+  background:
+    radial-gradient(circle at 12px 14px, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 74px 40px, #cfe0ff 0 0.9px, transparent 1.5px),
+    radial-gradient(circle at 121px 9px, #fff3d0 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 160px 52px, #fff 0 0.8px, transparent 1.4px);
+  background-size: 187px 76px;
+  opacity: var(--stars, 0);
+}
+.hd-clouds { right: auto !important; width: calc(100% + 720px); background: url(assets/hud/nubes.webp) 0 0 / 720px 96px repeat-x; opacity: var(--clouds, 0.5); animation: hdDrift 200s linear infinite; }
+.hd-city, .hd-lights { top: auto !important; height: 60px; background: url(assets/hud/ciudad.webp) 0 100% / auto 100% repeat-x; filter: brightness(var(--light, 1)); }
+.hd-lights { background-image: url(assets/hud/luces.webp); filter: none; opacity: var(--lit, 0); }
+/* Aquí siempre chispea. Con diluvio, a mares; con ola de calor, ni gota */
+.hd-fall {
+  inset: -200px 0 0 -60px !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cpath d='M20 10l-6 22M70 44l-5 18M128 8l-7 26M176 60l-5 18M44 96l-6 22M104 88l-5 18M150 118l-7 26M190 150l-5 18M24 164l-5 18M82 146l-7 26M122 176l-4 15' stroke='%23dcebff' stroke-width='1.400' stroke-linecap='round'/%3E%3C/svg%3E");
+  opacity: 0.34;
+  animation: hdRain 1.1s linear infinite;
+}
+.hd-sky[data-fest='lluvia'] .hd-fall { background-size: 120px 120px; opacity: 0.75; animation-duration: 0.62s; }
+.hd-sky[data-fest='calor'] .hd-fall { display: none; }
+.hd-sky[data-fest='lluvia']::before { content: ''; position: absolute; inset: 0; z-index: 1; background: rgba(40, 54, 68, 0.5); }
+.hd-sky[data-fest='calor']::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(rgba(255, 170, 60, 0.34), rgba(255, 110, 30, 0.12)); mix-blend-mode: screen; }
+.hd-sky[data-fest='verbena']::after,
+.hd-sky[data-fest='festival']::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 30px;
+  background:
+    radial-gradient(circle at 25% 56%, #ffd873 0 3.5px, rgba(255, 190, 70, 0.34) 4px 9px, transparent 10px) 0 0 / 62px 30px,
+    radial-gradient(circle at 75% 70%, #ff8f6b 0 3.5px, rgba(255, 120, 80, 0.32) 4px 9px, transparent 10px) 0 0 / 62px 30px,
+    radial-gradient(ellipse 31px 18px at 50% -3px, transparent 95%, var(--tinta) 97% 100%, transparent) 0 4px / 62px 24px;
+}
+@keyframes hdDrift { to { transform: translateX(-720px); } }
+@keyframes hdRain { to { transform: translate(-54px, 200px); } }
+
+/* --- TÚ --- */
+.hd-me { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 12px; flex: none; }
+.boss-hud-chip { position: relative; grid-row: 1 / 3; width: 90px; height: 90px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.hd-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hd-ring-fill { transition: stroke-dasharray 0.6s ease; }
+.boss-avatar { position: absolute; inset: 11%; overflow: hidden; border-radius: 50%; background: #2a211b; }
+.boss-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+.boss-avatar .npc-sprite-frame { position: absolute; left: 50%; top: 0; width: auto !important; height: 100% !important; aspect-ratio: 1; transform: translateX(-50%); border: 0; border-radius: 0; box-shadow: none; }
+.boss-hud-chip:hover .hd-ring { filter: brightness(1.18); }
+.hd-who { align-self: end; min-width: 0; max-width: 230px; padding-bottom: 5px; line-height: 1.2; text-shadow: 0 2px 0 var(--tinta), 1px 0 0 var(--tinta), -1px 0 0 var(--tinta), 0 -1px 0 var(--tinta), 0 3px 8px rgba(0, 0, 0, 0.7); }
+.hd-who b { display: block; overflow: hidden; font: 700 1.12rem/1.2 var(--font-serif); color: #ffd98a; white-space: nowrap; text-overflow: ellipsis; }
+.hd-who small { display: block; overflow: hidden; font-size: 0.88rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+
+/* --- LOS TUBOS: el dibujo sale por la izquierda y el relleno sube y baja --- */
+.hd-g {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 33px;
+  min-width: 0;
+  margin: 0 0 0 16px;
+  padding: 0 10px 0 28px;
+  border: 3px solid var(--tinta);
+  border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px;
+  background: linear-gradient(#120d0a, #2c221b);
+  box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28), 0 3px 0 1px rgba(0, 0, 0, 0.5);
+  text-align: left;
+}
+.hd-g > .hd-i { --s: 46px; position: absolute; z-index: 2; left: -22px; top: 50%; transform: translateY(-50%); transition: transform 0.15s ease; }
+.hd-g:hover > .hd-i { transform: translateY(-50%) scale(1.1) rotate(-4deg); }
+.hd-tube { position: absolute; inset: 0; overflow: hidden; border-radius: 8px 6px 9px 5px / 6px 9px 5px 8px; box-shadow: inset 0 4px 5px rgba(0, 0, 0, 0.65); }
+.hd-tube > i { position: absolute; inset: 0 auto 0 0; transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.hd-tube > i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(255, 255, 255, 0.55) 0 9%, rgba(255, 255, 255, 0.16) 9% 34%, transparent 34% 74%, rgba(50, 14, 0, 0.3) 74%); box-shadow: inset -3px 0 0 rgba(255, 255, 255, 0.4), 2px 0 0 var(--tinta); }
+.energy-fill { background: repeating-linear-gradient(115deg, rgba(120, 45, 0, 0.26) 0 3px, transparent 3px 10px), linear-gradient(#ffcf55, #ee8e1d); }
+.heat-fill { background: repeating-linear-gradient(115deg, rgba(70, 0, 0, 0.32) 0 3px, transparent 3px 10px), linear-gradient(#ff6f4a, #c1211a); }
+.respect-fill { background: repeating-linear-gradient(115deg, rgba(80, 40, 0, 0.24) 0 3px, transparent 3px 10px), linear-gradient(#ffe08a, #c98a1f); }
+.hd-g .hd-n { position: relative; z-index: 1; }
+.hd-g small { position: relative; z-index: 1; margin-left: auto; font-size: 0.86rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: #f3e4c8; text-shadow: 0 1px 0 var(--tinta), 1px 0 0 var(--tinta), -1px 0 0 var(--tinta), 0 -1px 0 var(--tinta), 0 0 4px var(--tinta); }
+
+.hd-gauges { display: grid; grid-template-columns: repeat(2, 196px); gap: 9px 12px; flex: none; }
+.hd-cash { background: repeating-linear-gradient(60deg, rgba(120, 220, 140, 0.09) 0 2px, transparent 2px 7px), linear-gradient(#0c1a10, #1d3a25); }
+.hd-cash .hd-n { font-size: calc(23px * min(1, 9 / var(--n, 1))); }
+.hd-g.low > .hd-i, .hd-g.critical > .hd-i { animation: hdBeat 1s ease-in-out infinite; }
+.hd-g.critical { background: linear-gradient(#2c0806, #571410); box-shadow: 0 0 0 1.5px rgba(255, 160, 130, 0.6), 0 0 16px rgba(255, 60, 40, 0.6); }
+.hd-moral .hd-tube { background: linear-gradient(90deg, #a92420, #3a2c26 46% 54%, #2f86b4); }
+.hd-moral .hd-tube > i { width: 18px; margin-left: -9px; transition: left 0.5s ease; }
+.hd-moral .hd-tube > i::after { inset: 0 0 auto; height: 11px; background: #fff3dc; box-shadow: none; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.hd-moral small { margin: 7px auto 0; line-height: 1; }
+.hd-respect { min-width: 178px; }
+@keyframes hdBeat { 50% { transform: translateY(-50%) scale(1.16); } }
+
+/* Lo que ganas o pierdes, cayendo de su tubo */
+.hd-pop {
+  position: absolute;
+  z-index: 5;
+  right: 6px;
+  top: 100%;
+  padding: 0 8px 1px;
+  border: 2.5px solid var(--tinta);
+  border-radius: 8px 6px 9px 7px;
+  background: #f3e3bf;
+  font: 800 0.98rem/1.3 var(--font-sans);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hdPop 1.7s ease-out both;
+}
+.hd-pop.good { color: #1c6b36; }
+.hd-pop.bad { color: #b0241a; }
+@keyframes hdPop {
+  0% { opacity: 0; transform: translateY(-16px) scale(0.6) rotate(-3deg); }
+  14% { opacity: 1; transform: translateY(2px) scale(1.14) rotate(-3deg); }
+  22%, 70% { opacity: 1; transform: translateY(0) scale(1) rotate(-3deg); }
+  100% { opacity: 0; transform: translateY(20px) rotate(-3deg); }
+}
+
+/* --- EL RELOJ, con el sol o la luna por detrás --- */
+.hud-time { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 16px; flex: 1; height: 100%; min-width: 0; }
+.hd-orb { --s: 74px; position: absolute; z-index: -1; transform: translate(-50%, -50%); }
+.hd-clock { display: grid; justify-items: center; gap: 1px; }
+.hd-clock .hd-n { font-size: 45px; }
+.hd-day { font-size: 0.95rem; font-weight: 700; line-height: 1.2; white-space: nowrap; text-shadow: 0 2px 0 var(--tinta), 1px 0 0 var(--tinta), -1px 0 0 var(--tinta), 0 -1px 0 var(--tinta), 0 2px 7px rgba(0, 0, 0, 0.8); }
+.time-paused .hd-day { color: #ffb09c; }
+
+/* Teclas de radiocasete */
+.time-controls { display: flex; gap: 3px; padding: 4px; border: 3px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; background: linear-gradient(#0f0b09, #2c221b); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28), 0 3px 0 1px rgba(0, 0, 0, 0.5); }
+.time-controls button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  padding: 0 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: linear-gradient(#f4e8cc, #cbb68c);
+  box-shadow: inset 0 2px 0 #fffaf0, inset 0 -6px 0 #8d7648;
+  color: #2a1c10;
+  font: 800 1.05rem/1 var(--font-sans);
+}
+.topbar .time-controls button { color: #2a1c10; }
+.time-controls svg { width: 18px; height: 18px; fill: currentColor; }
+.time-controls button:hover:not(:disabled) { filter: brightness(1.07); }
+.time-controls button[aria-pressed='true'] { padding: 3px 0 0; background: linear-gradient(#d67b14, #f7ae35); box-shadow: inset 0 4px 5px rgba(90, 36, 0, 0.7); color: #2b1504; }
+.time-paused .time-controls button[data-speed='0'] { background: linear-gradient(#b3231a, #ee5540); color: #fff3e4; }
+.time-controls button:disabled { cursor: default; }
+.time-controls button:disabled:not([aria-pressed='true']) { opacity: 0.45; }
+/* En pausa se para todo, hasta la lluvia */
+.time-paused .hd-clouds, .time-paused .hd-fall, .time-paused .plant-sway, .time-paused .hang-sway { animation-play-state: paused; }
+
+/* --- LOS TRES BOTONES --- */
+.topbar-actions { display: flex; align-items: center; gap: 7px; flex: none; }
+.icon-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 3px solid var(--tinta);
+  border-radius: 13px 11px 14px 10px / 11px 14px 10px 13px;
+  background: linear-gradient(#43362c, #231a14);
+  box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.28), 0 0 0 1.5px rgba(255, 220, 160, 0.2), 0 3px 0 1px rgba(0, 0, 0, 0.5);
+}
+.icon-btn .hd-i { --s: 33px; }
+.icon-btn:hover { background: linear-gradient(#5d4a3a, #33261d); }
+.icon-btn:active { transform: translateY(2px); }
+#btn-toggle-mute .i-altavoz_no, #btn-toggle-mute.is-off .i-altavoz { display: none; }
+#btn-toggle-mute.is-off .i-altavoz_no { display: block; }
+.icon-btn.coop-on { background: linear-gradient(#2c6e4c, #133a27); }
+.icon-btn[data-count]::after,
+.hd-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 22px;
+  padding: 0 5px;
+  border: 2.5px solid var(--tinta);
+  border-radius: 12px;
+  background: linear-gradient(#4fd08a, #1f8a50);
+  color: #06230f;
+  font: 800 0.86rem/18px var(--font-sans);
+  text-align: center;
+}
+.icon-btn[data-count]::after { content: attr(data-count); }
+.icon-btn.fr-dot::after { content: '!'; position: absolute; top: -7px; right: -7px; width: 22px; border: 2.5px solid var(--tinta); border-radius: 12px; background: linear-gradient(#ffd45e, #e08a14); color: #2b1504; font: 800 0.86rem/18px var(--font-sans); text-align: center; }
+
+/* --- QUÉ ES CADA COSA --- */
+.hd-tip {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 7px);
+  left: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(370px, calc(100vw - 16px));
+  padding: 13px 16px 15px 12px;
+  border: 3px solid var(--tinta);
+  border-radius: 12px 10px 14px 9px / 10px 14px 9px 12px;
+  background: linear-gradient(#f9ecce, #e7d2a4);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7);
+  color: #2a1a0e;
+  animation: hdTip 0.18s ease-out;
+}
+.hd-tip .hd-i { --s: 50px; }
+.hd-tip strong { display: block; font: 700 1.12rem/1.25 var(--font-serif); }
+.hd-tip p { margin: 4px 0 0; font-size: 0.98rem; line-height: 1.42; }
+@keyframes hdTip { from { opacity: 0; transform: translateY(-8px); } }
+
+/* =========================================================================
+   LA BALDA: mochila, mapa y móvil
+   ========================================================================= */
+.hd-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: var(--balda-h);
+  padding: 0 14px 5px;
+}
+/* El tablón */
+.hd-dock::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 32px;
+  border: 3px solid var(--tinta);
+  border-width: 0 4px;
+  border-radius: 7px 7px 0 0;
+  background: url(assets/hud/balda.webp) 0 0 / auto 32px repeat-x;
+  box-shadow: 0 -10px 26px 6px rgba(0, 0, 0, 0.5);
+}
+.hd-obj { position: relative; display: grid; justify-items: center; width: 116px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.hd-obj > .hd-i { --s: 80px; margin-bottom: -12px; filter: drop-shadow(0 5px 3px rgba(0, 0, 0, 0.6)); transform-origin: 50% 100%; transition: transform 0.16s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.hd-obj:hover > .hd-i { transform: translateY(-5px) scale(1.07) rotate(-2deg); }
+.hd-obj:active > .hd-i { transform: scale(0.94); }
+/* El cartoncito con el nombre */
+.hd-tag {
+  position: relative;
+  max-width: 100%;
+  padding: 0 9px 1px;
+  border: 2.5px solid var(--tinta);
+  border-radius: 6px 8px 5px 7px;
+  background: linear-gradient(#faedcf, #e3cd9d);
+  color: #2a1a0e;
+  font: 800 0.92rem/1.36 var(--font-sans);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transform: rotate(-1.4deg);
+}
+.hd-obj:nth-child(2) .hd-tag { transform: rotate(1.2deg); }
+.hd-tag small { margin-left: 3px; font-size: 0.88rem; font-weight: 700; color: #6d4c24; }
+.hd-obj.full .hd-tag { background: linear-gradient(#f4886f, #cf3a28); color: #240603; }
+.hd-obj.full .hd-tag small { color: #3d0c06; }
+.phone-fab-badge, #map-badge { position: absolute; top: -5px; right: 19px; min-width: 26px; padding: 0 6px; border: 3px solid var(--tinta); border-radius: 14px; background: linear-gradient(#ff7659, #cc231a); color: #fff6e8; font: 800 0.98rem/21px var(--font-sans); text-align: center; }
+#map-badge { background: linear-gradient(#ffd45e, #e08a14); color: #2b1504; }
+.hd-obj.call > .hd-i { animation: hdCall 1.3s ease-in-out infinite; }
+@keyframes hdCall {
+  0%, 60%, 100% { transform: translateY(0); }
+  20% { transform: translateY(-13px) rotate(-3deg); }
+  36% { transform: translateY(0) scaleY(0.95); }
+  46% { transform: translateY(-5px) rotate(2deg); }
+}
+/* Vibra el móvil, no el cartón */
+.phone-fab.buzzing > .hd-i { animation: phoneBuzz 0.5s ease-in-out; filter: drop-shadow(0 0 13px #4fd08a); }
+.phone-fab.buzzing.loud > .hd-i { animation: tkRing 0.95s ease-in-out; }
+.phone-fab.humming > .hd-i { animation: tkHum 0.26s ease-in-out; }
+
+/* Con el móvil en la mano, la balda queda detrás */
+.desk-shell:has(.ph:not(.hidden)) .hd-dock { visibility: hidden; }
+.desk-shell { padding-bottom: calc(var(--balda-h) + 14px); }
+
+/* =========================================================================
+   MÁS ESTRECHO
+   ========================================================================= */
+@media (max-width: 1240px) {
+  .hd-gauges { grid-template-columns: repeat(2, 172px); }
+  .topbar { gap: 16px; }
+  .hd-who { display: none; }
+  .hd-me { grid-template-columns: auto; }
+  .hd-respect { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); }
+}
+@media (max-width: 1240px) {
+  /* El respeto pasa a una chapa bajo la cara: la parte que falta ya la cuenta el aro */
+  .hd-respect { min-width: 0; height: 25px; margin: 0; padding: 0 9px 0 27px; }
+  .hd-respect > .hd-i { --s: 32px; left: -5px; }
+  .hd-respect .hd-n { font-size: 18px; }
+  .hd-respect small { display: none; }
+  .hd-respect .hd-tube > i { display: none; }
+  .hd-respect .hd-tube { box-shadow: none; }
+  .hd-respect::before { content: ''; position: absolute; inset: -9px -7px; }
+}
+@media (max-width: 960px) {
+  .hud-time { flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; }
+  .hd-clock { grid-auto-flow: column; align-items: center; gap: 9px; }
+  .hd-clock .hd-n { font-size: 36px; }
+  .time-controls button { height: 31px; }
+  .icon-btn { width: 40px; height: 40px; }
+  .icon-btn .hd-i { --s: 29px; }
+}
+@media (max-width: 860px) {
+  .hd-gauges { grid-template-columns: 164px; gap: 5px; }
+  .hd-g { height: 28px; }
+  .hd-moral { display: none; }
+}
+
+@media (max-width: 700px) {
+  :root { --hud-h: 116px; --balda-h: 80px; }
+  .topbar { gap: 7px; padding: 0 7px 13px 7px; margin-bottom: 10px; }
+  .boss-hud-chip { width: 80px; height: 80px; margin-bottom: 11px; }
+  .hd-respect { bottom: 0; }
+  .hd-gauges { flex: 1 1 0; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+  .hd-g { height: 27px; margin-left: 13px; padding: 0 6px 0 20px; }
+  .hd-respect { height: 25px; margin: 0; padding: 0 9px 0 27px; }
+  .hd-g > .hd-i { --s: 37px; left: -18px; }
+  .hd-respect > .hd-i { --s: 32px; left: -5px; }
+  .hd-g .hd-n { font-size: 18px; }
+  .hd-cash .hd-n { font-size: calc(19px * min(1, 7.6 / var(--n, 1))); }
+  .hd-g small { display: none; }
+  .hud-time { flex: 0 0 132px; align-items: stretch; gap: 5px; }
+  .hd-orb { --s: 62px; }
+  .hd-clock { grid-auto-flow: row; gap: 0; }
+  .hd-clock .hd-n { font-size: 35px; }
+  .hd-day { font-size: 0.86rem; }
+  .time-controls { gap: 2px; padding: 3px; }
+  .time-controls button { flex: 1; width: auto; min-width: 0; height: 31px; }
+  .time-controls svg { width: 16px; height: 16px; }
+  .topbar-actions { flex-direction: column; gap: 4px; }
+  .icon-btn { width: 33px; height: 31px; border-width: 2.5px; border-radius: 9px 8px 10px 7px; }
+  .icon-btn .hd-i { --s: 24px; }
+  .hd-tip { left: 8px !important; }
+
+  /* La balda, de lado a lado: se llega con el pulgar */
+  .hd-dock { left: 0; right: 0 !important; justify-content: space-around; padding: 0 6px 4px; pointer-events: none; }
+  .hd-dock::before { border: 0; border-radius: 0; height: 29px; background-size: auto 29px; box-shadow: 0 -14px 24px 4px rgba(8, 6, 5, 0.72); }
+  .hd-obj { flex: 1; width: auto; max-width: 150px; pointer-events: auto; }
+  .hd-obj > .hd-i { --s: 64px; margin-bottom: -12px; }
+  .phone-fab-badge, #map-badge { right: calc(50% - 42px); }
+}
+@media (max-width: 385px) {
+  .topbar { gap: 5px; padding-left: 4px; padding-right: 5px; }
+  .boss-hud-chip { width: 72px; height: 72px; }
+  .hud-time { flex-basis: 118px; }
+  .hd-clock .hd-n { font-size: 31px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-clouds, .hd-fall, .hd-obj.call > .hd-i, .hd-g > .hd-i, .hd-pop { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}

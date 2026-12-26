@@ -51,7 +51,7 @@
 .jb-done .sk-ico { width: 20px; height: 20px; }
 .jb-card.flash { animation: jbFlash 1.4s ease-out; }
 @keyframes jbFlash { 0%, 50% { box-shadow: 0 0 0 3px var(--amber-bright); } }
-.jb-spot .bldg-pin-card { background: #f0b440; border-color: #000; }
+.jb-spot .bldg-pin-card { background: linear-gradient(#ffd265, #e59a26); }
 .jb-spot .bldg-pin-name, .jb-spot small { color: #1b1207; }
 .jb-spot .npc-sprite-frame { flex: none; border-width: 1px; border-radius: 6px; }
 

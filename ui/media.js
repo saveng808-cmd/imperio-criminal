@@ -112,12 +112,17 @@
   }
 
   // --- UBICACIÓN ---
-  const SPOTS = { esquina: [52, 72], callejon: [27, 47], parque: [63, 50], trastero: [17, 78], piso: [66, 84], growshop: [38, 30], gimnasio: [70, 82] };
+  // El trozo de ciudad donde cae el sitio, con la chincheta en su esquina
+  function around(locationId) {
+    const spot = IC.MapUI.SPOTS[locationId] || IC.MapUI.SPOTS.piso;
+    const [x, y] = IC.MapUI.AT[spot.at];
+    const off = (n) => `calc(50% ${n < 0 ? '-' : '+'} ${Math.abs(Math.round(n))}px)`;
+    return `${off(380 - x * 0.59)} ${off(Math.max(-154, 211 - y * 0.59))}`;
+  }
   function place(locationId) {
     const loc = IC.Catalog.STREET_LOCATIONS[locationId];
     if (!loc) return '';
-    const [x, y] = SPOTS[locationId] || [50, 50];
-    return `<button class="ph-place" data-action="phone-tab" data-id="maps"><span style="background-position:${x}% ${y}%"><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 29C18.500 20.500 22 15.500 22 11A10 10 0 0 0 2 11c0 4.500 3.500 9.500 10 18z"/><circle cx="12" cy="11" r="3.800"/></svg></span><strong>${esc(loc.name.split(' /')[0])}</strong><small>Ver en el mapa</small></button>`;
+    return `<button class="ph-place" data-action="open-map" data-id="${locationId}"><span style="background-position:${around(locationId)}"><svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 29C18.500 20.500 22 15.500 22 11A10 10 0 0 0 2 11c0 4.500 3.500 9.500 10 18z"/><circle cx="12" cy="11" r="3.800"/></svg></span><strong>${esc(loc.name.split(' /')[0])}</strong><small>Ver en el mapa</small></button>`;
   }
 
   IC.Media = { photo, budUrl, isVoice, voice, playVoice, place };

@@ -17,13 +17,12 @@
 .dl-shop .dl-qty button.on { background: #453214; box-shadow: 0 0 0 2px #f0b440; color: #fff1d4; }
 .dl-pay { display: grid; gap: 9px; }
 .dl-pay.two { grid-template-columns: 1fr 1fr; }
-.dl-shop .dl-pay button { min-height: 60px; padding: 7px 10px 8px; border: 2px solid #000; border-radius: 10px; font-size: 1.08rem; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
+.dl-shop .dl-pay button { min-height: 60px; padding: 7px 10px 8px; border: 1px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; box-shadow: inset 0 2px 0 var(--shine), inset 0 -3px 0 var(--shade), 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); font-size: 1.08rem; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
 .dl-shop .dl-pay small { display: block; margin-top: 2px; font-size: 0.88rem; font-weight: 500; }
-.dl-buy { background: #3f7f57; box-shadow: inset 0 2px 0 rgba(200, 255, 220, 0.22); color: #fff; }
-.dl-buy:hover:not(:disabled) { background: #4a9266; }
-.dl-buy:disabled { background: #3b352e; box-shadow: none; color: #b8ab99; cursor: default; }
-.dl-lend { background: #d98f1f; box-shadow: inset 0 2px 0 rgba(255, 236, 190, 0.35); color: #1b1207; }
-.dl-lend:hover { background: #eba332; }
+.dl-buy { --shine: rgba(224, 255, 233, 0.5); --shade: #145030; background: linear-gradient(#4aa86c, #237546); color: #f3fff6; }
+.dl-buy:disabled { --shine: transparent; --shade: transparent; background: #3b352e; color: #b8ab99; cursor: default; }
+.dl-lend { --shine: #fff0bd; --shade: #a9630e; background: linear-gradient(#ffd265, #ec9c22); color: #241304; }
+.dl-buy:hover:not(:disabled), .dl-lend:hover { filter: brightness(1.1); }
 .dl-nolend { margin: 0; color: #b8ab99; font-size: 0.93rem; line-height: 1.4; }
 
 /* --- LA PRIMERA VEZ --- */
@@ -33,9 +32,9 @@
 .dl-gift p { margin: 0; }
 .dl-gift strong { display: block; color: #fff1da; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.25; }
 .dl-gift small { display: block; margin-top: 4px; color: #d3c7b5; font-size: 0.98rem; line-height: 1.4; }
-.dl-shop .dl-big { width: 100%; min-height: 62px; border: 2px solid #000; border-radius: 12px; background: #e2982a; box-shadow: inset 0 3px 0 rgba(255, 240, 200, 0.4), 0 4px 0 #7d4d0c; color: #1b1207; font-size: 1.2rem; font-weight: 800; cursor: pointer; }
-.dl-shop .dl-big:hover { background: #f0ab40; }
-.dl-shop .dl-big:active { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255, 240, 200, 0.3), 0 1px 0 #7d4d0c; }
+.dl-shop .dl-big { width: 100%; min-height: 62px; border: 1px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: linear-gradient(#ffd265, #ec9c22); box-shadow: inset 0 3px 0 #fff0bd, inset 0 -4px 0 #a9630e, 0 0 0 1.5px var(--tinta), 0 4px 0 1px rgba(0, 0, 0, 0.4); color: #241304; font-size: 1.2rem; font-weight: 800; cursor: pointer; }
+.dl-shop .dl-big:hover { filter: brightness(1.08); }
+.dl-shop .dl-big:active { transform: translateY(3px); }
 
 /* --- EL DÍA QUE TE LO PRESENTAN --- */
 .dl-meet { display: flex; flex-direction: column; gap: 14px; }

@@ -184,8 +184,8 @@ body:has(#modal-deal:not(.hidden)) #phone-banner-host { display: none; }
 .deal-result .good { color: #8fd0a6; }
 .deal-result .bad { color: #f0a79c; }
 .deal-result .warn { color: var(--gold); }
-.deal-result button { min-width: 170px; padding: 12px 24px; border: 2px solid #000; border-radius: 8px; background: var(--gold); color: #1c1206; font-weight: 700; font-size: 16px; }
-.deal-result button:hover { background: #f6bb52; }
+.deal-result button { min-width: 170px; padding: 12px 24px; border: 1px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; background: linear-gradient(#ffd265, #ec9c22); box-shadow: inset 0 2px 0 #fff0bd, inset 0 -3px 0 #a9630e, 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); color: #241304; font-weight: 700; font-size: 16px; }
+.deal-result button:hover { filter: brightness(1.1); }
 .over .deal-eyes, .over .deal-x { display: none; }
 
 @media (max-width: 760px) {

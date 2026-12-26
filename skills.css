@@ -67,12 +67,12 @@
 .stage-wrap { position: relative; }
 .scene-pins { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
 .scene-pins > * { pointer-events: auto; }
-.sk-spot .bldg-lvl-shield { display: grid; padding: 4px; }
+.sk-spot .bldg-lvl-shield { display: grid; padding: 3px; }
 .sk-spot .sk-ico { width: 17px; height: 17px; stroke-width: 2.2; }
 .sk-spot small { margin-left: 4px; font-family: var(--font-sans); font-size: 0.76rem; font-weight: 500; color: #cdbfa9; }
 .sk-spot:disabled { cursor: default; }
 .sk-spot:disabled:hover { transform: translate(-50%, -50%); }
-.sk-spot:disabled .bldg-pin-card { border-color: #3a342d; box-shadow: none; }
+.sk-spot:disabled .bldg-pin-card { --ring: transparent; background: #211b17; }
 .sk-spot:disabled .bldg-lvl-shield { background: #4a4238; }
 .sk-spot:disabled .bldg-pin-name { color: #a99e8f; }
 
@@ -94,31 +94,22 @@
 @keyframes gyLift { 0%, 12% { transform: translateY(0); } 45%, 60% { transform: translateY(-46px); } 100% { transform: translateY(0); } }
 @keyframes gySway { from { transform: rotate(-1deg); } to { transform: rotate(1.2deg); } }
 
-/* --- VENTANA Y RETRATO DE LA CABECERA --- */
+/* --- LA VENTANA --- */
 .skills-modal { width: min(980px, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
 .skills-modal #skills-body { overflow-y: auto; }
 .sk-close { position: absolute; top: 12px; right: 12px; z-index: 2; }
 .skills-modal .sk-me { padding-right: 46px; }
 .skills-modal .card { border: 0; padding: 0; background: none; box-shadow: none; }
-button.boss-hud-chip { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-button.boss-hud-chip:hover .brand-sub { color: var(--text-main); }
-button.boss-hud-chip:focus-visible { outline: 2px solid var(--amber-bright); outline-offset: -2px; }
 
 /* En ventanas pequeñas el panel taparía los botones de la escena: va debajo */
 @media (max-width: 1100px) {
   .tr-panel { position: static; width: auto; margin: 8px 0 0; border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: none; }
 }
 @media (max-width: 700px) {
-  /* El retrato baja a la fila del dinero: arriba no cabe con el reloj */
-  button.boss-hud-chip { display: flex; order: 1; min-height: 0; }
-  button.boss-hud-chip > div { display: none; }
-  button.boss-hud-chip .boss-avatar { width: 46px; height: 46px; }
-  .topbar .hud-time { flex: 1 1 calc(100% - 100px); }
-  .topbar .hud-stats { flex: 1 1 0; min-width: 0; margin-left: 0; }
   .stage-title-pill span { display: none; }
-  .scene-pins { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .scene-pins { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 9px; margin-top: 12px; }
   .scene-pins .bldg-hotspot { position: static; transform: none; align-items: stretch; }
-  .scene-pins .bldg-pin-card { height: 100%; min-height: 48px; box-shadow: none; text-align: left; }
+  .scene-pins .bldg-pin-card { height: 100%; min-height: 48px; text-align: left; }
   .scene-pins .bldg-pin-name { white-space: normal; line-height: 1.2; }
   .scene-pins small { display: block; margin: 2px 0 0; }
   .tr-panel { flex-wrap: wrap; }

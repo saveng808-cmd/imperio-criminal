@@ -927,52 +927,6 @@
         .join('')}</div>`;
   }
 
-  const PIN_AT = {
-    piso: [21, 20],
-    callejon: [75, 18],
-    growshop: [19, 52],
-    esquina: [79, 48],
-    parque: [49, 64],
-    trastero: [25, 85],
-    gimnasio: [76, 80],
-  };
-
-  function screenMap(state) {
-    const cost = IC.Actions.getTravelCostMins(state);
-    const cur = state.street.location || 'piso';
-    const debt = Object.values(state.street.employers || {}).reduce((s, r) => s + (r.debt || 0), 0);
-    const meets = state.phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted');
-    const locs = Object.values(IC.Catalog.STREET_LOCATIONS).filter((l) => !l.noMap);
-    const pins = locs
-      .map((loc) => {
-        const [x, y] = PIN_AT[loc.id] || [50, 50];
-        const n = meets.filter((m) => m.locationId === loc.id).length;
-        const here = cur === loc.id;
-        const mark = here ? 'Tú' : n > 0 ? n : loc.id === 'trastero' && (state.tutorialStep === 0 || debt > 0) ? (debt > 0 ? '€' : '!') : '';
-        const name = state.era > 0 && loc.id === 'piso' ? IC.Rooms.hqName(state) : placeName(loc.id);
-        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}${IC.PoliceUI.pinBadge(state, loc.id)}${IC.BarrioUI.pinBadge(state, loc.id)}${IC.MatesUI.pinBadge(state, loc.id)}${IC.LiveUI.pinBadge(state, loc.id)}</span><small>${esc(name)}</small></button>`;
-      })
-      .join('');
-    const v = vNow(state);
-    const go = meets
-      .map((m) => {
-        const here = m.locationId === cur;
-        return `<button class="ph-row" data-action="travel-loc" data-id="${m.locationId}">${avatar(m.contactId || m.sender, m.sender, 40)}<span class="ph-row-main"><span class="ph-row-top"><strong>${esc(m.sender)}</strong><time>${IC.State.formatVirtualHM(m.meetAtV || v)}</time></span><span class="ph-row-sub"><span>${esc(placeName(m.locationId))}</span><em class="meet">${here ? 'Ya estás aquí' : `Ir, +${cost} min`}</em></span></span></button>${IC.PoliceUI.meetWarn(state, m)}`;
-      })
-      .join('');
-    const tutorial =
-      state.tutorialStep === 0 && cur !== 'trastero'
-        ? `<button class="ph-vet" data-action="travel-loc" data-id="trastero">El Tuerto te espera en ${esc(placeName('trastero'))}. Ir para allá</button>`
-        : '';
-    const energy = IC.Actions.getTravelEnergyCost(state, cur === 'esquina' ? 'callejon' : 'esquina');
-    return {
-      cls: 'is-map',
-      head: header('Mapa', { right: `<span class="ph-count">+${cost} min, -${energy} energía</span>` }),
-      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : `<p class="ph-empty small">Toca un sitio para ir. ${state.era > 0 ? 'Al local' : 'A Tu Piso'} siempre se vuelve gratis.</p>`}${IC.BarrioUI.mapNotes(state)}${IC.PoliceUI.mapNotes(state)}`,
-      dock: 'maps',
-    };
-  }
-
   const backHome = `<button class="ph-back" data-action="phone-tab" data-id="home" aria-label="Volver al inicio">${ico('back')}</button>`;
 
   function screenJobs(state) {
@@ -1037,7 +991,8 @@
       fab.classList.toggle('hidden', counts.open === 0);
     }
 
-    const app = phone.activeApp === 'gps' ? 'maps' : phone.activeApp || 'home';
+    // El mapa ya no es una pantalla del móvil (ui/map.js): las partidas de antes pueden tenerla abierta
+    const app = ['gps', 'maps'].includes(phone.activeApp) ? 'home' : phone.activeApp || 'home';
     if (openPerson && !phone.contacts.some((c) => c.id === openPerson)) openPerson = null;
     if (openThread && !IC.War.byFace(openThread) && !IC.TalkUI.has(state, openThread) && !phone.messages.some((m) => threadKey(m) === openThread)) openThread = null;
     const talk = app === 'chats' && !openPerson && IC.TalkUI.toOf(openThread); // Una conversación con otro jugador
@@ -1051,8 +1006,6 @@
         : screenInbox(state)
       : app === 'contacts'
       ? screenContacts(state)
-      : app === 'maps'
-      ? screenMap(state)
       : app === 'jobs'
       ? screenJobs(state)
       : app === 'quests'
@@ -1161,6 +1114,7 @@
     el.classList.toggle('hidden', typeof force === 'boolean' ? !force : undefined);
     if (el.classList.contains('hidden')) IC.View.hideWeedTooltip();
     else {
+      IC.MapUI.close();
       // Con el móvil en la mano sobran los avisos de fuera: tapaban el botón de enviar
       document.getElementById('phone-banner-host').innerHTML = '';
       // Lo que se pintó con el móvil guardado no pudo bajar hasta el último mensaje

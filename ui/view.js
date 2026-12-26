@@ -246,14 +246,6 @@
     return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   }
 
-  function moralDescriptor(m) {
-    if (m >= 40) return `Código Firme (+${m})`;
-    if (m >= 10) return `Código (+${m})`;
-    if (m <= -40) return `Despiadado (${m})`;
-    if (m <= -10) return `Crueldad (${m})`;
-    return `Neutral (${m})`;
-  }
-
   function showToast(text, kind) {
     const container = document.getElementById('toast-container');
     if (!container) return;
@@ -274,70 +266,7 @@
 
   function renderHeader(state, now) {
     const ts = now || IC.State.nowSec();
-    const eraInfo = IC.Catalog.ERAS[state.era] || IC.Catalog.ERAS[0];
-
-    document.getElementById('cartel-name-title').textContent =
-      state.era === 0 ? 'IMPERIO CRIMINAL' : state.cartelName.toUpperCase();
-    IC.Paint.into(document.getElementById('boss-avatar'), IC.FaceUI.mine(state, 60));
-    document.getElementById('era-badge').textContent = `Era ${['I', 'II', 'III', 'IV'][state.era] || 'I'}`;
-    document.getElementById('player-rank-badge').textContent = IC.State.getPlayerRank(state.respect, state.era);
-    document.getElementById('res-cash').textContent = `${Math.floor(state.cash).toLocaleString('es-ES', { useGrouping: 'always' })}€`;
-
-    const stockValEl = document.getElementById('res-stock');
-    const bpSlotsEl = document.getElementById('res-backpack-slots');
-    const bpBtn = document.getElementById('btn-open-backpack');
-    const totalG = IC.State.getTotalBackpackUnits(state);
-    const usedSlots = IC.State.getOccupiedSlotCount(state);
-    if (stockValEl) stockValEl.textContent = IC.State.formatWeight(totalG);
-    const slotCount = IC.State.slotCount(state);
-    if (bpSlotsEl) bpSlotsEl.textContent = `${usedSlots}/${slotCount} huecos`;
-    if (bpBtn) {
-      bpBtn.title = `${state.era > 0 ? 'El almacén' : 'Tu alijo'}: ${IC.State.formatWeight(totalG)}, ${usedSlots} de ${slotCount} huecos`;
-      bpBtn.classList.toggle('store', state.era > 0);
-    }
-
-    document.getElementById('res-energy').textContent = `${state.energy}`;
-    document.getElementById('bar-energy').style.width = `${state.energy}%`;
-
-    const energyTimerEl = document.getElementById('res-energy-timer');
-    if (state.energy >= 100) energyTimerEl.textContent = '';
-    else {
-      const nextEnergyIn = Math.max(1, 180 - ((ts - state.lastEnergyTs) % 180));
-      energyTimerEl.textContent = `+1 (${formatDuration(nextEnergyIn)})`;
-    }
-
-    const heatVal = Math.round(state.heat);
-    const heatEl = document.getElementById('res-heat');
-    heatEl.textContent = `${heatVal}%`;
-    document.getElementById('hud-heat').classList.toggle('critical', heatVal >= 75);
-    document.getElementById('bar-heat').style.width = `${heatVal}%`;
-    document.getElementById('res-heat-rate').textContent = `-${IC.State.getHourlyHeatReduction(state, ts)}%/h`;
-
-    const vCurr = Math.floor(state.worldMinutes || 570);
-    const vHM = IC.State.formatVirtualHM(vCurr);
-    const vDay = IC.State.getVirtualDay(vCurr);
-    const vPhase = IC.State.getDayPhase(vCurr);
-
-    const isNight = vCurr % 1440 < 390 || vCurr % 1440 >= 1230;
-    document.getElementById('hud-phase-ico').classList.toggle('night', isNight);
-    document.getElementById('hud-daybar-fill').style.width = `${((vCurr % 1440) / 14.4).toFixed(1)}%`;
-    const scale = typeof state.timeScale === 'number' ? state.timeScale : 1;
-    document.body.classList.toggle('time-paused', scale === 0);
-    document.querySelectorAll('#time-controls button').forEach((b) => {
-      b.setAttribute('aria-pressed', String(Number(b.dataset.speed) === scale));
-      b.disabled = IC.Coop.isGuest(); // En cooperativo el tiempo lo lleva el anfitrión
-    });
-    document.getElementById('hud-virtual-clock').textContent = vHM;
-    document.getElementById('hud-virtual-day').textContent = `Día ${vDay} · ${scale === 0 ? 'En pausa' : vPhase.name}`;
-    document.getElementById('hud-clock-pill').title = `${vPhase.name}: ${vPhase.desc}`;
-
-    document.getElementById('res-respect').textContent = state.respect.toLocaleString('es-ES', { useGrouping: 'always' });
-    document.getElementById('res-moral-label').textContent = moralDescriptor(state.moral);
-    document.getElementById('bar-moral').style.left = `${((state.moral + 100) / 200) * 100}%`;
-    document.querySelectorAll('.js-clock').forEach((el) => {
-      el.textContent = vHM;
-    });
-
+    IC.HudUI.render(state, ts);
     IC.HomeUI.renderNow(state);
 
     // Solo salen las secciones que ya puedes usar. En la Era I no hay más que una, así que no hace falta barra
@@ -968,13 +897,6 @@
     if (talkHtml) pinsHtml = talkHtml; // Con alguien delante, lo demás espera
     if (st.travelingTo) pinsHtml = '';
 
-    const travelHtml = st.travelingTo
-      ? `<div class="travel-overlay">
-           <span>🚶 Yendo a ${esc(state.era > 0 && st.travelingTo.locationId === 'piso' ? IC.Rooms.hqName(state) : IC.Catalog.STREET_LOCATIONS[st.travelingTo.locationId].name)}...</span>
-           <span class="tag">+${st.travelingTo.virtualMinutesCost || 5} min en la ciudad</span>
-         </div>`
-      : '';
-
     return `
       <div class="home ${state.era === 0 ? 'two' : ''}">
       <div class="stage-wrap">
@@ -985,7 +907,7 @@
         ${indoors ? '' : IC.PatioUI.weather(state, locId)}
         <div class="stage-hud-overlay">
           <div class="stage-title-pill">
-            <h2>${locMeta.icon} ${esc(locMeta.name.toUpperCase())}</h2>
+            <h2>${esc(locMeta.name)}</h2>
           </div>
           ${st.travelingTo ? '' : IC.BarrioUI.pills(state)}
           <div class="stage-actions-pill">
@@ -994,7 +916,6 @@
         </div>
         ${IC.MatesUI.layer(state, !!strangerHtml)}${IC.LiveUI.layer(state, !!strangerHtml)}
         ${hotspotsHtml}
-        ${travelHtml}
       </div>
       ${IC.PoliceUI.bar(state)}
       ${pinsHtml ? `<div class="scene-pins">${pinsHtml}</div>` : ''}
@@ -1121,7 +1042,7 @@
         ${IC.PatioUI.weather(state, 'barrio')}
         <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
-            <h2>${esc(state.cartelName.toUpperCase())} <em>barrio</em></h2>
+            <h2>${esc(state.cartelName)} <em>barrio</em></h2>
             <span>Tu local es el de arriba a la izquierda.${state.era > 2 ? ` Para exportar: +${tonsRate} t/h` : ''}</span>
           </div>
           <div class="stage-actions-pill">
@@ -1446,7 +1367,7 @@
         </svg>
         <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
-            <h2>✈ RADAR DE EXPORTACIÓN INTERNACIONAL</h2>
+            <h2>Radar de exportación</h2>
             <span>Para exportar: <strong>${state.exports.tonsStock.toFixed(2)} t</strong> (+${IC.State.getHourlyTonsProduction(state)} t/h) · Envíos en curso: ${state.exports.activeShipments.length}/3</span>
           </div>
           <div class="stage-actions-pill">
@@ -1723,9 +1644,10 @@
     if (!modal || !body) return;
 
     const slots = IC.State.getSlots(state);
-    const used = IC.State.getOccupiedSlotCount(state);
+    const space = IC.Stash.room(state);
+    const used = space.used;
     const totalG = IC.State.getTotalBackpackUnits(state);
-    const total = IC.State.slotCount(state);
+    const total = space.total;
     const store = state.era > 0;
     const totalValue = Math.round(slots.reduce((sum, sl) => sum + (sl && sl.grams > 0 ? sl.grams * IC.State.getSlotUnitValue(sl) : 0), 0));
     // Lo reservado no lo toca tu gente. Unas joyas no las vende nadie de la banda
@@ -1734,7 +1656,11 @@
 
     const countEl = document.getElementById('bp-slot-count');
     const weightEl = document.getElementById('bp-total-weight');
-    if (countEl) countEl.textContent = `${used} de ${total} huecos`;
+    if (countEl) {
+      countEl.textContent = space.text;
+      countEl.classList.toggle('over', space.over > 0);
+    }
+    document.getElementById('bp-pic').className = `hd-i i-${IC.HudUI.bagLook(state)}`;
     if (weightEl) weightEl.textContent = IC.State.formatWeight(totalG);
     document.getElementById('bp-title').textContent = store ? 'Almacén' : 'Tu alijo';
     // Qué hay encima y qué ha quedado en casa. Las bolsas de las citas van aparte: no ocupan hueco
@@ -1759,18 +1685,11 @@
     const gridHtml = slots
       .slice(0, Math.max(show, last))
       .map((sl, idx) => {
-        const numStr = String(idx + 1).padStart(2, '0');
-        if (!sl || sl.grams <= 0) {
-          return `
-            <div class="bp-slot empty" title="Hueco ${numStr} libre">
-              <span class="bp-slot-num">${numStr}</span>
-              <span class="bp-empty-plus">+</span>
-            </div>
-          `;
-        }
+        if (!sl || sl.grams <= 0) return '<div class="bp-slot empty" title="Hueco libre"></div>';
         const weed = !IC.State.isContrabandSlot(sl);
         const x = look(state, sl, 40);
-        const tag = tagOf(sl);
+        const floor = idx >= total; // No cabe en ningún hueco
+        const tag = floor ? (out ? 'Sin sitio' : 'Por el suelo') : tagOf(sl);
         return `
           <button
             class="bp-slot occupied ${selectedBackpackSlot === idx ? 'selected' : ''} ${isHeld(sl) ? 'held' : ''}"
@@ -1778,14 +1697,14 @@
             data-action="select-bp-slot"
             data-id="${idx}"
           >
-            ${tag ? `<span class="bp-on">${tag}</span>` : ''}
+            ${tag ? `<span class="bp-on ${floor ? 'floor' : ''}">${tag}</span>` : ''}
             ${weed && sl.pack && sl.grams > sl.pack ? `<span class="bp-count">×${sl.grams / sl.pack}</span>` : ''}
             <div class="bp-slot-art">${weed ? IC.Bags.icon(sl, 60) : x.art}</div>
             <div class="bp-slot-footer">
               <div class="bp-slot-name">${esc(x.name)}</div>
               <div class="bp-slot-weight-row">
                 <span class="bp-weight-pill">${IC.State.formatSlotAmount(sl).replace('pastillas', 'uds')}</span>
-                <span class="bp-val-mini">~${x.worth.toLocaleString('es-ES', { useGrouping: 'always' })}€</span>
+                <span class="bp-val-mini">${IC.State.dots(x.worth)} €</span>
               </div>
             </div>
           </button>
@@ -1795,8 +1714,8 @@
 
     let inspectorHtml = `
       <div class="bp-inspector bp-inspector-empty">
-        <strong style="color:#fde68a;font-size:1rem">${store ? 'El almacén está vacío' : 'No te queda nada'}</strong>
-        <p class="muted-sm" style="margin:0;text-align:center">
+        <strong>${store ? 'El almacén está vacío' : 'No te queda nada'}</strong>
+        <p>
           ${store ? 'Aquí va lo que cosechas, lo que compras y lo que mueve tu gente.' : 'En cada hueco caben 200 g sueltos, 20 bolsas iguales o un kilo. Cuanto más grande la bolsa, menos sitio ocupa.'}
         </p>
       </div>
@@ -1846,24 +1765,24 @@
         <div class="bp-inspector" style="--q-color:${x.color};--q-bg:${x.bg}">
           <div class="bp-insp-hero">
             <div class="bp-insp-icon">${isContra ? x.art : IC.Bags.icon(sel, 54, '')}</div>
-            <div style="min-width:0;flex:1">
+            <div>
               <div class="bp-insp-title">${esc(x.name)}</div>
-              <div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap">
-                ${x.q ? `<span class="tag" style="color:${x.color};border-color:${x.color}">${x.q.stars} ${esc(x.q.name)}</span>` : ''}
-                <span class="mono-tag">${x.each}</span>${isContra ? '' : IC.MarketUI.tag(sel.strainId)}
+              <div class="bp-insp-sub">
+                ${x.q ? `<span class="bp-q">${x.q.stars} ${esc(x.q.name)}</span>` : ''}
+                <span>${x.each}</span>${isContra ? '' : IC.MarketUI.tag(sel.strainId)}
               </div>
             </div>
           </div>
 
           <div class="bp-insp-metrics">
-            <div class="bp-metric-box">
-              <span class="mono-tag">CANTIDAD</span>
-              <strong style="color:#fde68a;font-size:1rem">${amount}</strong>
-              ${n > 1 ? `<small class="mono-tag">${IC.State.formatWeight(sel.grams)}</small>` : ''}
+            <div>
+              <span>Cantidad</span>
+              <strong>${amount}</strong>
+              ${n > 1 ? `<small>${IC.State.formatWeight(sel.grams)}</small>` : ''}
             </div>
-            <div class="bp-metric-box">
-              <span class="mono-tag">VALOR EST.</span>
-              <strong style="color:#4ade80;font-size:1rem">${x.worth.toLocaleString('es-ES', { useGrouping: 'always' })}€</strong>
+            <div>
+              <span>En la calle vale</span>
+              <strong class="cash">${IC.State.dots(x.worth)} €</strong>
             </div>
           </div>
 
@@ -1886,10 +1805,8 @@
         <div class="bp-leather-tray">
           <div class="backpack-grid">${gridHtml}${show < total ? `<p class="bp-more">Y ${total - show} huecos libres más</p>` : ''}</div>
           ${bags.length ? `<p class="bp-ready">Aparte, ${bags.length === 1 ? 'la bolsa' : 'las bolsas'} de ${bags.map((m) => `${esc(IC.State.firstName(m.sender))} (${IC.Stash.nice(m.bag.grams)} g)`).join(', ')}.</p>` : ''}
-          <div class="bp-tray-footer">
-            <span class="mono-tag">Huecos: <strong>${used} de ${total}</strong></span>
-            <span class="mono-tag">En la calle vale: <strong style="color:#4ade80">${totalValue.toLocaleString('es-ES', { useGrouping: 'always' })}€</strong></span>
-          </div>
+          ${space.over ? `<p class="bp-over">No cabe todo. Hasta que vendas ${store ? 'algo o amplíes el local' : 'o juntes algo'}, no puedes guardar nada más.</p>` : ''}
+          <div class="bp-tray-footer">${IC.HudUI.icon('fajo')}<span>En la calle vale</span><strong>${IC.State.dots(totalValue)} €</strong></div>
         </div>
         ${inspectorHtml}
       </div>

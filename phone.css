@@ -37,7 +37,6 @@
   line-height: 1.35;
   animation: phUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.desk-shell:has(.ph:not(.hidden)) .phone-fab { display: none; }
 @keyframes phUp {
   from { opacity: 0; transform: translateY(40px) rotate(1.5deg); }
 }
@@ -245,7 +244,7 @@
 .ph-voice time { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
 
 .ph-place { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
-.ph-place span { display: grid; place-items: center; height: 104px; border-radius: 13px; background: url(assets/scene_mapa.jpg) 50% 50% / 760px; }
+.ph-place span { display: grid; place-items: center; height: 104px; border-radius: 13px; background: url(assets/hud/ciudad_mapa.webp) 50% 50% / 760px; }
 .ph-place svg { width: 28px; margin-bottom: 26px; fill: #d9452f; stroke: #000; stroke-width: 1.8; filter: drop-shadow(0 5px 3px rgba(0, 0, 0, 0.7)); }
 .ph-place circle { fill: #fff; }
 .ph-place strong { display: block; padding: 6px 8px 0; font-size: 14px; }
@@ -403,19 +402,6 @@
 .ph-facts .ph-ico { color: var(--gold); }
 .ph-facts .unknown, .ph-facts .unknown .ph-ico { color: var(--soft); }
 
-/* --- MAPA --- */
-.ph-map { position: relative; margin: 0 -14px 6px; height: 330px; overflow: hidden; }
-.ph-map img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.62) saturate(0.85); }
-.ph-pin { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; background: none; }
-.ph-pin > span { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(20, 17, 15, 0.92); border: 2px solid #6b6055; font-size: 19px; }
-.ph-pin small { padding: 1px 7px; border-radius: 8px; background: rgba(20, 17, 15, 0.86); font-size: 12px; white-space: nowrap; }
-.ph-pin b { position: absolute; top: -7px; right: -9px; min-width: 19px; padding: 0 5px; border-radius: 10px; background: #cf3f30; font-size: 11.5px; line-height: 19px; }
-.ph-pin:hover > span { border-color: var(--gold); }
-.ph-pin.here > span { border-color: var(--good); }
-.ph-pin.here b { background: #2f7a5b; }
-.ph-pin.meet > span { border-color: var(--gold); }
-.ph-pin.meet b { background: var(--gold); color: #1c1206; }
-
 /* --- PROVEEDORES, PRECIOS, EXPEDIENTE --- */
 .ph-dealer { display: flex; align-items: center; gap: 12px; padding: 12px 4px; }
 .ph-dealer + .ph-dealer { border-top: 1px solid var(--line); }
@@ -449,7 +435,7 @@
 .ph-screen:has(.ph-head.thread) .ph-notifs { top: 92px; }
 .ph-screen:has(.ph-head.thread) .ph-banner { padding: 6px 12px 6px 8px; gap: 9px; border-radius: 16px; }
 .ph-screen:has(.ph-head.thread) .ph-banner > span > span { -webkit-line-clamp: 1; }
-.ph-banner-host { position: fixed; right: 18px; bottom: 74px; z-index: 210; display: flex; flex-direction: column; gap: 8px; width: 340px; max-width: calc(100vw - 24px); pointer-events: none; }
+.ph-banner-host { position: fixed; right: 18px; bottom: calc(var(--balda-h) + 12px); z-index: 210; display: flex; flex-direction: column; gap: 8px; width: 340px; max-width: calc(100vw - 24px); pointer-events: none; }
 .ph-banner { pointer-events: auto; display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 14px; border: 0; border-radius: 20px; background: rgba(42, 37, 33, 0.97); color: #f2ebe0; font: 14px/1.3 var(--font-sans); text-align: left; cursor: pointer; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6); animation: phDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1); transition: opacity 0.25s ease, transform 0.25s ease; }
 .ph-banner:hover { background: #3a332d; }
 .ph-banner.closing { opacity: 0; transform: translateY(-16px); }
@@ -464,7 +450,6 @@
 @media (max-width: 700px) {
   .ph { inset: 0; width: auto; height: auto; padding: 0; border-radius: 0; z-index: 130; }
   .ph-screen { border-radius: 0; }
-  .ph-map { height: 48vh; }
 }
 @media (max-height: 800px) {
   .ph-send p { max-height: 76px; }

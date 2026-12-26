@@ -24,8 +24,8 @@
 .hg-debt p, .hg-wait p { flex: 1; min-width: 0; margin: 0; }
 .hg-debt strong, .hg-wait strong { display: block; color: #fff1da; font-size: 1.03rem; line-height: 1.35; }
 .hg-debt small, .hg-wait small { display: block; margin-top: 2px; color: #cbbfae; font-size: 0.92rem; line-height: 1.4; }
-.hg-debt button, .hg-wait button { flex: none; min-height: 46px; padding: 0 16px; border: 2px solid #000; border-radius: 8px; background: #3f7f57; color: #fff; font-weight: 700; cursor: pointer; }
-.hg-debt button:disabled { background: #3b352e; color: #a89c8c; cursor: default; }
+.hg-debt button, .hg-wait button { --shine: rgba(224, 255, 233, 0.5); --shade: #145030; flex: none; min-height: 46px; padding: 0 16px; border: 1px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; background: linear-gradient(#4aa86c, #237546); box-shadow: inset 0 2px 0 var(--shine), inset 0 -3px 0 var(--shade), 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); color: #f3fff6; font-weight: 700; cursor: pointer; }
+.hg-debt button:disabled { --shine: transparent; --shade: transparent; background: #3b352e; color: #a89c8c; cursor: default; }
 .hg-wait { justify-content: flex-start; grid-area: offer; }
 .hg-wait svg { width: 26px; height: 26px; fill: none; stroke: #d3b98c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -81,10 +81,9 @@ button.hg-lot:hover:not(:disabled) { background: #362d25; }
 .hg-sum b { color: #fff6e4; }
 .hg-sum small { display: block; margin-top: 2px; color: #b8ab99; font-size: 0.92rem; }
 .hg-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.hg-btns button { min-height: 56px; padding: 6px 10px; border: 2px solid #000; border-radius: 10px; background: #d98f1f; box-shadow: inset 0 2px 0 rgba(255, 236, 190, 0.35); color: #1b1207; font-size: 1.04rem; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
-.hg-btns button:hover { background: #eba332; }
-.hg-btns .plain { grid-column: 1 / -1; min-height: 48px; background: #352d26; box-shadow: 0 0 0 1px #5a4d3f; color: #fbf1de; font-size: 1.02rem; font-weight: 600; }
-.hg-btns .plain:hover { background: #4a3d30; }
+.hg-btns button { min-height: 56px; padding: 6px 10px; border: 1px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; background: linear-gradient(#ffd265, #ec9c22); box-shadow: inset 0 2px 0 #fff0bd, inset 0 -3px 0 #a9630e, 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); color: #241304; font-size: 1.04rem; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
+.hg-btns button:hover { filter: brightness(1.1); }
+.hg-btns .plain { grid-column: 1 / -1; min-height: 48px; background: linear-gradient(#4d4035, #32271f); box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.34), 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); color: #fbf1de; font-size: 1.02rem; font-weight: 600; }
 .hg-nolend { margin: 0; color: #b8ab99; font-size: 0.93rem; line-height: 1.4; }
 .hg-credit { display: flex; align-items: center; gap: 11px; min-height: 48px; color: #efe4d2; font-size: 1rem; cursor: pointer; }
 .hg-credit input { flex: none; width: 24px; height: 24px; accent-color: #e0a030; }
@@ -191,7 +190,7 @@ button.hg-lot:hover:not(:disabled) { background: #362d25; }
   .hg-btns { grid-template-columns: 1.12fr 1.12fr 0.8fr; gap: 8px; }
   .hg-btns button { font-size: 1rem; }
   .hg-btns .plain { grid-column: auto; min-height: 56px; font-size: 1rem; }
-  .hg-head .dl-x { top: 5px; right: 5px; }
+  .hg-head .dl-x { top: 1px; right: 3px; background: none; }
   .hg-head { min-height: 128px; padding: 12px 14px 0; }
   .hg-head .npc-sprite-frame { width: 108px !important; height: 108px !important; }
   .hg-head .dl-plate { padding: 0 0 10px; }

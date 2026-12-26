@@ -278,7 +278,7 @@
   function keepsAwake(state) {
     const a = state.war && state.war.attack;
     if (!a || a.phase !== 'plan' || !a.who) return '';
-    return `${a.who === actor() ? 'Has' : `${a.whoName || 'Tu socio'} ha`} quedado en defender ${zoneName(a.d)} (${attackWhen(state, a)}). Si prefieres dormir, déjaselo a tu gente desde el Mapa.`;
+    return `${a.who === actor() ? 'Has' : `${a.whoName || 'Tu socio'} ha`} quedado en defender ${zoneName(a.d)} (${attackWhen(state, a)}). Si prefieres dormir, déjaselo a tu gente desde Territorio.`;
   }
 
   // --- CÓMO ACABA UN ATAQUE --- share = lo que has aguantado (1 = todo)
@@ -768,7 +768,7 @@
     if (!tax) return;
     state.pendingDistrictTax = (state.pendingDistrictTax || 0) + tax;
     if (summary) summary.taxAccrued = tax;
-    IC.State.addLog(state, `Tus barrios han pagado: ${money(tax)} € por cobrar en el Mapa.`, 'success');
+    IC.State.addLog(state, `Tus barrios han pagado: ${money(tax)} € por cobrar en Territorio.`, 'success');
   }
 
   // Un jefe se decide a hacer algo

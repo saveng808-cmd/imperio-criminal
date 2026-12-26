@@ -38,8 +38,6 @@
 .menu-item.fr-go { border-left-color: var(--amber-bright); color: var(--amber-bright); }
 .menu-item.fr-go small { color: #e8d9bd; }
 .fr-spot { display: inline-block; width: 11px; height: 11px; margin-left: 9px; border: 2px solid #000; border-radius: 50%; background: var(--amber-bright); vertical-align: 2px; }
-.icon-btn.fr-dot { position: relative; }
-.icon-btn.fr-dot::after { content: ''; position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border: 2px solid #000; border-radius: 50%; background: var(--amber-bright); }
 
 @media (max-width: 640px) {
   .fr-win { max-height: calc(100dvh - 20px); }

@@ -89,9 +89,7 @@
 /* --- LOS AVISOS --- */
 /* Lo que se avisa solo casi no se nota; lo que escribe alguien, sí */
 .ph.humming { animation: phUp 0.24s cubic-bezier(0.22, 1, 0.36, 1), tkHum 0.26s ease-in-out; }
-.phone-fab.humming { animation: tkHum 0.26s ease-in-out; border-color: #22c55e; }
 .ph.buzzing.loud { animation: phUp 0.24s cubic-bezier(0.22, 1, 0.36, 1), tkRing 0.95s ease-in-out; }
-.phone-fab.buzzing.loud { animation: tkRing 0.95s ease-in-out; }
 @keyframes tkHum {
   0%, 100% { transform: translateX(0); }
   30% { transform: translateX(-1.5px); }
@@ -113,5 +111,5 @@
 .coop-btns b { margin-left: 6px; padding: 0 7px; border-radius: 10px; background: #0c2015; color: #b9f0cd; font-size: 0.86rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ph.humming, .ph.buzzing.loud, .phone-fab.humming, .phone-fab.buzzing.loud, .tk-x, .tk-bar { animation: none; }
+  .ph.humming, .ph.buzzing.loud, .phone-fab.humming > .hd-i, .phone-fab.buzzing.loud > .hd-i, .tk-x, .tk-bar { animation: none; }
 }

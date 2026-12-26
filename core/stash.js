@@ -89,13 +89,22 @@
 
   const used = (slots) => slots.filter((s) => s && s.grams > 0).length;
   const free = (state) => Math.max(0, IC.State.slotCount(state) - used(IC.State.getSlots(state)));
-  // ¿Cabe todo después de este cambio? Quien ya iba pasado de huecos puede seguir igual, pero no peor
-  function fits(state, change) {
-    const slots = IC.State.getSlots(state).map((s) => (s ? Object.assign({}, s) : null));
-    const before = used(slots);
-    change(slots);
-    return used(slots) <= Math.max(IC.State.slotCount(state), before);
+  // Lo que no cabe en ningún hueco. No se pierde, pero hasta que haya sitio no se puede guardar nada más
+  const over = (state) => Math.max(0, used(IC.State.getSlots(state)) - IC.State.slotCount(state));
+  function room(state) {
+    const total = IC.State.slotCount(state);
+    const extra = over(state);
+    const n = Math.min(total, used(IC.State.getSlots(state)));
+    return { used: n, total, over: extra, full: n >= total, text: `${n} de ${total} huecos${extra ? ` y ${extra} ${isOut(state) ? 'sin sitio' : 'por el suelo'}` : ''}` };
   }
+  // Los huecos que quedarían ocupados después de este cambio
+  function after(state, change) {
+    const slots = IC.State.getSlots(state).map((s) => (s ? Object.assign({}, s) : null));
+    change(slots);
+    return used(slots);
+  }
+  // ¿Cabe todo? Quien ya iba pasado de huecos puede seguir igual, pero no peor
+  const fits = (state, change) => after(state, change) <= Math.max(IC.State.slotCount(state), used(IC.State.getSlots(state)));
 
   // Los mismos gramos en bolsas grandes, o en chivatos
   function split(grams, sizes) {
@@ -110,16 +119,20 @@
   }
   const big = (g) => split(g, [1000, 100, 0]);
   const small = (g) => split(g, [50, 20, 10, 5, 1]);
+  // Todas las bolsas iguales: 14 g en catorce de 1 g van en un hueco; en una de 10 y cuatro de 1, en dos
+  const alike = (g) => [50, 20, 10, 5, 1].filter((p) => g % p === 0 && g / p <= PER_SLOT).map((p) => [[p, g]]);
 
-  // Con local propio lo ordenan los jardineros: todo lo que no llega al kilo se junta en bolsas de 100 g
-  function tidy(slots, lot, extra) {
+  // Con local propio lo ordenan los jardineros: todo lo que no llega al kilo se junta en bolsas de 100 g. Si anda justo de
+  // sitio (snug), lo que quepa en un hueco se deja suelto
+  function tidy(slots, lot, extra, snug) {
     let g = extra;
     slots.forEach((s, i) => {
       if (!isWeed(s) || !sameLot(s, lot) || (s.pack || 0) >= KILO) return;
       g += s.grams;
       slots[i] = null;
     });
-    big(g).forEach(([pack, n]) => pour(slots, Object.assign({}, lot, { pack }), n));
+    const last = g % KILO;
+    (snug && last <= LOOSE ? [[KILO, g - last], [0, last]] : big(g)).forEach(([pack, n]) => n > 0 && pour(slots, Object.assign({}, lot, { pack }), n));
   }
 
   // =========================================================================
@@ -184,13 +197,14 @@
   // =========================================================================
   // how: 'loose' suelta, 'packed' como te la da quien vende al por mayor, 'bags' en chivatos, 'ones' en bolsas de 1 g
   function plans(state, g, how) {
-    if (state.era > 0) return [null];
-    if (how === 'ones') return [[[1, g]], small(g)];
-    if (how === 'bags') return [small(g)];
+    if (state.era > 0) return [null, 'snug'];
+    if (how === 'ones') return [[[1, g]], small(g), ...alike(g)];
+    if (how === 'bags') return [small(g), ...alike(g)];
     if (how === 'packed') return [big(g), [[0, g]]];
     return [[[0, g]], big(g)];
   }
-  const putter = (lot, g, plan) => (slots) => (plan ? plan.forEach(([pack, n]) => pour(slots, Object.assign({}, lot, { pack }), n)) : tidy(slots, lot, g));
+  const putter = (lot, g, plan) => (slots) =>
+    Array.isArray(plan) ? plan.forEach(([pack, n]) => pour(slots, Object.assign({}, lot, { pack }), n)) : tidy(slots, lot, g, plan === 'snug');
 
   function canAdd(state, strainId, qualityId, grams, how) {
     const g = Math.max(1, Math.floor(Number(grams) || 1));
@@ -207,12 +221,89 @@
     let plan = all.find((p) => fits(state, putter(lot, g, p)));
     if (plan === undefined) {
       if (!o.force) return false;
-      plan = all[all.length - 1];
+      // En casa, si ya hay un montón de lo mismo, vuelve al montón. Si no cabe de ninguna forma, la que menos ocupe
+      const pile = (!isOut(state) || o.home) && state.era === 0 ? [[[0, g]]] : [];
+      plan = all
+        .concat(pile)
+        .map((p) => ({ p, n: after(state, putter(lot, g, p)) }))
+        .sort((a, b) => a.n - b.n)[0].p;
     }
     putter(lot, g, plan)(IC.State.getSlots(state));
-    if (plan && !o.home) plan.forEach(([pack, n]) => carryAdd(state, Object.assign({}, lot, { pack }), n));
+    if (Array.isArray(plan) && !o.home) plan.forEach(([pack, n]) => carryAdd(state, Object.assign({}, lot, { pack }), n));
     IC.State.syncLegacyInventory(state);
+    if (o.force) settle(state);
     return true;
+  }
+
+  // Cuando no cabe todo, se junta lo que hay de una misma hierba: en bolsas iguales o, si está en casa y el montón suelto es
+  // mayor, con el montón. Lo de casa y lo que llevas encima no se mezclan. Devuelve lo que ha juntado, moviendo lo menos posible
+  function squeeze(state) {
+    const slots = IC.State.getSlots(state);
+    const now = used(slots);
+    let best = null;
+    const attempt = (lot, from, plan, onMe) => {
+      const change = (s) => {
+        from.forEach((l) => pull(s, l, l.grams));
+        plan.forEach(([pack, n]) => pour(s, Object.assign({}, lot, { pack }), n));
+      };
+      const g = sum(from);
+      if (after(state, change) < now && (!best || g < best.g)) best = { g, lot, plan, change, from: onMe ? from : [] };
+    };
+    (isOut(state) ? ['home', 'out'] : ['home']).forEach((where) =>
+      lots(state, where).forEach((l) => {
+        const lot = { strainId: l.strainId, qualityId: l.qualityId };
+        if (state.era > 0) {
+          const change = (s) => tidy(s, lot, 0, true);
+          if (after(state, change) < now && (!best || l.grams < best.g)) best = { g: l.grams, lot, plan: [], change, from: [] };
+          return;
+        }
+        const have = ofLot(state, where, lot).filter((x) => x.pack || where === 'home');
+        const groups = have.map((a) => [a]);
+        have.forEach((a, i) => have.slice(i + 1).forEach((b) => groups.push([a, b])));
+        if (have.length > 2) groups.push(have);
+        groups.forEach((from) => {
+          const g = sum(from);
+          const loose = sum(from.filter((x) => !x.pack));
+          alike(g).forEach((plan) => attempt(lot, from, plan, where === 'out'));
+          if (loose * 2 >= g) attempt(lot, from, [[0, g]]);
+        });
+      })
+    );
+    if (best) {
+      best.change(slots);
+      best.from.forEach((l) => carryAdd(state, l, -l.grams));
+      if (best.from.length) best.plan.forEach(([pack, n]) => carryAdd(state, Object.assign({}, best.lot, { pack }), n));
+    }
+    return best;
+  }
+  // Lo que estaba fuera de sitio pasa a los huecos que han quedado libres
+  function seat(state) {
+    const slots = IC.State.getSlots(state);
+    const total = IC.State.slotCount(state);
+    for (let i = slots.length - 1; i >= total; i--) {
+      if (!slots[i] || !(slots[i].grams > 0)) continue;
+      const j = slots.findIndex((s, k) => k < total && (!s || !(s.grams > 0)));
+      if (j < 0) return;
+      slots[j] = slots[i];
+      slots[i] = null;
+    }
+  }
+  function settle(state) {
+    const done = [];
+    if (IC.State.getSlots(state).length <= IC.State.slotCount(state)) return done;
+    for (let i = 0; i < 20 && over(state) > 0; i++) {
+      const b = squeeze(state);
+      if (!b) break;
+      done.push(b);
+    }
+    seat(state);
+    if (!done.length) return done;
+    IC.State.syncLegacyInventory(state);
+    done.forEach((b) => {
+      const p = b.plan[0];
+      IC.State.addLog(state, `No cabía todo: has juntado ${strainName(b.lot.strainId)}${p && p[0] ? ` en ${p[1] / p[0]} ${p[1] > p[0] ? 'bolsas' : 'bolsa'} de ${packName(p[0])}` : ''}.`, 'info');
+    });
+    return done;
   }
 
   // El pico que queda de esa hierba, en gramos
@@ -311,6 +402,7 @@
       spend(state, Object.keys(by).map((p) => ({ pack: Number(p), grams: by[p] })), lot, need, false);
     }
     IC.State.syncLegacyInventory(state);
+    settle(state); // Si se ha abierto una bolsa, lo que sobra también quiere su sitio
     return true;
   }
 
@@ -411,6 +503,7 @@
     const msg = state.phone.messages.find((m) => m.id === msgId);
     if (!msg || !msg.bag) return fail('Esa bolsa ya no está.');
     if (!atHome(state)) return fail(`Para abrirla tienes que estar en ${homeName(state)}.`);
+    if (!canAdd(state, msg.bag.strainId, msg.bag.qualityId, msg.bag.grams, 'loose')) return fail('No te queda hueco para dejarla suelta.');
     giveBack(state, msg, 'loose');
     return ok('');
   }
@@ -421,6 +514,7 @@
       if ((m.bag || m.bagHome) && !openOrder(m)) giveBack(state, m, 'bags');
     });
     collect(state);
+    settle(state);
   }
   // Quien se va de la partida deja aquí las bolsas que tuviera hechas
   function release(state, phone) {
@@ -567,9 +661,12 @@
     const g = sum(have);
     const loose = sum(have.filter((l) => !l.pack));
     if (loose < 100 && g < KILO) return fail('Aún no llega para una bolsa de 100 g.');
-    const slots = IC.State.getSlots(state);
-    have.forEach((l) => pull(slots, l, l.grams));
-    big(g).forEach(([pack, n]) => pour(slots, Object.assign({}, lot, { pack }), n));
+    const change = (slots) => {
+      have.forEach((l) => pull(slots, l, l.grams));
+      big(g).forEach(([pack, n]) => pour(slots, Object.assign({}, lot, { pack }), n));
+    };
+    if (!fits(state, change)) return fail('No te queda hueco para las bolsas y lo que sobra.');
+    change(IC.State.getSlots(state));
     IC.State.syncLegacyInventory(state);
     wait(state, 5);
     IC.Tell.say(state, 'junto', { strain: strainId });
@@ -768,7 +865,7 @@
   const signature = (state) => [state.street.carry || 0, state.street.others || 0, (state.phone.messages || []).map((m) => (m.bag ? `${m.id}${m.bag.qualityId}${m.bag.grams}` : m.bagHome ? `${m.id}casa` : '')).join('')];
 
   IC.Stash = {
-    PACKS, POCKET, LOOSE, PER_SLOT, KILO, LEAST, tenth, nice, dustOf, capOf, packName, keyOf, pour, fits, free, used, big, small, canAdd, add, take, list, lots, combo,
+    PACKS, POCKET, LOOSE, PER_SLOT, KILO, LEAST, tenth, nice, dustOf, capOf, packName, keyOf, pour, fits, free, used, over, room, settle, big, small, canAdd, add, take, list, lots, combo,
     orders, agreedOf, board, statusOf, isReady, atHome, homeName, prepare, prepareFor, undo, sweep, release, bagGrams, promise, preview, make, open, packUp,
     leave, hand, canHand, amounts, lose, passBag, passFor, readyAll, migrate, signature,
   };

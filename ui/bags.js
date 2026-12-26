@@ -351,10 +351,9 @@
       b.grams = 0;
     } else if (lot) b.grams = Math.min(b.grams, stockOf(lot));
     b.sig = signature();
-    const used = IC.State.getOccupiedSlotCount(state);
-    const total = IC.State.slotCount(state);
+    const space = IC.Stash.room(state);
     IC.Paint.into($('.zb-box'), `
-      <header class="zb-head"><div><h2 id="bags-title">La mesa de embolsar</h2><p class="${used >= total ? 'full' : ''}">${used} de ${total} huecos ocupados</p></div><button class="deal-x" data-bag="close" aria-label="Cerrar">${ICON.close}</button></header>
+      <header class="zb-head"><div><h2 id="bags-title">La mesa de embolsar</h2><p class="${space.full ? 'full' : ''}">${space.over ? space.text : `${space.used} de ${space.total} huecos ocupados`}</p></div><button class="deal-x" data-bag="close" aria-label="Cerrar">${ICON.close}</button></header>
       ${tabs(list)}
       ${b.view === 'order' ? orderHtml(orderNow(), list) : stockHtml()}`);
     paintScale();

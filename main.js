@@ -199,6 +199,7 @@
     IC.HomeUI.refresh(state);
     IC.Bags.refresh(state);
     IC.HqUI.refresh(state);
+    IC.MapUI.refresh(state);
     IC.HaggleUI.refresh(state);
     IC.DealsUI.refresh(state);
     IC.BarrioUI.refresh(state);
@@ -217,6 +218,13 @@
   }
   const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
 
+  // El mapa de viajar. id: el sitio que quieres mirar, si ya lo sabes
+  function openMap(id) {
+    if (IC.FX) IC.FX.playSfx('click');
+    IC.Phone.toggle(false);
+    IC.MapUI.open(state, id);
+  }
+
   // Ir a un sitio de la ciudad, estés donde estés. btn: lo que has pulsado
   function travelTo(id, btn) {
     const there = state.street.location === id && !state.street.travelingTo;
@@ -231,10 +239,15 @@
     if (btn && btn.classList.contains('ph-banner')) btn.remove();
     // Si ya estás allí no hay viaje: basta con enseñarte la escena
     if (there) {
+      IC.MapUI.close();
       if (IC.FX) IC.FX.playSfx('click');
       return;
     }
-    handleActionResult(IC.Actions.travelToLocation(state, id, IC.State.nowSec()), 'click', btn);
+    setOff(id, btn);
+  }
+  // Cómo va el viaje ya se ve en el mapa: solo se avisa si no puedes ir
+  function setOff(id, btn) {
+    whenDone(IC.Actions.travelToLocation(state, id, IC.State.nowSec()), (res) => handleActionResult(res.ok ? Object.assign({}, res, { message: '' }) : res, 'click', btn));
   }
 
   // La mesa de embolsar solo está en el piso: si estás en la calle, vas y se abre al llegar
@@ -399,6 +412,10 @@
       if (e.target.id === 'modal-growshop') IC.GrowShop.close();
     });
 
+    document.getElementById('modal-map').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-map') IC.MapUI.close();
+    });
+
     document.getElementById('btn-toggle-phone').addEventListener('click', () => {
       if (IC.FX) IC.FX.playSfx('click');
       IC.Phone.toggle();
@@ -414,6 +431,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (IC.PoliceUI.stay(state)) return; // Primero, el aviso de la patrulla
+        if (IC.HudUI.closeTip() || IC.MapUI.close()) return;
         IC.Phone.toggle(false);
         IC.Deal.close();
         IC.QuestsUI.hide();
@@ -467,6 +485,10 @@
       switch (action) {
         // Era 0 + Móvil Desechable + Localizaciones
         case 'phone-tab':
+          if (id === 'maps') {
+            openMap();
+            break;
+          }
           if (IC.FX) IC.FX.playSfx('click');
           state.phone.activeApp = id;
           if (id === 'patio') IC.PatioUI.enter(state);
@@ -653,14 +675,22 @@
           IC.View.setTab('sede', state);
           IC.Phone.toggle(false);
           bagTrip = [id, btn.dataset.lot];
-          handleActionResult(IC.Actions.travelToLocation(state, 'piso', now), 'click', btn);
+          setOff('piso', btn);
+          break;
+        case 'hud-tip':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.HudUI.tip(state, id, btn);
           break;
         case 'open-map':
+          openMap(id);
+          break;
+        case 'close-map':
           if (IC.FX) IC.FX.playSfx('click');
-          state.phone.activeApp = 'maps';
-          IC.Phone.closeChat(state);
-          IC.Phone.toggle(true);
-          IC.Phone.render(state);
+          IC.MapUI.close();
+          break;
+        case 'map-pick':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.MapUI.pick(state, id);
           break;
         case 'rest-piso':
           handleActionResult(IC.Actions.restInApartment(state, now), 'upgrade', btn, `+${IC.Skills.restGain(state.stats.fuerza)}⚡ · +45m`, 'amber');
@@ -804,16 +834,12 @@
           break;
         // Nico avisa de que tiene género: en la Era I hay que ir hasta allí
         case 'gs-news':
-          if (IC.FX) IC.FX.playSfx('click');
           btn.remove();
           if (state.era >= 1 || state.street.location === 'growshop') {
+            if (IC.FX) IC.FX.playSfx('click');
             IC.Phone.toggle(false);
             IC.GrowShop.open(state, 'seeds');
-          } else {
-            state.phone.activeApp = 'maps';
-            IC.Phone.closeChat(state);
-            IC.Phone.toggle(true);
-          }
+          } else openMap('growshop');
           break;
         case 'buy-grow-seed':
           handleActionResult(
@@ -1747,6 +1773,7 @@
     IC.TrainUI.close();
     IC.CamsUI.close();
     IC.HaggleUI.reset();
+    IC.MapUI.close();
     IC.Phone.toggle(false);
   }
 

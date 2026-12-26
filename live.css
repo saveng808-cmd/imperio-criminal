@@ -96,7 +96,7 @@
 
 @media (max-width: 700px) {
   .lv-host { left: 8px; bottom: 8px; width: calc(100vw - 16px); }
-  .lv-host:has(.lv-dot) { left: 12px; bottom: 12px; width: auto; }
+  .lv-host:has(.lv-dot) { left: 12px; bottom: calc(var(--balda-h) + 10px); width: auto; }
   .lv-card { padding: 11px 12px 17px; }
   .lv-dot { width: 64px; height: 64px; }
   /* La calle se ve pequeña: en vez de la frase entera, una interrogación */
@@ -104,7 +104,7 @@
   .lv-who .mt-say::before { content: '?'; font: 700 1.2rem/1.35 var(--font-serif); }
   .lv-who .mt-say::after { border-top-color: var(--amber-bright); }
   .lv-dot .npc-sprite-frame { width: 53px !important; height: 53px !important; }
-  body.lv-open .phone-fab { visibility: hidden; }
+  body.lv-open .hd-dock { visibility: hidden; }
   body.lv-open .toast-container { top: 118px; bottom: auto; }
   body.lv-open .ph-banner-host { right: 12px; bottom: calc(var(--lv-h, 0px) + 18px); }
 }

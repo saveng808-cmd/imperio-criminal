@@ -98,15 +98,15 @@
 @keyframes gaFan { to { transform: rotate(360deg); } }
 
 /* --- LOS BOTONES EN LAS ESCENAS --- */
-.hq-pin .bldg-pin-card, .hq-door .bldg-pin-card { border-color: var(--t); }
-.hq-pin .bldg-lvl-shield { padding: 2px; background: var(--t); }
+.hq-pin .bldg-pin-card, .hq-door .bldg-pin-card { --ring: var(--t); }
+.hq-pin .bldg-lvl-shield { padding: 1px; background: var(--t); }
 .hq-pin .gd-leaf { width: 22px; height: 22px; padding: 1px; background: none; stroke: #10160d; stroke-width: 2; }
 .hq-pin.now .bldg-pin-card, .hq-door.now .bldg-pin-card { background: var(--t); }
 .hq-pin.now .bldg-pin-name, .hq-pin.now small, .hq-door.now .bldg-pin-name, .hq-door.now small { color: #15100a; }
 .hq-pin.now .bldg-lvl-shield, .hq-door.now .bldg-lvl-shield { background: rgba(0, 0, 0, 0.16); color: #15100a; }
 .hq-pin small, .hq-door small { margin-left: 3px; color: var(--t); font-family: var(--font-sans); font-size: 0.86rem; font-weight: 600; }
 .hq-door .bldg-pin-name { font-size: 1rem; }
-.stage-title-pill h2 em { color: #d9cdbb; font-size: 0.86em; font-style: normal; font-weight: 400; letter-spacing: 0; }
+.stage-title-pill h2 em { color: #6d4c24; font-size: 0.86em; font-style: normal; font-weight: 400; letter-spacing: 0; }
 
 /* --- EL CATRE --- */
 #bed-body { display: flex; flex-direction: column; gap: 11px; }
@@ -115,10 +115,6 @@
 #bed-body button b { font-size: 0.92rem; font-weight: 500; }
 
 /* --- MOCHILA Y ALMACÉN --- */
-.bp-sum { margin: 2px 0 0; color: #cdc1b0; font-size: 0.98rem; font-variant-numeric: tabular-nums; }
-.bp-sum strong { color: #fff0d8; }
-.backpack-grid .bp-more { grid-column: 1 / -1; margin: 1px 0 2px; color: #b8ab99; font-size: 0.9rem; text-align: center; }
-.bp-hold { justify-content: center; min-height: 40px; font-size: 0.92rem; }
 .ico-store, .store .ico-bag { display: none; }
 .store .ico-store { display: inline; }
 

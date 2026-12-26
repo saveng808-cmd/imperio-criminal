@@ -1,28 +1,32 @@
 /* Imperio Criminal — Ajustes de móvil. Va el último: aquí solo lo que cambia en pantallas estrechas */
 
 /* En el ordenador los botones de la escena miden lo mismo que ella, haya lo que haya debajo */
-.scene-pins { inset: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 135px); }
-.radar-pins { aspect-ratio: 2 / 1; max-height: calc(100vh - 155px); min-height: 310px; }
+.scene-pins { inset: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - var(--hud-h) - 31px); }
+.radar-pins { aspect-ratio: 2 / 1; max-height: calc(100vh - var(--hud-h) - 51px); min-height: 310px; }
 .stage-note, .dest-dot { display: none; }
 /* Lo que sobresale se corta y además no se puede desplazar por accidente */
 .scene-stage, .radar-stage { overflow: clip; }
 
 @media (max-width: 700px) {
-  /* Que el botón del móvil no tape lo último de la página */
-  .desk-shell { padding-bottom: 92px; }
-
   /* --- ESCENAS: los botones van debajo, en rejilla --- */
   .scene-pins, .radar-pins { aspect-ratio: auto; max-height: none; min-height: 0; }
   .stage-hud-overlay { flex-wrap: wrap; top: 10px; left: 10px; right: 10px; }
   .stage-title-pill { flex: 0 1 auto; }
-  .stage-title-pill h2 { font-size: 0.92rem; }
+  .stage-title-pill { padding: 1px 11px 3px; }
+  .stage-title-pill h2 { font-size: 1.04rem; }
+
+  /* Las secciones, en una sola fila: el dibujo encima del nombre */
+  .tabs-nav { flex-wrap: nowrap; gap: 5px; }
+  .tab-btn { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 0; min-width: 0; min-height: 56px; padding: 2px 3px 4px; font-size: 0.86rem; letter-spacing: -0.01em; }
+  .tab-btn .hd-i { --s: 32px; margin: -1px 0 -3px; }
+  .tab-badge { position: absolute; top: -5px; right: -3px; }
   .stage-hud-overlay.split { bottom: 10px; flex-flow: column nowrap; align-items: flex-start; }
   .stage-hud-overlay.split .stage-actions-pill { align-self: stretch; justify-content: space-between; align-items: center; }
   .stage-note { display: block; margin: 8px 2px 0; font-size: 0.8rem; color: var(--text-muted); }
   .stage-note strong { color: var(--text-main); }
   .main-panel > .stage-note { margin-top: -6px; }
 
-  .scene-pins .dealer-scene-pin { position: static; transform: none; grid-column: 1 / -1; width: 100%; max-width: none; padding: 8px 12px 8px 8px; gap: 12px; box-shadow: none; }
+  .scene-pins .dealer-scene-pin { position: static; transform: none; grid-column: 1 / -1; width: 100%; max-width: none; padding: 8px 12px 8px 8px; gap: 12px; }
   .scene-pins .dealer-scene-pin .dealer-pin-meta { flex: 1; min-width: 0; gap: 3px; }
   .scene-pins .dealer-pin-name { font-size: 1.06rem; }
 

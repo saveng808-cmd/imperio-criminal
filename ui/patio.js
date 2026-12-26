@@ -168,7 +168,7 @@
       const known = a.t === 'ronda' && ((state.patrol && state.patrol.known && state.patrol.known[a.zone]) || []).includes(a.idx);
       return btn(a.done || known ? 'Apuntado en el mapa' : a.t === 'rondas' ? 'Apuntarlas todas' : 'Apuntarlo en el mapa', `data-pa="note" data-id="${p.id}"`, a.done || known);
     }
-    if (a.t === 'mapa') return btn('Ver el mapa', 'data-action="phone-tab" data-id="maps"');
+    if (a.t === 'mapa') return btn('Ver el mapa', 'data-action="open-map"');
     if (a.t === 'precios') return btn('Ver los precios', 'data-action="phone-tab" data-id="market"');
     if (a.t === 'prov') return btn('Ver qué trae', 'data-action="phone-tab" data-id="dealers"');
     if (a.t === 'sitio' && state.street.location !== a.id) return btn('Ir al Grow Shop', `data-action="travel-loc" data-id="${esc(a.id)}"`);

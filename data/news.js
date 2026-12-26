@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'marcador', day: '2026-12-26', title: 'Marcador nuevo y mapa para moverte',
+      lines: [
+        'La hora, el dinero, la energía, el calor y el respeto, dibujados. Toca cualquiera y te cuenta qué es y cómo va.',
+        'Abajo tienes la mochila, el mapa y el móvil. En el mapa ves lo que se cuece en cada sitio, cuánto tardas en llegar y quién anda por allí.',
+        'El alijo también estrena cara, y ya no se pasa de sus huecos: si algo vuelve a casa y no cabe, se junta con lo que ya tienes de lo mismo.',
+      ],
+    },
+    {
       id: 'mercado', day: '2026-12-26', title: 'Los precios se mueven',
       lines: [
         'Cada mañana a las 6:00 cambia lo que se paga por cada variedad. Míralo en el móvil, en Precios: qué sube, qué baja y por qué.',

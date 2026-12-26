@@ -1,5 +1,5 @@
 // Imperio Criminal — ui/war.js
-// La pestaña Mapa: la ciudad con sus barrios, el ataque que viene, la ficha del barrio elegido y los jefes
+// La pestaña Territorio: la ciudad con sus barrios, el ataque que viene, la ficha del barrio elegido y los jefes
 // rivales. Las reglas están en core/war.js, los textos en data/war.js y los estilos en war.css.
 
 (function (global) {

@@ -2,17 +2,18 @@
 
 /* --- AHORA --- */
 #era-progress-strip { flex: 1 1 320px; min-width: 0; }
-.hm-now { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 46px; margin: 0; padding: 6px 7px 6px 15px; border: 2px solid #000; border-radius: 10px; background: #2f2720; color: #fff0d8; font: inherit; font-size: 1rem; line-height: 1.3; text-align: left; white-space: normal; }
+.hm-now { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 50px; margin: 0; padding: 3px 5px 4px 15px; border: 3px solid var(--tinta); border-radius: 12px 9px 13px 8px / 9px 13px 8px 12px; background: linear-gradient(#faeccc, #e2cb99); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.4), 0 4px 0 1px rgba(0, 0, 0, 0.45); color: #2a1a0e; font: inherit; font-size: 1rem; font-weight: 600; line-height: 1.3; text-align: left; white-space: normal; }
 button.hm-now { cursor: pointer; touch-action: manipulation; }
-button.hm-now:hover { background: #3a3028; }
+button.hm-now:hover { filter: brightness(1.05); }
+button.hm-now:active { transform: translateY(2px); }
 button.hm-now:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
 .hm-now > span { min-width: 0; text-wrap: pretty; }
-.hm-now b { flex: none; padding: 8px 15px 9px; border-radius: 7px; background: linear-gradient(180deg, #f9b233, #d98a12); color: #1b1207; font-size: 0.96rem; line-height: 1.15; }
-.hm-now.gift { background: #4a341b; }
-.hm-now.hot { background: #8e2b22; }
-.hm-now.hot b { background: #fff0d8; color: #4a120d; }
+.hm-now b { flex: none; padding: 6px 15px 9px; border: 2.5px solid var(--tinta); border-radius: 10px 8px 11px 7px; background: linear-gradient(#ffd566, #f0a225); box-shadow: inset 0 2px 0 #fff3c9, inset 0 -4px 0 #b0670f; color: #2a1706; font-size: 1rem; line-height: 1.15; }
+.hm-now.gift { background: linear-gradient(#ffe9ad, #f2c15f); }
+.hm-now.hot { background: linear-gradient(#e2593f, #a8281b); color: #fff5e6; }
+.hm-now.hot b { background: linear-gradient(#fff8e6, #e9d5a8); box-shadow: inset 0 2px 0 #fff, inset 0 -4px 0 #b79a62; color: #4a120d; }
 /* Desde la Era II comparte fila con las pestañas y no manda tanto */
-.hm-now.later { width: fit-content; min-height: 0; margin-left: auto; padding: 5px 12px; border: 0; background: none; color: #c9beae; font-size: 0.88rem; }
+.hm-now.later { width: fit-content; min-height: 0; margin-left: auto; padding: 5px 12px; border: 0; background: none; box-shadow: none; color: #c9beae; font-size: 0.88rem; font-weight: 400; }
 
 /* --- LAS DOS COLUMNAS DEL ORDENADOR --- */
 .home { display: flex; flex-direction: column; gap: 14px; }
@@ -20,11 +21,8 @@ button.hm-now:focus-visible { outline: 3px solid var(--amber-bright); outline-of
 @media (min-width: 1100px) {
   .home.two { display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 29vw, 440px); align-items: start; }
   .desk-shell:has(.home.two) { max-width: 1720px; }
-  .home.two .scene-stage, .home.two .scene-pins { max-height: calc(100vh - 178px); }
+  .home.two .scene-stage, .home.two .scene-pins { max-height: calc(100vh - var(--hud-h) - 78px); }
 }
-
-/* Al final de la página queda sitio para el botón del móvil, que va flotando */
-@media (min-width: 701px) { .desk-shell { padding-bottom: 84px; } }
 
 /* Dibujos de los botones de la escena */
 .hm-ico { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
@@ -34,7 +32,7 @@ button.hm-now:focus-visible { outline: 3px solid var(--amber-bright); outline-of
 .hm-head strong { font-family: var(--font-serif); font-size: 1.1rem; }
 .hm-head em { color: #c9beae; font-size: 0.92rem; font-style: normal; text-align: right; }
 .hm-bag { width: 100%; padding: 12px 15px 14px; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
-.hm-bag:hover, .sk-mini:hover { border-color: var(--border-strong); background: #26211d; }
+.hm-bag:hover, .sk-mini:hover { --ring: #ffc23d; }
 .hm-bag:focus-visible, .sk-mini:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
 .hm-more { color: #c9beae; font-size: 0.92rem; font-style: normal; }
 
@@ -69,12 +67,4 @@ button.hm-now:focus-visible { outline: 3px solid var(--amber-bright); outline-of
   .scene-pins > .dealer-scene-pin + .bldg-hotspot:last-child:not(.jb-spot),
   .scene-pins > .bldg-hotspot:last-child:nth-child(odd):not(.jb-spot) { grid-column: 1 / -1; }
 
-  /* Dinero, mochila, energía, calor y respeto, sin tener que deslizar */
-  .topbar .hud-stats { justify-content: space-between; }
-  .topbar .hud-stat { gap: 5px; padding: 0 8px; }
-  .topbar .hud-stat .ico { width: 17px; height: 17px; }
-  .topbar .hud-cash .ico, #res-backpack-slots, #res-energy-timer, #res-heat-rate { display: none; }
-  .topbar .hud-cash .hud-num { font-size: 1.12rem; }
-  .topbar .hud-num { font-size: 0.98rem; }
-  .topbar .hud-meter > span { min-width: 38px; }
 }
