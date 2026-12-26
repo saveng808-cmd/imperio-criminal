@@ -1,0 +1,56 @@
+/* Imperio Criminal — El parte de la mañana y los retos entre jugadores, dentro del chat (los pinta ui/day.js) */
+
+/* La corona de quien ganó el último reto: en el chat y sobre quien tengas delante */
+.dy-crown { position: absolute; left: 50%; bottom: calc(100% - var(--s, 40px) * 0.2); font-style: normal; font-size: calc(var(--s, 40px) * 0.46); line-height: 1; transform: translateX(-50%) rotate(-8deg); filter: drop-shadow(0 1px 2px #000); pointer-events: none; }
+.mt-who .dy-crown { --s: 78px; top: -13px; bottom: auto; }
+.dy-badge { background: #6b4a12; color: #ffd98a; }
+
+/* --- EL PARTE --- */
+.dy-card { align-self: stretch; margin: 10px 2px 12px; padding: 11px 13px 10px; border: 1px solid #4a3c28; border-radius: 17px; background: #201a14; font-size: 13.5px; line-height: 1.35; animation: phMsg 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+.dy-card header { margin-bottom: 4px; font-family: var(--font-serif); font-size: 16.5px; font-weight: 700; }
+.dy-row { display: flex; align-items: center; gap: 11px; padding: 7px 0; }
+.dy-row + .dy-row { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.dy-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.dy-row strong { display: block; overflow: hidden; font-size: 14.5px; text-overflow: ellipsis; white-space: nowrap; }
+.dy-row small { display: block; color: var(--soft); font-size: 13px; text-wrap: pretty; }
+.dy-row > b { flex: none; color: var(--good); font-size: 16px; font-variant-numeric: tabular-nums; }
+.dy-end { display: flex; gap: 10px; margin: 5px -5px 0; padding: 9px 11px 10px; border-radius: 12px; background: rgba(233, 169, 59, 0.13); }
+.dy-end.won { background: rgba(233, 169, 59, 0.24); }
+.dy-end .ph-ico { flex: none; width: 24px; height: 24px; margin-top: 1px; color: var(--gold); }
+.dy-end p { margin: 0; text-wrap: pretty; }
+.dy-end b { display: block; font-size: 14.5px; }
+.dy-end span { color: #d9c7a6; }
+.dy-card footer { margin-top: 9px; color: var(--soft); }
+
+/* --- LOS RETOS --- */
+.dy-open { flex: none; margin: 0 -4px 0 0; color: var(--soft); }
+.dy-open .ph-ico { width: 24px; height: 24px; }
+.dy-open:hover, .dy-open[aria-expanded='true'] { color: var(--gold); }
+.tk-msg.dare { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.tk-msg.dare.open { box-shadow: 0 0 0 2px var(--gold); }
+.dy-note { color: #e9c98d; }
+
+.dy-strip { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px 9px 16px; border-bottom: 1px solid var(--line); background: #211a12; }
+.dy-strip > .ph-ico { flex: none; width: 23px; height: 23px; color: var(--gold); }
+.dy-what { flex: 1; min-width: 0; }
+.dy-what b, .dy-what small { display: block; line-height: 1.25; }
+.dy-what b { font-size: 13.5px; text-wrap: balance; }
+.dy-what small { color: var(--soft); font-size: 12.5px; }
+.dy-score { flex: none; display: flex; gap: 6px; max-width: 62%; overflow-x: auto; scrollbar-width: none; }
+.dy-score > span { min-width: 56px; padding: 3px 9px 4px; border-top: 2px solid var(--c); border-radius: 0 0 9px 9px; background: rgba(255, 255, 255, 0.05); text-align: center; }
+.dy-score small { display: block; max-width: 84px; overflow: hidden; color: var(--soft); font-size: 12.5px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.dy-score b { display: block; font-size: 14.5px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dy-score .top { background: rgba(233, 169, 59, 0.2); }
+.dy-score .top b { color: #ffd98a; }
+
+.dy-dares { display: grid; gap: 6px; padding: 10px 11px 11px; border-radius: 16px; background: var(--raise); }
+.dy-dares p { display: grid; margin: 0 2px 3px; }
+.dy-dares p b { font-size: 14.5px; }
+.dy-dares p small { color: var(--soft); font-size: 13px; }
+.dy-dares button { min-height: 43px; padding: 8px 14px; border: 1px solid rgba(233, 169, 59, 0.5); border-radius: 13px; background: rgba(233, 169, 59, 0.12); font-size: 14px; text-align: left; }
+.dy-dares button:hover { background: rgba(233, 169, 59, 0.28); }
+.dy-dares button:active { transform: scale(0.98); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dy-card { animation: none; }
+}

@@ -322,7 +322,9 @@
         sleeping: sleeping.has(pid),
       });
     });
-    return { isGuest: !!forPid, hostName: getHostName(state), players };
+    const best = players.find((p) => p.id === IC.Day.crownOf(state));
+    if (best) best.crown = true; // Ganó el último reto
+    return { isGuest: !!forPid, hostName: getHostName(state), players, duel: IC.Day.viewOf(state) };
   }
 
   // Lo que ve un invitado, por trozos en JSON: así solo se envía lo que cambia

@@ -6,7 +6,7 @@
 //
 //   Un mensaje es { n, from, text, v }: su número, quién lo manda ('' si es un aviso del juego), qué dice y a qué hora del
 //   juego. Además puede llevar a: 1 (lo ha mandado el juego por esa persona, core/tell.js), k (de qué va), r (de qué
-//   encargo habla), e (cuántas veces se ha completado: «He regado la Amnesia» pasa a ser «... y la OG Kush»), q (a qué
+//   encargo habla o a qué se reta), p (el parte de la mañana, core/day.js), e (cuántas veces se ha completado: «He regado la Amnesia» pasa a ser «... y la OG Kush»), q (a qué
 //   mensaje contesta: { n, from, text }) y x (cómo han reaccionado: { quién: emoticono }).
 
 (function (global) {
@@ -78,9 +78,12 @@
   // Quien abre la partida y todos los que han entrado alguna vez, en el orden en que llegaron
   function everyone(state) {
     const { hostName, profiles } = IC.Coop.ensureCoop(state);
-    return [{ id: HOST, name: hostName || 'Anfitrión', face: IC.Coop.faceOf(state, HOST), on: true, old: false }].concat(
+    const all = [{ id: HOST, name: hostName || 'Anfitrión', face: IC.Coop.faceOf(state, HOST), on: true, old: false }].concat(
       Object.keys(profiles).map((pid) => ({ id: idOf(pid), name: profiles[pid].name, face: IC.Coop.faceOf(state, pid), on: IC.Coop.isOnline(pid), old: old.has(pid) }))
     );
+    const best = all.find((p) => p.id === IC.Day.crownOf(state));
+    if (best) best.crown = true; // Ganó el último reto
+    return all;
   }
 
   function push(state, key, line) {
@@ -114,10 +117,12 @@
     const text = clean(raw);
     if (!text || !canWrite(all, me, to)) return false;
     const key = keyOf(me, to);
-    const n = push(state, key, Object.assign({ from: me, text }, aboutOf(about), about && citeOf(linesOf(chat, key), about.q)));
+    const what = aboutOf(about);
+    const n = push(state, key, Object.assign({ from: me, text }, what, about && citeOf(linesOf(chat, key), about.q)));
     delete writing[me];
     if (to === GROUP) signGroup(chat, all, me);
     markSeen(chat, me, to, n); // Quien contesta ya ha leído lo de antes
+    IC.Day.heard(state, me, key, { k: what.k, text });
     return true;
   }
 
@@ -198,6 +203,7 @@
     delete chat.seen[id];
     delete chat.got[id];
     old.delete(pid);
+    IC.Day.forget(state, id);
   }
 
   // --- LO QUE VE CADA UNO ---
@@ -319,6 +325,8 @@
     MAX,
     PART,
     idOf,
+    keyOf,
+    everyone,
     clean,
     say,
     see,
@@ -328,6 +336,9 @@
     auto,
     amend,
     note,
+    post: push, // Un aviso del juego en cualquier conversación, por su clave (keyOf)
+    linesAt: (state, key) => linesOf(chatOf(state), key),
+    mainKey: (state) => keyOf(HOST, mainOf(state, HOST)),
     forget,
     partsFor,
     list,

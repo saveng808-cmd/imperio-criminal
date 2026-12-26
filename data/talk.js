@@ -147,6 +147,9 @@
     trato: ['Te preparo la bolsa.'],
     para: ['Voy a por ella.', '¡Gracias!'],
     paso: ['¡Gracias!', 'Me viene de lujo.', '👍'],
+    reto: ['Acepto.', 'Hoy no.'],
+    acepto: ['¡A por ello!', 'Te voy a ganar.', '😎'],
+    'otro-dia': ['Vale, otro día.', '👍'],
     thanks: ['¡Gracias!', '👍'],
     good: ['¡Bien!', '💸💸', '¡Qué máquina!', '👏'],
     buy: ['Perfecto.', '👍', 'Buena compra.'],
@@ -164,6 +167,22 @@
     sleep: ['duermo'],
   };
 
+  // --- LOS RETOS (core/day.js) ---
+  // name: cómo se llama. label: en su botón. ask: lo que dices al lanzarlo
+  const DARES = {
+    pasta: { name: 'quién saca más dinero', label: 'Quién saca más dinero', ask: '¿Un reto? A ver quién saca más dinero hoy. Quien pierda, {chore}.' },
+    gramos: { name: 'quién vende más gramos', label: 'Quién vende más gramos', ask: '¿Un reto? A ver quién vende más gramos hoy. Quien pierda, {chore}.' },
+    gente: { name: 'quién atiende a más clientes', label: 'Quién atiende a más clientes', ask: '¿Un reto? A ver quién atiende a más clientes hoy. Quien pierda, {chore}.' },
+    encargos: { name: 'quién hace más encargos', label: 'Quién hace más encargos', ask: '¿Un reto? A ver quién hace más encargos hoy. Quien pierda, {chore}.' },
+  };
+  // Lo que le toca a quien pierda. ask: al lanzarlo. due: a la mañana siguiente. mine: si te toca a ti
+  const CHORES = {
+    riego: { ask: 'riega mañana', due: 'Hoy le toca regar a {who}.', mine: 'Hoy te toca regar.' },
+    bar: { ask: 'paga las cañas', due: 'Las cañas las paga {who}.', mine: 'Te toca pagar las cañas.' },
+  };
+  // A la mañana siguiente, para quien ha perdido y para quien ha ganado
+  const REMATCH = { lost: 'Quiero la revancha: a ver {name} hoy.', won: '¿Otra ronda? A ver {name} hoy.' };
+
   // Cómo se nombran al hablar los sitios que no van con su nombre tal cual
   const SPOTS = { trastero: 'Proveedores', growshop: 'el Grow Shop', gimnasio: 'el gimnasio', comisaria: 'la comisaría' };
   const FLEET = { lancha: 'una lancha rápida', avioneta: 'una avioneta', contenedor: 'un contenedor en un buque', submarino: 'un narcosubmarino' };
@@ -175,5 +194,5 @@
 
   const WELCOME = 'Cada uno tiene su móvil. La pasta, el género y las plantas son de todos, y lo importante que hagáis se avisa solo por el chat. Si uno le está vendiendo a un contacto, los demás esperan. Los clientes nuevos son de quien los consigue.';
 
-  IC.TalkData = { SAYS, JOIN, ASKS, ANSWERS, MOOD, SPOTS, FLEET, PROPER, EMOJIS, REACTIONS, WELCOME };
+  IC.TalkData = { SAYS, JOIN, ASKS, ANSWERS, MOOD, SPOTS, FLEET, PROPER, EMOJIS, REACTIONS, DARES, CHORES, REMATCH, WELCOME };
 })(window);

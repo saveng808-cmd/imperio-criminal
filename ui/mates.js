@@ -54,7 +54,7 @@
         return `
         <button class="mt-who ${spots[i] > 50 ? 'right' : ''} ${PHONE[i] > 50 ? 'm-right' : ''} ${small ? 'small' : ''}" data-key="mt-${p.id}" data-mate="open" data-id="${p.id}" style="--x:${spots[i]}%;--m:${PHONE[i]}%;--c:${IC.TalkUI.tone(state, p.id)}" aria-label="${esc(p.name)} está aquí" ${busy ? 'disabled' : ''}>
           ${said ? `<span class="mt-say">${esc(said)}</span>` : typing ? '<span class="mt-say ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></span>' : ''}
-          ${portrait(p.face, 150)}
+          ${portrait(p.face, 150)}${IC.DayUI.crown(p.crown)}
           <span class="mt-name">${esc(p.name)}${p.sleeping ? ' <small>durmiendo</small>' : ''}</span>
         </button>`;
       })
@@ -117,12 +117,14 @@
       open = ''; // Se ha ido
       return '';
     }
-    const opts = gifts(state, p).concat({ act: 'talk', id: p.id, label: 'Escribirle', sub: '' });
+    const duel = IC.Day.view(state);
+    const opts = gifts(state, p).concat({ act: 'talk', id: p.id, label: 'Escribirle', sub: '' }, duel && !duel.k ? { act: 'dare', id: p.id, label: 'Retarle', sub: 'A ver quién gana hoy' } : []);
+    const score = IC.DayUI.short(state);
     return `
       <section class="br-talk done mt-card" data-key="mt-${p.id}" aria-label="${esc(p.name)}" style="--c:${IC.TalkUI.tone(state, p.id)}">
         <div class="br-who">${portrait(p.face, 150)}</div>
         <header><strong>${esc(p.name)}</strong></header>
-        <p class="br-say tell">${esc(doing(state, p))}</p>
+        <p class="br-say tell">${esc(doing(state, p))}${score ? ` <b>Reto: ${esc(score)}.</b>` : ''}</p>
         <div class="br-opts">${opts.map((o) => `<button class="br-opt" data-mate="${o.act}" data-id="${esc(o.id)}"><span>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></button>`).join('')}</div>
         <button class="br-bye" data-mate="close">Seguir a lo tuyo</button>
       </section>`;
@@ -152,6 +154,9 @@
     },
     talk(id) {
       IC.TalkUI.openWith(app.state(), id);
+    },
+    dare(id) {
+      IC.TalkUI.openWith(app.state(), id, true);
     },
     bag(key, btn) {
       const [strainId, qualityId, pack] = key.split('|');

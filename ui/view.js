@@ -364,12 +364,13 @@
     const crew = IC.Coop ? IC.Coop.getPresence(state) : null;
     if (crew) {
       const chat = IC.Talk.list(state);
+      const duel = IC.DayUI.short(state);
       const fresh = chat.reduce((n, t) => n + t.fresh, 0);
       html.push(`
         <div class="banner coop-banner">
           <span><strong>👥 ${crew.isGuest ? `EN LA PARTIDA DE ${esc(crew.hostName.toUpperCase())}` : 'COOPERATIVO'}:</strong> ${crew.players
             .map((p) => `${esc(p.name)}${p.you ? ' (tú)' : ''} · ${esc(p.place)}${p.sleeping ? ' 🌙' : ''}`)
-            .join(' &nbsp;|&nbsp; ')}</span>
+            .join(' &nbsp;|&nbsp; ')}${duel ? ` &nbsp;|&nbsp; 🏆 ${esc(duel)}` : ''}</span>
           <span class="coop-btns">
             ${chat.length ? `<button class="btn btn-green btn-sm" data-action="open-talk">Chat${fresh ? `<b>${fresh}</b>` : ''}</button>` : ''}
             <button class="btn btn-secondary btn-sm" data-action="open-coop">Ver</button>

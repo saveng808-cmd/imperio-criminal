@@ -101,6 +101,10 @@
   function say(state, kind, d, r) {
     if (!IC.Coop.onlineCount()) return;
     const who = IC.Coop.getActorId();
+    write(state, who, kind, d, r);
+    IC.Day.add(state, who, kind, d);
+  }
+  function write(state, who, kind, d, r) {
     const to = IC.Talk.mainOf(state, who);
     if (!to) return;
     const many = to === IC.Talk.GROUP;
@@ -140,6 +144,7 @@
     // ¿Se ha dicho ya en esta conversación? Lo de una cita vale mientras dure; lo demás, un rato
     c.said = (k, r, who) =>
       t.lines.some((m) => (!who || m.from === who) && m.k === k && (r ? m.r === r : c.v - m.v < STALE)) || t.wait.some((m) => m.k === k && (!r || m.r === r));
+    c.dare = IC.Day.offered(state, t);
     c.orderOf = (m) => (m.r ? c.mates.find((o) => o.owner === m.from && o.msg.id === m.r) : null) || null;
     c.line = openLine(c);
     return c;
@@ -148,6 +153,7 @@
   // Lo que ha pedido otro jugador y sigue sin hacerse
   function isWanted(c, m) {
     const o = c.orderOf(m);
+    if (m.k === 'reto') return !!c.dare && c.dare.n === m.n;
     if (m.k === 'pide-bolsa') return !!o && (o.how === 'casa' || o.how === 'nada') && !c.said('voy-bolsa', m.r);
     if (m.k === 'pide-compra') return !!o && o.short > 0 && !c.said('voy-compra', m.r);
     if (m.k === 'pide-genero') return !c.grams && !c.said('voy-compra');
@@ -177,6 +183,10 @@
     const some = (id, n) => A[id].slice(0, n).forEach((_, i) => put(A[id][(m.n + i) % A[id].length]));
     const o = c.orderOf(m);
     if (isWanted(c, m)) {
+      if (m.k === 'reto') {
+        put(A.reto[0], 'acepto', m.r);
+        return put(A.reto[1], 'otro-dia', m.r);
+      }
       if (m.k === 'pide-bolsa' && o.how === 'nada') return all('sin-bolsa');
       put(A[m.k][0], { 'pide-bolsa': 'voy-bolsa', 'pide-riego': 'voy-riego' }[m.k] || 'voy-compra', m.r);
       return put(A[m.k][1]);
@@ -190,6 +200,7 @@
       return put(A.para[1]);
     }
     if (m.k === 'paso' && m.a) return some('paso', 2);
+    if (m.k === 'acepto' || m.k === 'otro-dia') return some(m.k, 2);
     if (/^voy-/.test(m.k || '')) return all('thanks'); // Se ha ofrecido
     if (!m.a) return /\?\s*$/.test(m.text) ? all('ask') : some('talk', 3);
     const mood = Object.keys(D.MOOD).find((id) => D.MOOD[id].includes(m.k)) || 'care';
@@ -211,6 +222,8 @@
     const { state, t, v } = c;
     const tell = (id, d, r) => !c.said(id, r, t.me) && put(fill(D.ASKS[id], words(state, d || {}), t.group), id, r);
     const street = !(state.era > 0);
+    const again = IC.Day.rematch(state, t);
+    if (again) put(D.REMATCH[again.won ? 'won' : 'lost'].replace('{name}', D.DARES[again.k].name), 'reto', again.k);
     if (street) {
       c.mates
         .filter((o) => c.home && o.how === 'casa' && (t.group || o.owner === t.to) && !c.said('voy-bolsa', o.msg.id))
@@ -274,5 +287,5 @@
     return out;
   }
 
-  IC.Tell = { say, deal, replies, promised, plain, title, building, listing, tons, weight, _test: { fill, words, join } };
+  IC.Tell = { say, deal, replies, promised, plain, title, building, listing, tons, euros, weight, _test: { fill, words, join } };
 })(window);

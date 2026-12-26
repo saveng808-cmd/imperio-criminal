@@ -249,7 +249,10 @@
     IC.Barrio.tick(state, isOffline, summary, now);
     IC.Shop.tick(state, summary);
     IC.Road.tick(state, isOffline || !!(IC.Coop && IC.Coop.isActingAsGuest()), summary);
-    if (!(IC.Coop && IC.Coop.isActingAsGuest())) IC.Quests.tick(state, isOffline, summary);
+    if (!(IC.Coop && IC.Coop.isActingAsGuest())) {
+      IC.Quests.tick(state, isOffline, summary);
+      IC.Day.tick(state);
+    }
 
     // 0a-bis. Los proveedores venden a otros y traen género nuevo (core/supplier.js) + vencimiento de deudas
     IC.Supplier.tick(state, summary);

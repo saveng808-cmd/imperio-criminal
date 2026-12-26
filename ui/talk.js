@@ -22,6 +22,7 @@
   let known = 0; // Hasta qué mensaje se ha avisado ya
   let sentAt = 0;
   let emojis = false; // ¿Están a la vista?
+  let daring = false; // ¿Está abierta la lista de retos?
   const drafts = {}; // Lo que tienes a medio escribir en cada conversación
   const citing = {}; // Y a qué mensaje estás contestando
   let picked = 0; // El mensaje que has tocado: le salen las reacciones
@@ -53,7 +54,7 @@
   // Su cara o, si aún no ha elegido una, la inicial, con el color de cada uno. Un punto verde si está jugando ahora
   function disc(p, size, on) {
     const own = IC.Portraits.renderFace(p.face, { size });
-    return `<span class="tk-av ${own ? 'own' : ''} ${on ? 'on' : ''}" style="--s:${size}px;--c:${TONES[p.c % TONES.length]}">${own || esc((Array.from(p.name.trim())[0] || '?').toLocaleUpperCase('es'))}</span>`;
+    return `<span class="tk-av ${own ? 'own' : ''} ${on ? 'on' : ''}" style="--s:${size}px;--c:${TONES[p.c % TONES.length]}">${own || esc((Array.from(p.name.trim())[0] || '?').toLocaleUpperCase('es'))}${IC.DayUI.crown(p.crown)}</span>`;
   }
   const personOf = (t, id) => t.people.find((p) => p.id === id) || { name: 'Alguien', c: 0 };
   const face = (t, size) => (t.group ? `<span class="tk-av all" style="--s:${size}px">${ico('people')}</span>` : disc(personOf(t, t.to), size, t.on));
@@ -105,14 +106,14 @@
       .map((m, i) => {
         const when = `${day(m.v) === day(vCurr) ? 'Hoy' : `Día ${day(m.v)}`}, ${IC.State.formatVirtualHM(m.v)}`;
         const sep = parted[i] ? `<time class="ph-sep" data-key="s${m.n}">${when}</time>` : '';
-        if (!m.from) return `${sep}<div class="ph-note" data-key="m${m.n}">${esc(m.text)}</div>`;
+        if (!m.from) return sep + (m.p ? IC.DayUI.card(t, m) : `<div class="ph-note ${m.k === 'reto' ? 'dy-note' : ''}" data-key="m${m.n}">${esc(m.text)}</div>`);
         const next = all[i + 1];
         const mine = m.from === t.me;
         const tail = !next || next.from !== m.from || parted[i + 1];
         const who = t.group && !mine && (parted[i] || all[i - 1].from !== m.from) ? `<b class="tk-who" style="--c:${toneOf(t, m.from)}">${esc(nameOf(t, m.from))}</b>` : '';
         const state = !next && mine ? (m.wait ? 'Enviando...' : !t.group && t.read >= m.n ? 'Visto' : '') : '';
         const open = !m.wait && picked === m.n;
-        return `${sep}<div class="ph-msg tk-msg ${mine ? 'me' : 'them'} ${tail ? 'tail' : ''} ${isBig(m.text) ? 'big' : ''} ${m.x ? 'has-x' : ''} ${open ? 'open' : ''}" data-key="m${m.n}" ${m.wait ? '' : `data-n="${m.n}"`} ${state ? `data-state="${state}"` : ''} title="${when}">${who}${m.q ? cite(t, m.q) : ''}${markStrains(esc(m.text))}${m.x ? chips(t, m) : ''}</div>${open ? bar(t, m, mine) : ''}`;
+        return `${sep}<div class="ph-msg tk-msg ${mine ? 'me' : 'them'} ${tail ? 'tail' : ''} ${isBig(m.text) ? 'big' : ''} ${m.k === 'reto' ? 'dare' : ''} ${m.x ? 'has-x' : ''} ${open ? 'open' : ''}" data-key="m${m.n}" ${m.wait ? '' : `data-n="${m.n}"`} ${state ? `data-state="${state}"` : ''} title="${when}">${who}${m.q ? cite(t, m.q) : ''}${markStrains(esc(m.text))}${m.x ? chips(t, m) : ''}</div>${open ? bar(t, m, mine) : ''}`;
       })
       .join('');
   }
@@ -153,13 +154,15 @@
   }
 
   // Si no lo va a leer ahora mismo, que se sepa
-  const hintOf = (t) =>
+  const hintOf = (state, t) =>
     !t.on
       ? t.group
         ? 'Lo leerán cuando vuelvan a entrar.'
         : `${t.name} lo leerá cuando vuelva a entrar.`
       : t.old.length
       ? `${IC.Tell.listing(t.old)} ${t.old.length > 1 ? 'no lo verán hasta que recarguen' : 'no lo verá hasta que recargue'} el juego.`
+      : IC.Day.waiting(state, t)
+      ? `Reto lanzado: falta que ${t.group ? 'alguien' : t.name} acepte.`
       : t.lines.filter((m) => m.from).length > 1 && !localStorage.getItem(TIP)
       ? 'Toca un mensaje para reaccionar o responder.'
       : '';
@@ -189,19 +192,24 @@
     const t = find(state, to);
     read(state, t);
     const re = citing[to] && t.lines.find((m) => m.n === citing[to]);
-    const quick = re ? '' : quickOf(state, t);
-    const hint = hintOf(t);
+    const now = IC.Day.view(state);
+    const canDare = !!now && !now.k && t.on > 0;
+    const dares = canDare && daring && !re ? IC.DayUI.dares(state, t, now) : '';
+    const quick = re || dares ? '' : quickOf(state, t);
+    const hint = dares ? '' : hintOf(state, t);
     return {
       cls: 'is-thread is-talk',
       head: `
         <header class="ph-head thread">
           <button class="ph-back" data-action="close-chat" aria-label="Volver a mensajes">${ico('back')}</button>
           <div class="ph-who">${face(t, 38)}<span><strong>${esc(t.name)}</strong><small class="${t.on ? 'tone-ok' : 'tone-off'} ${t.writing.length ? 'tk-ing' : ''}">${esc(subOf(state, t))}</small></span></div>
-        </header>`,
+          ${canDare ? `<button type="button" class="ph-back dy-open" data-tk="dare" aria-label="Retar" title="Retar" aria-expanded="${daring}">${IC.DayUI.CUP}</button>` : ''}
+        </header>${IC.DayUI.strip(t, now)}`,
       body: `<div class="ph-thread">${bubbles(t, vNow(state)) || '<p class="ph-empty small">Aquí se escribe lo que queráis. Lo que hagáis en la partida se avisa solo.</p>'}${t.writing.length ? '<div class="ph-msg them tail ph-typing" data-key="ing" aria-label="Escribiendo"><i></i><i></i><i></i></div>' : ''}</div>`,
       foot: `
         <form class="ph-comp slim tk-box" data-key="tk-${to}" data-to="${to}" autocomplete="off">
-          ${taskBtn(state, t)}
+          ${dares ? '' : taskBtn(state, t)}
+          ${dares}
           ${hint ? `<p class="tk-hint">${esc(hint)}</p>` : ''}
           ${re ? `<div class="tk-cite" style="--c:${toneOf(t, re.from)}"><span><b>${re.from === t.me ? 'Tu mensaje' : esc(nameOf(t, re.from))}</b><span>${esc(re.text)}</span></span><button type="button" data-tk="uncite" aria-label="No responder a este mensaje">${CROSS}</button></div>` : ''}
           ${quick ? `<div class="tk-quick">${quick}</div>` : ''}
@@ -253,6 +261,7 @@
     }
     delete citing[to];
     picked = 0;
+    daring = false;
     typedAt = 0;
     if (IC.FX) IC.FX.playSfx('click');
     app.refresh();
@@ -342,6 +351,7 @@
     const el = box();
     if (!el) return;
     picked = 0;
+    daring = false;
     watch.disconnect();
     list = document.querySelector('.is-talk .ph-scroll');
     left = 0;
@@ -353,10 +363,16 @@
   }
 
   const ACTS = {
-    say: (btn) => send(btn.textContent, { k: btn.dataset.k, r: btn.dataset.r }),
+    say: (btn) => send(btn.dataset.x || btn.textContent, { k: btn.dataset.k, r: btn.dataset.r }),
     emoji(btn) {
       if (IC.FX) IC.FX.playSfx('click');
       insert(btn.textContent);
+    },
+    dare() {
+      if (IC.FX) IC.FX.playSfx('click');
+      daring = !daring;
+      emojis = false;
+      IC.Phone.render(app.state());
     },
     react: (btn) => react(picked, btn.textContent),
     reply() {
@@ -381,6 +397,7 @@
     emojis() {
       if (IC.FX) IC.FX.playSfx('click');
       emojis = !emojis;
+      daring = false;
       // En el móvil, o el teclado o los emoticonos
       if (!window.matchMedia('(pointer: fine)').matches) box()[emojis ? 'blur' : 'focus']();
       IC.Phone.render(app.state());
@@ -478,6 +495,7 @@
     picked = 0;
     sentAt = 0;
     emojis = false;
+    daring = false;
     [drafts, citing, said].forEach((o) => Object.keys(o).forEach((k) => delete o[k]));
   }
 
@@ -488,14 +506,15 @@
     let loud = false;
     IC.Talk.list(state).forEach((t) => {
       known = Math.max(known, t.last);
-      const fresh = t.lines.filter((m) => m.n > from && m.from && m.from !== t.me);
+      const fresh = t.lines.filter((m) => m.n > from && m.from !== t.me && (m.from || m.k || m.p)); // Sin quien lo mande: un reto o el parte
       if (!fresh.length) return;
       news = true;
-      loud = loud || fresh.some((m) => !m.a);
-      const m = fresh.filter((x) => !x.a).pop() || fresh[fresh.length - 1];
-      tellNear(m.from, m.text.length > SHORT ? `${m.text.slice(0, SHORT - 3).trim()}...` : m.text);
+      loud = loud || fresh.some((m) => m.from && !m.a);
+      const m = fresh.filter((x) => x.from && !x.a).pop() || fresh[fresh.length - 1];
+      if (m.from) tellNear(m.from, m.text.length > SHORT ? `${m.text.slice(0, SHORT - 3).trim()}...` : m.text);
       if (IC.Phone.isFront(KEY + t.to) && !document.hidden) return;
       if (m.text.length <= SHORT && fresh.every((x) => x.from === m.from) && IC.MatesUI.sees(m.from)) return;
+      if (!m.from) return IC.Phone.notifyTalk(KEY + t.to, IC.DayUI.badge(), m.p ? `Parte del día ${m.p.d}` : 'Reto', m.p ? m.text.replace(/^[^.]*\. /, '') : m.text);
       const name = nameOf(t, m.from);
       IC.Phone.notifyTalk(KEY + t.to, disc(personOf(t, m.from), 42, false), t.group ? `${name}, en el grupo` : name, m.text);
     });
@@ -544,10 +563,14 @@
     IC.Phone.openChat(state, KEY + t.to);
   }
 
-  function openWith(state, id) {
+  // dare: con la lista de retos abierta
+  function openWith(state, id, dare) {
     if (!find(state, id)) return;
     IC.Phone.toggle(true);
     IC.Phone.openChat(state, KEY + id);
+    if (!dare) return;
+    daring = true;
+    IC.Phone.render(state);
   }
 
   function init(hooks) {
@@ -563,6 +586,8 @@
     openWith,
     saying,
     isWriting,
+    disc,
+    toneOf,
     tone,
     rows,
     screen,
