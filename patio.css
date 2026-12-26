@@ -150,6 +150,9 @@
 .pa-write-in { display: flex; flex-direction: column; gap: 10px; }
 .pa-write-in textarea { width: 100%; min-height: 84px; padding: 11px 13px; border: 1px solid #4a5a64; border-radius: 14px; background: #100e0d; color: var(--ink); font: inherit; font-size: 16px; line-height: 1.4; resize: none; }
 .pa-write-in textarea:focus { outline: 2px solid #4db1e8; outline-offset: 1px; }
+.pa-which { display: flex; flex-wrap: wrap; gap: 7px; }
+.pa-which button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 20px; background: none; font-size: 14px; }
+.pa-which button.on { border-color: #4db1e8; background: #1d5f8a; color: #fff; }
 .pa-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--soft); }
 .pa-row button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 20px; background: none; font-size: 14px; }
 .pa-send { min-height: 50px; border: 0; border-radius: 25px; background: #1d5f8a; color: #fff; font-weight: 700; font-size: 16px; }

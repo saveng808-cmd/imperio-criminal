@@ -432,6 +432,68 @@
     // La conoce, te la pagó a gusto y aun así prueba
     rebaja: ['La quiero, pero ¿me haces precio de cliente? {c} por {lg} y voy.', 'Esa me gustó. ¿Me la dejas en {c} esta vez y cerramos?', 'Ya sé que la otra vez pagué más. Por eso: ¿{c}?', '¿Y por repetir no hay premio? {c}.'],
     antes: ['La última vez me la dejaste a {antes} el gramo. ¿Y ahora a {ahora}? Te doy {c}, como entonces.', '¿Ha subido o qué? Yo te la pagué a {antes} el gramo. {c} y cerramos.', 'Tengo buena memoria para los precios: eran {antes} el gramo. {c}.'],
+    // Desde la otra vez, en la calle ha subido o ha bajado (core/market.js)
+    si_sube: {
+      all: [
+        'Ya he visto que ha subido en todas partes. Venga, {p}. A las {h} en {w}.',
+        'Está todo por las nubes, sí. {p} y no se hable más. A las {h} en {w}.',
+        'La otra vez me salió más barata, pero sé cómo está la cosa. {p}, a las {h} en {w}.',
+        'Ha subido y no es culpa tuya, que lo he mirado. {p}, a las {h} en {w}.',
+      ],
+      joven: ['Subidón de precio. Literal. {p}, en {w} a las {h}.'],
+      mayor: ['Sube la luz, sube el aceite y sube esto. {p}, a las {h} en {w}.'],
+      fino: ['Sé cómo está el mercado. {p} me parece correcto. A las {h} en {w}.'],
+      seco: ['Está cara. {p}. A las {h} en {w}.'],
+      noche: ['En la barra ya se quejan todos de lo mismo. {p}, a las {h} en {w}.'],
+    },
+    si_baja: {
+      all: [
+        'Que sepas que ahora anda más barata por ahí. Pero venga, {p}. A las {h} en {w}.',
+        'He oído que ha bajado y aquí estoy, pagando lo de la otra vez. {p}, a las {h} en {w}.',
+        'Por menos la hay, pero me fío de ti. {p}, a las {h} en {w}.',
+      ],
+      mayor: ['Ha bajado en todas partes menos en tu casa. En fin, {p}. A las {h} en {w}.'],
+      majo: ['Está más barata por ahí, pero tú me caes mejor. {p}, a las {h} en {w} 😊'],
+      seco: ['Ha bajado. Lo sabes y lo sé. {p}. A las {h} en {w}.'],
+    },
+    antes_sube: {
+      all: [
+        'Ya sé que ha subido, pero me la dejabas a {antes} el gramo. Te doy {c} y los dos contentos.',
+        'De {antes} a {ahora} el gramo hay mucho salto, por muy cara que esté. {c}.',
+        'Que ha subido lo sabe todo el barrio. Que haya subido tanto, solo tú. {c} y cerramos.',
+        '¿Ha subido la {st} o has subido tú? {c}, que la otra vez fueron {antes} el gramo.',
+      ],
+      joven: ['Ya, ya, que está cara. Pero {ahora} el gramo es pasarse. {c}.'],
+      seco: ['Ha subido. No tanto. {c}.'],
+    },
+    antes_baja: {
+      all: [
+        'A {antes} el gramo te la pagué cuando valía eso. Ahora ha bajado. Te doy {c}.',
+        'He preguntado, y la {st} está más barata que la última vez. {c} y voy.',
+        'El precio de la otra vez ya no es el de esta. {c}, que está así en todas partes.',
+        'Lo de {antes} el gramo era antes de que hubiera {st} hasta debajo de las piedras. {c}.',
+      ],
+      mayor: ['Leo el periódico y hablo con la gente. Ha bajado. {c}.'],
+      seco: ['Ha bajado. {c}.'],
+    },
+    rebaja_sube: [
+      'Ha subido, vale, pero a mí no me han subido nada. ¿{c}?',
+      'Sé cómo está el precio. ¿Me la dejas en {c}, por repetir?',
+      'Con lo que ha subido, un detalle con los de siempre estaría bien. {c}.',
+    ],
+    // Pide una que está cara o barata, y quiere que sepas que lo sabe. Va detrás de lo que pide
+    pide_sube: [
+      'Ya me han dicho que la {st} ha subido. Qué casualidad, justo cuando la quiero yo.',
+      'Y sé que está cara, no hace falta que me lo expliques.',
+      'Con lo que cuesta ahora la {st}, la voy a mirar más que a fumar.',
+      'Me han contado lo del precio. Sé buena gente.',
+    ],
+    pide_baja: [
+      'Y he oído que la {st} ha bajado, ¿eh? Lo digo sin mirar a nadie.',
+      'Dicen que la {st} está más barata que nunca. Tú sabrás.',
+      'Aprovecho que ha bajado, que una alegría así no pasa todos los días.',
+      'La {st} está bajando. El aceite, no. Algo es algo.',
+    ],
     // Le pides más de lo que cuesta. Quien entiende y la ha visto en foto, lo sabe de sobra
     techo: [
       '¿A {ahora} el gramo? Por ahí la hay bastante más barata, y con conversación. Te doy {c}.',

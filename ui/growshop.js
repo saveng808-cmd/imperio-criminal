@@ -142,7 +142,7 @@
           <p class="gs-where">${esc(IC.Catalog.WEED_LINEAGES[st.lineage].short)}. ${HOME[st.lineage]}.</p>
           ${noYard ? '<p class="gs-far">En tu armario daría poco. Guárdala para cuando tengas local con patio.</p>' : `<p class="gs-desc">${esc(st.desc)}</p>`}
           ${facts([
-            ['Se vende a', `${st.prices.neutra}–${IC.State.dots(st.prices.excelente)} €/g`],
+            ['Suele pagarse a', `${st.prices.neutra}–${IC.State.dots(st.prices.excelente)} €/g`],
             ['Tarda', lasts(prev.durationVMins)],
             ['Da unos', `${prev.grams} g`],
           ])}

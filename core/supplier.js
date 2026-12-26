@@ -427,6 +427,20 @@
     return { ok: true, message: '', dealerId: def.id, mood: rel.lastMood, slotId };
   }
 
+  // «¿Es verdad lo de la Thai?»: lo que se dice en El Patio de los precios (core/market.js)
+  function askRumour(state, empId, id) {
+    const { def } = IC.Actions.getDealerState(state, empId);
+    const no = blocked(state, def);
+    if (no) return { ok: false, message: no };
+    const rel = ensure(state, def);
+    const r = IC.Market.answer(state, def.id, rel.trust, id);
+    if (!r) return { ok: false, message: 'De eso ya no habla nadie.' };
+    say(rel, `¿Es verdad lo de la ${nameOf(r.s)}?`, r.text, r.knows ? 'happy' : 'neutral');
+    if (r.knows) IC.Tell.say(state, !r.ok ? 'bulo' : r.up ? 'sube' : 'baja', { strain: r.s, dealer: def.dealerName });
+    IC.State.saveState(state);
+    return { ok: true, message: '', dealerId: def.id, mood: rel.lastMood };
+  }
+
   // Lo que te piden tus clientes, no llevas encima y él no tiene en la mesa
   function wanted(state, rel) {
     const need = {};
@@ -481,6 +495,7 @@
       done: back.done,
       question: questionFor(back.lots),
       wanted: wanted(state, rel),
+      rumour: IC.Market.toAsk(state, def.id),
       later: sizeOf(state, def).days > 1, // No trae todos los días
       title: titleOf(state, def),
       ahead: ahead(state, def, rel),
@@ -493,5 +508,5 @@
   const signature = (state) =>
     list(state).map((d) => [d.id, relOf(state, d.id).meet ? 1 : 0, relOf(state, d.id).rank || 1]).join() + (state.era > 0 ? IC.Haggle.signature(state) : '');
 
-  IC.Supplier = { MAX_LOTS, FULL, tick, clear, askMore, askStrain, view, list, known, isBig, dealOf, sizeOf, titleOf, greet, signature, _test: { introduce, deliver, nextLoad } };
+  IC.Supplier = { MAX_LOTS, FULL, tick, clear, askMore, askStrain, askRumour, view, list, known, isBig, dealOf, sizeOf, titleOf, greet, signature, _test: { introduce, deliver, nextLoad } };
 })(window);

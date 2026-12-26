@@ -824,10 +824,10 @@
     };
   }
 
-  function getStreetPricePerGram(strainId, qualityId) {
-    const st = WEED_STRAINS[strainId] || WEED_STRAINS.og_kush;
-    return st.prices[qualityId] || 3;
-  }
+  // Lo que vale siempre. Lo que se paga hoy sube y baja (core/market.js), y los proveedores lo notan a medias
+  const basePrice = (strainId, qualityId) => (WEED_STRAINS[strainId] || WEED_STRAINS.og_kush).prices[qualityId] || 3;
+  const getStreetPricePerGram = (strainId, qualityId) => IC.Market.street(strainId, basePrice(strainId, qualityId));
+  const getTradePrice = (strainId, qualityId) => IC.Market.trade(strainId, basePrice(strainId, qualityId));
 
   // Lo que se pide por gramo en la calle. Un gramo suelto no baja de 5 €, y dos no bajan de 9, salvo que sea mala
   function fairUnit(strainId, qualityId, grams) {
@@ -837,7 +837,7 @@
   }
 
   function getWholesaleCost(strainId, qualityId, grams) {
-    const retail = getStreetPricePerGram(strainId, qualityId);
+    const retail = getTradePrice(strainId, qualityId);
     // Descuento realista por volumen (5g ~75% del retail, 10g ~65%, 25g ~58%)
     const disc = grams >= 25 ? 0.56 : grams >= 10 ? 0.65 : 0.75;
     return Math.max(grams, Math.round(retail * grams * disc));
@@ -1847,6 +1847,7 @@
     SIDE_ERRAND_TEMPLATES,
     CAMOUFLAGE_METHODS,
     getStreetPricePerGram,
+    getTradePrice,
     fairUnit,
     getWholesaleCost,
     getTrustTierInfo,

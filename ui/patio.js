@@ -13,7 +13,7 @@
 
   let app = null; // { state, act, whenDone }
   let view = ''; // '' = el muro, 'subir' = elegir qué, y si no, lo que estás subiendo
-  let draft = { n: 0, text: '', start: '' };
+  let draft = { n: 0, text: '', start: '', s: '' }; // s: la variedad, si vas a correr la voz
   let shown = PAGE;
   let markN = 0; // Hasta dónde habías leído al entrar
   let lastN = null; // Para avisar de lo que va saliendo
@@ -169,6 +169,7 @@
       return btn(a.done || known ? 'Apuntado en el mapa' : a.t === 'rondas' ? 'Apuntarlas todas' : 'Apuntarlo en el mapa', `data-pa="note" data-id="${p.id}"`, a.done || known);
     }
     if (a.t === 'mapa') return btn('Ver el mapa', 'data-action="phone-tab" data-id="maps"');
+    if (a.t === 'precios') return btn('Ver los precios', 'data-action="phone-tab" data-id="market"');
     if (a.t === 'prov') return btn('Ver qué trae', 'data-action="phone-tab" data-id="dealers"');
     if (a.t === 'sitio' && state.street.location !== a.id) return btn('Ir al Grow Shop', `data-action="travel-loc" data-id="${esc(a.id)}"`);
     return '';
@@ -241,6 +242,7 @@
     fruta: '<path d="M12 8c-6-3-8.500 1-7.500 6 .800 4 3.500 7 7.500 5.500 4 1.500 6.700-1.500 7.500-5.500 1-5-1.500-9-7.500-6zM12 8c0-2.500 1-4.500 3-5.500"/>',
     gente: '<circle cx="9" cy="8" r="3.400"/><path d="M2.800 19.500c.400-3.600 2.800-5.500 6.200-5.500s5.800 1.900 6.200 5.500M15.600 5a3.200 3.200 0 0 1 0 6.100M17.800 14.400c2 .800 3.200 2.500 3.500 5.100"/>',
     coche: '<path d="M3 16v-3.500l2.500-1L8 7.500h7.500l3 4 2.500 1V16zM3 16h18"/><circle cx="7.500" cy="16.500" r="1.900"/><circle cx="16.500" cy="16.500" r="1.900"/>',
+    voz: '<path d="M3.500 10v4.500h3.500L16 20V4.500L7 10zM19 9.500c1.300 1.500 1.300 4 0 5.500M7 14.500 8.500 20h3l-1.500-4"/>',
     frase: '<path d="M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5"/>',
   };
 
@@ -282,6 +284,7 @@
       body: `
         <div class="pa-studio pa-write-in">
           ${pic ? photo(pic, { me: 1, face: state.face, k: 'mia' }, 1) : ''}
+          ${s.strains.length > 1 ? `<div class="pa-which" role="group" aria-label="De cuál">${s.strains.map((x) => `<button data-pa="which" data-id="${x}" class="${x === draft.s ? 'on' : ''}" aria-pressed="${x === draft.s}">${esc(IC.Market.nameOf(x))}</button>`).join('')}</div>` : ''}
           <textarea data-key="t${draft.n}" maxlength="120" aria-label="Qué quieres poner">${esc(draft.start)}</textarea>
           <div class="pa-row"><button data-pa="other">Otra frase</button><span class="js-pa-left">${120 - draft.text.length} letras</span></div>
           <p class="pa-note">${glue(does)}.</p>
@@ -361,9 +364,10 @@
   const paint = () => IC.Phone.render(app.state());
   function start(id, i) {
     const s = IC.Patio.studio(app.state(), meOf(app.state())).list.find((x) => x.id === id);
-    const say = s.say.filter((t) => t !== draft.text);
+    const which = s.strains.includes(draft.s) ? draft.s : s.strains[0] || '';
+    const say = s.say.map((t) => t.replace(/\{st\}/g, which && IC.Market.nameOf(which))).filter((t) => t !== draft.text);
     const text = say[(i === undefined ? Math.floor(Math.random() * say.length) : i) % say.length];
-    draft = { n: draft.n + 1, text, start: text };
+    draft = { n: draft.n + 1, text, start: text, s: which };
   }
 
   const ACTS = {
@@ -373,6 +377,11 @@
     },
     back(id) {
       view = id;
+      paint();
+    },
+    which(id) {
+      draft.s = id;
+      start(view);
       paint();
     },
     pick(id) {
@@ -420,7 +429,7 @@
       if (sending) return;
       sending = true;
       const kind = view;
-      app.whenDone(IC.Actions.patioShare(app.state(), kind, IC.Patio.clean(draft.text)), (res) => {
+      app.whenDone(IC.Actions.patioShare(app.state(), kind, IC.Patio.clean(draft.text), kind === 'voz' ? draft.s : ''), (res) => {
         sending = false;
         if (res.ok) {
           view = '';

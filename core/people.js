@@ -260,7 +260,8 @@
 
   // Lo que te escribe cuando quiere pillar. Cada uno a su manera (core/voice.js)
   const span = (n) => (n === 1 ? 'un día' : `${n} días`);
-  function orderText(contact, plan, strainName, liked, hour, v) {
+  // moved: tanto por ciento que ha subido o bajado en la calle la que pide
+  function orderText(contact, plan, strainName, liked, hour, v, moved) {
     const V = IC.Voice;
     const days = contact.lastBuy ? Math.max(1, Math.round((v - contact.lastBuy.v) / DAY)) : 0;
     const vars = V.goods({ g: plan.grams, p: plan.budget, st: strainName, h: hour, d: days ? span(days) : null, cobro: untilPay(plan.next) });
@@ -289,18 +290,23 @@
       const st = IC.Catalog.WEED_STRAINS[was.s];
       if (st && !was.hush) return `${V.say(contact, key, vars)} ${V.say(contact, 'sabe_precio', { st: st.name, u: `${String(was.u).replace('.', ',')}€` })}`;
     }
+    // Quien pide una que está cara o barata suele saberlo
+    if (Math.abs(moved || 0) >= 9 && Math.random() < 0.45) return `${V.say(contact, key, vars)} ${V.say(contact, moved > 0 ? 'pide_sube' : 'pide_baja', { st: strainName })}`;
     return V.say(contact, key, vars) + V.own(contact);
   }
 
-    // --- LO QUE YA TE HA PAGADO ---
-  // contact.paid[variedad] = { unit: €/g más alto que ha pagado a gusto, q: la calidad que probó por ese dinero }
+  // --- LO QUE YA TE HA PAGADO ---
+  // contact.paid[variedad] = { unit: €/g más alto que ha pagado a gusto, q: la calidad que probó por ese dinero, m: a cuánto
+  //   estaba entonces en la calle, si no estaba como siempre (core/market.js) }
   const tierOf = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
   const CHEAPER = 0.7; // Si se la dejas mucho más barata que la otra vez, ya no espera que sea la misma
 
   function remember(contact, strainId, qualityId, paidUnit) {
     const unit = sane(contact, strainId, qualityId, paidUnit);
     const was = (contact.paid = contact.paid || {})[strainId];
-    if (!was || was.t || unit > was.unit + 0.01) contact.paid[strainId] = { unit: Math.round(unit * 100) / 100, q: qualityId };
+    const m = IC.Market.factor(strainId);
+    // Pagar más cuando está por las nubes no es acostumbrarse a pagar más: se compara con lo que costaba cada vez
+    if (!was || was.t || unit / m > was.unit / (was.m || 1) + 0.01) contact.paid[strainId] = Object.assign({ unit: Math.round(unit * 100) / 100, q: qualityId }, m !== 1 && { m });
     // Si le cuelas otra peor sin que se entere, se acostumbra a esa
     else if (unit >= was.unit * CHEAPER && tierOf(qualityId) < tierOf(was.q)) was.q = qualityId;
   }
@@ -310,9 +316,13 @@
   };
 
   // seenQ: la calidad que ha visto en foto. Si es peor que la de entonces, aquel precio ya no cuenta
+  // Si desde entonces ha subido o ha bajado en la calle, lo sabe: unit es a lo que le cuadra hoy; was, lo que pagó; moved, qué ha pasado
+  const MOVED = 0.05;
   function paidFor(contact, strainId, seenQ) {
     const p = contact && contact.paid && Object.prototype.hasOwnProperty.call(contact.paid, strainId) ? contact.paid[strainId] : null;
-    return p && p.unit > 0 && !(seenQ && tierOf(seenQ) < tierOf(p.q)) ? p : null;
+    if (!p || !(p.unit > 0) || (seenQ && tierOf(seenQ) < tierOf(p.q))) return null;
+    const k = IC.Market.factor(strainId) / (p.m || 1);
+    return Math.abs(k - 1) < MOVED ? p : Object.assign({}, p, { unit: Math.round(p.unit * k * 100) / 100, was: p.unit, moved: k > 1 ? 'sube' : 'baja' });
   }
 
   const topPaid = (contact) => Math.max(0, ...Object.values(contact.paid || {}).map((p) => p.unit || 0));
@@ -342,7 +352,10 @@
   function topUnit(contact, strainId, how) {
     const base = believes(contact, strainId, how);
     const over = OVER[getProfile(contact).money] + (OVER_TRUST * trustOf(contact, how)) / 100;
-    return base * (1 + over * IC.State.clamp(1.25 - base / 40, 0.5, 1)); // Lo que ya es caro de por sí se estira menos
+    const most = base * (1 + over * IC.State.clamp(1.25 - base / 40, 0.5, 1)); // Lo que ya es caro de por sí se estira menos
+    // Y cuando está por las nubes, igual: ya está pagando de más
+    const f = IC.Market.factor(strainId);
+    return f > 1 ? Math.max(base * 1.02, (most * (1 + f)) / (2 * f)) : most;
   }
 
   // Lo que se le queda apuntado de un pago, sin pasar de lo que alguien daría en su mejor día

@@ -214,7 +214,10 @@
     const { def } = i;
     const v0 = vNow(state);
 
-    if (i.sale) i.sale.lots.forEach((l) => IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.grams));
+    if (i.sale) i.sale.lots.forEach((l) => {
+      IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.grams);
+      IC.Market.sold(state, l.strainId, l.grams);
+    });
     if (def.stake) state.cash -= def.stake;
     arrive(state, def, i.energy);
     state.worldMinutes += i.travel;

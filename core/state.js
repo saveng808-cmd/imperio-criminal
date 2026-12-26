@@ -440,6 +440,7 @@
       IC.Garden.ensure(s);
       IC.Breed.ensure(s);
       IC.Shop.ensure(s); // Lo último, para que las seeds de antes sigan dando lo mismo
+      IC.Market.use(s);
       return s;
     } finally {
       Math.random = originalRandom;
@@ -916,6 +917,7 @@
 
   function normalizeState(parsed) {
     IC.Breed.repair(parsed); // Lo primero: tus variedades tienen que existir antes de mirar bolsas y plantas
+    IC.Market.use(parsed);
     ensureSlots(parsed);
     delete parsed.boardJobs;
     if (parsed.street) settleOldJobs(parsed, parsed, parsed.street);

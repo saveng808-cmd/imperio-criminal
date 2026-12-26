@@ -270,7 +270,7 @@
           ${app('contacts', 'people', 'Contactos')}
           ${app('maps', 'map', 'Mapa', counts.meet)}
           ${app('dealers', 'box', 'Proveedores', debt > 0 ? '!' : '')}
-          ${app('market', 'tag', 'Precios')}
+          ${app('market', 'tag', 'Precios', 0, IC.MarketUI.badge(state))}
           ${app('log', 'book', 'Expediente')}
         </div>`,
     };
@@ -595,7 +595,7 @@
       return `
           <button class="ph-pick ${on ? 'on' : ''}" style="--q:${q.color}" data-action="neg-lot" data-id="${id}" data-lot="${lot.strainId}|${lot.qualityId}" aria-pressed="${on}">
             ${IC.Plants.renderBudIcon(lot.strainId, lot.qualityId, 44)}
-            <span>${name ? `<strong>${esc(name)}</strong><small>${what}</small>` : what}</span>
+            <span>${name ? `<strong>${esc(name)}${IC.MarketUI.tag(lot.strainId)}</strong><small>${what}</small>` : what}</span>
             <span class="r"><strong>${IC.State.dots(unitPrice(lot))} €/g</strong>${right}</span>
           </button>`;
     };
@@ -606,7 +606,7 @@
         // Dos bolsas con el mismo nombre: solo quien entiende mucho puede distinguirlas
         return `
           <section class="ph-strain">
-            <h3>${esc(strainName(strainId))}${says}</h3>
+            <h3><span>${esc(strainName(strainId))}${IC.MarketUI.tag(strainId)}</span>${says}</h3>
             ${lots.map((l) => pickBtn(l, '', '')).join('')}
             <p>${!eye ? 'Se llaman igual: cuál es cuál solo lo sabes tú.' : lots.some((l) => IC.Chat.knowsLot(m, l)) ? 'Se llaman igual, pero entiende mucho y ya ha visto una en foto.' : 'Se llaman igual, pero entiende mucho: en mano verá cuál es.'}</p>
           </section>`;
@@ -774,7 +774,7 @@
   // Lo que ya te ha pagado por ella, para que no tengas que acordarte tú
   function paysFor(c, strainId) {
     const p = IC.People.paidFor(c, strainId);
-    return p ? `. Te la pagó a ${IC.State.dots(String(Math.round(p.unit * 10) / 10).replace('.', ','))} €/g` : '';
+    return p ? `. Te la pagó a ${IC.State.dots(String(Math.round((p.was || p.unit) * 10) / 10).replace('.', ','))} €/g${p.moved ? ` y ha ${p.moved === 'sube' ? 'subido' : 'bajado'}` : ''}` : '';
   }
 
   function screenPerson(state) {
@@ -1010,39 +1010,7 @@
     return { head: header('Proveedores', { back: backHome }), body: cards };
   }
 
-  function screenMarket(state) {
-    const inv = state.street.inventory || [];
-    const total = inv.reduce((s, l) => s + l.grams * unitPrice(l), 0);
-    const mine = inv
-      .map((l) => {
-        const q = IC.Catalog.WEED_QUALITIES[l.qualityId];
-        return `<li style="--q:${q.color}">${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 30)}<span><strong>${esc(strainName(l.strainId))}</strong><small>${esc(q.name)}, ${IC.State.formatWeight(l.grams)}</small></span><b>${(l.grams * unitPrice(l)).toLocaleString('es-ES', { useGrouping: 'always' })}€</b></li>`;
-      })
-      .join('');
-    const quals = ['mala', 'neutra', 'buena', 'excelente'];
-    const yours = IC.Breed.list(state).map((r) => IC.Catalog.WEED_STRAINS[r.id]);
-    const own = yours.length
-      ? `<tbody><tr class="lin"><th colspan="5" style="color:#f0b440">Las que has creado tú</th></tr>${yours.map((s) => `<tr><th>${esc(s.name)}</th>${quals.map((q) => `<td>${s.prices[q]}</td>`).join('')}</tr>`).join('')}</tbody>`
-      : '';
-    const guide = ['indica', 'sativa', 'hibrida']
-      .map((lin) => {
-        const def = IC.Catalog.WEED_LINEAGES[lin];
-        const rows = Object.values(IC.Catalog.WEED_STRAINS)
-          .filter((s) => s.lineage === lin)
-          .map((s) => `<tr><th>${esc(s.name)}</th>${quals.map((q) => `<td>${s.prices[q]}</td>`).join('')}</tr>`)
-          .join('');
-        return `<tbody><tr class="lin"><th colspan="5" style="color:${def.color}">${esc(def.name)}</th></tr>${rows}</tbody>`;
-      })
-      .join('');
-    return {
-      head: header('Precios', { back: backHome }),
-      body: `
-        <h3 class="ph-group">${state.era > 0 ? 'Lo del almacén vale' : 'Llevas encima'} <b>${total.toLocaleString('es-ES', { useGrouping: 'always' })}€</b></h3>
-        ${mine ? `<ul class="ph-stock">${mine}</ul>` : '<p class="ph-empty small">Ahora mismo, nada.</p>'}
-        <h3 class="ph-group">Lo que se paga en la calle (€/g)</h3>
-        <table class="ph-prices"><thead><tr><th></th>${quals.map((q) => `<td style="color:${IC.Catalog.WEED_QUALITIES[q].color}">${esc(IC.Catalog.WEED_QUALITIES[q].name)}</td>`).join('')}</tr></thead>${own}${guide}</table>`,
-    };
-  }
+  const screenMarket = (state) => ({ head: header('Precios', { back: backHome }), body: IC.MarketUI.screen(state) });
 
   function screenLog(state) {
     return {

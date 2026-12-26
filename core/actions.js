@@ -406,10 +406,10 @@
     const seen = IC.Chat.sharp(state, msg) && (photo || IC.Chat.hasSeen(msg, { strainId, qualityId }));
     const paid = IC.People.paidFor(who, strainId, seen ? qualityId : null);
     if (!paid) return weigh(null);
-    if (price <= Math.ceil(paid.unit * grams - 0.01)) return weigh({ unit: paid.unit, q: paid.q, t: paid.t, ok: true, same: true });
-    const raised = weigh({ unit: paid.unit, q: paid.q, t: paid.t, ok: false });
+    if (price <= Math.ceil(paid.unit * grams - 0.01)) return weigh(Object.assign({}, paid, { ok: true, same: true }));
+    const raised = weigh(Object.assign({}, paid, { ok: false }));
     if (price / Math.max(1, grams) > Math.min(paid.unit * 1.15, IC.Catalog.getStreetPricePerGram(strainId, 'excelente') * 1.1)) return raised;
-    const near = weigh({ unit: paid.unit, q: paid.q, t: paid.t, ok: true });
+    const near = weigh(Object.assign({}, paid, { ok: true }));
     return near.chance > raised.chance ? near : raised;
   }
 
@@ -751,7 +751,8 @@
       else reasons.unshift(note);
     }
     if (mem && !mem.t) {
-      const note = `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${IC.State.dots(euroUnit(mem.unit))}€/g`;
+      const then = `${IC.State.dots(euroUnit(mem.was || mem.unit))}€/g`;
+      const note = mem.moved ? `Te la pagó a ${then}, pero ha ${mem.moved === 'sube' ? 'subido' : 'bajado'}` : `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${then}`;
       // El móvil enseña el principio de la lista si pinta bien y el final si pinta mal
       if (chance < 40) reasons.push(note);
       else reasons.unshift(note);
@@ -890,6 +891,9 @@
     const isNovato = kId === 'novato';
     const isEntendido = kId === 'entendido';
     const known = details.known;
+    // Lo que pagó la otra vez, con lo que haya pasado desde entonces en la calle
+    const thenKey = !known || !known.moved ? 'antes' : known.moved === 'sube' ? 'antes_sube' : 'antes_baja';
+    const then = known ? `${IC.State.dots(euroUnit(known.was || known.unit))}€` : '';
 
     if (msg.isTrap || (chance > 0 && Math.random() * 100 <= chance)) {
       const owes = IC.Chat.seal(msg, offer, details.life);
@@ -903,9 +907,9 @@
         : isPremium
         ? trusts ? 'top_fia' : 'top'
         : known && known.same
-        ? known.t || p / g < known.unit * 0.95 ? 'si_barata' : 'si_igual'
+        ? known.moved === 'sube' && p / g > known.was * 1.02 ? 'si_sube' : known.t || p / g < (known.was || known.unit) * 0.95 ? 'si_barata' : 'si_igual'
         : known && !known.t
-        ? 'si_cara'
+        ? known.moved === 'baja' && p / g <= known.was * 1.02 ? 'si_baja' : 'si_cara'
         : msg.isOutgoing
         ? 'si_saliente'
         : isPartial && sameStrain
@@ -950,11 +954,11 @@
         msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
-          text: speak(all ? (known && !known.t ? 'antes' : details.sees ? 'techo_ve' : 'techo') : prevCo ? 'no_llega2' : 'no_llega', {
+          text: speak(all ? (known && !known.t ? thenKey : details.sees ? 'techo_ve' : 'techo') : prevCo ? 'no_llega2' : 'no_llega', {
             c: `${IC.State.dots(fitPrice)}€`,
             lleva: `${IC.State.dots(life.wallet)}€`,
             ug2: fits === 1 ? 'un gramo' : `${fits}g`,
-            antes: known ? `${IC.State.dots(euroUnit(known.unit))}€` : '',
+            antes: then,
           }),
           vMin: vCurr,
         });
@@ -992,7 +996,7 @@
         msg.counterOffer = { strainId, qualityId, grams: g, price: less, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
-          text: speak('rebaja', { c: `${IC.State.dots(less)}€` }),
+          text: speak(known.moved === 'sube' && p / g > known.was ? 'rebaja_sube' : 'rebaja', { c: `${IC.State.dots(less)}€` }),
           vMin: vCurr,
         });
         IC.State.saveState(state);
@@ -1006,11 +1010,11 @@
       msg.counterOffer = { strainId, qualityId, grams: g, price: before, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
-        text: speak(known.t ? 'techo' : 'antes', { c: `${IC.State.dots(before)}€`, antes: `${IC.State.dots(euroUnit(known.unit))}€` }),
+        text: speak(known.t ? 'techo' : thenKey, { c: `${IC.State.dots(before)}€`, antes: then }),
         vMin: vCurr,
       });
       IC.State.saveState(state);
-      return ok(`${msg.sender} te ofrece lo que pagó la otra vez: ${IC.State.dots(before)}€.`, { countered: true });
+      return ok(known.moved ? `${msg.sender} sabe a cuánto está hoy y te ofrece ${IC.State.dots(before)}€.` : `${msg.sender} te ofrece lo que pagó la otra vez: ${IC.State.dots(before)}€.`, { countered: true });
     }
 
     // Le pides mucho más de lo que suele pagar, o de lo que cuesta: te dice lo que sí pagaría
@@ -2393,6 +2397,7 @@
     msg.status = 'done';
     IC.Road.check(state);
     IC.Quests.on(state, 'sale', { g: grams });
+    IC.Market.sold(state, agreed.strainId, grams);
 
     if (state.tutorialStep === 1) {
       state.tutorialStep = 2;
@@ -3108,6 +3113,7 @@
     payDealerDebt,
     askDealerForStrain: (state, empId, strainId, now) => IC.Supplier.askStrain(state, empId, strainId, now),
     askDealerForMore: (state, empId, now) => IC.Supplier.askMore(state, empId, now),
+    askDealerRumour: (state, empId, id) => IC.Supplier.askRumour(state, empId, id),
     greetDealer: (state, empId, optId) => IC.Supplier.greet(state, empId, optId),
     haggleDeal: (state, empId, slotId, money, grams, credit) => IC.Haggle.deal(state, empId, slotId, money, grams, credit),
     haggleStart: (state, empId, slotId, money, grams, mode, credit) => IC.Haggle.start(state, empId, slotId, money, grams, mode, credit),

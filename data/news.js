@@ -9,6 +9,15 @@
 
   IC.News = [
     {
+      id: 'mercado', day: '2026-12-26', title: 'Los precios se mueven',
+      lines: [
+        'Cada mañana a las 6:00 cambia lo que se paga por cada variedad. Míralo en el móvil, en Precios: qué sube, qué baja y por qué.',
+        'Si vendes siempre la misma, baja. Si la dejas descansar unos días, se recupera.',
+        'En El Patio cuentan lo que va a subir y lo que va a bajar, pero no todo es verdad. Un proveedor que se fíe de ti te lo aclara.',
+        'También puedes correr tú la voz. A ver si cuela.',
+      ],
+    },
+    {
       id: 'sinfugas', day: '2026-12-26', title: 'Los precios, ahora sí',
       lines: [
         'Quedaban atajos para cobrar una burrada: que te la pidieran fiada o que se llevaran menos gramos a ese mismo precio. Ya no.',

@@ -217,6 +217,25 @@
         return fromFest(state, P, f, 'luego');
       },
     },
+    // --- LOS PRECIOS (core/market.js) ---
+    precio: {
+      imp: true,
+      make(state, P, v) {
+        const e = IC.Market.fresh(state, v);
+        if (!e) return null;
+        e.told = 1;
+        return Object.assign(person(state, e.who), { text: IC.Market.sayOf(e), pool: IC.MarketData.KINDS[e.k].size > 0 ? 'precioSube' : 'precioBaja', act: { t: 'precios' }, com: 2, l: rnd(10, 40) });
+      },
+    },
+    precioLuego: {
+      w: 24, every: 60,
+      make(state, P, v) {
+        const e = IC.Market.settled(state, v);
+        if (!e) return null;
+        e.told = 2;
+        return Object.assign(person(state, e.who), { text: IC.Market.sayOf(e, e.ok ? 1 : 2), pool: e.ok ? 'precioCierto' : 'precioFalso', act: { t: 'precios' }, com: 2, l: rnd(8, 45) });
+      },
+    },
     // --- LOS CLIENTES ---
     acaba: {
       w: 9, every: 190,
@@ -706,6 +725,7 @@
     if (kind === 'gente') return { k: 'sitio', at: out ? at : 'esquina', me: 1, who: team3(state).map((h) => crewPerson(h).who) };
     if (kind === 'fruta') return { k: 'fruta' };
     if (kind === 'coche') return cars(state).length ? { k: 'coche', c: cars(state).slice(-1)[0].kind } : null;
+    if (kind === 'voz') return null;
     const x = kind === 'planta' && bestPlant(state);
     return x ? { k: 'planta', id: x.id, s: x.b.strainId, p: Math.round(grown(x.b) * 100) / 100, v: x.b.startedAtV, t: x.b.training } : null;
   }
@@ -718,10 +738,13 @@
     fruta: (state) => (IC.State.getTotalGrams(state) < 2 ? D.SHOTS.fruta.off : needy(state, vNow(state)).length ? '' : 'Ahora mismo nadie de tu agenda va justo'),
     gente: (state) => (team(state).length ? '' : D.SHOTS.gente.off),
     coche: (state) => (cars(state).length ? '' : D.SHOTS.coche.off),
+    voz: (state) => IC.Market.voices(state).why,
     frase: () => '',
   };
   const shotIds = (state) => Object.keys(D.SHOTS).filter((id) => (id === 'fruta' ? state.era === 0 : id === 'gente' ? state.era > 0 : id === 'coche' ? state.era === 1 : true));
   const HOURS = [2, 2.5, 3, 4];
+  // Lo que te cree la gente cuando dices que algo va a faltar: tu Astucia y lo conocida que es tu cuenta
+  const vozOdds = (state, id) => clamp(chanceOf(state, { stat: 'astucia', base: 0.4 }) + (fameOf(state, id) || D.FAME[0]).k * 0.07, 0.1, 0.9);
   const today = (state, id) => {
     const m = state.patio && state.patio.mine[id];
     return m && m.day === dayOf(vNow(state)) ? m : { day: dayOf(vNow(state)), n: 0, used: false };
@@ -731,12 +754,12 @@
     const mine = today(state, id);
     const f = fameOf(state, id) || D.FAME[0];
     const hours = HOURS[f.k];
-    const w = { h: hours === 2.5 ? 'dos horas y media' : ['', '', 'dos horas', 'tres horas', 'cuatro horas'][hours], n: ['', '', 'dos personas', 'tres personas', 'cuatro personas', 'cinco personas'][2 + f.k], sitio: placeName(state.street.location) };
+    const w = { h: hours === 2.5 ? 'dos horas y media' : ['', '', 'dos horas', 'tres horas', 'cuatro horas'][hours], n: ['', '', 'dos personas', 'tres personas', 'cuatro personas', 'cinco personas'][2 + f.k], sitio: placeName(state.street.location), pc: Math.round(vozOdds(state, id) * 100) };
     return {
       left: Math.max(0, MOST - mine.n), used: mine.used, fans: (state.patio && state.patio.fans[id]) || 0, fame: f,
       list: shotIds(state).map((k) => {
         const S = D.SHOTS[k];
-        return { id: k, name: S.name, does: fill(S.does, w), why: CANT[k](state), heat: S.heat ? S.heat + f.k : 0, say: S.say.map((t) => fill(t, w)) };
+        return { id: k, name: S.name, does: fill(S.does, w), why: CANT[k](state), heat: S.heat ? S.heat + f.k : 0, say: S.say.map((t) => fill(t, w)), strains: k === 'voz' ? IC.Market.voices(state).ids : [] };
       }),
     };
   }
@@ -744,7 +767,8 @@
   // Sin nada que pueda colarse en la página. La pantalla lo limpia antes de mandarlo y aquí se vuelve a mirar
   const clean = (raw) => String(raw || '').replace(/<3/g, '♥').replace(/[<>&`\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 
-  function share(state, kind, raw) {
+  // strainId: de cuál, si es correr la voz
+  function share(state, kind, raw, strainId) {
     if (!ready(state) || !state.patio) return fail('Aún no tienes cuenta en El Patio.');
     const S = Object.prototype.hasOwnProperty.call(D.SHOTS, kind) && D.SHOTS[kind];
     if (!S || !shotIds(state).includes(kind)) return fail('Eso no se puede subir.');
@@ -756,12 +780,15 @@
     const mine = today(state, me);
     if (mine.n >= MOST) return fail('Por hoy ya has subido bastante. Deja algo para mañana.');
     const place = placeName(state.street.location);
-    const text = clean(raw) || fill(one(P, S.say), { sitio: place });
+    const about = kind === 'voz' ? IC.Market.voices(state).ids : [];
+    const st = about.includes(strainId) ? strainId : about[0];
+    const text = clean(raw) || fill(one(P, S.say), { sitio: place, st: st ? IC.Market.nameOf(st) : '' });
     const f = fameOf(state, me) || D.FAME[0];
     const chips = [];
     const guests = []; // Quien comenta seguro
     const fresh = !mine.used && kind !== 'frase';
     const pic = picOf(state, kind);
+    let went = !fresh; // Si os creen
 
     if (kind === 'sitio') {
       if (fresh) {
@@ -806,7 +833,12 @@
         state.respect += 2;
         chips.push({ text: '+2 de respeto', good: true });
       }
+    } else if (kind === 'voz' && fresh) {
+      went = chance(vozOdds(state, me));
+      IC.Market.spread(state, me, st, went);
+      chips.push(went ? { text: `Ha colado: mañana la ${IC.Market.nameOf(st)} se paga mejor`, good: true } : { text: `No ha colado: la ${IC.Market.nameOf(st)} se queda como está` });
     }
+    const say = D.TO_YOU[kind === 'voz' && !went ? 'vozno' : kind];
 
     const post = { who: '', name: '', tag: '', me, face: state.face || '', text, pic, l: Math.round((rnd(6, 16) + ((P.fans[me] || 0) / 4)) * (kind === 'frase' ? 0.7 : 1)), com: [] };
     post.name = myName(state);
@@ -816,11 +848,11 @@
     let at = v;
     guests.slice(0, 5).forEach((g) => {
       at += rnd(2, 14);
-      post.com.push({ who: g.who, name: g.name, text: fill(one(P, D.TO_YOU[kind]), words, femaleOf(g.who, g.name)), v: at });
+      post.com.push({ who: g.who, name: g.name, text: fill(one(P, say), words, femaleOf(g.who, g.name)), v: at });
     });
     crowdFor(state, { who: '' }).filter((p) => !guests.some((g) => g.who === p.who)).slice(0, rnd(2, 3) + (f.k > 1 ? 1 : 0)).forEach((p) => {
       at += rnd(3, 40);
-      const line = p.who === 'ba_paquita' && chance(0.6) ? one(P, D.COMMENTS.paquita) : one(P, D.TO_YOU[kind]);
+      const line = p.who === 'ba_paquita' && chance(0.6) ? one(P, D.COMMENTS.paquita) : one(P, say);
       post.com.push({ who: p.who, name: p.name, text: fill(line, words, femaleOf(p.who, p.name)), v: at });
     });
     // Los uniformes también tienen móvil
@@ -838,7 +870,7 @@
     fans(state, rnd(3, 9) + Math.round(post.l / 6));
     trim(P, v);
     IC.State.addLog(state, `Subes algo a El Patio: «${text}»`, 'info');
-    IC.Tell.say(state, 'patio', { item: S.name });
+    IC.Tell.say(state, kind !== 'voz' || !fresh ? 'patio' : went ? 'voz' : 'vozno', { item: S.name, strain: kind === 'voz' ? st : '' });
     return ok(chips.length ? chips.map((c) => c.text).join(' · ') : 'Publicado', { chips, fresh, id: post.id });
   }
 

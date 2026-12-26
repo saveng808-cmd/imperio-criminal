@@ -295,6 +295,7 @@
         const n = lot ? Math.min(g, Math.floor(lot.grams)) : 0;
         if (n < 1) return 0;
         IC.State.removeInventoryLot(state, lot.strainId, lot.qualityId, n);
+        IC.Market.sold(state, lot.strainId, n); // Sin cobrarla, pero por el barrio anda
         if (x.client) {
           IC.People.onSale(x.client, n, 0, v);
           x.client.deals = (x.client.deals || 0) + 1;

@@ -472,6 +472,8 @@
     fruta: ['¿Y eso a cómo va?', 'Te escribo.', 'Por privado, por favor.', 'Qué hambre me ha entrado de repente.', 'Ponme dos kilos. Es una forma de hablar.'],
     gente: ['Vaya panda.', '¿De qué equipo sois?', 'He salido con los ojos cerrados.', 'Quita esta y sube la otra.', 'Quien sale a la izquierda me suena de algo.'],
     coche: ['¿Me das una vuelta?', 'Eso gasta como un barco.', 'Así aparca cualquiera.', 'Límpialo, que da pena.', 'Mi primo tuvo uno. Se lo quitaron.'],
+    voz: ['¿En serio? Voy ahora mismo a llenar el cajón.', 'Lo sabía. Lo he dicho esta mañana en la cola del pan.', 'Pues yo pienso hacer acopio. De café, digo.', 'Siempre se acaba lo bueno.', 'Se lo acabo de contar a toda la escalera.', 'Mi primo ya ha comprado para tres meses.'],
+    vozno: ['Ya. ¿Y cuánta tienes tú?', 'Qué casualidad que lo digas tú.', 'Lo mismo dijiste del papel higiénico.', 'Me lo apunto en la lista de cosas que no van a pasar.', 'Buen intento.', 'Te ha crecido la nariz en la foto.'],
     frase: ['Qué razón.', 'Esto me lo tatúo.', 'No lo he entendido, pero me gusta.', 'Leído dos veces.', '¿Estás bien?', 'Firmo debajo.', 'Ponlo en una taza.'],
     policia: ['Bonito sitio. Luego nos pasamos.', 'Interesante. Tomamos nota.', 'Le damos a me gusta desde comisaría.'],
   };
@@ -557,6 +559,10 @@
     fruta: { name: '«Hoy hay fruta»', does: 'Alguien de tu agenda que se está quedando sin nada te escribe enseguida', heat: 4, off: 'No llevas nada que ofrecer', say: ['Hoy hay fruta fresca. Preguntad por privado.', 'Ha llegado té. Del bueno.', 'Infusiones caseras. Dan mucho sueño y pocas explicaciones.'] },
     gente: { name: 'Con tu gente', does: 'Sube la lealtad de quien sale en la foto', heat: 1, off: 'Ahora mismo no hay nadie de tu gente libre', say: ['Los mejores compañeros que se pueden tener. Y estos.', 'Comida de empresa. No diré de qué empresa.', 'Cuatro caras y ninguna buena.'] },
     coche: { name: 'Tu coche', does: 'Te da Respeto', heat: 2, off: 'Aún no tienes coche', say: ['Recién lavado. No va a durar.', 'No es el más rápido, pero es el que tengo.', 'Si lo veis en doble fila, soy yo. Son cinco minutos.'] },
+    voz: {
+      name: 'Correr la voz', does: 'Dices que va a faltar una de las tuyas. {pc} % de que cuele, y mañana se pagaría mejor', heat: 2, off: 'No tienes nada que vender',
+      say: ['Dicen que la semana que viene no va a quedar {st} ni para un té.', 'Me cuentan que la {st} se acaba. Yo no he dicho nada.', 'Pregunta para un amigo: ¿alguien más ha oído lo de la {st}?', 'Quien quiera {st}, que no lo deje para mañana. Solo digo eso.'],
+    },
     frase: { name: 'Lo que se te ocurra', does: 'Solo por gusto', heat: 0, off: '', say: ['Buenos días a todos menos a uno.', 'Hoy no me esperéis despiertos.', 'Se me ha olvidado lo que iba a poner.'] },
   };
   // Lo conocida que es tu cuenta

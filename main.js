@@ -62,6 +62,7 @@
       mate: IC.MatesUI.signature(),
       live: [IC.Live.signature(s), IC.LiveUI.signature()],
       patio: IC.Patio.signature(s),
+      market: IC.Market.signature(s),
       police: IC.PoliceUI.signature(s),
       tons: s.exports.tonsStock,
       ships: s.exports.activeShipments.map((x) => x.id),
@@ -749,9 +750,11 @@
           break;
         }
         case 'dealer-ask-more':
+        case 'dealer-ask-rumour':
         case 'dealer-ask-strain': {
           const dealer = IC.View.getActiveDealerId();
-          const res = btn.dataset.action === 'dealer-ask-more' ? IC.Actions.askDealerForMore(state, dealer, now) : IC.Actions.askDealerForStrain(state, dealer, id, now);
+          const what = btn.dataset.action;
+          const res = what === 'dealer-ask-more' ? IC.Actions.askDealerForMore(state, dealer, now) : what === 'dealer-ask-rumour' ? IC.Actions.askDealerRumour(state, dealer, Number(id)) : IC.Actions.askDealerForStrain(state, dealer, id, now);
           whenDone(res, (r) => {
             if (r.slotId) IC.View.pickDealerSlot(r.slotId); // Lo que acaba de sacar, listo para comprarlo
             handleActionResult(r, 'click', btn);
@@ -1704,6 +1707,7 @@
     if (first) state = {};
     Object.assign(state, parts);
     if (first || parts.genes) IC.Breed.repair(state); // Las variedades creadas, antes de pintar nada
+    if (first || parts.market) IC.Market.use(state); // Y a cuánto está hoy cada una
     if (openApp) state.phone.activeApp = openApp; // La pantalla del móvil la lleva cada navegador
     if (first) {
       IC.View.setTab('sede', state);
@@ -1822,6 +1826,7 @@
       setState: (s) => {
         state = s;
         IC.Breed.register(s);
+        IC.Market.use(s);
       },
       play,
       leave: leaveToMenu,

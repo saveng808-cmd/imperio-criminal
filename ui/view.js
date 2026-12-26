@@ -162,7 +162,7 @@
         return `
           <div class="whc-pbox ${isAct ? 'active-q' : ''}" style="--q-color:${qd.color};--q-bg:${qd.bg};color:${qd.color}">
             <div>${qd.short}</div>
-            <div>${IC.State.dots(st.prices[qid])}€/g</div>
+            <div>${IC.State.dots(IC.Catalog.getStreetPricePerGram(strainId, qid))}€/g</div>
           </div>
         `;
       })
@@ -175,7 +175,7 @@
         <span class="weed-bag-icon" style="--q-color:${accentColor}">${renderWeedIconSvg(strainId, qualityId || 'neutra')}</span>
         <div>
           <div class="whc-title">${esc(st.name)}</div>
-          <div class="whc-qual">${q ? `${q.stars} Calidad ${esc(q.name)} · ${IC.State.dots(st.prices[q.id])}€/g` : 'Cualquier calidad, tú eliges'}</div>
+          <div class="whc-qual">${q ? `${q.stars} Calidad ${esc(q.name)} · ${IC.State.dots(IC.Catalog.getStreetPricePerGram(strainId, q.id))}€/g` : 'Cualquier calidad, tú eliges'}</div>
           <div style="font-size:0.65rem;color:${lin.color};margin-top:2px">${lin.icon} ${esc(lin.name)} · ${envLabel}</div>
         </div>
       </div>
@@ -1850,7 +1850,7 @@
               <div class="bp-insp-title">${esc(x.name)}</div>
               <div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap">
                 ${x.q ? `<span class="tag" style="color:${x.color};border-color:${x.color}">${x.q.stars} ${esc(x.q.name)}</span>` : ''}
-                <span class="mono-tag">${x.each}</span>
+                <span class="mono-tag">${x.each}</span>${isContra ? '' : IC.MarketUI.tag(sel.strainId)}
               </div>
             </div>
           </div>
@@ -1952,8 +1952,11 @@
     }
 
     // Hablar con él: si guarda algo más y si tiene lo que te han pedido
+    // Y si es verdad lo que se dice en El Patio de los precios
+    const rum = talk.rumour;
     const askHtml = shut ? '' : `
       <div class="dealer-ask">
+        ${rum ? `<button data-action="dealer-ask-rumour" data-id="${rum.id}">${esc(rum.text)} <small>Lo cuenta ${esc(IC.Patio.person(state, rum.who).name.replace(/^(El|La|Un|Una) /, (a) => a.toLowerCase()))} en El Patio</small></button>` : ''}
         ${talk.done ? '<p>Hoy no hay más. Mañana puedes preguntarle.</p>' : `<button data-action="dealer-ask-more">${talk.question}</button>`}
         ${talk.wanted
           .map((w) => `<button data-action="dealer-ask-strain" data-id="${w.strainId}" ${w.refused ? 'disabled' : ''}>¿Tienes ${esc(w.name)}? <small>${w.coming ? (talk.later ? 'Intentará traerla' : 'Mañana intenta traerla') : w.refused ? 'Hoy no le queda' : `Te la ${w.who.length > 1 ? 'piden' : 'pide'} ${esc(w.who.join(' y '))}`}</small></button>`)

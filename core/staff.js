@@ -659,6 +659,7 @@
   function take(state, h, lot, grams, paid, where, v) {
     if (lot) {
       if (lot.strainId) IC.Breed.onSale(state, lot.strainId, { grams, tier: 1 });
+      if (lot.strainId) IC.Market.sold(state, lot.strainId, grams);
       removeLot(state, lot, grams);
       lot.grams -= grams;
     }

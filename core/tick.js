@@ -256,6 +256,7 @@
     if (!(IC.Coop && IC.Coop.isActingAsGuest())) {
       IC.Quests.tick(state, isOffline, summary);
       IC.Day.tick(state);
+      IC.Market.tick(state);
       IC.Patio.tick(state);
     }
 
@@ -871,7 +872,7 @@
               const reqStrain = IC.Catalog.WEED_STRAINS[reqStrainId];
               const life = IC.People.birth(ref, vCurr);
               const top = IC.People.topUnit(ref, reqStrainId, { q: friend.liked.qualityId || 'buena', pitch: true, trust: 45 });
-              const plan = IC.People.planOrder(Object.assign({ life }, ref), vCurr, reqStrain.prices.neutra + 2, friend.liked.unitPrice, 0, top);
+              const plan = IC.People.planOrder(Object.assign({ life }, ref), vCurr, IC.Catalog.getStreetPricePerGram(reqStrainId, 'neutra') + 2, friend.liked.unitPrice, 0, top);
               const g = plan.grams;
               const estBudget = plan.budget;
               const friendName = IC.State.firstName(friend.name);
@@ -938,7 +939,7 @@
                 const reqStrain = isCasualAny ? null : IC.Catalog.WEED_STRAINS[reqStrainId];
                 const budgetPerG = isCasualAny
                   ? 4 + (state.respect >= 15 ? 2 : 1)
-                  : reqStrain.prices.neutra + (state.respect >= 15 ? 3 : 1);
+                  : IC.Catalog.getStreetPricePerGram(reqStrainId, 'neutra') + (state.respect >= 15 ? 3 : 1);
                 const knows = IC.People.paidFor(cli, reqStrainId);
                 const how = { q: (knows && knows.q) || (liked && liked.qualityId) || 'buena', pitch: true };
                 const top = isCasualAny ? 0 : cli.wiser ? IC.People.knownPrice(cli, reqStrainId, how) * 1.25 : IC.People.topUnit(cli, reqStrainId, how);
@@ -965,7 +966,7 @@
                   isTrap: false,
                   meetAtV,
                   expiresAtV: meetAtV + 75,
-                  text: IC.People.orderText(cli, plan, reqStrain && reqStrain.name, !!liked, horaStr, vCurr),
+                  text: IC.People.orderText(cli, plan, reqStrain && reqStrain.name, !!liked, horaStr, vCurr, reqStrain ? IC.Market.pct(reqStrainId) : 0),
                   status: 'unread',
                   ts: now,
                   vMin: vCurr,
@@ -1213,6 +1214,7 @@
           const prevHundreds = Math.floor((h.totalSoldGrams || 0) / 100);
 
           h.stash.grams -= soldGrams;
+          if (h.stash.strainId) IC.Market.sold(state, h.stash.strainId, soldGrams);
           h.pendingCash = (h.pendingCash || 0) + net;
           h.totalSoldGrams = (h.totalSoldGrams || 0) + soldGrams;
           h.totalEarned = (h.totalEarned || 0) + net;

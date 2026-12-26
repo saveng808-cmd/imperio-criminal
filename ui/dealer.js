@@ -85,7 +85,7 @@
         <button class="hg-lot ${mine ? 'on' : ''}" data-action="dealer-select-slot" data-id="${l.slotId}" aria-pressed="${mine}" ${none ? 'disabled' : ''}>
           <span class="bud">${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 40)}</span>
           <span class="what"><strong>${esc(strain(l.strainId))}</strong>${tag ? `<em class="dealer-note ${tag.tone}">${tag.text}</em>` : ''}<small><i style="color:${q.color}">${esc(q.name)}</i>, ${none ? 'no le queda' : `quedan ${grams(l.stockGrams)}`}</small></span>
-          <span class="cost"><b>${perGram(each)}</b></span>
+          <span class="cost"><b>${perGram(each)}</b>${IC.MarketUI.tag(l.strainId) ? `<small>calle${IC.MarketUI.tag(l.strainId)}</small>` : ''}</span>
         </button>
       </li>`;
   }

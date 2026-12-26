@@ -72,6 +72,13 @@
     acuenta: ['Le he dado {money} a {dealer}. Todavía le debemos {owe}.'],
     roto: ['{dealer} se ha hartado de regatear conmigo. Hoy no hay trato.', 'He apretado demasiado a {dealer} y nos quedamos sin trato.'],
     coloco: ['Le he vendido {item} a {dealer} por {money}.'],
+    // Correr la voz en El Patio de que algo va a faltar
+    voz: ['He corrido la voz de que va a faltar {strain} y ha colado: mañana se paga mejor. Hoy no la vendamos.', 'Mañana la {strain} se paga mejor. El rumor es mío, así que guardemos la que tengamos.'],
+    vozno: ['He intentado correr la voz con la {strain} y se han reído de mí. Se queda como está.', 'Lo de que va a faltar {strain} no se lo ha creído nadie.'],
+    // Lo que os aclara un proveedor de lo que se dice en El Patio
+    sube: ['{dealer} dice que es verdad: la {strain} sube mañana. Si vamos a comprar, que sea hoy.', 'Me lo confirma {dealer}: mañana la {strain} vale más. Mejor guardarla.'],
+    baja: ['{dealer} dice que es verdad: la {strain} baja mañana. Si nos queda, a venderla hoy.', 'Me lo confirma {dealer}: mañana la {strain} vale menos. Hoy no compramos de esa.'],
+    bulo: ['Lo de la {strain} es mentira. Me lo ha dicho {dealer}.', '{dealer} dice que lo de la {strain} es un cuento. El precio no se mueve.'],
 
     // --- GROW SHOP Y PLANTAS ---
     semillas: ['He comprado {seeds} de {strain} en el Grow Shop por {money}.', 'Traigo {seeds} de {strain} del Grow Shop. Han sido {money}.'],
@@ -186,9 +193,9 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
-    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal'],
+    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja'],
     sleep: ['duermo'],
   };
 

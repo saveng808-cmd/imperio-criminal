@@ -46,7 +46,7 @@
     const { rel } = IC.Actions.getDealerState(state, id);
     return volume(g) * IC.Catalog.getTrustTierInfo(rel.trust).priceMult * IC.Supplier.dealOf(state, id) * IC.Road.priceMult(state, id);
   };
-  const perOf = (state, id, lot, g) => IC.Catalog.getStreetPricePerGram(lot.strainId, lot.qualityId) * share(state, id, g);
+  const perOf = (state, id, lot, g) => IC.Catalog.getTradePrice(lot.strainId, lot.qualityId) * share(state, id, g);
   const priceOf = (state, id, lot, g) => Math.max(5, Math.ceil((perOf(state, id, lot, g) * g) / 5) * 5);
 
   const leastOf = (state, id) => (IC.Supplier.isBig(state, id) ? 20 : 10);
