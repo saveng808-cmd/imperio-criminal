@@ -1275,7 +1275,7 @@ select.select-dark {
 .menu-title { font-family: var(--font-serif); font-size: clamp(2.3rem, 6vw, 3.9rem); line-height: 1; margin: 0 0 34px; color: #f7ecd8; text-wrap: balance; }
 .menu-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .menu-item {
-  background: none; border: 0; border-left: 3px solid transparent; padding: 9px 16px; cursor: pointer; text-align: left;
+  background: none; border: 0; border-left: 3px solid transparent; padding: 9px 16px; cursor: pointer; text-align: left; text-decoration: none;
   color: var(--text-main); font-family: var(--font-serif); font-size: 1.4rem; transition: border-color 0.14s ease, color 0.14s ease, padding 0.14s ease;
 }
 .menu-item small { display: block; font-family: var(--font-sans); font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }

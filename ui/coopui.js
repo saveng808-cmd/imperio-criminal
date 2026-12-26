@@ -201,7 +201,34 @@
     updateButton();
   }
 
+  // Que la pantalla no se apague mientras jugáis juntos: si se apaga la de quien ha abierto la partida, se para para todos
+  let lock = null;
+  let asking = false;
+  async function stayAwake() {
+    const on = !document.hidden && (IC.Coop.isGuest() || IC.Coop.onlineCount() > 0);
+    const phone = global.AppNative; // La app de Android lo hace a su manera
+    if (phone && phone.awake) {
+      phone.awake(on);
+      return;
+    }
+    if (!navigator.wakeLock || asking) return;
+    if (!on) {
+      if (lock) lock.release().catch(() => {});
+      lock = null;
+      return;
+    }
+    if (lock && !lock.released) return;
+    asking = true;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+    } catch (_) {
+      lock = null; // Con poca batería el navegador puede decir que no
+    }
+    asking = false;
+  }
+
   function updateButton() {
+    stayAwake();
     const btn = el('btn-open-coop');
     const n = IC.Coop.onlineCount();
     btn.classList.toggle('coop-on', !!IC.Net.getHost() || IC.Coop.isGuest());
@@ -274,6 +301,7 @@
   function init(hooks) {
     app = hooks;
     document.addEventListener('click', onClick);
+    document.addEventListener('visibilitychange', stayAwake);
     el('btn-open-coop').addEventListener('click', open);
     el('btn-close-coop').addEventListener('click', close);
     el('modal-coop').addEventListener('change', (e) => {

@@ -57,6 +57,13 @@
     return `${era ? era.name : ''} · Día ${s.day} · ${s.cash.toLocaleString('es-ES')}€ · ${s.respect} Respeto`;
   }
 
+  // La primera app de Android no podía vibrar ni dejar la pantalla encendida. Se instala encima, con las partidas dentro
+  const NEW_APP = 'https://github.com/saveng808-cmd/imperio-criminal/releases/latest/download/imperio-criminal.apk';
+  const appHtml = () =>
+    global.AppNative && !global.AppNative.version
+      ? `<a class="menu-item" href="${NEW_APP}">Actualizar la app<small>Vibra con los mensajes y no se apaga mientras jugáis juntos. Se instala encima: no pierdes tus partidas.</small></a>`
+      : '';
+
   function mainHtml() {
     const saves = IC.State.listSaves();
     const last = saves[0];
@@ -67,6 +74,7 @@
         ${last ? `<button class="menu-item" data-menu="saves">Mis partidas<small>${saves.length} guardada${saves.length === 1 ? '' : 's'}</small></button>` : ''}
         <button class="menu-item" data-menu="join">Unirme a la partida de otro</button>
         <button class="menu-item" data-menu="import">Importar partida (JSON)</button>
+        ${appHtml()}
       </nav>
       <input type="file" id="menu-import" accept=".json" hidden />`;
   }
