@@ -982,7 +982,7 @@
         ${sceneVisual}
         <div class="scene-vignette"></div>
         ${IC.PoliceUI.sceneLayer(state)}
-        ${indoors ? '' : '<canvas class="rain-canvas" data-rain="1"></canvas>'}
+        ${indoors ? '' : IC.PatioUI.weather(state, locId)}
         <div class="stage-hud-overlay">
           <div class="stage-title-pill">
             <h2>${locMeta.icon} ${esc(locMeta.name.toUpperCase())}</h2>
@@ -1118,7 +1118,7 @@
       <div class="scene-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
         ${IC.HoodArt.render(state)}
         <div class="scene-vignette"></div>
-        <canvas class="rain-canvas" data-rain="1"></canvas>
+        ${IC.PatioUI.weather(state, 'barrio')}
         <div class="stage-hud-overlay split">
           <div class="stage-title-pill">
             <h2>${esc(state.cartelName.toUpperCase())} <em>barrio</em></h2>

@@ -121,6 +121,7 @@
     'consulta-mal': ['He ido a {place} a ayudar a {who} y no ha salido muy bien.'],
     ayudo: ['He estado vendiendo con {who} en {place}: {g} de {strain}, {money}.', '{who} y yo hemos vendido {g} de {strain} en {place}. Son {money}.'],
     mando: ['He mandado a {who} a {place}.', '{who} se va a vender a {place}.'],
+    patio: ['He subido una cosa a El Patio. Pasaos a darle, que no quede triste.', 'Mirad El Patio, que he puesto algo.', 'Publicado en El Patio. Quien no le dé a me gusta, friega.'],
     norma: ['Norma nueva en el corcho: {item}.', 'He clavado una norma: {item}.'],
     sinnorma: ['He quitado una norma del corcho: {item}.'],
     preguntan: ['He dicho a la gente que nos pregunte {item}.'],

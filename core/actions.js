@@ -86,7 +86,7 @@
 
   function getTravelCostMins(state) {
     // Salir desde Tu Piso cuesta 15m (prepararte y bajar); si ya estás en la calle, moverte a otro punto son solo 5m
-    const mins = IC.Skills.travelMins(state.stats.conduccion, !!state.street && state.street.location === 'piso');
+    const mins = IC.Skills.travelMins(state.stats.conduccion, !!state.street && state.street.location === 'piso') + IC.Fest.mod(state, 'viaje');
     return IC.Quests.perk(state, 'azoteas') ? Math.max(1, Math.round(mins / 2)) : mins; // Por arriba se llega antes
   }
 
@@ -406,10 +406,10 @@
     const seen = IC.Chat.sharp(state, msg) && (photo || IC.Chat.hasSeen(msg, { strainId, qualityId }));
     const paid = IC.People.paidFor(who, strainId, seen ? qualityId : null);
     if (!paid) return weigh(null);
-    if (price <= Math.ceil(paid.unit * grams - 0.01)) return weigh({ unit: paid.unit, q: paid.q, ok: true, same: true });
-    const raised = weigh({ unit: paid.unit, q: paid.q, ok: false });
+    if (price <= Math.ceil(paid.unit * grams - 0.01)) return weigh({ unit: paid.unit, q: paid.q, t: paid.t, ok: true, same: true });
+    const raised = weigh({ unit: paid.unit, q: paid.q, t: paid.t, ok: false });
     if (price / Math.max(1, grams) > Math.min(paid.unit * 1.15, IC.Catalog.getStreetPricePerGram(strainId, 'excelente') * 1.1)) return raised;
-    const near = weigh({ unit: paid.unit, q: paid.q, ok: true });
+    const near = weigh({ unit: paid.unit, q: paid.q, t: paid.t, ok: true });
     return near.chance > raised.chance ? near : raised;
   }
 
@@ -447,6 +447,14 @@
     // Lo que trae pensado sale de lo que te pagó: no es una excusa para subirle otro tanto cada vez
     const statedUnitBudget = mem && !mem.ok ? Math.min(saidUnit, Math.max(baseNeutraUnit, IC.People.usualUnit(contact))) : saidUnit;
     const baselineExpectedUnit = Math.max(baseNeutraUnit, statedUnitBudget);
+    // Nadie paga el triple de lo que cuesta en la calle. Lo que ya te ha pagado, sí; y lo que ha dicho que paga, si no ve que es peor
+    const sees = eye && (!!photo || IC.Chat.hasSeen(msg, { strainId, qualityId }));
+    const worse = sees && IC.Catalog.WEED_QUALITIES[qualityId].tier < 2;
+    const buyer = contact || IC.People.personOf(state, msg);
+    const how = { q: qualityId, seen: sees, pitch: pitchTone === 'premium', grams, trust: clientTrust };
+    const ceiling = !buyer || (state.tutorialStep || 0) < 3
+      ? Infinity
+      : Math.max(IC.People.topUnit(buyer, strainId, how), mem ? mem.unit * 1.005 : 0, sameStrain && !worse ? saidUnit : 0);
 
     // Solo es "venta Premium / cara" si pides por gramo bastante MAS de lo que el propio cliente ya esperaba pagar
     const premiumPitch =
@@ -479,11 +487,11 @@
     const pitchCredFactor = IC.State.clamp((trustNorm * 0.85 + dealsBonusNorm + labiaNorm) * (knowledge.capMult || 1.0), 0.1, 1.35);
 
     // Techo creíble por gramo si les vendes calidad superior: interpola desde baseNeutraUnit hasta topRefUnit
-    const credibilityCapUnit = Math.max(
+    const credibilityCapUnit = Math.min(ceiling, Math.max(
       statedUnitBudget,
       trusted,
       baseNeutraUnit + (topRefUnit - baseNeutraUnit) * Math.min(1.18, pitchCredFactor)
-    );
+    ));
 
     const trustPriceExp = clientTrust >= 75 ? 1.45 : clientTrust >= 55 ? 1.2 : 1.0;
     const expectedUnit = Math.max(baseNeutraUnit, Math.round(baseNeutraUnit * trustPriceExp), trusted);
@@ -715,13 +723,27 @@
       reasons.unshift(odds.reason);
     }
     const again = !!odds && !!odds.again;
-    const chance = again || (life && life.block) ? 0 : IC.State.clamp(Math.round(score), 5, maxCap);
+    // Hasta lo que cree que cuesta no hay nada que pensar. De ahí a lo más que daría, cada vez más. Pasado eso, casi nadie
+    const pull = askedUnit / ceiling;
+    const over = pull > 1.004;
+    const from = Math.max(expectedUnit, sameStrain ? statedUnitBudget : 0, buyer ? IC.People.believes(buyer, strainId, how) : 0);
+    const drag = over ? 24 + (pull - 1) * 260 : trusted || odds || askedUnit <= from ? 0 : 24 * IC.State.clamp((askedUnit - from) / Math.max(0.5, ceiling - from), 0, 1);
+    const chance = again || (life && life.block) || pull > 1.4 ? 0 : IC.State.clamp(Math.round(Math.min(score, maxCap) - drag), 5, maxCap);
+    const street = buyer ? IC.People.knownPrice(buyer, strainId, how) : baseNeutraUnit;
+    let limit = '';
+    if (over && !again) {
+      // Si no sabe lo que le vendes, el problema es ese. Si lo sabe, es el precio
+      const blind = !sees && street < IC.Catalog.fairUnit(strainId, qualityId, grams) * 0.97;
+      limit = !blind ? `En la calle está a ${IC.State.dots(euroUnit(street))} €/g` : how.pitch ? 'No se cree que sea tan buena' : 'No le has dicho que es de la buena';
+      if (chance < 40) reasons.push(limit);
+      else reasons.unshift(limit);
+    }
     if (life && life.sore) {
       const note = `La última vez no fuiste (-${life.sore.pen}%)`;
       if (chance < 40) reasons.push(note);
       else reasons.unshift(note);
     }
-    if (mem) {
+    if (mem && !mem.t) {
       const note = `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${IC.State.dots(euroUnit(mem.unit))}€/g`;
       // El móvil enseña el principio de la lista si pinta bien y el final si pinta mal
       if (chance < 40) reasons.push(note);
@@ -749,6 +771,11 @@
       reqGramsSafe,
       statedUnitBudget,
       credibilityCapUnit: Math.round(credibilityCapUnit),
+      ceiling,
+      over,
+      limit,
+      sees,
+      street,
       urgencyInfo,
       reasons,
     };
@@ -867,8 +894,8 @@
         : isPremium
         ? trusts ? 'top_fia' : 'top'
         : known && known.same
-        ? p / g < known.unit * 0.95 ? 'si_barata' : 'si_igual'
-        : known
+        ? known.t || p / g < known.unit * 0.95 ? 'si_barata' : 'si_igual'
+        : known && !known.t
         ? 'si_cara'
         : msg.isOutgoing
         ? 'si_saliente'
@@ -961,20 +988,24 @@
       msg.counterOffer = { strainId, qualityId, grams: g, price: before, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
-        text: speak('antes', { c: `${IC.State.dots(before)}€`, antes: `${IC.State.dots(euroUnit(known.unit))}€` }),
+        text: speak(known.t ? 'techo' : 'antes', { c: `${IC.State.dots(before)}€`, antes: `${IC.State.dots(euroUnit(known.unit))}€` }),
         vMin: vCurr,
       });
       IC.State.saveState(state);
       return ok(`${msg.sender} te ofrece lo que pagó la otra vez: ${IC.State.dots(before)}€.`, { countered: true });
     }
 
-    // Le pides mucho más de lo que suele pagar: si os conocéis, te dice lo que sí pagaría
-    if (life && life.stretch > 0 && tries === 1 && details.clientTrust >= 40 && sameStrain) {
-      const top = Math.max(1, Math.min(p - 1, life.wallet, Math.round(life.fairUnit * g)));
+    // Le pides mucho más de lo que suele pagar, o de lo que cuesta: te dice lo que sí pagaría
+    const steep = !!life && life.stretch > 0 && details.clientTrust >= 40;
+    if (life && tries === 1 && sameStrain && (steep || (details.over && (details.clientTrust >= 40 || Math.random() < 0.7)))) {
+      // Cuanto más te pasas, menos te ofrece: pedir una barbaridad no sirve para que te digan su tope
+      const from = Math.min(details.ceiling * 0.92, Math.max(details.statedUnitBudget, details.street * 0.95));
+      const give = IC.State.clamp(0.6 - (p / g / details.ceiling - 1) * 1.1, 0.05, 0.6) * (0.75 + Math.random() * 0.5);
+      const top = Math.max(1, Math.min(p - 1, life.wallet, Math.round(Math.min(steep ? life.fairUnit : Infinity, from + (details.ceiling * 0.97 - from) * give) * g)));
       msg.counterOffer = { strainId, qualityId, grams: g, price: top, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
-        text: speak('pasada', { c: `${IC.State.dots(top)}€` }),
+        text: speak(details.over ? (details.sees ? 'techo_ve' : 'techo') : 'pasada', { c: `${IC.State.dots(top)}€` }),
         vMin: vCurr,
       });
       IC.State.saveState(state);
@@ -998,7 +1029,8 @@
         g * 2,
         Math.round((p + Math.min(p - 1, willingRefTotal)) / 2)
       );
-      const finalCounter = targetPrice >= p ? Math.max(g * 2, p - 2) : targetPrice;
+      // Regatear dos euros en doscientos no es regatear
+      const finalCounter = Math.max(1, Math.min(targetPrice >= p ? Math.max(g * 2, p - 2) : targetPrice, Math.floor(details.ceiling * g), p >= 20 ? Math.floor(p * 0.95) : p));
       msg.counterOffer = { strainId, qualityId, grams: g, price: finalCounter, pitchedAsPremium: details.premiumPitch };
       const counterLine = speak(isPremium ? (isNovato ? 'contra_top_novato' : isEntendido ? 'contra_top_entiende' : 'contra_top') : sameStrain ? 'contra' : 'contra_otra', { c: `${IC.State.dots(finalCounter)}€` });
       msg.chatLog.push({ from: 'client', text: counterLine, vMin: vCurr });
@@ -2185,6 +2217,8 @@
     let respectExtra = 0;
     let later = null; // Lo que cambiará su confianza cuando la pruebe
     const fairDelivered = IC.Catalog.getStreetPricePerGram(agreed.strainId, qualityId) * grams;
+    // Buena, sí, pero a precio de oro: le gusta, y menos de lo que podría
+    const dear = qualDef.tier >= 2 && fullPrice > fairDelivered * (qualDef.tier >= 3 ? 1.22 : 1.35);
     // Se va contento sin saber que se la has colado. Puede que lo note al probarla, o al pesarla en casa
     const fooled = risk.gap > 0 && !sawSwap;
     const findsOut = fooled && Math.random() < risk.home;
@@ -2201,6 +2235,10 @@
     } else if (qualDef.tier === 1) {
       satisfactionTrust = 4;
       satisfactionNote = `${qualDef.stars} contento (+4 Confianza)`;
+    } else if (dear) {
+      satisfactionTrust = qualDef.tier >= 3 ? 12 : 6;
+      respectExtra = qualDef.tier - 1;
+      satisfactionNote = `${qualDef.stars} le gusta, aunque le ha salido cara (+${satisfactionTrust} Confianza)`;
     } else if (qualDef.tier === 2) {
       satisfactionTrust = wasPremiumPitch ? 13 : 10;
       respectExtra = 1;
@@ -2275,7 +2313,7 @@
       contact.deals = (contact.deals || 0) + 1;
       // Recuerda lo que le gustó: volverá a por lo mismo y se lo recomendará a sus amigos
       if (satisfactionTrust > 0) {
-        contact.liked = { strainId: agreed.strainId, qualityId, unitPrice: fullPrice / Math.max(1, grams) };
+        contact.liked = { strainId: agreed.strainId, qualityId, unitPrice: IC.People.sane(contact, agreed.strainId, qualityId, fullPrice / Math.max(1, grams)) };
       } else if (contact.liked && contact.liked.strainId === agreed.strainId) {
         contact.liked = null;
       }
@@ -2324,6 +2362,7 @@
             grams,
             paidNow: fullPrice,
             wasPremiumPitch,
+            dear,
             why: weighs ? 'missing' : risk.why,
             missing: weighs ? hiddenMissing : 0,
             extra: giftHome ? extra : 0,

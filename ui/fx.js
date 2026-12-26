@@ -496,7 +496,9 @@
     if (!ctx) return;
 
     const drops = [];
-    const COUNT = 65;
+    const hard = canvas.dataset.rain === 'fuerte'; // Hoy diluvia (core/fest.js)
+    const COUNT = hard ? 210 : 65;
+    const slant = hard ? 4.6 : 2.4;
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
@@ -508,9 +510,9 @@
           drops.push({
             x: Math.random() * canvas.width,
             y: Math.random() * canvas.height,
-            len: 10 + Math.random() * 14,
-            speed: 5 + Math.random() * 6,
-            alpha: 0.1 + Math.random() * 0.18,
+            len: (hard ? 20 : 10) + Math.random() * 14,
+            speed: (hard ? 13 : 5) + Math.random() * 6,
+            alpha: (hard ? 0.2 : 0.1) + Math.random() * 0.18,
           });
         }
       }
@@ -532,10 +534,10 @@
         ctx.strokeStyle = `rgba(220, 210, 190, ${d.alpha})`;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x - 2.4, d.y + d.len);
+        ctx.lineTo(d.x - slant, d.y + d.len);
         ctx.stroke();
 
-        d.x -= 1.2;
+        d.x -= slant / 2;
         d.y += d.speed;
         if (d.y > canvas.height) {
           d.y = -d.len;

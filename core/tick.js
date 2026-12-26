@@ -30,11 +30,14 @@
             .reduce((m, kind) => m * (IC.Actions.getGrowEquipTier(state, kind, plotId).current.diseaseMult || 1), 1);
           const lvl = b.know || 1;
           const gene = IC.Breed.mods(b.strainId); // Los rasgos que ha heredado, si es una tuya
-          const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0) * gene.dry;
           const isBigJump = deltaV > 60;
+          // Con calor se secan antes y con lluvia las de fuera se riegan solas (core/fest.js). Si has dormido, lo que ha hecho de media
+          const sky = (at) => IC.Fest.mod(state, envId === 'outdoor' ? 'fuera' : 'dentro', '', at);
+          const weather = isBigJump ? (sky(prevV) + sky(Math.round((prevV + vCurr) / 2)) + sky(vCurr)) / 3 : sky(vCurr);
+          const dryRatePerMin = IC.Garden.DRY_RATE[envId] * (canTier.dryRateMult || 1.0) * gene.dry * weather;
           const drop = deltaV * dryRatePerMin;
           const floorHyd = Math.max(canTier.minHydFloor || 0, isBigJump ? Math.min(b.hydration, 24) : 0);
-          const nextHyd = Math.max(floorHyd, b.hydration - drop);
+          const nextHyd = weather === 0 ? Math.max(b.hydration, Math.min(88, b.hydration + deltaV * 0.3)) : Math.max(floorHyd, b.hydration - drop);
 
           const disDef = b.diseaseId ? IC.Catalog.GROW_DISEASES[b.diseaseId] : null;
           const disGrowthMult = disDef ? disDef.growthMult : 1.0;
@@ -253,6 +256,7 @@
     if (!(IC.Coop && IC.Coop.isActingAsGuest())) {
       IC.Quests.tick(state, isOffline, summary);
       IC.Day.tick(state);
+      IC.Patio.tick(state);
     }
 
     // 0a-bis. Los proveedores venden a otros y traen género nuevo (core/supplier.js) + vencimiento de deudas
@@ -464,7 +468,7 @@
             summary.newPhoneMsg = giftMsg;
           } else if (fb.type === 'praise') {
             // Quien no entiende se entera ahora de lo buena que era
-            const extraTrust = (qDef.tier >= 3 ? (fb.wasPremiumPitch ? 8 : 5) : 4) + (fb.later ? fb.later.trust : 0);
+            const extraTrust = (fb.dear ? 2 : qDef.tier >= 3 ? (fb.wasPremiumPitch ? 8 : 5) : 4) + (fb.later ? fb.later.trust : 0);
             c.trust = IC.State.clamp((c.trust || 40) + extraTrust, 0, 100);
             state.respect += (qDef.tier >= 3 ? 1 : 0) + (fb.later ? fb.later.respect : 0);
             const kId = c.weedKnowledge || 'habitual';
@@ -476,7 +480,9 @@
             const byTaste = kId !== 'habitual' && Math.random() < 0.6;
             const praise = IC.Voice.say(
               c,
-              made
+              fb.dear
+                ? kId === 'entendido' ? 'gusta_cara_entiende' : 'gusta_cara'
+                : made
                 ? kId === 'entendido' ? 'gusta_tuya_entiende' : 'gusta_tuya'
                 : byTaste
                 ? `gusta_${kId === 'novato' ? 'novato' : 'entiende'}${fine ? '_top' : ''}`
@@ -487,7 +493,7 @@
               id: `msg_praise_${now}_${c.id}`,
               contactId: c.id,
               sender: c.name,
-              roleTag: '⭐ Encantado',
+              roleTag: fb.dear ? 'Buena, pero cara' : '⭐ Encantado',
               kind: 'boss_note',
               lastOfferedQualityId: fb.qualityId,
               text: praise + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
@@ -500,7 +506,7 @@
               praiseMsg.chatLog = [{ from: 'client', text: praiseMsg.text, vMin: vCurr, qualityId: fb.qualityId, pic: { k: 'joint', s: fb.strainId, q: fb.qualityId, g: 1 } }];
             }
             IC.Actions.pushPhoneMessage(state, praiseMsg);
-            IC.State.addLog(state, `⭐ ${c.name} alucinó con tu ${stName} (${qDef.name}) (+${extraTrust} Confianza).`, 'success', now);
+            IC.State.addLog(state, fb.dear ? `${c.name}: buena la ${stName}, pero le ha salido cara (+${extraTrust} Confianza).` : `⭐ ${c.name} alucinó con tu ${stName} (${qDef.name}) (+${extraTrust} Confianza).`, 'success', now);
             summary.newPhoneMsg = praiseMsg;
           } else if (fb.type === 'weak') {
             const lost = (fb.later || { trust: -5 }).trust;
@@ -724,7 +730,7 @@
           // Desde la Era II a los clientes los atiende tu gente: a ti solo te llegan los recados y los socios
           const ownClients = !(state.era > 0);
           const phase = IC.State.getDayPhase(vCurr);
-          state.phone.nextMsgAtV = vCurr + 40 + Math.floor(Math.random() * 35);
+          state.phone.nextMsgAtV = vCurr + Math.round((40 + Math.random() * 35) * IC.Fest.mod(state, 'mensajes'));
           const specialTurn = vCurr >= (state.phone.nextSpecialAtV || 0) && !state.phone.callFirst;
           if (specialTurn) {
             state.phone.nextSpecialAtV = vCurr + (phase.id === 'madrugada' ? 180 : phase.id === 'manana' ? 95 : 75) + Math.floor(Math.random() * 40);
@@ -864,7 +870,8 @@
               const reqStrainId = friend.liked.strainId;
               const reqStrain = IC.Catalog.WEED_STRAINS[reqStrainId];
               const life = IC.People.birth(ref, vCurr);
-              const plan = IC.People.planOrder(Object.assign({ life }, ref), vCurr, reqStrain.prices.neutra + 2, friend.liked.unitPrice);
+              const top = IC.People.topUnit(ref, reqStrainId, { q: friend.liked.qualityId || 'buena', pitch: true, trust: 45 });
+              const plan = IC.People.planOrder(Object.assign({ life }, ref), vCurr, reqStrain.prices.neutra + 2, friend.liked.unitPrice, 0, top);
               const g = plan.grams;
               const estBudget = plan.budget;
               const friendName = IC.State.firstName(friend.name);
@@ -933,7 +940,9 @@
                   ? 4 + (state.respect >= 15 ? 2 : 1)
                   : reqStrain.prices.neutra + (state.respect >= 15 ? 3 : 1);
                 const knows = IC.People.paidFor(cli, reqStrainId);
-                const plan = IC.People.planOrder(cli, vCurr, budgetPerG, liked && liked.unitPrice, knows && knows.unit);
+                const how = { q: (knows && knows.q) || (liked && liked.qualityId) || 'buena', pitch: true };
+                const top = isCasualAny ? 0 : cli.wiser ? IC.People.knownPrice(cli, reqStrainId, how) * 1.25 : IC.People.topUnit(cli, reqStrainId, how);
+                const plan = IC.People.planOrder(cli, vCurr, budgetPerG, liked && liked.unitPrice, knows && knows.unit, top);
                 // Alguno con dinero de sobra te dirá en persona que no lo lleva todo, a ver si cuela
                 const shortOffer = plan.grams >= 2 && !plan.tight && Math.random() < 0.08 ? Math.max(3, Math.round(plan.budget * 0.78)) : 0;
                 state.phone.lastClientId = cli.id;

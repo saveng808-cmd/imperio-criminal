@@ -107,6 +107,7 @@
     active(state, zone).forEach((r) => {
       for (let day = Math.floor(fromV / 1440) - 1; day <= Math.floor(toV / 1440); day++) {
         const x = onDay(zone, r, day);
+        if (IC.Fest.mod(state, 'parada', zone, x.startV) === 0) continue; // Los uniformes de hoy son actores (core/fest.js)
         if (x.startV - COMING <= toV && x.endV > fromV) out.push(Object.assign(x, { known: isKnown(state, zone, r) }));
       }
     });
@@ -228,6 +229,7 @@
     c *= IC.Barrio.watchMult(state); // El Pipas silba antes de que lleguen
     if (IC.Coop.hasCompany(state)) c *= 0.7; // En cooperativo, con otro jugador al lado
     if (IC.Quests.perk(state, 'sargento')) c *= 0.65; // Sargento se para en seco
+    c *= IC.Fest.mod(state, 'parada', st.location);
     return clamp(c, 0.02, 0.65);
   }
 

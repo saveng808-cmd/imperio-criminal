@@ -132,7 +132,7 @@
     const here = kids.filter((x) => at[x.id] === s.id).length;
     const fair = Math.ceil(kids.length / PLACES.length);
     const boost = h.work.boost && h.work.boost.untilV > v ? h.work.boost.k : 1;
-    return (s.crowd ? CROWD : 1) * Math.pow(0.85, Math.max(0, here - fair)) * IC.Ties.pace(state, h, at, s.id) * boost;
+    return (s.crowd ? CROWD : 1) * Math.pow(0.85, Math.max(0, here - fair)) * IC.Ties.pace(state, h, at, s.id) * boost * clamp(1 / IC.Fest.mod(state, 'gente', s.id, v), 0.8, 1.2);
   }
   // Lo que se la juega: poco, menos cuando tiene a la policía delante y no la ha visto venir
   function danger(state, h, v) {

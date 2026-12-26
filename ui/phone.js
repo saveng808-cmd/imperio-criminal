@@ -37,6 +37,8 @@
     lock: '<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
     eye: '<path d="M3 12c2.500-4 5.500-6 9-6s6.500 2 9 6c-2.500 4-5.500 6-9 6s-6.500-2-9-6z"/><circle cx="12" cy="12" r="2.600"/>',
     scale: '<path d="M4 8.500h16M12 8.500v3M5 20l1.500-8.500h11L19 20zM9.500 16h5M7 8.500 6 5h12l-1 3.500"/>',
+    // Las macetas colgadas en la pared de un patio
+    patio: '<path d="M3 4.500h18M4.500 8.500h5l-.800 4.500H5.300zM14.500 8.500h5l-.800 4.500h-3.400zM9.500 16h5l-.800 4.500h-3.400z"/><path d="M7 8.500c0-1.500-.600-2.300-1.600-2.600M7 8.500c0-1.500.600-2.300 1.600-2.600M17 8.500c0-1.500-.600-2.300-1.600-2.600M17 8.500c0-1.500.600-2.300 1.600-2.600M12 16c0-1.700-.700-2.600-1.800-3M12 16c0-1.700.700-2.600 1.800-3"/>',
     heart: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11z"/>',
   };
   const ico = (name) => `<svg class="ph-ico" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
@@ -233,8 +235,9 @@
       .filter((c) => (IC.People.describe(state, c).now || {}).tone === 'hot')
       .filter((c) => !state.phone.messages.some((m) => m.contactId === c.id && m.kind === 'client_order' && isOpen(m)))
       .slice(0, 5);
-    const app = (id, icon, label, n) =>
-      `<button class="ph-app-btn" data-action="phone-tab" data-id="${id}"><span class="ph-tile t-${id}">${ico(icon)}${n ? `<b>${n}</b>` : ''}</span>${label}</button>`;
+    const app = (id, icon, label, n, extra) =>
+      `<button class="ph-app-btn" data-action="phone-tab" data-id="${id}"><span class="ph-tile t-${id}">${ico(icon)}${n ? `<b>${n}</b>` : ''}${extra || ''}</span>${label}</button>`;
+    const patio = state.patio && IC.Patio.ready(state);
     return {
       cls: 'is-home',
       body: `
@@ -251,6 +254,7 @@
           })
           .join('')}
         ${IC.DealsUI.widgets(state)}
+        ${patio ? IC.PatioUI.widget(state) : ''}
         ${
           low.length > 0
             ? `<div class="ph-low"><span>Se les acaba</span><div>${low
@@ -258,8 +262,9 @@
                 .join('')}</div></div>`
             : ''
         }
-        <div class="ph-apps">
+        <div class="ph-apps ${patio ? 'n9' : ''}">
           ${app('chats', 'chat', 'Mensajes', counts.open)}
+          ${patio ? app('patio', 'patio', 'El Patio', 0, IC.PatioUI.badge(state)) : ''}
           ${app('quests', 'flag', 'Misiones', IC.QuestsUI.badge(state))}
           ${app('jobs', 'clip', 'Encargos', state.pendingEvent ? '!' : IC.JobsUI.ready(state))}
           ${app('contacts', 'people', 'Contactos')}
@@ -550,7 +555,7 @@
          </div>`
       : '';
     // Si pinta mal interesa lo que resta, que va al final de la lista
-    const why = det.again ? det.reasons.slice(0, 1) : det.chance < 40 && !deal && !(det.life && det.life.block) ? det.reasons.slice(-2) : det.reasons.slice(0, 2);
+    const why = det.again ? det.reasons.slice(0, 1) : det.limit && det.chance < 40 && !(det.life && det.life.block) ? [det.limit] : det.chance < 40 && !deal && !(det.life && det.life.block) ? det.reasons.slice(-2) : det.reasons.slice(0, 2);
     const co = deal && deal.co;
     const line = IC.Actions.buildOfferLine(m, d.strainId, d.grams, d.price, det, vNow(state));
     return `
@@ -1090,6 +1095,8 @@
       ? screenMarket(state)
       : app === 'log'
       ? screenLog(state)
+      : app === 'patio'
+      ? IC.PatioUI.screen(state)
       : screenHome(state, counts);
     const html = `${s.head || ''}<div class="ph-scroll" data-keep="main">${s.body}</div>${s.foot || ''}${s.dock ? dock(s.dock, counts) : ''}`;
     const view = `${openPerson || ''}/${app}/${app === 'chats' ? openThread || '' : ''}/${s.view || ''}`;
@@ -1269,6 +1276,12 @@
     pushBanner('goto-street', '', avatar(s.face, s.name, 42), s.name, s.text, 9000);
   }
 
+  // Algo de El Patio que te toca (ui/patio.js). Sin nada, que ya tienes cuenta
+  function notifyPatio(p) {
+    if (p) return pushBanner('open-patio', p.id, avatar(p.who, p.name, 42), `${p.name}, en El Patio`, p.text, 7500, true);
+    pushBanner('open-patio', '', `<span class="ph-banner-ico t-patio">${ico('patio')}</span>`, 'Ya tienes cuenta en El Patio', 'Lo que se cuenta en el barrio, y lo que quieras contar.', 9000, true);
+  }
+
   // Una meta del camino cumplida: su premio te espera
   function notifyGoal(g) {
     pushBanner('goto-road', '', g.who ? avatar(g.who, g.name, 42) : '', `Meta cumplida: ${g.title}`, 'Toca aquí para recoger tu premio.', 8000);
@@ -1283,5 +1296,5 @@
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { ico, whenLabel, isFront, notifyTalk, notifyGame, closePick, render, openChat, openJobs, openQuests, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
+  IC.Phone = { ico, whenLabel, isFront, notifyTalk, notifyGame, closePick, render, openChat, openJobs, openQuests, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal, notifyPatio };
 })(window);

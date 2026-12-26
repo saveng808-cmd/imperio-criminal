@@ -54,7 +54,9 @@
     if (!IC.Barrio.ZONES.includes(zone) || !state.barrio) return '';
     const o = IC.Barrio.occasion(state, zone);
     const w = state.barrio.watch;
+    const f = IC.Fest.on(state, Math.floor(state.worldMinutes));
     return (
+      (f && !(o && o.fest) ? `<p class="br-pill fs-pill">${CLOCK}<span>${esc(f.name)} <small>hasta las ${hm(f.toV)}</small></span></p>` : '') +
       (o ? `<p class="br-pill">${CROWD}<span>${esc(cap(o.text))} <small>hasta las ${hm(o.toV)}</small></span></p>` : '') +
       (w && w.zone === zone ? `<p class="br-pill">${EYE}<span>El Pipas vigila <small>hasta las ${hm(w.untilV)}</small></span></p>` : '')
     );
@@ -106,8 +108,8 @@
     const v = Math.floor(state.worldMinutes);
     const o = IC.Barrio.today(state).find((x) => x.fromV <= v && x.toV - v >= 40);
     if (!o) return null;
-    const where = `En ${IC.Barrio.placeName(o.zone)} hay ${o.text}`;
-    if (state.street.location !== o.zone) return { text: `${where} hasta las ${hm(o.toV)}. Buen sitio para vender`, label: 'Ir', action: 'travel-loc', id: o.zone };
+    const where = o.fest ? `${cap(o.text)}, en ${IC.Barrio.placeName(o.zone)}` : `En ${IC.Barrio.placeName(o.zone)} hay ${o.text}`;
+    if (state.street.location !== o.zone) return { text: `${where}${o.fest ? ',' : ''} hasta las ${hm(o.toV)}. Buen sitio para vender`, label: 'Ir', action: 'travel-loc', id: o.zone };
     return canHang(state) ? { text: `${where}. Quédate a ver qué cae`, label: 'Quedarse', action: 'hang-around' } : null;
   }
 
@@ -124,6 +126,9 @@
       const r = state.barrio.rivals[z];
       return `<li><strong>${esc(IC.Barrio.placeName(z))}</strong><div><em>${esc(nameOf(r.who))} ${r.share ? 'vende a tu lado' : 'vende en tu sitio'} hasta las ${hm(r.untilV)}</em></div></li>`;
     });
+    // El día señalado de hoy o el de mañana
+    const f = IC.Fest.next(state);
+    if (f) rows.unshift(`<li class="fs-row"><strong>${esc(f.name)}</strong><div><span class="${f.on ? 'on' : ''}">${esc(IC.Fest.when(state, f))}</span><em>${esc(IC.Fest.def(f.id).say)}</em></div></li>`);
     if (!rows.length && !rivals.length) return '';
     return `<h3 class="ph-group">Hoy en la calle</h3><ul class="pl-notes br-notes">${rows.concat(rivals).join('')}</ul>${rows.length ? '<p class="ph-empty small">Donde hay ambiente se te acerca más gente y paga algo mejor.</p>' : ''}`;
   }

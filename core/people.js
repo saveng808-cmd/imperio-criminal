@@ -21,6 +21,9 @@
     3: { unit: 13, budgetMult: 1.25, label: 'Maneja dinero' },
     4: { unit: 26, budgetMult: 1.6, label: 'Le sobra el dinero' },
   };
+  // Lo que da de más sobre el precio de la calle, según lo que maneja. Y otro poco si se fía de ti
+  const OVER = { 1: 0.08, 2: 0.18, 3: 0.32, 4: 0.5 };
+  const OVER_TRUST = 0.15;
 
   // Días torcidos: aunque se fíe de ti, hoy no
   const AWAY = {
@@ -136,6 +139,10 @@
     (state.phone.contacts || []).forEach((c) => {
       if (!c.life) c.life = birth(c, v);
     });
+    if (state.phone.priced) return;
+    // Todos vuelven a precios normales, pero solo te lo cuentan los que más pagaron: si no, sería lo mismo veinte veces
+    (state.phone.contacts || []).filter(tame).sort((a, b) => b.wiser.u - a.wiser.u).slice(TELLERS).forEach((c) => (c.wiser.hush = 1));
+    state.phone.priced = 1;
   }
 
   // Cómo está ahora mismo, sin tocar nada
@@ -217,10 +224,12 @@
 
   // Cuánto pide: recién cobrado hace acopio; si va justo, lo que le dé
   // likedUnit: lo que pagó por gramo quien se la recomendó. paidUnit: lo que ya te ha pagado él por esa misma
-  function planOrder(contact, v, unitBase, likedUnit, paidUnit) {
+  // top: lo más que daría por un gramo (topUnit). De entrada dice algo menos, que para eso está el regateo
+  function planOrder(contact, v, unitBase, likedUnit, paidUnit, top) {
     const n = peek(contact, v);
     const m = MONEY[n.p.money];
-    const unit = Math.max(2, unitBase * m.budgetMult, Math.min(likedUnit || 0, m.unit * 1.3), paidUnit || 0);
+    const most = top || Infinity;
+    const unit = Math.max(2, Math.min(Math.max(unitBase * m.budgetMult, Math.min(likedUnit || 0, m.unit * 1.3)), most * 0.88), Math.min(paidUnit || 0, most));
     const flush = n.wallet >= n.p.pay * 0.8;
     let grams = n.p.minG + Math.floor(Math.random() * (n.p.maxG - n.p.minG + 1));
     if (flush && n.p.payEvery > 1 && Math.random() < 0.6) grams = n.p.maxG + Math.round(n.p.maxG * 0.3 * Math.random());
@@ -269,6 +278,13 @@
       ? 'normal'
       : 'cualquiera';
     if (grudge(contact, v)) return `${V.say(contact, 'rencor')} ${V.say(contact, key, vars)}`;
+    // Pagó una barbaridad y ya le han dicho lo que cuesta
+    const was = contact.wiser;
+    if (was) {
+      delete contact.wiser;
+      const st = IC.Catalog.WEED_STRAINS[was.s];
+      if (st && !was.hush) return `${V.say(contact, key, vars)} ${V.say(contact, 'sabe_precio', { st: st.name, u: `${String(was.u).replace('.', ',')}€` })}`;
+    }
     return V.say(contact, key, vars) + V.own(contact);
   }
 
@@ -277,9 +293,10 @@
   const tierOf = (q) => (IC.Catalog.WEED_QUALITIES[q] || { tier: 1 }).tier;
   const CHEAPER = 0.7; // Si se la dejas mucho más barata que la otra vez, ya no espera que sea la misma
 
-  function remember(contact, strainId, qualityId, unit) {
+  function remember(contact, strainId, qualityId, paidUnit) {
+    const unit = sane(contact, strainId, qualityId, paidUnit);
     const was = (contact.paid = contact.paid || {})[strainId];
-    if (!was || unit > was.unit + 0.01) contact.paid[strainId] = { unit: Math.round(unit * 100) / 100, q: qualityId };
+    if (!was || was.t || unit > was.unit + 0.01) contact.paid[strainId] = { unit: Math.round(unit * 100) / 100, q: qualityId };
     // Si le cuelas otra peor sin que se entere, se acostumbra a esa
     else if (unit >= was.unit * CHEAPER && tierOf(qualityId) < tierOf(was.q)) was.q = qualityId;
   }
@@ -296,6 +313,57 @@
 
   const topPaid = (contact) => Math.max(0, ...Object.values(contact.paid || {}).map((p) => p.unit || 0));
   const usualUnit = (contact) => MONEY[getProfile(contact).money].unit * 1.3;
+
+  // --- LO MÁS QUE DARÍA POR UN GRAMO ---
+  // Sale de lo que cuesta en la calle lo que cree que le vendes: nadie paga el triple, por mucho que le sobre.
+  // how: { q: la que le ofreces, seen: en la foto ve lo que es, pitch: le dices que es de la buena, grams, trust }
+  const trustOf = (contact, how) => IC.State.clamp(how.trust !== undefined ? how.trust : contact.trust || 25, 0, 100);
+  function believes(contact, strainId, how) {
+    const at = (q) => IC.Catalog.fairUnit(strainId, q, how.grams || 3);
+    if (how.seen) return at(how.q);
+    // Sin verla se guía por lo que le dices. «Es crema» le suena a buena; que sea de las mejores, según lo que se fíe
+    const faith = IC.State.clamp((trustOf(contact, how) - 35) / 65, 0, 1);
+    const [plain, good] = [at('neutra'), at('buena')];
+    const said = !how.pitch ? plain + (good - plain) * (0.3 + 0.5 * faith) : how.q === 'excelente' ? good + (at('excelente') - good) * Math.min(1, 0.5 + 0.9 * faith) : good;
+    const had = paidFor(contact, strainId);
+    return had ? Math.max(said, at(had.q)) : said;
+  }
+  // Lo que sabe que cuesta en la calle, que es lo que te va a echar en cara
+  function knownPrice(contact, strainId, how) {
+    const at = (q) => IC.Catalog.fairUnit(strainId, q, how.grams || 3);
+    if (how.seen) return at(how.q);
+    const had = paidFor(contact, strainId);
+    return Math.max(had ? at(had.q) : 0, at(how.pitch ? 'buena' : 'neutra'));
+  }
+  function topUnit(contact, strainId, how) {
+    const base = believes(contact, strainId, how);
+    const over = OVER[getProfile(contact).money] + (OVER_TRUST * trustOf(contact, how)) / 100;
+    return base * (1 + over * IC.State.clamp(1.25 - base / 40, 0.5, 1)); // Lo que ya es caro de por sí se estira menos
+  }
+
+  // Lo que se le queda apuntado de un pago, sin pasar de lo que alguien daría en su mejor día
+  function sane(contact, strainId, qualityId, unit) {
+    const q = tierOf(qualityId) < 2 ? 'buena' : qualityId;
+    return Math.min(unit, Math.round(topUnit(contact, strainId, { q, seen: true, grams: 1, trust: 100 }) * 104) / 100);
+  }
+
+  // Partidas de cuando no había tope: quien pagó una barbaridad se ha enterado de lo que cuesta, y la próxima vez te lo dice
+  const TELLERS = 4;
+  function tame(contact) {
+    const now = (id, q) => Math.round(IC.Catalog.getStreetPricePerGram(id, q) * 115) / 100;
+    let worst = null;
+    Object.keys(contact.paid || {}).forEach((id) => {
+      const p = contact.paid[id];
+      if (!p || !(p.unit > sane(contact, id, p.q, p.unit))) return;
+      if (!worst || p.unit > worst.u) worst = { s: id, u: Math.round(p.unit * 10) / 10 };
+      p.unit = now(id, p.q);
+      p.t = 1; // Esto no es lo que pagó, sino lo que sabe ahora que cuesta: que no lo cuente como si lo hubiera pagado
+    });
+    const l = contact.liked;
+    if (l && l.unitPrice > sane(contact, l.strainId, l.qualityId, l.unitPrice)) l.unitPrice = now(l.strainId, l.qualityId);
+    if (worst) contact.wiser = worst;
+    return !!worst;
+  }
 
   // --- LO QUE ESPERA ENCONTRAR EN LA BOLSA ---
   // La calidad solo la sabes tú. Él se guía por la que probó la otra vez, por lo que le prometiste, por lo que paga y,
@@ -545,5 +613,5 @@
     return { facts, now, hidden: Math.max(0, (contact.toldPay && n.p.payEvery > 1 ? 2 : 3) - deals) };
   }
 
-  IC.People = { payText, ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, expects, risk, slack, weighing, weighed, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v), isAway: (state, c, v) => !!awayToday(state, c, v) };
+  IC.People = { payText, ensure, peek, birth, personOf, desire, pickBuyer, planOrder, remember, forget, paidFor, believes, knownPrice, topUnit, sane, expects, risk, slack, weighing, weighed, usualUnit, orderText, judge, refusal, onSale, onMissed, onStoodUp, grudge, onDebtPaid, debtDueAt, describe, lastsText: (c, v) => formatDays(peek(c, v).daysLeft), isAwake: (c, v) => isAwake(getProfile(c), v), isAway: (state, c, v) => !!awayToday(state, c, v), awayId: (state, c, v) => (awayToday(state, c, v) || { id: '' }).id };
 })(window);

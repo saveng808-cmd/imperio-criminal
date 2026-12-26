@@ -9,6 +9,29 @@
 
   IC.News = [
     {
+      id: 'patio', day: '2026-12-26', title: 'El Patio, la red del barrio',
+      lines: [
+        'App nueva en el móvil: tus clientes, los vecinos, los comercios y tu gente publican lo que les va pasando. También lo que les pasa contigo.',
+        'Contesta, apúntate en el mapa las patrullas que cuentan y escribe a quien se ha quedado sin nada.',
+        'Sube lo tuyo: tu planta, tu cara, dónde estás. Lo primero de cada día sirve de algo.',
+      ],
+    },
+    {
+      id: 'senalados', day: '2026-12-26', title: 'Días señalados',
+      lines: [
+        'Derbi, verbena, diluvio, apagón, huelga, rodaje… Cada pocos días pasa algo en el barrio, y lo sabes desde el día antes.',
+        'Cambia cuánta gente baja a la calle, cuánta policía hay, lo que tardas en llegar y hasta cómo van las plantas.',
+      ],
+    },
+    {
+      id: 'precios', day: '2026-12-26', title: 'Precios de barrio',
+      lines: [
+        'Se acabó cobrar 37 € el gramo: cada cliente sabe lo que cuesta en la calle y tiene su tope. Paga más quien entiende, va bien de dinero y se fía de ti.',
+        'Si te pasas mucho te ofrecen menos que si pides algo razonable, y si te lo pagan caro, se acuerdan.',
+        'Quien te pagó una barbaridad ya se ha enterado. Alguno te lo va a decir.',
+      ],
+    },
+    {
       id: 'actualizar', day: '2026-12-26', title: 'El juego se actualiza con un botón',
       lines: [
         'Cuando sale una versión nueva, el juego te avisa. Pulsas «Actualizar» y vuelves a la misma partida.',

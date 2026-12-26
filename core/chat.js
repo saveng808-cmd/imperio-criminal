@@ -383,6 +383,15 @@
     return clamp(0.2 + ((c && c.trust) || 25) * 0.0035 + (labia - 3) * 0.04, 0.1, 0.75);
   }
 
+  // Plantarse en lo último que le has pedido. Si te has pasado de lo que daría, no hay labia que lo arregle
+  function standChance(state, msg) {
+    const o = msg.lastOffer;
+    const firm = firmChance(state, msg);
+    if (!o) return firm;
+    const det = IC.Actions.computeNegotiationDetails(state, msg, o.strainId, o.qualityId, o.grams, o.price, o.pitchedAsPremium ? 'premium' : 'normal', o.shortMode);
+    return det.over ? Math.min(firm, det.chance / 100) : firm;
+  }
+
   // Botones que enseña el móvil: { id, label, hint, tone }. «no» siempre sigue el camino de decline
   function options(state, msg) {
     if (!msg || !msg.ask) return [];
@@ -412,7 +421,7 @@
         return later.concat({ id: 'no', label: 'No me esperes' });
       case 'price':
         return [
-          { id: 'firm', label: `De ${IC.State.dots(msg.lastOffer.price)}€ no bajo`, hint: `${Math.round(firmChance(state, msg) * 100)}% de que trague` },
+          { id: 'firm', label: `De ${IC.State.dots(msg.lastOffer.price)}€ no bajo`, hint: `${Math.round(standChance(state, msg) * 100)}% de que trague` },
           { id: 'no', label: 'Lo dejamos' },
         ];
       case 'credit':
@@ -494,7 +503,7 @@
         say(msg, 'client', IC.Voice.say(c, 'cierre_fiado', { lleva: `${IC.State.dots(wallet)}€`, falta: `${IC.State.dots(o.price - wallet)}€`, donde: where }), v);
       } else {
         say(msg, 'me', `De ${IC.State.dots(o.price)}€ no bajo, que ya va ajustado.`, v);
-        if (Math.random() >= firmChance(state, msg)) {
+        if (Math.random() >= standChance(state, msg)) {
           say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'no_cuela'), v);
           drop(state, msg, v);
           return done();
@@ -643,7 +652,7 @@
     prices.forEach((m) => {
       m.chance = IC.Actions.computeNegotiationDetails(state, msg, co.strainId, co.qualityId, co.grams, m.price, last.pitchedAsPremium ? 'premium' : 'normal', last.shortMode).chance;
     });
-    return { co, moves: prices };
+    return { co, moves: prices.filter((m) => m.chance > 0) };
   }
 
   // No acepta tu réplica, pero mantiene su oferta sobre la mesa una vez más

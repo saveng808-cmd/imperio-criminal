@@ -61,6 +61,7 @@
       face: s.face,
       mate: IC.MatesUI.signature(),
       live: [IC.Live.signature(s), IC.LiveUI.signature()],
+      patio: IC.Patio.signature(s),
       police: IC.PoliceUI.signature(s),
       tons: s.exports.tonsStock,
       ships: s.exports.activeShipments.map((x) => x.id),
@@ -340,6 +341,7 @@
     IC.FaceUI.init({ state: () => state, act: (res) => handleActionResult(res) });
     IC.MatesUI.init({ state: () => state, act: (res, btn) => handleActionResult(res, 'stamp', btn), refresh: refreshAll });
     IC.BoardUI.init({ state: () => state, whenDone, act: (res, sfx) => handleActionResult(res, sfx || 'click') });
+    IC.PatioUI.init({ state: () => state, whenDone, act: (res, sfx) => handleActionResult(res, sfx || 'click') });
     IC.LiveUI.init({ state: () => state, whenDone, act: (res, sfx) => handleActionResult(res, sfx || 'click'), travel: (id) => travelTo(id), refresh: refreshAll });
     IC.DealsUI.init({
       state: () => state,
@@ -466,8 +468,17 @@
         case 'phone-tab':
           if (IC.FX) IC.FX.playSfx('click');
           state.phone.activeApp = id;
+          if (id === 'patio') IC.PatioUI.enter(state);
           IC.Phone.closeChat(state);
           IC.State.saveState(state);
+          break;
+        case 'open-patio':
+          if (IC.FX) IC.FX.playSfx('click');
+          btn.remove();
+          state.phone.activeApp = 'patio';
+          IC.Phone.closeChat(state);
+          IC.Phone.toggle(true);
+          IC.PatioUI.enter(state, id);
           break;
         case 'ph-person':
           if (IC.FX) IC.FX.playSfx('click');
@@ -1704,7 +1715,7 @@
       IC.LiveUI.reset();
       IC.TalkUI.start(state);
       IC.View.showToast(`Estás en la partida de ${state.coopView.hostName}.`, 'success');
-    } else if (Object.keys(parts).some((k) => k.startsWith('talk')) || (parts.op || {}).duo) refreshAll(); // Lo que te escriben y lo que hacéis entre dos, al momento
+    } else if (Object.keys(parts).some((k) => k.startsWith('talk') || k === 'patio') || (parts.op || {}).duo) refreshAll(); // Lo que te escriben, lo que se publica y lo que hacéis entre dos, al momento
     if (!hadPending && state.pendingEvent) IC.View.renderEventModal(state, now);
   }
 
@@ -1712,6 +1723,7 @@
     const now = IC.State.nowSec();
     IC.View.renderHeader(state, now);
     IC.TalkUI.tick(state); // Antes de pintar: lo que acaba de decir alguien le sale encima
+    IC.PatioUI.tick(state);
     renderIfChanged(now);
     if ((state.op || {}).duo) refreshJobs();
   }

@@ -66,6 +66,9 @@
   const dayOf = (v) => Math.floor((v - 240) / DAY);
 
   function slotOf(state, day, slot) {
+    // Los días señalados traen su propio ambiente (core/fest.js)
+    const fest = IC.Fest.crowd(state, day, slot.id);
+    if (fest) return fest.empty ? null : fest;
     // Una noche de cada tres, Fidel pone una película bajo El Puente
     if (slot.id === 'noche' && day % 3 === 0 && IC.Quests.perk(state, 'cine')) return { zone: 'parque', text: 'cine de verano con Fidel', fromV: day * DAY + slot.from * 60, toV: day * DAY + slot.to * 60 };
     const key = `${(state.world && state.world.seed) || ''}:ambiente:${day}:${slot.id}`;
@@ -95,7 +98,7 @@
   function gap(state, zone, v) {
     const h = ((v % DAY) + DAY) % DAY / 60;
     const tired = 1 + ensure(state).n * 0.1; // Según avanza el día, la calle se calma
-    return Math.round((18 + Math.random() * 26) * tired * (occasion(state, zone) ? 0.6 : 1) * (h >= 3 && h < 8 ? 2.5 : 1));
+    return Math.round((18 + Math.random() * 26) * tired * (occasion(state, zone) ? 0.6 : 1) * IC.Fest.mod(state, 'gente', zone, v) * (h >= 3 && h < 8 ? 2.5 : 1));
   }
 
   const meetsHere = (state) => state.phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted' && m.locationId === state.street.location);
@@ -149,7 +152,7 @@
     let r = Math.random() * lots.reduce((n, l) => n + l.grams, 0);
     const lot = lots.find((l) => (r -= l.grams) <= 0) || lots[0];
     const grams = pick(lot.can);
-    const unit = IC.Catalog.fairUnit(lot.strainId, lot.qualityId, grams) * (0.92 + Math.random() * 0.22) * (occasion(state, state.street.location) ? 1.1 : 1);
+    const unit = IC.Catalog.fairUnit(lot.strainId, lot.qualityId, grams) * (0.92 + Math.random() * 0.22) * (occasion(state, state.street.location) ? 1.1 : 1) * IC.Fest.mod(state, 'precio', state.street.location);
     return { strain: lot.strainId, q: lot.qualityId, g: grams, p: Math.max(grams, Math.round(grams * unit)) };
   }
 

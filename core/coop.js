@@ -373,7 +373,8 @@
         const street = k === 'street' && Object.assign({}, s.street, { others: othersCarry(s) });
         // De las consultas solo hace falta la que hay ahora: lo demás es para no repetirse
         const live = k === 'live' && s.live && Object.assign({}, s.live, { heard: [], seen: {}, later: [] });
-        parts[k] = JSON.stringify(street || live || s[k]);
+        const patio = k === 'patio' && s.patio && Object.assign({}, s.patio, { heard: [], seen: {}, told: {}, jail: {} });
+        parts[k] = JSON.stringify(street || live || patio || s[k]);
       });
       parts.coopView = JSON.stringify(view);
       return parts;
@@ -418,7 +419,7 @@
     'useFantasmasHeatClear', 'startHit', 'guardCrew', 'joinDefense', 'hireDefense', 'answerRival', 'callRival', 'collectDistrictTax', 'recruitHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'refreshRecruitPool', 'staffTone', 'inspectStaff', 'setRoomKeeper', 'setRoomPlan', 'setKeeperShops',
     'dealAnswer', 'dealAsk', 'dealPrep', 'dealUndo', 'dealCancel', 'dealChoose', 'dealShare', 'carBuy', 'carSell', 'carPlates', 'pirriTalk', 'pirriReply',
-    'answerLive', 'helpSell', 'sendSpot', 'setRule', 'dropRule', 'setAsking', 'sitPair', 'feedPair', 'setContactSeller', 'toggleStoreHold', 'sendStaffTrip', 'stopStaffTrips', 'setAutoBribe', 'payHenchmanBonus', 'dismissHenchman', 'answerCrew', 'talkCrew', 'faceCrew', 'dayOffCrew', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
+    'answerLive', 'helpSell', 'sendSpot', 'setRule', 'dropRule', 'setAsking', 'sitPair', 'feedPair', 'patioReply', 'patioLike', 'patioNote', 'patioShare', 'patioRead', 'setContactSeller', 'toggleStoreHold', 'sendStaffTrip', 'stopStaffTrips', 'setAutoBribe', 'payHenchmanBonus', 'dismissHenchman', 'answerCrew', 'talkCrew', 'faceCrew', 'dayOffCrew', 'buyWholesaleTons', 'unlockExportVehicle', 'launchGlobalExport',
   ];
 
   const deny = (message) => ({ ok: false, message });

@@ -420,9 +420,32 @@
       'Buen género, precio de escaparate. {c} y es mía.',
     ],
     contra_top: ['Me fío de ti, pero {p} se me sube un poco. Si de verdad es tan buena, te doy {c} y lo cerramos ya.', 'Vale, será la mejor del mundo. Pero mi cartera es de este mundo. ¿{c}?'],
+    // Te pagó una barbaridad y ya se ha enterado de lo que cuesta. Va delante de lo que te pide
+    sabe_precio: [
+      'Por cierto, he preguntado por ahí a cuánto está la {st}. A {u} el gramo, desde luego, no. Hoy, a precio normal.',
+      'Y a precio de calle, ¿eh? Le conté a un amigo que pagué la {st} a {u} el gramo y todavía se está riendo.',
+      'Una cosa: pagué la {st} a {u} el gramo y encima presumí. Ya me han explicado lo que cuesta.',
+      'Sin rencor por lo de la {st} a {u} el gramo, pero ya sé lo que vale. Esta vez con cabeza.',
+      'Ah, y he comparado precios. La {st}, a {u} el gramo. No digo nada más, pero lo estoy diciendo.',
+      'Que sepas que la {st} a {u} el gramo la cuento ya en las cenas. Como chiste. Hoy, precio normal.',
+    ],
     // La conoce, te la pagó a gusto y aun así prueba
     rebaja: ['La quiero, pero ¿me haces precio de cliente? {c} por {lg} y voy.', 'Esa me gustó. ¿Me la dejas en {c} esta vez y cerramos?', 'Ya sé que la otra vez pagué más. Por eso: ¿{c}?', '¿Y por repetir no hay premio? {c}.'],
     antes: ['La última vez me la dejaste a {antes} el gramo. ¿Y ahora a {ahora}? Te doy {c}, como entonces.', '¿Ha subido o qué? Yo te la pagué a {antes} el gramo. {c} y cerramos.', 'Tengo buena memoria para los precios: eran {antes} el gramo. {c}.'],
+    // Le pides más de lo que cuesta. Quien entiende y la ha visto en foto, lo sabe de sobra
+    techo: [
+      '¿A {ahora} el gramo? Por ahí la hay bastante más barata, y con conversación. Te doy {c}.',
+      '{p} por {ug} no se lo pago ni a mi madre. {c}, y es buen precio.',
+      'A {ahora} el gramo espero que venga con mayordomo. {c} y hablamos.',
+      'He preguntado lo que cuesta por ahí. No es {p}. Te doy {c}.',
+      'Me gusta la {st}, pero no me chupo el dedo. {c}.',
+    ],
+    techo_ve: [
+      'La {st} se ve bien, pero sé lo que cuesta. A {ahora} el gramo, no. {c}.',
+      'Bonita foto. El precio, menos. Por esa te doy {c}.',
+      'He visto muchas como esa y ninguna a {ahora} el gramo. {c} y me la llevo.',
+      'Entiendo de esto, así que no me hagas la cuenta de turista. {c}.',
+    ],
     pasada: ['¿{p} por {ug}? Que nos conocemos... yo a {ahora} el gramo no pillo nunca. Te doy {c}.', 'Te has venido arriba con el precio. Por mucho que me fíe de ti, de {c} no paso.', '¿{p}? ¿Me lo traes con una orquesta? {c}.'],
     no_llega: ['Uf, {p} no los tengo, voy con {lleva}. ¿Me pasas {ug2} por {c} y listo?', 'No me da para tanto. Con lo que llevo me llega para {ug2}, {c}. ¿Te vale?', 'Tengo {lleva} en total. ¿Lo dejamos en {ug2} por {c}?'],
     no_llega2: ['Que no me llega, de verdad. {ug2} por {c} es lo que hay.', 'Le he dado la vuelta a los bolsillos: {c}. {ug2} y no puedo más.'],
@@ -748,6 +771,20 @@
       noche: ['La {st} aguantó hasta el final, que no es poco.', 'Nos dieron las seis con la {st}. Las seis de la tarde, ojo.', 'La {st} hizo más por la fiesta que el que ponía la música.', 'No me acuerdo de mucho, pero de la {st} sí. Buena señal.', 'La {st} gustó a todo el mundo, y eso que aquí nadie se pone de acuerdo.'],
       dos: ['A mí me ha gustado. A él también, pero le da rabia admitirlo.', 'La {st} nos la hemos repartido bien. Casi bien. Me debe uno.', 'Aprobada la {st}: dos votos a favor y ninguno en contra. Raro en esta casa.'],
     },
+    // Buena, pero la ha pagado muy por encima de lo que cuesta
+    gusta_cara: [
+      'La {st} está buena, no te digo que no. Pero {p} son {p}. La próxima, más ajustado.',
+      'Me ha gustado la {st}. Lo que no me ha gustado es hacer la cuenta después.',
+      'Muy rica la {st}. Por {p} esperaba que además cantara.',
+      'Buena, la {st}. Y cara, también. Las dos cosas te las digo con cariño.',
+      'La {st} me ha relajado mucho. Luego he mirado la cartera y se me ha pasado.',
+    ],
+    gusta_cara_entiende: [
+      'He pagado la {st} por encima de lo que cuesta y lo sabemos los dos. Buena es. La próxima, a su precio.',
+      'Buen curado, la {st}. El precio también venía bien hinchado. Afínalo.',
+      'La {st}, correcta. Por {p} esperaba bandeja y servilleta.',
+      'Bien la {st}. He tenido iguales por bastante menos, y te lo digo para que lo sepas.',
+    ],
     gusta_tuya_entiende: [
       'A ver, la {st}. Llevo años en esto y no la había visto nunca. ¿La has sacado tú? Porque tiene mérito.',
       'Le he dado vueltas a la {st} y no caigo en de dónde viene. Está muy bien hecha. Guárdame de esa.',

@@ -1,0 +1,176 @@
+/* Imperio Criminal — El Patio, la red social del barrio (la pinta ui/patio.js) y el tiempo que hace en la calle */
+
+/* --- LA APLICACIÓN --- */
+.t-patio { background: #1d5f8a; }
+.t-patio .ph-ico { width: 34px; height: 34px; stroke-width: 1.5; }
+.ph-tile i.pa-dot { position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: #4db1e8; border: 2px solid #100e0d; }
+
+/* Los azulejos de un patio de vecinos */
+.pa-tiles {
+  --a: #1d5f8a;
+  background-color: #f3ecdc;
+  background-image:
+    radial-gradient(circle at 50% 50%, var(--a) 0 11%, transparent 12%),
+    radial-gradient(circle at 0 0, transparent 26%, var(--a) 27% 33%, transparent 34%),
+    radial-gradient(circle at 100% 0, transparent 26%, var(--a) 27% 33%, transparent 34%),
+    radial-gradient(circle at 0 100%, transparent 26%, var(--a) 27% 33%, transparent 34%),
+    radial-gradient(circle at 100% 100%, transparent 26%, var(--a) 27% 33%, transparent 34%),
+    linear-gradient(45deg, transparent 47%, #e0a030 47.5% 52.5%, transparent 53%),
+    linear-gradient(-45deg, transparent 47%, #e0a030 47.5% 52.5%, transparent 53%);
+  background-size: 34px 34px;
+}
+.pa-head { position: relative; display: flex; align-items: center; gap: 10px; flex: none; min-height: 58px; padding: 9px 12px 9px 8px; border-bottom: 3px solid #0d2c41; }
+.pa-head::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(13, 44, 65, 0.95) 30%, rgba(13, 44, 65, 0.72) 62%, rgba(13, 44, 65, 0.12)); }
+.pa-head > * { position: relative; }
+.pa-head .ph-back { color: #fff; }
+.pa-head h2 { margin: 0; font-size: 20px; line-height: 1.1; color: #fff8ec; letter-spacing: 0.01em; }
+.pa-head h2 small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: #cfe3f0; letter-spacing: 0; }
+
+.is-patio .ph-scroll { padding: 0; }
+.ph-apps.n9 { grid-template-columns: repeat(3, 1fr); }
+.ph-banner-ico.t-patio { color: #fff8ec; }
+.pa-feed { display: flex; flex-direction: column; gap: 10px; padding: 10px 10px 18px; }
+
+/* --- LOS DÍAS SEÑALADOS --- */
+.pa-fest { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; background: #2a241a; border: 1px solid #5b4720; }
+.pa-fest.on { background: #3a2a10; border-color: #b98324; }
+.pa-fest strong { display: block; font-size: 15.5px; line-height: 1.2; }
+.pa-fest em { display: block; margin: 2px 0 5px; font-style: normal; font-size: 13.5px; font-weight: 700; color: var(--gold); }
+.pa-fest p { margin: 0; font-size: 13.5px; line-height: 1.38; color: #d9cfbf; }
+
+/* El cartel de cada uno */
+.pa-poster { --c1: #7d2b22; --c2: #f0b53b; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; overflow: hidden; border: 2px solid #000; border-radius: 8px; background: var(--c1); color: #fff8ec; aspect-ratio: 3 / 4; }
+.pa-poster::before { content: ''; position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at 50% 44%, rgba(255, 255, 255, 0.09) 0 9deg, transparent 9deg 18deg); }
+.pa-poster::after { content: ''; position: absolute; left: 50%; top: 44%; width: 74%; aspect-ratio: 1; border-radius: 50%; background: var(--c2); transform: translate(-50%, -50%); }
+.pa-poster svg { position: absolute; z-index: 1; left: 50%; top: 44%; width: 56%; transform: translate(-50%, -50%); fill: none; stroke: #1a1310; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pa-poster b { position: relative; z-index: 1; width: 100%; padding: 3px 2px 4px; background: rgba(0, 0, 0, 0.55); font-size: 11px; line-height: 1.1; text-align: center; letter-spacing: 0.02em; }
+.pa-poster[data-fest='lluvia'] { --c1: #24425e; --c2: #8fc0dd; }
+.pa-poster[data-fest='calor'] { --c1: #b5471b; --c2: #ffd25a; }
+.pa-poster[data-fest='apagon'] { --c1: #14141c; --c2: #4b4f74; }
+.pa-poster[data-fest='huelga'] { --c1: #8a1f1f; --c2: #f3ecdc; }
+.pa-poster[data-fest='limpio'] { --c1: #1f5b46; --c2: #b8dfb0; }
+.pa-poster[data-fest='rodaje'] { --c1: #2b2b30; --c2: #e8e0d0; }
+.pa-poster[data-fest='carrera'] { --c1: #1d5f8a; --c2: #f0b53b; }
+.pa-poster[data-fest='festival'] { --c1: #57286b; --c2: #ef7fa8; }
+.pa-poster[data-fest='rastro'] { --c1: #6b4a24; --c2: #e9c98a; }
+.pa-poster[data-fest='puente'] { --c1: #14605f; --c2: #ffe0a3; }
+.pa-poster[data-fest='derbi'] { --c1: #1f4d2a; --c2: #f3ecdc; }
+.pa-poster[data-fest='verbena'] { --c1: #7d2b22; --c2: #f0b53b; }
+.pa-photo .pa-poster { width: 132px; margin: 12px auto; transform: rotate(-2deg); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55); }
+.pa-photo .pa-poster b { font-size: 14px; padding: 6px 3px 7px; }
+
+/* --- LAS PUBLICACIONES --- */
+.pa-post { border-radius: 16px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.pa-post.imp { border-color: #8d5a2a; }
+.pa-post.fresh { animation: paIn 0.35s ease-out; }
+@keyframes paIn { from { opacity: 0; transform: translateY(-10px); } }
+.pa-top { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 11px 12px 0; }
+.pa-top strong { display: block; font-size: 15px; line-height: 1.2; }
+.pa-top small { display: block; margin-top: 1px; font-size: 13px; color: var(--soft); }
+.pa-top time { align-self: start; font-size: 13px; color: var(--soft); white-space: nowrap; }
+.pa-face { display: block; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: #38322c; }
+.pa-face svg, .pa-face img { display: block; }
+.pa-boss { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pa-face .pa-boss { transform: scale(1.75); transform-origin: 58% 24%; }
+.pa-shot .pa-boss { border: 2px solid #000; border-radius: 10px; }
+.pa-wid .pa-poster { flex: none; width: 38px; height: 50px; border-width: 1px; border-radius: 6px; }
+.pa-text { margin: 8px 12px 0; font-size: 15px; line-height: 1.42; overflow-wrap: anywhere; }
+.pa-text.big { font-size: 18px; line-height: 1.32; }
+
+.pa-photo { position: relative; display: block; margin: 10px 0 0; overflow: hidden; background: #100e0d; border-block: 1px solid #000; }
+.pa-shot { position: relative; display: block; height: 196px; background: #1a1613 center / cover no-repeat; }
+.pa-shot::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 46px rgba(0, 0, 0, 0.55); pointer-events: none; }
+.pa-shot .pa-who { position: absolute; bottom: -14px; left: 50%; width: 132px; height: 132px; margin-left: -66px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
+.pa-shot .pa-who svg { width: 100%; height: 100%; }
+.pa-shot[data-n='2'] .pa-who:nth-child(1) { left: 33%; transform: rotate(-5deg); }
+.pa-shot[data-n='2'] .pa-who:nth-child(2) { left: 67%; transform: rotate(5deg); }
+.pa-shot[data-n='3'] .pa-who:nth-child(1) { left: 23%; transform: rotate(-6deg); }
+.pa-shot[data-n='3'] .pa-who:nth-child(2) { left: 50%; bottom: -4px; }
+.pa-shot[data-n='3'] .pa-who:nth-child(3) { left: 77%; transform: rotate(6deg); }
+.pa-shot[data-n='4'] .pa-who { width: 104px; height: 104px; margin-left: -52px; }
+.pa-shot[data-n='4'] .pa-who:nth-child(1) { left: 16%; transform: rotate(-7deg); }
+.pa-shot[data-n='4'] .pa-who:nth-child(2) { left: 39%; }
+.pa-shot[data-n='4'] .pa-who:nth-child(3) { left: 62%; }
+.pa-shot[data-n='4'] .pa-who:nth-child(4) { left: 85%; transform: rotate(7deg); }
+.pa-shot.near .pa-who { width: 186px; height: 186px; margin-left: -93px; bottom: -22px; }
+.pa-photo .ph-photo { width: 100%; height: 190px; border-radius: 0; }
+.pa-grow { position: relative; display: block; height: 236px; background: radial-gradient(circle at 50% 18%, #fff1c4, #c99a3d 34%, #3a2a16 78%); }
+.pa-grow svg { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); }
+.pa-road { display: block; height: 168px; background: linear-gradient(#a9b9c0 0 46%, #56514c 46% 50%, #35312e 50%); }
+.pa-road svg { display: block; width: 78%; margin: 0 auto; padding-top: 34px; }
+.pa-fruit, .pa-cake { display: grid; place-items: center; height: 178px; background: radial-gradient(circle at 50% 30%, #f3dfae, #a4702b 70%, #4a2f14); }
+.pa-cake { background: radial-gradient(circle at 50% 30%, #f7d9df, #a84a63 72%, #4d1c2b); }
+.pa-fruit svg, .pa-cake svg { height: 142px; }
+
+.pa-does { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 12px 0; }
+.pa-does button { min-height: 42px; padding: 0 15px; border: 0; border-radius: 21px; background: #1d5f8a; color: #fff; font-weight: 700; font-size: 14px; }
+.pa-does button:disabled { background: #2c3a43; color: #b9c6cf; }
+.pa-line { display: flex; align-items: center; gap: 14px; padding: 8px 12px 10px; font-size: 14px; color: var(--soft); }
+.pa-like { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin: -4px 0 -4px -8px; padding: 0 10px 0 8px; border: 0; border-radius: 20px; background: none; color: var(--soft); font-weight: 700; font-size: 14px; }
+.pa-like svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; }
+.pa-like.on { color: #ef6b7c; }
+.pa-like.on svg { fill: currentColor; animation: paPop 0.32s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes paPop { 0% { transform: scale(0.5); } }
+
+.pa-coms { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px 12px; list-style: none; background: #191614; border-top: 1px solid var(--line); }
+.pa-coms li { display: grid; grid-template-columns: 30px 1fr; gap: 9px; font-size: 14px; line-height: 1.38; overflow-wrap: anywhere; }
+.pa-coms .pa-face { width: 30px; height: 30px; }
+.pa-coms strong { margin-right: 5px; }
+.pa-coms .you strong { color: #8cc7ec; }
+.pa-coms button { justify-self: start; grid-column: 1 / -1; min-height: 34px; padding: 0; border: 0; background: none; color: var(--soft); font-weight: 700; font-size: 13.5px; }
+.pa-asks { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px 12px; background: #191614; border-top: 1px solid var(--line); }
+.pa-asks > span { font-size: 13px; color: var(--soft); }
+.pa-asks button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 13px; border: 1px solid #3c5767; border-radius: 14px; background: #1b2a33; text-align: left; font-size: 14.5px; line-height: 1.3; }
+.pa-asks button:hover { background: #22343f; }
+.pa-asks button em { flex: none; font-style: normal; font-size: 13px; font-weight: 700; color: #8cc7ec; }
+.pa-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; background: #191614; }
+.pa-chips.mine { padding-top: 10px; background: none; }
+.pa-chips span { padding: 4px 10px; border-radius: 12px; background: #1d3a2a; color: #a9e0bd; font-size: 13px; font-weight: 700; }
+.pa-chips span.bad { background: #432320; color: #f0b1a6; }
+.pa-end { margin: 4px 0 0; text-align: center; font-size: 13.5px; color: var(--soft); }
+
+/* --- SUBIR ALGO --- */
+.pa-write { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; border: 1px dashed #4a5a64; border-radius: 16px; background: #1a2126; text-align: left; font-size: 14.5px; color: #c7d5dd; }
+.pa-write .pa-face { width: 40px; height: 40px; }
+.pa-write small { display: block; margin-top: 1px; font-size: 13px; color: var(--soft); }
+.pa-studio { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 18px; }
+.pa-fame { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; padding: 2px 2px 6px; }
+.pa-fame .pa-face { width: 52px; height: 52px; }
+.pa-fame strong { display: block; font-size: 16px; }
+.pa-fame small { display: block; font-size: 13.5px; color: var(--soft); }
+.pa-note { margin: 0; padding: 9px 12px; border-radius: 12px; background: #2a2414; color: #ecd9ab; font-size: 13.5px; line-height: 1.4; }
+.pa-pick { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; width: 100%; min-height: 62px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; }
+.pa-pick:hover:not(:disabled) { background: var(--raise); }
+.pa-pick:disabled { opacity: 0.62; }
+.pa-pick > span:first-child { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: #1d5f8a; color: #fff; }
+.pa-pick > span:first-child svg { width: 25px; height: 25px; }
+.pa-pick strong { display: block; font-size: 15px; }
+.pa-pick small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.35; color: #c9bfb1; }
+.pa-pick small.bad { color: #e8a598; }
+.pa-write-in { display: flex; flex-direction: column; gap: 10px; }
+.pa-write-in textarea { width: 100%; min-height: 84px; padding: 11px 13px; border: 1px solid #4a5a64; border-radius: 14px; background: #100e0d; color: var(--ink); font: inherit; font-size: 16px; line-height: 1.4; resize: none; }
+.pa-write-in textarea:focus { outline: 2px solid #4db1e8; outline-offset: 1px; }
+.pa-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--soft); }
+.pa-row button { min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 20px; background: none; font-size: 14px; }
+.pa-send { min-height: 50px; border: 0; border-radius: 25px; background: #1d5f8a; color: #fff; font-weight: 700; font-size: 16px; }
+.pa-send:disabled { background: #2c3a43; color: #b9c6cf; }
+
+/* --- EL TIEMPO QUE HACE: encima de la escena --- */
+.fs-sky { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.fs-sky[data-fest='lluvia'] { background: linear-gradient(rgba(28, 44, 62, 0.52), rgba(28, 44, 62, 0.3)); }
+.fs-sky[data-fest='calor'] { background: linear-gradient(rgba(255, 176, 58, 0.26), rgba(255, 120, 30, 0.1) 60%, transparent); mix-blend-mode: screen; }
+.fs-sky[data-fest='apagon'] { background: radial-gradient(ellipse at 50% 62%, rgba(5, 6, 14, 0.35) 0 18%, rgba(5, 6, 14, 0.8) 74%); }
+.fs-sky[data-fest='verbena']::before,
+.fs-sky[data-fest='festival']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 44px;
+  background:
+    radial-gradient(circle at 25% 60%, #ffd873 0 6px, rgba(255, 190, 70, 0.32) 7px 15px, transparent 16px) 0 0 / 92px 44px,
+    radial-gradient(circle at 75% 76%, #ff8f6b 0 6px, rgba(255, 120, 80, 0.3) 7px 15px, transparent 16px) 0 0 / 92px 44px,
+    radial-gradient(ellipse 46px 26px at 50% -4px, transparent 96%, #1a1310 97% 100%, transparent) 0 6px / 92px 34px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa-post.fresh, .pa-like.on svg { animation: none !important; }
+}
