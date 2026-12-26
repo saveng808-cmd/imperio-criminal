@@ -38,7 +38,7 @@
         deq: st ? ` de ${st}` : ' de lo que tengas',
       },
       o,
-      { g: `${g}g`, p: o.p === undefined ? null : `${o.p}€`, st }
+      { g: `${g}g`, p: o.p === undefined ? null : `${IC.State.dots(o.p)}€`, st }
     );
   }
 

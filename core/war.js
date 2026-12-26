@@ -267,7 +267,7 @@
     const a = state.war && state.war.attack;
     if (!a || a.phase !== 'plan') return fail('Ahora no hace falta nadie.');
     if (a.hired >= HIRE.max) return fail('No hay más gente disponible esta noche.');
-    if (state.cash < HIRE.cost) return fail(`Necesitas ${HIRE.cost} €.`);
+    if (state.cash < HIRE.cost) return fail(`Necesitas ${IC.State.dots(HIRE.cost)} €.`);
     state.cash -= HIRE.cost;
     a.hired += 1;
     IC.State.saveState(state);

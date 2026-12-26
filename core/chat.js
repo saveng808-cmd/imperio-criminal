@@ -279,7 +279,7 @@
   function stillNo(state, msg, offer, prev, v) {
     const st = strain(offer.strainId).name;
     if (prev && sameDeal(msg, prev, offer) && offer.price / offer.grams > (prev.price / prev.grams) * 1.01) {
-      say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'otravez_caro', { p: `${offer.price}€` }), v);
+      say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'otravez_caro', { p: `${IC.State.dots(offer.price)}€` }), v);
       drop(state, msg, v);
       return false;
     }
@@ -311,7 +311,7 @@
       return ask(
         msg,
         'price',
-        IC.Voice.say(IC.People.personOf(state, msg), 'pide_rebaja', { p: `${offer.price}€` }),
+        IC.Voice.say(IC.People.personOf(state, msg), 'pide_rebaja', { p: `${IC.State.dots(offer.price)}€` }),
         v
       );
     }
@@ -327,7 +327,7 @@
     ask(
       msg,
       'credit',
-      IC.Voice.say(c, 'fiar', { lleva: `${life.wallet}€`, falta: `${offer.price - life.wallet}€`, cobra: life.next ? IC.People.payText(life.next) : null }),
+      IC.Voice.say(c, 'fiar', { lleva: `${IC.State.dots(life.wallet)}€`, falta: `${IC.State.dots(offer.price - life.wallet)}€`, cobra: life.next ? IC.People.payText(life.next) : null }),
       v
     );
     msg.ask.wallet = life.wallet;
@@ -412,12 +412,12 @@
         return later.concat({ id: 'no', label: 'No me esperes' });
       case 'price':
         return [
-          { id: 'firm', label: `De ${msg.lastOffer.price}€ no bajo`, hint: `${Math.round(firmChance(state, msg) * 100)}% de que trague` },
+          { id: 'firm', label: `De ${IC.State.dots(msg.lastOffer.price)}€ no bajo`, hint: `${Math.round(firmChance(state, msg) * 100)}% de que trague` },
           { id: 'no', label: 'Lo dejamos' },
         ];
       case 'credit':
         return [
-          { id: 'credit', label: 'Vale, te lo fío', hint: `Te pagará ${msg.ask.wallet}€ y deberá ${msg.lastOffer.price - msg.ask.wallet}€`, tone: 'go' },
+          { id: 'credit', label: 'Vale, te lo fío', hint: `Te pagará ${IC.State.dots(msg.ask.wallet)}€ y deberá ${IC.State.dots(msg.lastOffer.price - msg.ask.wallet)}€`, tone: 'go' },
           { id: 'no', label: 'Esta vez no' },
         ];
       case 'hour':
@@ -427,7 +427,7 @@
         ];
       case 'extra':
         return [
-          { id: 'yes', label: 'Venga, uno más', hint: `${a.grams + 1}g por ${a.price}€, +3 de confianza` },
+          { id: 'yes', label: 'Venga, uno más', hint: `${a.grams + 1}g por ${IC.State.dots(a.price)}€, +3 de confianza` },
           { id: 'no', label: 'No puedo, voy justo' },
         ];
       case 'good':
@@ -491,9 +491,9 @@
         const wallet = msg.ask.wallet;
         say(msg, 'me', 'Venga, te lo fío. Pero me lo pagas, ¿eh?', v);
         seal(msg, o, { pays: 'owe', wallet });
-        say(msg, 'client', IC.Voice.say(c, 'cierre_fiado', { lleva: `${wallet}€`, falta: `${o.price - wallet}€`, donde: where }), v);
+        say(msg, 'client', IC.Voice.say(c, 'cierre_fiado', { lleva: `${IC.State.dots(wallet)}€`, falta: `${IC.State.dots(o.price - wallet)}€`, donde: where }), v);
       } else {
-        say(msg, 'me', `De ${o.price}€ no bajo, que ya va ajustado.`, v);
+        say(msg, 'me', `De ${IC.State.dots(o.price)}€ no bajo, que ya va ajustado.`, v);
         if (Math.random() >= firmChance(state, msg)) {
           say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), 'no_cuela'), v);
           drop(state, msg, v);
@@ -501,10 +501,10 @@
         }
         const life = IC.People.judge(state, msg, o.grams, o.price);
         const owes = seal(msg, o, life);
-        say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), owes ? 'cierre_debe' : 'cierre_firme', { p: `${o.price}€`, lleva: `${msg.shortOffer}€`, donde: where }), v);
+        say(msg, 'client', IC.Voice.say(IC.People.personOf(state, msg), owes ? 'cierre_debe' : 'cierre_firme', { p: `${IC.State.dots(o.price)}€`, lleva: `${IC.State.dots(msg.shortOffer)}€`, donde: where }), v);
       }
       planFollowUp(state, msg, v);
-      IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${o.grams}g ${strain(o.strainId).name} por ${o.price}€ a las ${hm(msg.meetAtV)}.`, 'success', ts);
+      IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${o.grams}g ${strain(o.strainId).name} por ${IC.State.dots(o.price)}€ a las ${hm(msg.meetAtV)}.`, 'success', ts);
       IC.Tell.deal(state, msg);
       return done({ accepted: true });
     }
@@ -607,7 +607,7 @@
   function lastOffer(msg) {
     if (msg.lastOffer || !msg.counterOffer) return msg.lastOffer || null;
     const mine = (msg.chatLog || []).filter((l) => l.from === 'me').pop();
-    const price = mine && Number((mine.text.match(/(\d+)\s*€/) || [])[1]);
+    const price = mine && Number(((mine.text.match(/([\d.]+)\s*€/) || [])[1] || '').replace(/\./g, ''));
     return price ? Object.assign({}, msg.counterOffer, { price: Math.max(price, msg.counterOffer.price) }) : null;
   }
 
@@ -625,7 +625,7 @@
     const firm = Math.min(score, known ? 85 : firmChance(state, msg) * 100);
     if (unit > mine * 1.01) return { score: 0, reason: 'Se lo estás poniendo más caro que antes', again: true };
     const eased = (mine - unit) / Math.max(0.01, mine - his);
-    return { score: (firm + eased * (92 - firm)) * (msg.held ? 0.5 : 1), reason: msg.held ? `Ya ha dicho que de ${co.price}€ no pasa` : `Él ofrece ${co.price}€` };
+    return { score: (firm + eased * (92 - firm)) * (msg.held ? 0.5 : 1), reason: msg.held ? `Ya ha dicho que de ${IC.State.dots(co.price)}€ no pasa` : `Él ofrece ${IC.State.dots(co.price)}€` };
   }
 
   // Respuestas rápidas a su contraoferta: aceptarla, partir la diferencia o plantarte
@@ -637,8 +637,8 @@
     const prices = [];
     if (last && last.grams === co.grams) {
       const mid = Math.floor((co.price + last.price) / 2);
-      if (mid > co.price && mid < last.price) prices.push({ price: mid, label: `¿Y ${mid}€?` });
-      if (last.price > co.price) prices.push({ price: last.price, label: `${last.price}€ o nada` });
+      if (mid > co.price && mid < last.price) prices.push({ price: mid, label: `¿Y ${IC.State.dots(mid)}€?` });
+      if (last.price > co.price) prices.push({ price: last.price, label: `${IC.State.dots(last.price)}€ o nada` });
     }
     prices.forEach((m) => {
       m.chance = IC.Actions.computeNegotiationDetails(state, msg, co.strainId, co.qualityId, co.grams, m.price, last.pitchedAsPremium ? 'premium' : 'normal', last.shortMode).chance;
@@ -651,7 +651,7 @@
     if (!sameDeal(msg, co, offer) || offer.grams !== co.grams || msg.held || Math.random() >= 0.7) return false;
     msg.held = true;
     msg.counterOffer = co;
-    say(msg, 'client', IC.Voice.say(who, 'firme', { c: `${co.price}€` }), v);
+    say(msg, 'client', IC.Voice.say(who, 'firme', { c: `${IC.State.dots(co.price)}€` }), v);
     return true;
   }
 
@@ -842,32 +842,32 @@
     // La vista previa y lo que se envía tienen que decir lo mismo: nada de azar aquí
     const vary = (arr) => arr[IC.State.hashString(`${msg.id}:${msg.rounds || 0}`) % arr.length];
     if (co) {
-      if (!sameDeal(msg, co, o)) return p <= co.price ? `Si buscas algo más barato, llevo ${st}: ${g}g por ${p}€.` : `Por ${co.price}€ esa no te la puedo dejar. También llevo ${st}: ${g}g por ${p}€, ¿te cuadra?`;
-      if (g > co.grams) return `Si te llevas ${g}g te los dejo en ${p}€.`;
-      if (g < co.grams) return `Por ${co.price}€ no me sale. Te puedo pasar ${g}g por ${p}€.`;
-      if (p <= co.price) return `Venga va, ${p}€ y son tuyos.`;
-      if (last && p < last.price) return vary([`¿Y si lo dejamos en ${p}€? Ni para ti ni para mí.`, `${co.price}€ es poco... Dame ${p}€ y cerramos ya.`, `Súbeme un poco: ${p}€ y te lo guardo.`]);
-      if (last && p > last.price) return `Pensándolo bien, por menos de ${p}€ no me sale.`;
-      return vary([`De ${p}€ no bajo, que ya va ajustado.`, `Por ${co.price}€ no me sale a cuenta. Son ${p}€.`, `Menos de ${p}€ no puedo, que a mí también me cuesta.`]);
+      if (!sameDeal(msg, co, o)) return p <= co.price ? `Si buscas algo más barato, llevo ${st}: ${g}g por ${IC.State.dots(p)}€.` : `Por ${IC.State.dots(co.price)}€ esa no te la puedo dejar. También llevo ${st}: ${g}g por ${IC.State.dots(p)}€, ¿te cuadra?`;
+      if (g > co.grams) return `Si te llevas ${g}g te los dejo en ${IC.State.dots(p)}€.`;
+      if (g < co.grams) return `Por ${IC.State.dots(co.price)}€ no me sale. Te puedo pasar ${g}g por ${IC.State.dots(p)}€.`;
+      if (p <= co.price) return `Venga va, ${IC.State.dots(p)}€ y son tuyos.`;
+      if (last && p < last.price) return vary([`¿Y si lo dejamos en ${IC.State.dots(p)}€? Ni para ti ni para mí.`, `${IC.State.dots(co.price)}€ es poco... Dame ${IC.State.dots(p)}€ y cerramos ya.`, `Súbeme un poco: ${IC.State.dots(p)}€ y te lo guardo.`]);
+      if (last && p > last.price) return `Pensándolo bien, por menos de ${IC.State.dots(p)}€ no me sale.`;
+      return vary([`De ${IC.State.dots(p)}€ no bajo, que ya va ajustado.`, `Por ${IC.State.dots(co.price)}€ no me sale a cuenta. Son ${IC.State.dots(p)}€.`, `Menos de ${IC.State.dots(p)}€ no puedo, que a mí también me cuesta.`]);
     }
     if (msg.ask && msg.ask.kind === 'howmuch') {
       const hour = hm(meetAt(msg, v));
-      if (strainId !== msg.picked) return `Mejor llévate la ${st}: ${g}g por ${p}€. ¿A las ${hour}?`;
-      if (g < (msg.requestedGrams || g)) return details.isActuallyShort ? `De esa solo me quedan ${g}g. Te los dejo en ${p}€, ¿a las ${hour}?` : `De esa te puedo pasar ${g}g por ${p}€. ¿A las ${hour}?`;
-      if (top) return `Es de las buenas: ${g}g de ${st} por ${p}€. ¿A las ${hour}?`;
-      return vary([`${g === 1 ? 'El gramo te lo' : `Los ${g}g te los`} dejo en ${p}€. ¿A las ${hour}?`, `${g}g de ${st}, ${p}€. ¿A las ${hour}?`]);
+      if (strainId !== msg.picked) return `Mejor llévate la ${st}: ${g}g por ${IC.State.dots(p)}€. ¿A las ${hour}?`;
+      if (g < (msg.requestedGrams || g)) return details.isActuallyShort ? `De esa solo me quedan ${g}g. Te los dejo en ${IC.State.dots(p)}€, ¿a las ${hour}?` : `De esa te puedo pasar ${g}g por ${IC.State.dots(p)}€. ¿A las ${hour}?`;
+      if (top) return `Es de las buenas: ${g}g de ${st} por ${IC.State.dots(p)}€. ¿A las ${hour}?`;
+      return vary([`${g === 1 ? 'El gramo te lo' : `Los ${g}g te los`} dejo en ${IC.State.dots(p)}€. ¿A las ${hour}?`, `${g}g de ${st}, ${IC.State.dots(p)}€. ¿A las ${hour}?`]);
     }
     if (sameDeal(msg, last, o)) {
-      if (isFirm(msg, o)) return `De ${p}€ no bajo, que ya va ajustado.`;
-      if (g !== last.grams) return `¿Y si te llevas ${g}g por ${p}€?`;
-      return p < last.price ? `Venga, te lo dejo en ${p}€ y no se hable más.` : `Son ${g}g de ${st} por ${p}€, es lo que vale.`;
+      if (isFirm(msg, o)) return `De ${IC.State.dots(p)}€ no bajo, que ya va ajustado.`;
+      if (g !== last.grams) return `¿Y si te llevas ${g}g por ${IC.State.dots(p)}€?`;
+      return p < last.price ? `Venga, te lo dejo en ${IC.State.dots(p)}€ y no se hable más.` : `Son ${g}g de ${st} por ${IC.State.dots(p)}€, es lo que vale.`;
     }
-    if (last && (msg.offered || []).includes(strainId)) return `¿Y la ${st} que te decía antes? ${g}g por ${p}€.`;
-    if (last) return top ? `También llevo ${st}, y esta es de las buenas: ${g}g por ${p}€.` : `También tengo ${st}. ${g}g por ${p}€, ¿cómo lo ves?`;
+    if (last && (msg.offered || []).includes(strainId)) return `¿Y la ${st} que te decía antes? ${g}g por ${IC.State.dots(p)}€.`;
+    if (last) return top ? `También llevo ${st}, y esta es de las buenas: ${g}g por ${IC.State.dots(p)}€.` : `También tengo ${st}. ${g}g por ${IC.State.dots(p)}€, ¿cómo lo ves?`;
     if (details.isPartialGrams || msg.isOutgoing) return '';
-    if (details.sameStrain && msg.denied) return `Espera, que mirando bien sí me queda ${st}: ${g}g por ${p}€.`;
-    if (details.sameStrain && msg.promised) return `Ya lo tengo. ${g}g de ${st} por ${p}€, ¿a las ${hm(meetAt(msg, v))}?`;
-    if (!details.sameStrain && (msg.askedOther || msg.denied)) return top ? `Llevo ${st} de la buena. ${g}g por ${p}€, hazme caso.` : `Me queda ${st}. Te paso ${g}g por ${p}€, ¿te vale?`;
+    if (details.sameStrain && msg.denied) return `Espera, que mirando bien sí me queda ${st}: ${g}g por ${IC.State.dots(p)}€.`;
+    if (details.sameStrain && msg.promised) return `Ya lo tengo. ${g}g de ${st} por ${IC.State.dots(p)}€, ¿a las ${hm(meetAt(msg, v))}?`;
+    if (!details.sameStrain && (msg.askedOther || msg.denied)) return top ? `Llevo ${st} de la buena. ${g}g por ${IC.State.dots(p)}€, hazme caso.` : `Me queda ${st}. Te paso ${g}g por ${IC.State.dots(p)}€, ¿te vale?`;
     return '';
   }
 

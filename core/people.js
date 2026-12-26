@@ -413,7 +413,7 @@
       pays = canOwe ? 'owe' : 'no';
       if (canOwe) {
         score -= 18;
-        reasons.push(`No le llega: te debería ${price - wallet}€`);
+        reasons.push(`No le llega: te debería ${IC.State.dots(price - wallet)}€`);
       } else {
         block = block || 'dinero';
         why = why || 'No tiene tanto dinero';
@@ -431,7 +431,7 @@
     const stretch = mem && mem.ok ? 0 : (unit - Math.max(usual * maxTimes, raised ? 0 : topPaid(who))) / usual;
     if (stretch > 0) {
       score -= Math.round(10 + stretch * 65);
-      reasons.push(`Nunca paga a ${Math.round(unit)}€/g`);
+      reasons.push(`Nunca paga a ${IC.State.dots(Math.round(unit))}€/g`);
     }
 
     return {
@@ -460,7 +460,7 @@
     const V = IC.Voice;
     if (j.block === 'dia') return V.pick(`dia:${j.away.id}`, j.away.lines);
     if (j.block === 'servido') return V.say(j.who, j.sore ? 'servido_enfado' : 'servido', { d: formatDays(j.daysLeft) });
-    return V.say(j.who, 'sindinero', { p: `${price}€`, lleva: `${j.wallet}€`, cobra: payText(j.next) });
+    return V.say(j.who, 'sindinero', { p: `${IC.State.dots(price)}€`, lleva: `${IC.State.dots(j.wallet)}€`, cobra: payText(j.next) });
   }
 
     // --- LO QUE LE CAMBIA LA VIDA ---

@@ -403,7 +403,7 @@
     const heat = state.heat;
     const hurt = state.injuredUntil > IC.State.nowSec();
     const night = ['noche', 'madrugada'].includes(IC.State.getDayPhase(s.v).id);
-    const cost = (f) => `${f.jail ? 'calabozo, ' : ''}multa de ${f.fine}€ y adiós a la bolsa`;
+    const cost = (f) => `${f.jail ? 'calabozo, ' : ''}multa de ${IC.State.dots(f.fine)}€ y adiós a la bolsa`;
     const mk = (id, stat, label, chance, good, why) => {
       const f = fallout(state, id);
       return { id, stat, lvl: stat ? eff[stat] : 0, label, chance: clamp(chance, 0.06, 0.93), good, bad: `Si no: ${cost(f)}`, jail: f.jail, why: why || '' };
@@ -420,7 +420,7 @@
     } else {
       const toss = mk('toss', 'astucia', 'Tirar la bolsa sin que lo vean', baseChance('toss', eff.astucia) - (s.msgId ? 0.08 : 0), 'Si no lo ven, luego vuelves a por ella');
       const f = fallout(state, 'search');
-      options.push(toss, { id: 'search', stat: '', lvl: 0, label: 'Dejar que te registren', chance: 0, sure: true, good: `Pierdes la bolsa y pagas ${f.fine}€${f.jail ? ', y duermes en el calabozo' : '. Nada más'}`, bad: '', jail: f.jail, why: '' });
+      options.push(toss, { id: 'search', stat: '', lvl: 0, label: 'Dejar que te registren', chance: 0, sure: true, good: `Pierdes la bolsa y pagas ${IC.State.dots(f.fine)}€${f.jail ? ', y duermes en el calabozo' : '. Nada más'}`, bad: '', jail: f.jail, why: '' });
     }
     return { zone: s.zone, grams: s.grams, hidden: s.hidden, busted: !!s.msgId, sting: !!s.sting, officer: OFFICERS[s.officer] || OFFICERS[0], record: state.patrol.record, heavy: s.grams >= JAIL_GRAMS, options };
   }
@@ -562,7 +562,7 @@
       state,
       win
         ? `🚓 Sales limpio del control de ${name}.`
-        : `🚓 Control en ${name}: pierdes ${IC.State.formatWeight(out.lost)} y pagas ${out.fine}€ de multa${out.jail ? '. Acabas en el calabozo' : ''}.`,
+        : `🚓 Control en ${name}: pierdes ${IC.State.formatWeight(out.lost)} y pagas ${IC.State.dots(out.fine)}€ de multa${out.jail ? '. Acabas en el calabozo' : ''}.`,
       win ? 'success' : 'danger',
       ts
     );

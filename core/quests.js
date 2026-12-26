@@ -8,6 +8,7 @@
 //                 st: offer (te lo han propuesto) | on (en ello) | later (aparcada, sin perder nada) | ready (hecha: falta recoger)
 //   done          las acabadas: { id, end, v }          perks   lo que se te queda para siempre: { id: { v, day } }
 //   marks         lo que se recuerda de una historia en las siguientes
+// Los casos de «¿quién ha sido?» guardan sus caras y sus testigos en data.c (core/cases.js).
 // A la vez solo hay una historia y un favor. Las historias no caducan: lo que no contestas se queda guardado.
 
 (function (global) {
@@ -23,6 +24,7 @@
   const RETRY = 480; // Si una escena sale mal, cuándo se puede volver a intentar
   const PASS = 0.65; // Con esto la escena sale bien: hace falta acertar al menos una vez
   const FORRO = 10;
+  const TRIES = 2; // Veces que puedes acusar en un caso antes de perderlo
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const clamp = IC.State.clamp;
@@ -83,7 +85,9 @@
       .replace(/\{g\}/g, IC.State.formatWeight(d.n || 0).replace(/^(\d+)g$/, '$1 g'))
       .replace(/\{n\}/g, d.n || '')
       .replace(/\{max\}/g, d.max || '')
-      .replace(/\{sitio\}/g, zoneName(d.zone) || 'el barrio');
+      .replace(/\{sitio\}/g, zoneName(d.zone) || 'el barrio')
+      .replace(/\{quien\}/g, d.quien || '')
+      .replace(/\{mal\}/g, d.mal || '');
   }
 
   // [21, 29] = de las 21:00 a las 5:00
@@ -151,6 +155,11 @@
     if (step.do === 'bring' && !goodsFor(state, rec, step).length) return { why: 'No tienes bastante de lo que pide', goods: true };
     return { why: '' };
   }
+  // Lo mismo, para preguntar a alguien que vio algo
+  function lockWith(state, rec, w) {
+    const lock = lockOf(state, rec, { do: 'caso', zone: w.zone, hours: w.hours });
+    return !lock.why && state.cash < w.cost ? { why: `Necesitas ${IC.State.dots(w.cost)} €` } : lock;
+  }
   function whenText(state, v) {
     const today = Math.floor(vNow(state) / DAY);
     const day = Math.floor(v / DAY);
@@ -179,6 +188,13 @@
   // =========================================================================
   // AVANZAR
   // =========================================================================
+  // Lo que hay que preparar al llegar a un paso. Un caso reparte sus caras y sus testigos
+  function prepare(state, rec, step) {
+    if (step.do !== 'caso') return;
+    const not = ensure(state).list.map((r) => r.who.id); // Quien te está contando algo no hace además de testigo
+    rec.data.c = IC.Cases.build(state, { face: step.yours ? state.face || IC.Face.random() : '', not });
+  }
+
   function enter(state, rec, id, summary) {
     const q = ensure(state);
     if (rec.step) rec.path.push(rec.step);
@@ -195,6 +211,7 @@
       const step = stepDef(rec);
       (step.give || []).forEach((p) => prize(state, rec, p));
       if (step.do === 'wait') rec.waitV = vNow(state) + step.mins;
+      prepare(state, rec, step);
       tell(state, rec, lines(step.say, q));
     }
     send(state, rec, summary, true);
@@ -366,6 +383,8 @@
     const got = end.prize.map((p) => prize(state, rec, p)).filter(Boolean);
     if (rec.data.pay) got.unshift({ text: `${money(rec.data.pay)} € por lo que le llevaste`, tone: '' });
     const perkId = (end.prize.find((p) => p[0] === 'perk') || [])[1] || '';
+    const cash = end.prize.reduce((n, p) => n + (p[0] === 'cash' ? byEra(state, p[1]) : 0), 0);
+    IC.Tell.say(state, 'mision', { item: def.title, cash });
     const v = vNow(state);
     rec.st = 'gone';
     send(state, rec, null, false);
@@ -380,8 +399,11 @@
     IC.State.addLog(state, `${def.title}: ${got.map((g) => g.text).join(', ') || 'hecho'}${perkId ? `. ${D.PERKS[perkId].title}` : ''}.`, 'success');
     const eraUp = IC.Actions.checkEraAdvancement ? IC.Actions.checkEraAdvancement(state, IC.State.nowSec()) : null;
     IC.State.saveState(state);
-    return ok('', { eraUp, quest: { mode: 'end', title: def.title, fav: rec.fav, who: rec.who, mood: end.mood || 'happy', lines: rec.log.slice(rec.mark).filter((l) => l.from === 'client').map((l) => l.text), got, perk: perkId ? perkView(state, perkId) : null } });
+    return ok('', { eraUp, quest: { mode: 'end', title: def.title, fav: rec.fav, who: rec.who, mood: end.mood || 'happy', lines: saidIn(rec), got, perk: perkId ? perkView(state, perkId) : null, seen: seenIn(rec) } });
   }
+  // Lo último que te ha dicho, y la cara de quien ha sido si había que averiguarlo
+  const saidIn = (rec) => rec.log.slice(rec.mark).filter((l) => l.from === 'client').map((l) => l.text);
+  const seenIn = (rec) => (rec.data.c && rec.data.c.ok ? { name: rec.data.quien, face: rec.data.c.f[rec.data.c.w] } : null);
 
   function perkView(state, id) {
     const p = D.PERKS[id];
@@ -526,16 +548,22 @@
       return;
     }
     const f = favorOf(rec.id);
-    const late = rec.st === 'on';
+    if (rec.st === 'on') return void drop(state, rec, f.tarde, `Se te ha pasado el plazo: ${f.title}.`, summary);
     rec.st = 'gone';
-    if (late) {
-      tell(state, rec, f.tarde);
-      cool(state, rec, -4);
-      IC.State.addLog(state, `Se te ha pasado el plazo: ${f.title}.`, 'warning');
-    }
-    send(state, rec, late ? summary : null, late);
+    send(state, rec, null, false);
     q.list = q.list.filter((r) => r !== rec);
     q.favV = v + rnd(FAVOR_GAP);
+  }
+  // Un favor que ya no tiene arreglo
+  function drop(state, rec, text, log, summary) {
+    const q = ensure(state);
+    rec.st = 'gone';
+    tell(state, rec, text);
+    cool(state, rec, -4);
+    IC.State.addLog(state, log, 'warning');
+    send(state, rec, summary, true);
+    q.list = q.list.filter((r) => r !== rec);
+    q.favV = vNow(state) + rnd(FAVOR_GAP);
   }
   function cool(state, rec, n) {
     const c = (state.phone.contacts || []).find((x) => x.id === rec.who.id) || state.street.employers[rec.who.id];
@@ -583,7 +611,7 @@
     });
     if (!sum) return;
     cashIn(state, sum);
-    IC.State.addLog(state, `Te llega tu parte de ${Object.keys(q.perks).filter((id) => D.PERKS[id].daily).map((id) => ({ billar: 'el billar', cuentas: 'lo que cobra Don Ginés', perfume: 'el perfume' }[id])).join(', ')}: +${money(sum)} €.`, 'success');
+    IC.State.addLog(state, `Te llega tu parte de ${Object.keys(q.perks).filter((id) => D.PERKS[id].daily).map((id) => ({ billar: 'el billar', cuentas: 'lo que cobra Don Ginés', perfume: 'el perfume', helados: 'los helados' }[id])).join(', ')}: +${money(sum)} €.`, 'success');
   }
 
   // =========================================================================
@@ -644,6 +672,7 @@
         rec.v = v;
         rec.n = 0;
         rec.untilV = v + Math.round(f.days * DAY);
+        prepare(state, rec, f.step);
         tell(state, rec, f.vale);
         send(state, rec, null, true);
       } else {
@@ -655,7 +684,10 @@
     }
 
     // Una decisión en mitad de la historia
-    if (x.cost) state.era > 0 ? IC.Books.move(state, 'otros', -x.cost) : (state.cash -= x.cost);
+    if (x.cost) {
+      cashIn(state, -x.cost);
+      IC.Tell.say(state, 'pongo', { item: defOf(rec).title, cash: x.cost });
+    }
     if (x.stat) {
       const won = Math.random() < chanceOf(state, x);
       IC.Skills.practice(state, x.stat, won ? 0.3 : 0.15);
@@ -674,11 +706,67 @@
     return ok('', { cost: x.cost || 0 });
   }
 
+  // Un caso: preguntar a quien vio algo (ask:n), descartar una cara (out:n) o decir quién ha sido (ha:n)
+  function inquire(state, rec, step, k) {
+    const c = rec.data.c;
+    const [what, raw] = k.split(':');
+    const i = Number(raw);
+    const talk = { quest: { mode: 'talk', uid: rec.uid } };
+    if (!c) return fail('Eso ya no está pendiente.');
+    if (what === 'out') {
+      if (!IC.Cases.cross(c, i)) return fail('A esa persona ya la has descartado.');
+      IC.State.saveState(state);
+      return ok('');
+    }
+    if (what === 'ask') {
+      const w = c.t[i];
+      if (!w || c.got.includes(i)) return fail('Eso ya te lo han contado.');
+      const lock = lockWith(state, rec, w);
+      if (lock.why) return fail(`${lock.why}.`);
+      if (w.cost) cashIn(state, -w.cost);
+      c.got.push(i);
+      state.worldMinutes += 5;
+      IC.State.addLog(state, `${w.name}, sobre quien buscas: ${w.short}.`, 'info');
+      // «con el camarero», pero «con El Pipas»
+      IC.Tell.say(state, 'pista', { item: w.name.replace(/^(?:El|La) (?=[a-zñáéíóú])/, (t) => t.toLowerCase()), room: w.short });
+      IC.State.saveState(state);
+      return ok('', talk);
+    }
+    if (what !== 'ha') return fail('Eso no se hace así.');
+    const left = IC.Cases.left(c);
+    if (!c.got.length) return fail('Primero, pregunta a quien vio algo.');
+    if (left.length !== 1 || left[0] !== i) return fail('Primero, descarta a los demás.');
+    if (IC.Cases.accuse(c, i)) {
+      rec.data.quien = c.n[i];
+      IC.Tell.say(state, 'quienfue', { item: c.n[i] });
+      passStep(state, rec, null);
+      state.worldMinutes += 10;
+      IC.State.saveState(state);
+      return ok('', talk);
+    }
+    // No era. A la segunda, se acabó
+    rec.data.mal = c.n[i];
+    const over = c.no.length >= TRIES;
+    IC.Tell.say(state, over ? 'sinsaber' : 'noera', { item: c.n[i] });
+    if (!over) {
+      tell(state, rec, step.mal);
+      send(state, rec, null, true);
+    } else if (rec.fav) {
+      const f = favorOf(rec.id);
+      drop(state, rec, f.falla, `No has dado con quien era: ${f.title}.`, null);
+      IC.State.saveState(state);
+      return ok('', { quest: { mode: 'end', title: f.title, fav: true, who: rec.who, mood: 'angry', lines: saidIn(rec), got: [], perk: null, seen: null } });
+    } else enter(state, rec, step.miss, null);
+    IC.State.saveState(state);
+    return ok('', talk);
+  }
+
   // Hacer lo que toca: hablar, entregar o empezar la escena. k = qué le das, si puedes elegir
   function act(state, uid, k) {
     const rec = recOf(state, uid);
     if (!rec || rec.st !== 'on') return fail('Eso ya no está pendiente.');
     const step = stepDef(rec);
+    if (step.do === 'caso') return inquire(state, rec, step, String(k || ''));
     if (!['go', 'bring', 'scene'].includes(step.do)) return fail('Eso no se hace así.');
     const lock = lockOf(state, rec, step);
     if (lock.why) return fail(`${lock.why}.`);
@@ -855,6 +943,23 @@
       out.bar = { p: clamp(have / need, 0, 1), text: `${state.era > 0 ? 'Tienes' : 'Llevas'} ${have} de ${need} g` };
       out.goods = goodsFor(state, rec, step).map((x) => ({ k: x.k, label: x.label, quality: x.quality, pay: x.pay }));
     }
+    if (step.do === 'caso' && rec.data.c) {
+      const c = rec.data.c;
+      const left = IC.Cases.left(c);
+      out.bar = { p: c.got.length / c.t.length, text: `${c.got.length} de ${plural(c.t.length, 'pista', 'pistas')}` };
+      out.caso = {
+        faces: c.f.map((face, i) => ({ i, face, name: c.n[i], out: c.out.includes(i), no: c.no.includes(i) })),
+        seen: c.t.map((w, i) => {
+          const got = c.got.includes(i);
+          const lock = got ? { why: '' } : lockWith(state, rec, w);
+          const at = state.era > 0 ? '' : w.zone;
+          return { i, who: { id: w.id, name: w.name }, got, say: got ? w.say : '', zone: at, zoneName: zoneName(at), hours: hoursText(w.hours), cost: w.cost, why: lock.why, away: lock.away || '', hour: !!lock.hour };
+        }),
+        one: left.length === 1 ? left[0] : -1,
+        all: c.got.length === c.t.length,
+        miss: c.no.length,
+      };
+    }
     if (ACT[step.do]) {
       const lock = lockOf(state, rec, step);
       out.act = { label: step.label || ACT[step.do], why: lock.why || '', away: lock.away || '', hour: !!lock.hour, energy: step.do === 'scene' ? step.energy || 0 : 0 };
@@ -870,7 +975,8 @@
     const v = vNow(state);
     return {
       uid: rec.uid, id: rec.id, fav: rec.fav, st: rec.st, title: def.title, who: rec.who, wait: rec.wait,
-      lines: rec.log.slice(rec.mark).filter((l) => l.from === 'client').map((l) => l.text),
+      lines: saidIn(rec),
+      seen: seenIn(rec),
       step: stepView(state, rec),
       opts: ['offer', 'on'].includes(rec.st)
         ? optionsOf(state, rec).map((x) => ({ id: x.id, label: x.label, hint: x.hint || '', cost: x.cost || 0, chance: x.stat ? chanceOf(state, x) : 0, stat: x.stat || '', why: x.cost && state.cash < x.cost ? `Necesitas ${money(x.cost)} €` : '' }))
@@ -891,6 +997,10 @@
   const perks = (state) => Object.keys(ensure(state).perks).filter((id) => D.PERKS[id]).map((id) => perkView(state, id));
 
   // Cambia cuando hay que volver a pintar
+  function caseSign(state, rec) {
+    const c = rec.data.c;
+    return c ? [c.got.join(''), c.out.join(''), c.no.length, c.t.map((w, i) => (c.got.includes(i) ? '' : lockWith(state, rec, w).why)).join('/')].join('-') : '';
+  }
   function signature(state) {
     const q = ensure(state);
     const v = vNow(state);
@@ -898,7 +1008,7 @@
       q.list.map((r) => {
         const step = r.st === 'on' ? stepDef(r) : null;
         const lock = step && ACT[step.do] ? lockOf(state, r, step) : null;
-        return [r.uid, r.st, r.step, r.n, r.log.length, r.used.length, lock ? lock.why : '', step && step.do === 'heat' ? Math.round(state.heat) : '', step && step.do === 'bring' ? haveFor(state, r, step) : '', r.untilV ? Math.ceil((r.untilV - v) / 60) : ''].join(',');
+        return [r.uid, r.st, r.step, r.n, r.log.length, r.used.length, lock ? lock.why : '', step && step.do === 'heat' ? Math.round(state.heat) : '', step && step.do === 'bring' ? haveFor(state, r, step) : '', step && step.do === 'caso' ? caseSign(state, r) : '', r.untilV ? Math.ceil((r.untilV - v) / 60) : ''].join(',');
       }).join(';'),
       q.done.length, Object.keys(q.perks).join(),
     ].join('|');

@@ -19,10 +19,15 @@
     return `${g}g`;
   }
 
+  // Una cantidad de dinero, siempre con el punto de los miles: «1.250». Si ya es un texto, se queda igual
+  const DOTS = new Intl.NumberFormat('es-ES', { useGrouping: 'always', maximumFractionDigits: 2 });
+  const dots = (n) => (typeof n === 'number' ? DOTS.format(n) : n);
+
   // Cómo se llama a alguien al hablar: «Rubén "Chispa"» es Rubén, pero «El Chino» o «"Los Mellizos"» van enteros
   function firstName(name) {
     const clean = String(name || '').replace(/"/g, '').trim();
-    return (/^(?:El|La|Los|Las) \S+/.exec(clean) || [clean.split(' ')[0]])[0];
+    // «Doña Paquita», «El Tuerto»... y «La de la bici», que cortado no se entiende
+    return (/^(?:(?:El|La|Los|Las) (?:de|del|que) .+|(?:El|La|Los|Las|Don|Doña) \S+)/.exec(clean) || [clean.split(' ')[0]])[0];
   }
 
   function createEmptySlots() {
@@ -1121,6 +1126,7 @@
     TIME_SCALES,
     clamp,
     formatWeight,
+    dots,
     firstName,
     isContrabandSlot,
     formatSlotAmount,

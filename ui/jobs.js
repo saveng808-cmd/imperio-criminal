@@ -94,7 +94,7 @@
         <div>
           <p>${(state.tutorialStep || 0) < 3 ? 'Haz tu primer pase con El Tuerto y la gente empezará a contar contigo.' : open ? 'Cada uno tiene sus momentos y tú decides cómo sale. Puedes largarte cuando quieras con lo que ya lleves.' : 'Ya no queda ninguno. A las 6:00 habrá otros.'}</p>
         </div>
-        ${state.era > 0 ? `<button class="btn btn-secondary" data-action="refresh-board" ${state.cash < IC.Jobs.REFRESH_COST ? 'disabled' : ''}>Pedir otros (${IC.Jobs.REFRESH_COST} €)</button>` : ''}
+        ${state.era > 0 ? `<button class="btn btn-secondary" data-action="refresh-board" ${state.cash < IC.Jobs.REFRESH_COST ? 'disabled' : ''}>Pedir otros (${IC.State.dots(IC.Jobs.REFRESH_COST)} €)</button>` : ''}
       </header>
       <div class="jb-grid">${today.map((i) => card(state, i)).join('')}</div>`;
     if (state.era > 0) return head;

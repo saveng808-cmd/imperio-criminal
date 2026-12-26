@@ -295,8 +295,8 @@
       <p>${esc(o.text)}</p>
       <ul>
         ${o.win ? chip('Conservas la bolsa', 'good') : chip(o.lost > 0 ? `Pierdes ${weight(o.lost)}` : 'No tenías nada que perder', 'bad')}
-        ${o.fine > 0 ? chip(`Multa de ${o.fine} €`, 'bad') : ''}
-        ${o.unpaid > 0 ? chip(`Te faltan ${o.unpaid} €: te tienen más ganas`, 'warn') : ''}
+        ${o.fine > 0 ? chip(`Multa de ${IC.State.dots(o.fine)} €`, 'bad') : ''}
+        ${o.unpaid > 0 ? chip(`Te faltan ${IC.State.dots(o.unpaid)} €: te tienen más ganas`, 'warn') : ''}
         ${o.jail ? chip(jailed, 'warn') : ''}
         ${o.hurt ? chip('Sales con una herida', 'bad') : ''}
         ${o.where ? chip(`Acabas en ${esc(o.where)}`) : ''}

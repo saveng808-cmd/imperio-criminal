@@ -963,7 +963,7 @@
     const h = byId(state, id);
     if (!h) return fail('Ya no está en la banda.');
     if (vNow(state) - h.life.bonusV < BONUS.everyV) return fail(`${first(h.name)} ya tuvo su extra hace poco.`);
-    if (state.cash < BONUS.cost) return fail(`Necesitas ${BONUS.cost} €.`);
+    if (state.cash < BONUS.cost) return fail(`Necesitas ${IC.State.dots(BONUS.cost)} €.`);
     state.cash -= BONUS.cost;
     h.life.bonusV = vNow(state);
     IC.Tell.say(state, 'prima', { who: h.name, cash: BONUS.cost });

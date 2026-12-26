@@ -159,6 +159,11 @@
     ms_olvido: 'fina rizos pelirrojo pasta ojerosos morritos delicada gabardina palido',
     ms_leocadio: 'viejo entradas canoso bigote gorra arrugados picara vieja vaquera claro',
     ms_casilda: 'rellena ondulado rubio redondas maquillados gordita corta traje claro',
+    ms_fidel: 'viejo entradas canoso barbita pasta risueños hundida larga arrugas cuello claro',
+    ms_nieves: 'fina flequillo castaño redondas aburridos seria estrecha cuello palido',
+    ms_fina: 'rellena coleta castaño cejudos firme chata vaquera tostado',
+    ms_teofilo: 'viejo rizado canoso redondas asustados pequeña vieja arrugas cuello palido',
+    ms_renata: 'ovalada moño pelirrojo grandes amplia menuda pecas plumas claro',
     // La gente de la calle (sus nombres están en data/barrio.js)
     ba_repartidor: 'ovalada rizado oscuro gorra chandal normales media tostado',
     ba_enfermera: 'fina coleta castaño cuello serenos dulce menuda claro',

@@ -148,7 +148,7 @@
       : `<b>${euros(r.price)}</b><small>${never ? 'No te llega' : perGram(r.price / on.grams)}</small>`;
     const inside = `
       <span class="bud">${bud(l, 40)}</span>
-      <span class="what"><strong>${esc(strain(l.strainId))}</strong>${tag ? `<em class="dealer-note ${tag.tone}">${tag.text}</em>` : ''}<small><i style="color:${q.color}">${esc(q.name)}</i>${r ? `, quedan ${grams(l.stockGrams)}` : `. En la calle, ${street(l)} €/g`}</small></span>
+      <span class="what"><strong>${esc(strain(l.strainId))}</strong>${tag ? `<em class="dealer-note ${tag.tone}">${tag.text}</em>` : ''}<small><i style="color:${q.color}">${esc(q.name)}</i>${r ? `, quedan ${grams(l.stockGrams)}` : `. En la calle, ${IC.State.dots(street(l))} €/g`}</small></span>
       <span class="cost">${cost}</span>`;
     if (!r) return `<li class="hg-lot" data-key="${l.slotId}">${inside}</li>`;
     const mine = on.slotId === l.slotId;

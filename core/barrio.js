@@ -66,6 +66,8 @@
   const dayOf = (v) => Math.floor((v - 240) / DAY);
 
   function slotOf(state, day, slot) {
+    // Una noche de cada tres, Fidel pone una película bajo El Puente
+    if (slot.id === 'noche' && day % 3 === 0 && IC.Quests.perk(state, 'cine')) return { zone: 'parque', text: 'cine de verano con Fidel', fromV: day * DAY + slot.from * 60, toV: day * DAY + slot.to * 60 };
     const key = `${(state.world && state.world.seed) || ''}:ambiente:${day}:${slot.id}`;
     if (hash01(key) > SOME) return null;
     const zone = ZONES[Math.floor(hash01(`${key}:donde`) * ZONES.length)];
@@ -216,7 +218,7 @@
       const one = pick(all);
       return one ? Object.assign(one, { p: between(3, 6) * priceScale(state) }) : null;
     },
-    pipas: (state) => (ensure(state).watch ? null : { p: 4 * priceScale(state) }),
+    pipas: (state, zone) => (ensure(state).watch || (zone === 'parque' && IC.Quests.perk(state, 'banco')) ? null : { p: 4 * priceScale(state) }),
     conocido: (state, zone, v) => {
       const c = pick(friends(state, v));
       return c ? { contact: c.id } : null;
@@ -574,11 +576,11 @@
   function whyNot(state, ev, o) {
     const d = ev.d;
     const cost = num(ev, o.cost);
-    if (cost > state.cash) return `Te faltan ${cost - Math.floor(state.cash)} €`;
+    if (cost > state.cash) return `Te faltan ${IC.State.dots(cost - Math.floor(state.cash))} €`;
     if (o.energy && state.energy < o.energy) return `Necesitas ${o.energy} de energía`;
     if (o.give && IC.Police.carriedGrams(state) < o.give) return 'No llevas nada encima';
     if (o.giveAll && IC.Police.carriedGrams(state) < d.g) return `No llevas ${d.g} g encima`;
-    if (o.change && d.change > state.cash) return `No llevas ${d.change} € para el cambio`;
+    if (o.change && d.change > state.cash) return `No llevas ${IC.State.dots(d.change)} € para el cambio`;
     if ((salePrice(o) || o.win.swap || o.win.lend) && !IC.Stash.canHand(state, d.strain, d.q, d.g)) return 'Ya no la llevas';
     if (o.win.swap && !IC.State.canFitInventoryLot(state, d.strain2, d.q2, d.g, 'bags')) return `No te cabe ${IC.State.inStore(state)}`;
     if (o.win.get && !IC.State.canFitInventoryLot(state, d.strain, d.q, d.g, 'bags')) return `No te cabe ${IC.State.inStore(state)}`;
@@ -642,10 +644,10 @@
       state.cash += price;
       IC.Quests.on(state, 'sale', { g: d.g });
       state.heat = clamp(state.heat + (r.heat ? 0 : 1), 0, 100);
-      got.push({ text: `+${price} €`, good: true, cash: price });
+      got.push({ text: `+${IC.State.dots(price)} €`, good: true, cash: price });
       got.push({ text: `-${d.g} g de ${strainName(d.strain)}`, good: false });
       IC.Skills.practice(state, 'labia', 0.05);
-      IC.State.addLog(state, `Vendes ${d.g} g de ${strainName(d.strain)} en ${placeName(ev.zone)} por ${price} €.`, 'success', now);
+      IC.State.addLog(state, `Vendes ${d.g} g de ${strainName(d.strain)} en ${placeName(ev.zone)} por ${IC.State.dots(price)} €.`, 'success', now);
       IC.Tell.say(state, 'calle', { strain: d.strain, grams: d.g, place: ev.zone, cash: price });
       if (contact && ev.id !== 'trae') {
         IC.People.onSale(contact, d.g, price, v);
@@ -666,17 +668,17 @@
     }
     if (r.cash) {
       state.cash += num(ev, r.cash);
-      got.push({ text: `+${num(ev, r.cash)} €`, good: true, cash: num(ev, r.cash) });
+      got.push({ text: `+${IC.State.dots(num(ev, r.cash))} €`, good: true, cash: num(ev, r.cash) });
     }
     if (r.pay) {
       const n = Math.min(Math.floor(state.cash), num(ev, r.pay));
       state.cash -= n;
-      if (n > 0) got.push({ text: `-${n} €`, good: false, cash: -n });
+      if (n > 0) got.push({ text: `-${IC.State.dots(n)} €`, good: false, cash: -n });
     }
     if (r.lost) {
       const n = Math.round(Math.min(state.cash * r.lost, 80 * priceScale(state)));
       state.cash -= n;
-      if (n > 0) got.push({ text: `-${n} €`, good: false });
+      if (n > 0) got.push({ text: `-${IC.State.dots(n)} €`, good: false });
     }
     if (r.respect) {
       state.respect = Math.max(0, state.respect + r.respect);
@@ -817,7 +819,7 @@
     const lost = win || r.sell || r.swap || r.lend ? [] : got.filter((x) => !x.good && /( g|€)$/.test(x.text)).map((x) => x.text.slice(1));
     if (o.giveAll) lost.push(`${ev.d.g} g`);
     if (lost.length) IC.Tell.say(state, 'lio', { place: ev.zone, item: IC.Tell.listing(lost) });
-    if (cost > 0) got.unshift({ text: `-${cost} €`, good: false });
+    if (cost > 0) got.unshift({ text: `-${IC.State.dots(cost)} €`, good: false });
     if (r.stay) {
       ev.used.push(o.id);
       ev.untilV = v + PATIENCE;
@@ -853,6 +855,7 @@
 
   // Lo que baja el riesgo de que te paren si alguien vigila por ti
   const watchMult = (state) => {
+    if (state.street.location === 'parque' && IC.Quests.perk(state, 'banco')) return WATCHED; // Desde su banco, siempre
     const w = state.barrio && state.barrio.watch;
     return w && w.zone === state.street.location && vNow(state) < w.untilV ? WATCHED : 1;
   };

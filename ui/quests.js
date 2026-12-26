@@ -1,6 +1,7 @@
 // Imperio Criminal — ui/quests.js
 // Las misiones en pantalla: la tarjeta con lo que tienes entre manos, la app del móvil, las respuestas del chat, los pines
 // del mapa y la ventana en la que hablas con quien te la ha pedido. Las reglas están en core/quests.js y los estilos en quests.css.
+// Los casos de «¿quién ha sido?» tienen su propia ventana (ui/cases.js).
 
 (function (global) {
   'use strict';
@@ -28,6 +29,7 @@
     const s = q.step;
     if (!s) return '';
     if (s.do === 'ask') return inside ? '' : btn('quest-open', q.uid, 'Decidir');
+    if (s.caso) return inside ? '' : btn('quest-open', q.uid, 'Investigar');
     if (!s.act) return '';
     // Fuera de hora no merece la pena ir
     if (s.act.hour) return `<button class="btn btn-secondary" disabled>${esc(s.act.why)}</button>`;
@@ -102,12 +104,18 @@
   // El pin de quien te espera en este sitio
   function spots(state, zone) {
     if (state.era > 0) return '';
-    return IC.Quests.all(state)
-      .filter((q) => q.step && q.step.act && q.step.zone === zone && !q.step.act.hour)
+    const here = [];
+    IC.Quests.all(state).forEach((q) => {
+      const s = q.step;
+      if (s && s.act && s.zone === zone && !s.act.hour) here.push({ uid: q.uid, who: q.who, label: s.act.label });
+      // Quien vio algo de lo que andas averiguando
+      if (s && s.caso) s.caso.seen.filter((w) => !w.got && w.zone === zone && !w.hour).forEach((w) => here.push({ uid: q.uid, who: w.who, label: 'Vio algo' }));
+    });
+    return here
       .map(
-        (q, n) => `
-          <button class="bldg-hotspot sk-spot jb-spot ms-spot" style="left:21%;top:${30 + n * 14}%" data-action="quest-open" data-id="${esc(q.uid)}">
-            <div class="bldg-pin-card">${portrait(q.who.id, q.who.name, 34)}<span class="bldg-pin-name">${esc(q.who.name)} <small>${esc(q.step.act.label)}</small></span></div>
+        (x, n) => `
+          <button class="bldg-hotspot sk-spot jb-spot ms-spot" style="left:21%;top:${30 + n * 14}%" data-action="quest-open" data-id="${esc(x.uid)}">
+            <div class="bldg-pin-card">${portrait(x.who.id, x.who.name, 34)}<span class="bldg-pin-name">${esc(x.who.name)} <small>${esc(x.label)}</small></span></div>
           </button>`
       )
       .join('');
@@ -123,6 +131,8 @@
     if (done) return { text: `${first(done.who.name)} tiene algo para ti`, label: 'Recoger', action: 'quest-claim', id: done.uid, gift: true };
     const ask = list.find((q) => q.st === 'on' && q.step.do === 'ask');
     if (ask) return { text: `${first(ask.who.name)} espera tu respuesta`, label: 'Decidir', action: 'quest-open', id: ask.uid };
+    const caso = list.find((q) => q.st === 'on' && q.step.caso && IC.CasesUI.ready(q.step.caso));
+    if (caso) return { text: IC.CasesUI.ready(caso.step.caso), label: 'Mirar', action: 'quest-open', id: caso.uid };
     const here = list.find((q) => q.st === 'on' && q.step.act && !q.step.act.why);
     if (here) return { text: here.step.task, label: here.step.act.label.length > 16 ? 'Ir' : here.step.act.label, action: 'quest-open', id: here.uid };
     return null;
@@ -191,7 +201,7 @@
     return `<div class="ms-list">${body}</div>`;
   }
   // Cuántas esperan algo de ti ahora mismo, para el globo de la app
-  const badge = (state) => IC.Quests.all(state).filter((q) => q.st === 'ready' || q.st === 'offer' || (q.st === 'on' && (q.step.do === 'ask' || (q.step.act && !q.step.act.why)))).length;
+  const badge = (state) => IC.Quests.all(state).filter((q) => q.st === 'ready' || q.st === 'offer' || (q.st === 'on' && (q.step.do === 'ask' || (q.step.act && !q.step.act.why) || (q.step.caso && IC.CasesUI.ready(q.step.caso))))).length;
 
   // =========================================================================
   // LA VENTANA: hablas con quien te la ha pedido
@@ -210,6 +220,7 @@
           <p class="ms-win-who">${esc(e.who.name)}</p>
           <h2 id="quest-title">${esc(e.title)}</h2>
           <div class="ms-speech">${e.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+          ${IC.CasesUI.culprit(e.seen)}
           ${e.perk ? `<div class="ms-perk">${CHECK}<div><strong>${esc(e.perk.title)}</strong><span>${esc(e.perk.text)}${e.perk.daily ? ` Ahora son ${money(e.perk.daily)} € al día.` : ''}</span></div></div>` : ''}
           ${chips ? `<ul class="op-chips ms-chips">${chips}</ul>` : ''}
           <button class="btn btn-amber" data-action="quest-close">Seguir</button>
@@ -217,6 +228,7 @@
     }
     const q = IC.Quests.view(state, shown.uid);
     const s = q.step;
+    if (s && s.caso) return IC.CasesUI.body(q);
     const act = actionOf(q, true);
     const opts = q.opts.length ? `<div class="ms-opts">${optButtons(q)}</div>` : '';
     const goods = goodsList(q);
@@ -226,6 +238,7 @@
         <p class="ms-win-who">${esc(q.who.name)}</p>
         <h2 id="quest-title">${esc(q.title)}</h2>
         <div class="ms-speech">${q.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+        ${IC.CasesUI.culprit(q.seen)}
         ${opts || (q.st === 'on' && s ? `<div class="ms-todo"><strong>${esc(s.task)}</strong>${meterOf(q)}${smallOf(q) ? `<small>${esc(smallOf(q))}</small>` : ''}</div>` : '')}
         ${goods}
         <div class="ms-win-btns">${act}<button class="btn btn-secondary" data-action="quest-close">${opts || goods || act ? 'Ahora no' : 'Vale'}</button></div>
@@ -233,10 +246,13 @@
   }
 
   function paint(state) {
-    IC.Paint.into(root(), `<div class="ms-win" data-key="${shown.end ? 'end' : esc(shown.uid)}">${body(state)}</div>`);
+    const q = shown.end ? null : IC.Quests.view(state, shown.uid);
+    const caso = q && q.step && q.step.caso;
+    IC.Paint.into(root(), `<div class="ms-win${caso ? ' cs' : ''}" data-key="${shown.end ? 'end' : esc(shown.uid)}${caso ? '-caso' : ''}">${body(state)}</div>`);
+    if (caso && IC.CasesUI.speak(root(), shown.uid, caso)) return; // Habla quien te acaba de contar algo
     // Con cada cosa nueva que dice se le oye hablar
     const said = [...root().querySelectorAll('.ms-speech p')].map((p) => p.textContent).join(' ');
-    const who = shown.end ? shown.end.who : IC.Quests.view(state, shown.uid).who;
+    const who = shown.end ? shown.end.who : q.who;
     if (said && said !== voiced && IC.FX && IC.FX.triggerSpriteTalk) IC.FX.triggerSpriteTalk(root().querySelector('.ms-win-face .npc-sprite-frame'), who.id, said, who.name);
     voiced = said;
   }
@@ -247,7 +263,7 @@
   }
   function openEnd(state, end) {
     show(state, { end });
-    sfx(end.got.some((g) => /€/.test(g.text)) ? 'cash' : 'upgrade');
+    sfx(!end.got.length ? 'click' : end.got.some((g) => /€/.test(g.text)) ? 'cash' : 'upgrade');
   }
   function show(state, what) {
     const was = isOpen();

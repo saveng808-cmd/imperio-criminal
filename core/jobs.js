@@ -69,7 +69,7 @@
   function refreshBoard(state) {
     if (state.era === 0) return fail('El Tuerto reparte lo que hay. Mañana habrá más.');
     const cost = REFRESH_COST;
-    if (state.cash < cost) return fail(`Necesitas ${cost}€.`);
+    if (state.cash < cost) return fail(`Necesitas ${IC.State.dots(cost)}€.`);
     state.cash -= cost;
     rollBoard(state, dayOf(vNow(state)), ensure(state).last);
     IC.State.saveState(state);
@@ -169,7 +169,7 @@
     else if (!open) why = f.kind === 'board' && !opensToday(def, arriveV) ? 'Hoy ya no llegas' : `Desde las ${hm(def.hours[0] * 60)}`;
     else if (sale && !sale.ok) why = sale.total < def.grams && state.street.location !== 'piso' && IC.State.getTotalGrams(state) >= def.grams ? 'Te has dejado la hierba en casa' : `Necesitas ${def.grams} g`;
     else if (state.energy < energy) why = `Necesitas ${energy} de energía`;
-    else if (def.stake && state.cash < def.stake) why = `Necesitas ${def.stake} € para sentarte`;
+    else if (def.stake && state.cash < def.stake) why = `Necesitas ${IC.State.dots(def.stake)} € para sentarte`;
     else if (f.msg && !IC.State.canFitContraband(state, f.msg.itemId, 'neutra', f.msg.amount)) why = `No te cabe ${IC.State.inStore(state)}`;
     return {
       id, kind: f.kind, key: f.key, def, item: f.item || null, msg: f.msg || null, sale,
@@ -310,9 +310,9 @@
     if (e.end) add({ escaped: 'escapas', caught: 'multa y calabozo', surrender: 'pierdes lo del encargo, pero la multa es menor' }[e.end], { escaped: 'good', caught: 'bad' }[e.end]);
     if (e.loot) {
       if (op.boss || op.quest) add(ownerOf(op).opView(state, op).gain(e.loot), e.loot > 0 ? 'good' : 'bad');
-      else if (op.war) add(op.war.mode === 'defensa' ? (e.loot > 0 ? `aguantáis un ${Math.round(e.loot * 100)} % más` : `cedéis un ${Math.round(-e.loot * 100)} %`) : `${sign(Math.round(op.pay * e.loot))} % de control${op.cash ? ` y ${sign(Math.round(op.cash * e.loot))} €` : ''}`, e.loot > 0 ? 'good' : 'bad');
+      else if (op.war) add(op.war.mode === 'defensa' ? (e.loot > 0 ? `aguantáis un ${Math.round(e.loot * 100)} % más` : `cedéis un ${Math.round(-e.loot * 100)} %`) : `${sign(Math.round(op.pay * e.loot))} % de control${op.cash ? ` y ${IC.State.dots(sign(Math.round(op.cash * e.loot)))} €` : ''}`, e.loot > 0 ? 'good' : 'bad');
       else if (op.kind === 'errand') add(`${sign(Math.round(e.loot * 100))}% del botín`, e.loot > 0 ? 'good' : 'bad');
-      else add(`${sign(Math.round(op.pay * e.loot))} €`, e.loot > 0 ? 'good' : 'bad');
+      else add(`${IC.State.dots(sign(Math.round(op.pay * e.loot)))} €`, e.loot > 0 ? 'good' : 'bad');
     }
     if (e.cash) add(`pagas ${money(-e.cash * k)} €`, 'bad');
     if (e.tons) add(`+${e.tons} t`, 'good');

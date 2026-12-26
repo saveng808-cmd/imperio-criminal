@@ -49,6 +49,14 @@
     devuelvo: ['{who} se quejaba de la última bolsa y le he devuelto {money}.'],
     llevo: ['Le he llevado {g} a {who}[ y me ha dado {money}].'],
 
+    // --- MISIONES ---
+    mision: ['He cerrado «{item}».[ Nos llevamos {money}.]', '«{item}», hecho.[ Nos dan {money}.]'],
+    pongo: ['He puesto {money} para «{item}».'],
+    pista: ['He hablado con {item}. Quien buscamos {place}.', 'Pista: {item} dice que {place}.'],
+    quienfue: ['¡Ha sido {item}! Caso cerrado.', 'Ya sé quién ha sido: {item}.'],
+    noera: ['He acusado a {item} y no era. Nos queda un intento.', 'No era {item}. Nos queda un intento.'],
+    sinsaber: ['Tampoco era {item}. Nos quedamos sin saber quién fue.'],
+
     // --- PROVEEDORES ---
     compra: [
       'He comprado {g} de {strain} a {dealer} por {money}.[ Calidad {quality}.][ {now}]',
@@ -166,9 +174,9 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'mision', 'pista', 'quienfue'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
-    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada'],
+    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber'],
     sleep: ['duermo'],
   };
 

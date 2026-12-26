@@ -72,10 +72,10 @@
     if (now) return now;
     if (step === 1) return { text: 'Ya tienes la hierba. Tu primer cliente está a punto de escribirte' };
     const { debt } = st.employers.tuerto;
-    if (state.cash < debt) return { text: `Le debes ${debt} € a El Tuerto. Vende lo que te queda y págale` };
+    if (state.cash < debt) return { text: `Le debes ${IC.State.dots(debt)} € a El Tuerto. Vende lo que te queda y págale` };
     return st.location === 'trastero'
-      ? { text: `Págale a El Tuerto los ${debt} € que le debes`, label: 'Pagar', action: 'open-dealer', id: 'tuerto' }
-      : goTo('trastero', `Ya puedes pagarle a El Tuerto los ${debt} € que le debes`);
+      ? { text: `Págale a El Tuerto los ${IC.State.dots(debt)} € que le debes`, label: 'Pagar', action: 'open-dealer', id: 'tuerto' }
+      : goTo('trastero', `Ya puedes pagarle a El Tuerto los ${IC.State.dots(debt)} € que le debes`);
   }
 
   function next(state) {
@@ -230,7 +230,7 @@
     const home = Math.floor(state.street.mattressCash || 0);
     const row = (label, action, max) => `
       <div class="hm-row"><span>${label}</span>${[50, 100]
-        .map((n) => `<button class="btn btn-secondary" data-action="${action}" data-id="${n}" ${max < n ? 'disabled' : ''}>${n} €</button>`)
+        .map((n) => `<button class="btn btn-secondary" data-action="${action}" data-id="${n}" ${max < n ? 'disabled' : ''}>${IC.State.dots(n)} €</button>`)
         .join('')}<button class="btn btn-amber" data-action="${action}" data-id="all" ${max < 1 ? 'disabled' : ''}>Todo</button></div>`;
     IC.Paint.into(document.getElementById('stash-body'), `
       <p>Lo que escondes en Tu Piso no te lo quita ni la policía ni nadie. También cuenta para tu cártel.</p>

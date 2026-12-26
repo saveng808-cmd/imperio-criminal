@@ -700,20 +700,20 @@
       if (kind === 0) {
         const g = int(2, hard ? 9 : 6);
         const p = int(5, hard ? 12 : 10);
-        return [`${a}: ${g} g a ${p} €`, g * p, [p, g, 2 * p, 2 * g, 3 * p, 10, p + 1, g + 1]];
+        return [`${a}: ${g} g a ${IC.State.dots(p)} €`, g * p, [p, g, 2 * p, 2 * g, 3 * p, 10, p + 1, g + 1]];
       }
       if (kind === 1) {
         const x = int(4, hard ? 14 : 9) * 10;
         const y = hard ? int(11, x - 15) : int(1, x / 10 - 2) * 10;
-        return [`${a} debe ${x} € y da ${y} €`, x - y, hard ? [1, 2, 9, 10, 11, 20] : [10, 20, 30, 40]];
+        return [`${a} debe ${IC.State.dots(x)} € y da ${IC.State.dots(y)} €`, x - y, hard ? [1, 2, 9, 10, 11, 20] : [10, 20, 30, 40]];
       }
       if (kind === 2) {
         const x = hard ? int(16, 78) : int(2, 8) * 5;
         const y = hard ? int(13, 59) : int(2, 8) * 5;
-        return [`${a} pone ${x} € y ${b} ${y} €`, x + y, hard ? [1, 2, 9, 10, 11, 20] : [5, 10, 15, 20]];
+        return [`${a} pone ${IC.State.dots(x)} € y ${b} ${IC.State.dots(y)} €`, x + y, hard ? [1, 2, 9, 10, 11, 20] : [5, 10, 15, 20]];
       }
       const x = hard ? int(24, 95) : int(5, 12) * 10;
-      return [`La mitad de ${x % 2 ? x + 1 : x} €`, Math.ceil(x / 2), hard ? [1, 2, 4, 5, 10, 11] : [5, 10, 15, 20]];
+      return [`La mitad de ${IC.State.dots(x % 2 ? x + 1 : x)} €`, Math.ceil(x / 2), hard ? [1, 2, 4, 5, 10, 11] : [5, 10, 15, 20]];
     }
 
     // Unas veces hay más resultados por debajo y otras por encima: si no, bastaría con ir al del medio
@@ -732,7 +732,7 @@
       row.innerHTML = `<span>${esc(text).replace(/(\d) (€|g)/g, '$1\u00a0$2')}</span><b>=</b><em></em>`;
       sums.append(row);
       while (sums.children.length > 4) sums.firstElementChild.remove();
-      options.innerHTML = list.map((n) => `<span>${n} €</span>`).join('');
+      options.innerHTML = list.map((n) => `<span>${IC.State.dots(n)} €</span>`).join('');
       // La luz empieza en cualquiera: si saliese siempre a la misma distancia del bueno, bastaría con contar
       i = int(0, list.length - 1);
       age = 0;
@@ -756,7 +756,7 @@
           u.miss('No cuadra', at);
           return;
         }
-        row.querySelector('em').textContent = `${right} €`;
+        row.querySelector('em').textContent = `${IC.State.dots(right)} €`;
         row.classList.add('ok');
         options.children[i].classList.add('good');
         rest = 0.55;

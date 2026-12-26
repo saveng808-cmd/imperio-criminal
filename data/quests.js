@@ -12,6 +12,8 @@
 //               heat  bajar el calor { max }             tons  tener toneladas listas { n }
 //               wait  esperar { mins }                   ask   decidir { opts }
 //               scene una escena por momentos            { path, art, place, zone, hours, energy, pass, win, lose: lo que dice si sale mal }
+//               caso  averiguar quién ha sido (core/cases.js) { mal: lo que dice si acusas a quien no era, miss: el paso si fallas dos veces, yours: las caras se parecen a la tuya }
+//                     En lo que se escribe después, {quien} es quien ha sido y {mal}, la última persona acusada sin razón
 // say = lo que te escribe al llegar a ese paso     task = lo que tienes que hacer     next = el paso que sigue ('fin:x' es un final)
 // Una respuesta: { id, label, hint, cost, stat, base, go: a dónde lleva, say: lo que contesta si no lleva a ningún sitio,
 //                  bad: lo que contesta si falla la tirada, mark: lo que se recuerda, moral, if: solo si antes pasó eso }
@@ -57,6 +59,12 @@
     ms_estrella: { name: 'Estrella', tag: 'Se casa el sábado' },
     ms_aurora: { name: 'Aurora Lamas', tag: 'Jueza' },
     ms_baltasar: { name: 'Baltasar', tag: 'Capitán sin barco' },
+    ms_fidel: { name: 'Fidel', tag: 'Proyeccionista jubilado' },
+    ms_nieves: { name: 'Nieves', tag: 'La copistería' },
+    ms_fina: { name: 'Fina', tag: 'Limpia tu local los martes' },
+    ms_teofilo: { name: 'Teófilo', tag: 'Relojero' },
+    ms_renata: { name: 'Renata', tag: 'Heladera' },
+    ba_pipas: { name: 'El Pipas', tag: 'Treinta y un años en ese banco' },
     // Quien te pide un favor corto
     op_vecina: { name: 'La vecina del segundo', tag: 'No duerme nunca' },
     ba_paquita: { name: 'Doña Paquita', tag: 'Manda en la calle' },
@@ -71,7 +79,7 @@
   Object.assign(IC.JobsData.PEOPLE, {
     ms_gines: 'Don Ginés', ms_sobrino: 'Uno de los sobrinos', ms_noa: 'Noa', ms_lino: 'Lino', ms_quesada: 'Quesada', ms_amparo: 'Amparo',
     ms_casto: 'Casto', ms_lola: 'Lola', ms_herminia: 'Doña Herminia', ms_bruno: 'Bruno', ms_olvido: 'Olvido', ms_leocadio: 'Leocadio', ms_casilda: 'Casilda',
-    ms_ivan: 'Iván', ms_estrella: 'Estrella', ms_eladio: 'Eladio', ms_baltasar: 'Baltasar',
+    ms_ivan: 'Iván', ms_estrella: 'Estrella', ms_eladio: 'Eladio', ms_baltasar: 'Baltasar', ms_fidel: 'Fidel', ms_teofilo: 'Teófilo', ms_renata: 'Renata',
   });
 
   // =========================================================================
@@ -99,6 +107,11 @@
     licencia: { who: 'ms_quesada', title: 'Almacén de sillas, con licencia', text: 'Tu local tiene los papeles en regla: el calor baja 2 % más cada hora.' },
     cuentas: { who: 'ms_gines', title: 'Las cuentas de Don Ginés', text: 'Cobra por ti lo que nadie quería pagarte. Cada mañana, algo cae.', daily: [40, 80, 120, 160] },
     perfume: { who: 'ms_basilio', title: 'Un perfume con tu nombre', text: 'Se vende en sitios donde no te dejarían entrar. Cada mañana llega tu parte.', daily: [40, 90, 140, 180] },
+    cine: { who: 'ms_fidel', title: 'El cine de verano', text: 'Una noche de cada tres hay película bajo El Puente, y se llena de gente con ganas de comprar.' },
+    banco: { who: 'ba_pipas', title: 'El silbido del Pipas', text: 'Desde su banco ve El Puente entero y silba si viene alguien: allí casi nunca te paran.' },
+    doble: { who: 'ms_nieves', title: 'Tu doble oficial', text: 'En una redada no saben a cuál de los dos llevarse: pierdes la mitad de dinero que antes.' },
+    relojes: { who: 'ms_teofilo', title: 'Los relojes de Teófilo', text: 'Tus lámparas van en hora: las plantas del local crecen un 10 % más deprisa.' },
+    helados: { who: 'ms_renata', title: 'Heladería Sin Novedad', text: 'Pusiste tú el local, y del pistacho vive mucha gente. Cada mañana llega tu parte.', daily: [0, 60, 100, 140] },
     toga: { who: 'ms_aurora', title: 'Una jueza que te debe una', text: 'Hay papeles que tardan más en llegar: el calor baja 2 % más cada hora.' },
   };
 
@@ -111,6 +124,151 @@
   // =========================================================================
   const STORIES = [
     // --- ERA I ---
+    {
+      id: 'jamon', era: [0], respect: 38, who: 'ba_paquita', title: 'El jamón de la rifa',
+      hola: ['Corazón, una desgracia. Ha desaparecido el jamón de la rifa. El bueno. El de la campana.', 'Estaba en mi ventana, con su lazo. He salido a regar y ya solo quedaba el lazo.'],
+      opts: [
+        yes('¿Quién pasó por allí?'),
+        more('¿Un jamón en la ventana?', ['Para que lo viera la gente y comprara papeletas. Marketing, lo llama mi nieta.', 'Y lo vio la gente, sí.']),
+        no('Ahora no puedo, doña Paquita', 'Bueno. Un jamón de nueve kilos no corre. Quien se lo llevó, tampoco mucho. Te espero.'),
+      ],
+      steps: {
+        start: {
+          do: 'caso', next: 'delantal', miss: 'fin:mitad', task: 'Averigua quién se llevó el jamón: pregunta por el barrio y descarta caras.',
+          say: ['A esa hora pasaron seis personas por debajo de mi ventana. Me las ha sacado la de enfrente, que graba la calle para un concurso.', 'Alguien del barrio tuvo que ver a quien llevaba un jamón. Eso no se disimula.'],
+          mal: ['{mal} me ha traído el tique del supermercado: a esa hora estaba comprando lejía. Qué apuro he pasado.', 'Mira mejor, que a la segunda ya no me abre nadie la puerta.'],
+        },
+        delantal: {
+          do: 'ask', task: 'Decide qué pasa con el jamón.',
+          say: ['Me ha abierto con el delantal puesto y un cuchillo jamonero en la mano.', 'Dice que lo vio ahí solo, con el lazo, y que le dio pena. Quedan ocho kilos. ¿Y ahora qué hacemos?'],
+          opts: [
+            { id: 'rifa', label: 'Que lo confiese en la rifa, con micrófono', hint: 'De esto se va a hablar', go: 'fin:rifa' },
+            { id: 'plaza', label: 'Que lo corte en la plaza para todo el barrio', hint: 'Hay jamón para los del coche azul', go: 'fin:plaza', moral: 4 },
+            { id: 'otro', label: 'Compramos otro y aquí no ha pasado nada', cost: 60, go: 'fin:otro', moral: 6 },
+          ],
+        },
+      },
+      ends: {
+        rifa: {
+          note: 'Encontraste el jamón y hubo confesión con micrófono.', mood: 'happy',
+          say: ['Ha subido al escenario y lo ha contado llorando. Han aplaudido. Le han comprado cuarenta papeletas de la pena.', 'La campana ya tiene pieza nueva. Y a ti te nombra todo el mundo.'],
+          prize: [['respect', 12], ['cash', 40]],
+        },
+        plaza: {
+          note: 'Hubo jamón para todo el barrio, cortado por quien se lo llevó.', mood: 'happy',
+          say: ['Corta de miedo. Ha salido a loncha por vecino, y dos para el del banco, que ha llorado.', 'Hasta los del coche azul han bajado con un trozo de pan. Se les ha olvidado a qué venían.'],
+          prize: [['heat', -14], ['respect', 9], ['clients', 3]],
+        },
+        otro: {
+          note: 'Pagaste otro jamón y nadie supo nada.', mood: 'happy',
+          say: ['El nuevo es mejor que el viejo. No se lo digas a nadie, que de eso va el trato.', '{quien} te manda recuerdos y a alguien que te quiere conocer. Por lo tuyo.'],
+          prize: [['contact', 1], ['clients', 4], ['respect', 5]],
+        },
+        mitad: {
+          note: 'El jamón volvió solo. Con menos jamón.', mood: 'neutral',
+          say: ['Ha vuelto. Esta mañana, en la ventana, con una nota: «Perdón. Estaba buenísimo».', 'Falta la mitad. Rifaremos la otra. Gracias por intentarlo, corazón.'],
+          prize: [['respect', 3]],
+        },
+      },
+    },
+    {
+      id: 'cine', era: [0], respect: 52, who: 'ms_fidel', title: 'La última sesión del Avenida',
+      hola: ['Buenas. Soy Fidel. Cuarenta años echando películas en el Cine Avenida. Lo cerraron para hacer un parking. El parking tampoco lo han hecho.', 'Quiero dar la última sesión. Al aire libre, debajo de El Puente. Me falta todo menos las ganas.'],
+      opts: [
+        yes('¿Qué hace falta?'),
+        more('¿Qué película?', ['La que estaba montada el día que cerraron. No llegó a ponerse.', 'No te digo cuál. Llevo once años aguantándome.']),
+        no('No tengo tiempo para películas', 'Dura noventa minutos. Pero lo entiendo. Cuando puedas, seguirá siendo la última.'),
+      ],
+      steps: {
+        start: {
+          do: 'scene', path: ['cine_1', 'cine_2', 'cine_3'], art: 'puerta', place: 'El Cine Avenida, por detrás', zone: 'callejon', hours: [18, 28], energy: 16, label: 'Entrar en el cine', next: 'calma',
+          say: ['Lo primero, el proyector. Sigue dentro del Avenida, al fondo de El Callejón. La cadena de la puerta la puse yo. La llave la perdí yo.', 'Hay que ir de tarde o de noche, bajar una máquina de ochenta kilos y no despertar a las palomas. Viven en el gallinero. Tiene su gracia.'],
+          task: 'Saca el proyector del Cine Avenida: está en El Callejón, de 18:00 a 4:00.',
+          lose: ['Se han despertado las palomas y aquello parecía el estreno. Mañana volvemos, que ellas también duermen.'],
+        },
+        calma: {
+          do: 'heat', max: 15, next: 'sesion', task: 'Baja el calor al 15 % o menos, para que no corten la película.',
+          say: ['¡Qué máquina! Le he pasado un paño y ha arrancado a la primera. Yo, a la tercera.', 'Ahora hace falta un barrio tranquilo. Si esa noche pasa un coche azul, me cortan la película.'],
+        },
+        sesion: {
+          do: 'sell', g: 10, night: true, next: 'rollo', task: 'Vende 10 g de noche, entre el público del cine.',
+          say: ['¡Esta noche hay cine! He colgado una sábana entre dos pilares. Es de mi hermana. Mi hermana no lo sabe.', 'Va a venir gente que no cabe. Tú a lo tuyo, pero en voz baja. En el cine no se habla.'],
+        },
+        rollo: {
+          do: 'ask', task: 'Decide qué hace Fidel con el último rollo.',
+          say: ['Ha salido perfecto, y queda un rollo sin poner. En la caja dice «ESTE NO», con la letra de mi mujer, que en paz descanse.', 'Siguen todos sentados, mirando la sábana. ¿Qué hago?'],
+          opts: [
+            { id: 'poner', label: 'Póngalo', hint: 'Ni él sabe lo que hay', go: 'fin:boda' },
+            { id: 'gorra', label: 'Póngalo, pero antes pase la gorra', stat: 'labia', base: 0.55, go: 'fin:gorra', bad: ['Han mirado la gorra, me han mirado a mí y han mirado al suelo. Aquí no se cobra, dicen.', 'Así que lo pongo o me lo guardo.'] },
+            { id: 'guardar', label: 'Guárdelo para usted', go: 'fin:cocina', moral: 6 },
+          ],
+        },
+      },
+      ends: {
+        boda: {
+          note: 'El último rollo del Avenida era la boda de Fidel, y lo vio todo el barrio.', mood: 'happy',
+          say: ['Era nuestra boda. La grabó mi cuñado, torcida y sin sonido. Doscientas personas llorando y un perro ladrándole al cura.', 'Me han pedido otra sesión. Y otra. Una noche de cada tres, mientras aguante la sábana.'],
+          prize: [['respect', 10], ['perk', 'cine']],
+        },
+        gorra: {
+          note: 'Pasasteis la gorra y luego salió una boda en la sábana.', mood: 'happy',
+          say: ['Doscientos diez euros, dos botones y un vale de la peluquería. Y luego, el rollo: era nuestra boda. Qué mal bailaba yo.', 'Toma tu mitad. Los botones me los quedo, que uno es mío.'],
+          prize: [['cash', 105], ['respect', 7], ['clients', 3]],
+        },
+        cocina: {
+          note: 'Fidel se guardó el último rollo, y nadie preguntó.', mood: 'happy',
+          say: ['Lo he visto yo solo, en casa, en la pared de la cocina. Era nuestra boda. Qué guapa ella y qué mal bailaba yo.', 'Le he hablado de ti a la primera fila entera. Alguno ya me ha pedido tu número.'],
+          prize: [['contact', 2], ['respect', 7]],
+        },
+      },
+    },
+    {
+      id: 'banco', era: [0], respect: 90, who: 'ba_pipas', title: 'El banco del Pipas',
+      hola: ['Se han llevado el banco. MI banco. Treinta y un años sentado ahí y me lo cambian por una maceta.', 'Una maceta con un árbol que da menos sombra que yo. ¿Me ayudas o me siento en la maceta?'],
+      opts: [
+        yes('Vamos a por ese banco'),
+        more('¿No le vale otro?', ['No es el banco. Es lo que se ve desde el banco.', 'Y además tiene la forma. Años me ha costado.']),
+        no('Es solo un banco', 'Solo un banco, dice. Y la luna, una piedra. Ya vendrás.'),
+      ],
+      steps: {
+        start: {
+          do: 'clients', n: 5, next: 'almacen', task: 'Haz 5 pases y pide de paso una firma para el banco del Pipas.',
+          say: ['Me han dicho en el ayuntamiento que con firmas se lo piensan. Pensar no los he visto nunca, pero las firmas las quiero.', 'Tú ves a mucha gente. Pásales la hoja. Quien no sepa firmar, que dibuje un banco.'],
+        },
+        almacen: {
+          do: 'scene', path: ['banco_1', 'banco_2', 'banco_3'], art: 'trastero', place: 'El almacén municipal', zone: 'callejon', hours: [21, 29], energy: 18, label: 'Ir a por el banco', next: 'sitio',
+          say: ['¡Cuarenta y dos firmas y seis bancos dibujados! Las he llevado yo. Me han dado el número 4.318. Van por el doce.', 'Así que plan B. Los bancos viejos los guardan en el almacén municipal, detrás de El Callejón. De noche solo hay un vigilante, y duerme sentado.'],
+          task: 'De noche, saca el banco del Pipas del almacén municipal. Está en El Callejón.',
+          lose: ['Cuarenta bancos iguales y el vigilante con insomnio. Mañana libra, que me lo ha dicho él.'],
+        },
+        sitio: {
+          do: 'ask', task: 'Decide dónde ponéis el banco.',
+          say: ['¡Es él! Tiene mis iniciales, mi forma y treinta y un años de cáscaras.', 'Y como ahora es un banco clandestino, lo podemos poner donde queramos. ¿Dónde?'],
+          opts: [
+            { id: 'mismo', label: 'Donde estaba, al lado de la maceta', hint: 'Desde ahí se ve El Puente entero', go: 'fin:mismo' },
+            { id: 'portal', label: 'Delante de mi portal', hint: 'El Pipas viene incluido', go: 'fin:portal' },
+            { id: 'puerta', label: 'En la puerta del ayuntamiento', hint: 'Se va a montar una buena', go: 'fin:puerta' },
+          ],
+        },
+      },
+      ends: {
+        mismo: {
+          note: 'El banco volvió a su sitio, y El Pipas también.', mood: 'happy',
+          say: ['Han venido los del ayuntamiento, han mirado el banco, han mirado la maceta y se han ido. En el papel pone que todo está como estaba.', 'Desde aquí se ve El Puente entero. A partir de hoy, si viene el coche azul, silbo. Gratis, que eres de la casa.'],
+          prize: [['respect', 10], ['perk', 'banco']],
+        },
+        portal: {
+          note: 'El Pipas vive prácticamente en tu portal.', mood: 'happy',
+          say: ['Se está bien aquí. Hay corriente, pero se ve quién entra y quién pregunta por ti.', 'Ya he despachado a dos. A uno le he vendido pipas. Y te he apuntado a qué horas pasan.'],
+          prize: [['heat', -18], ['rounds', 4], ['respect', 7]],
+        },
+        puerta: {
+          note: 'Durante once días hubo un banco en la puerta del ayuntamiento.', mood: 'happy',
+          say: ['Once días lleva ahí. Se ha sentado hasta la concejala. Ha dicho que es muy cómodo y que quién lo ha puesto.', 'Han salido cuarenta personas a decir que ellas. Nunca había visto a este barrio ponerse de acuerdo.'],
+          prize: [['respect', 16], ['contact', 1], ['heat', 6]],
+        },
+      },
+    },
     {
       id: 'cartas', era: [0], respect: 24, who: 'ms_dolores', title: 'Una saca sin repartir',
       hola: ['Soy Dolores, la cartera. Que nadie se asuste, que no traigo multas.', 'Han cerrado la oficina vieja y detrás de un armario ha aparecido una saca entera sin repartir. De hace veinticinco años.'],
@@ -736,6 +894,156 @@
 
     // --- ERA II ---
     {
+      id: 'doble', era: [1, 2], respect: 208, who: 'ms_nieves', title: 'Alguien se hace pasar por ti',
+      hola: ['Hola, soy Nieves, la de la copistería. Es por lo de tus quinientas tarjetas. Las que recogiste ayer.', 'Lo que pasa es que acabo de cruzarme contigo por la calle, y ayer medías bastante menos.'],
+      opts: [
+        yes('Yo no he pedido ninguna tarjeta'),
+        more('¿Qué pone en las tarjetas?', ['Tu nombre, tu cara y «Se cobra en mano».', 'La letra es horrible. Eso fue lo que me hizo sospechar.']),
+        no('Ahora no estoy para tarjetas', 'Pues tu otro yo sí. Vino con un maletín. Cuando quieras saber más, aquí estoy.'),
+      ],
+      steps: {
+        start: {
+          do: 'caso', yours: true, next: 'cara', miss: 'fin:fuga', task: 'Encuentra a quien se hace pasar por ti: pregunta a quien vio algo y descarta caras.',
+          say: ['Alguien va por ahí cobrando en tu nombre. Tres tiendas y una academia de inglés, que yo sepa.', 'He mirado la cámara de la copistería: esta semana han entrado seis personas con tu cara. No sabía que estabas de moda.'],
+          mal: ['{mal} se parece a ti de nacimiento. Dice que lleva años sufriéndolo.', 'Te pide por favor que cambies de peinado. Prueba otra vez, y con cuidado.'],
+        },
+        cara: {
+          do: 'ask', task: 'Decide qué haces con quien te imita.',
+          say: ['{quien}. Te imita hasta callando. Da un poco de miedo.', 'Dice que te admira, que empezó por la chaqueta y que se le fue de las manos. Ha cobrado 900 € con tu cara. ¿Qué hacemos?'],
+          opts: [
+            { id: 'fichar', label: 'Que siga, pero para mí', hint: 'Ser dos tiene sus ventajas', go: 'fin:oficial' },
+            { id: 'devolver', label: 'Que lo devuelva, puerta por puerta', hint: 'Pidiendo perdón. Con tu cara', go: 'fin:puertas', moral: 6 },
+            { id: 'cobrar', label: 'Que me lo dé a mí', hint: '900 €', go: 'fin:sobre', moral: -5 },
+          ],
+        },
+      },
+      ends: {
+        oficial: {
+          note: 'Tienes un doble, y está en nómina.', mood: 'happy',
+          say: ['Esta mañana estabas en la ventana de tu local, saludando. A la vez que comprabas el pan. Si alguien pregunta, tienes coartada hasta para el pan.', 'Las tarjetas os las dejo a mitad de precio. Sois dos.'],
+          prize: [['respect', 9], ['perk', 'doble']],
+        },
+        puertas: {
+          note: 'Quien te imitaba devolvió todo, puerta por puerta.', mood: 'happy',
+          say: ['Ha ido tienda por tienda, con tu cara, pidiendo perdón. Ahora todo el mundo piensa que eres un encanto.', 'En la academia de inglés se ha apuntado al nivel básico. Con tu nombre.'],
+          prize: [['respect', 14], ['heat', -15]],
+        },
+        sobre: {
+          note: 'Cobraste lo que alguien había cobrado con tu cara.', mood: 'neutral',
+          say: ['Te lo ha dado todo, en billetes pequeños y en un sobre con tu foto.', 'Las tiendas han puesto un cartel: «No pagamos a nadie con esta cara». Es la tuya.'],
+          prize: [['cash', 900], ['respect', 4]],
+        },
+        fuga: {
+          note: 'Quien te imitaba se fue a otra ciudad con cuatrocientas tarjetas.', mood: 'neutral',
+          say: ['Se ha ido. Ha dejado una chaqueta como la tuya y una nota: «Ha sido un honor».', 'He tirado las tarjetas que quedaban. Menos una, que la foto era buena.'],
+          prize: [['respect', 4]],
+        },
+      },
+    },
+    {
+      id: 'inquilino', era: [1, 2], respect: 232, who: 'ms_fina', title: 'Falta un yogur de limón',
+      hola: ['Soy Fina, la que limpia tu local los martes. Aquí pasa algo raro.', 'Llego y ya está limpio. Falta un yogur de limón, y en su sitio hay cincuenta céntimos.'],
+      opts: [
+        yes('¿Desde cuándo pasa eso?'),
+        more('¿No será alguien de los míos?', ['¿De los tuyos? Los tuyos no han visto una fregona ni en foto.', 'Además, el yogur lo pagan. Eso los descarta a todos.']),
+        no('Que limpie quien quiera', 'A mí me pagas igual. Pero si una noche te tapan con una manta, luego no me digas que no te avisé.'),
+      ],
+      steps: {
+        start: {
+          do: 'wait', mins: 240, next: 'noche', task: 'Fina ha puesto harina en el pasillo. Espera a ver de quién son las huellas.',
+          say: ['Desde que abriste. Primero, los yogures. Luego, los relojes: todos en hora. Hasta el del microondas.', 'He echado harina en el pasillo. Dentro de un rato sabremos de quién son los pies.'],
+        },
+        noche: {
+          do: 'scene', path: ['inquilino_1', 'inquilino_2', 'inquilino_3'], art: 'trastero', place: 'Detrás de la pared de tu local', hours: [22, 30], energy: 12, label: 'Esperar a oscuras', next: 'teofilo',
+          say: ['Hay huellas. De zapatilla de cuadros, un cuarenta y uno. Salen de la pared y vuelven a la pared.', 'Yo ahí no entro, que tengo nietos. Te he dejado una linterna y un yogur de cebo.'],
+          task: 'De noche, quédate a oscuras en tu local y mira quién sale de la pared.',
+          lose: ['Te has dormido con la linterna en la mano. Y te han tapado con una manta. Mañana, café.'],
+        },
+        teofilo: {
+          do: 'ask', task: 'Decide qué pasa con Teófilo.',
+          say: ['Se llama Teófilo. Era relojero, y tu local era su taller. Cuando lo vendieron, nadie miró en el altillo y él no quiso molestar.', 'Nueve años lleva ahí arriba. Dice que contigo se ríe más que con los de antes. Los de antes eran notarios. ¿Qué hacemos con él?'],
+          opts: [
+            { id: 'quedarse', label: 'Que se quede. Esta es su casa', hint: 'Entiende de temporizadores', go: 'fin:relojes', moral: 8 },
+            { id: 'piso', label: 'Buscarle un piso con ventana', cost: 700, go: 'fin:balcon', moral: 8 },
+            { id: 'echar', label: 'Que recoja sus cosas', hint: 'A tu gente no le va a gustar', go: 'fin:maleta', moral: -10 },
+          ],
+        },
+      },
+      ends: {
+        relojes: {
+          note: 'Detrás de tu pared vive un relojero, y todo va en hora.', mood: 'happy',
+          say: ['Ha llorado un poquito y se ha ido derecho a los temporizadores de las lámparas. Dice que iba cada una a su aire.', 'Ahora tus plantas amanecen todas a la vez. Y la nevera está llena de yogures.'],
+          prize: [['crew', 6], ['respect', 8], ['perk', 'relojes']],
+        },
+        balcon: {
+          note: 'Le buscaste a Teófilo un piso con balcón.', mood: 'happy',
+          say: ['Un segundo con balcón. Se pasa la tarde diciéndole la hora a quien cruza la calle.', 'Te ha dejado un bote en el altillo: nueve años de monedas de cincuenta céntimos y una nota que dice «por las molestias».'],
+          prize: [['cash', 950], ['respect', 11], ['crew', 4]],
+        },
+        maleta: {
+          note: 'Echaste a Teófilo. Dejó la cama hecha.', mood: 'angry',
+          say: ['Ha bajado con una maleta y un reloj de pared. Ha dejado la cama hecha y el altillo barrido.', 'Tu gente no habla. Y yo, los martes, voy a limpiar lo justo.'],
+          prize: [['crew', -10], ['respect', 3]],
+        },
+      },
+    },
+    {
+      id: 'helados', era: [1, 2, 3], respect: 260, who: 'ms_renata', title: 'La furgoneta de los helados',
+      hola: ['Hola. Soy Renata y vendo helados. La policía me ha alquilado la furgoneta para vigilarte.', 'Te lo cuento porque me pagan tarde y porque no apagan la musiquilla ni de noche.'],
+      opts: [
+        yes('Cuéntamelo todo'),
+        more('¿La furgoneta de la musiquilla?', ['Esa. La que lleva nueve días delante de tu local, tocando lo mismo.', 'Dentro hay dos agentes, un micrófono y sesenta litros de vainilla.']),
+        no('Que vigilen lo que quieran', 'Vale. Si oyes la musiquilla, sonríe. Te están grabando.'),
+      ],
+      steps: {
+        start: {
+          do: 'ask', task: 'Decide qué haces con la furgoneta que te vigila.',
+          say: ['Son Segura y Bravo. El plan era disimular, pero se les acercó una señora y le vendieron un cucurucho. Ahora tienen cola.', 'Si se cansan o se distraen, podemos entrar a por la cinta. ¿Cómo lo hacemos?'],
+          opts: [
+            { id: 'cola', label: 'Que mi gente compre helados hasta que no den abasto', cost: 300, go: 'noche' },
+            { id: 'cafe', label: 'Llevarles un café y sacarles el horario', stat: 'labia', base: 0.52, go: 'noche', bad: ['Segura dice que de eso no puede hablar. Bravo te ha ofrecido pistacho. No ha salido nada más.', 'Habrá que hacerlo por lo caro o por lo aburrido.'] },
+            { id: 'nada', label: 'Portarnos bien hasta que se aburran', hint: 'Hay que bajar el calor', go: 'calma' },
+          ],
+        },
+        calma: {
+          do: 'heat', max: 15, next: 'noche', task: 'Baja el calor al 15 % o menos mientras te vigilan.',
+          say: ['Eso. Un día sin nada que apuntar y se ponen a inventar sabores.'],
+        },
+        noche: {
+          do: 'scene', path: ['helados_1', 'helados_2', 'helados_3'], art: 'fachada', place: 'Dentro de la furgoneta', hours: [22, 30], energy: 16, label: 'Entrar en la furgoneta', next: 'cinta',
+          say: ['¡Ya! Se han ido a cenar. La cinta de estos nueve días la guardan en el congelador, entre la nata y la fresa.', 'Yo te abro. Tú buscas la cinta y no te comes nada, que llevo la cuenta.'],
+          task: 'De noche, saca la cinta de la furgoneta de los helados.',
+          lose: ['Ha saltado la musiquilla y ha bajado medio barrio en pijama a comprar. Mañana probamos otra vez.'],
+        },
+        cinta: {
+          do: 'ask', task: 'Decide qué haces con la cinta.',
+          say: ['La hemos oído entera. Nueve días. Sale la musiquilla, sale Bravo pidiéndole perdón a la nata y sale alguien de los tuyos cantando en la ducha.', 'De lo vuestro, ni una palabra. ¿Qué hago con ella?'],
+          opts: [
+            { id: 'devolver', label: 'Déjala donde estaba', hint: 'Demuestra que aquí no pasa nada', go: 'fin:novedad' },
+            { id: 'receta', label: 'Graba encima la receta del pistacho', hint: 'La va a oír el comisario', go: 'fin:pistacho' },
+            { id: 'local', label: 'Búscales un local, que esto se les da bien', cost: 900, go: 'fin:heladeria', moral: 4 },
+          ],
+        },
+      },
+      ends: {
+        novedad: {
+          note: 'La policía te escuchó nueve días y solo oyó una musiquilla.', mood: 'happy',
+          say: ['El informe dice: «Sin novedad. La vainilla, excelente». Han cerrado el caso.', 'Me han devuelto la furgoneta limpia y me han pagado. Todavía no me lo creo.'],
+          prize: [['heat', -35], ['respect', 9]],
+        },
+        pistacho: {
+          note: 'En comisaría tienen una cinta tuya de cuarenta minutos sobre el pistacho.', mood: 'happy',
+          say: ['Le han puesto la cinta al comisario. Cuarenta minutos de pistacho. Ha pedido dos litros para la comisaría.', 'Dice que de ti no tiene nada, pero que lo cuentas muy bien.'],
+          prize: [['respect', 15], ['heat', -12]],
+        },
+        heladeria: {
+          note: 'Segura y Bravo dejaron el uniforme y abrieron una heladería.', mood: 'happy',
+          say: ['Han colgado el uniforme los dos. Abren el jueves. La heladería se llama «Sin Novedad».', 'Han puesto por escrito que una parte es tuya. Con sello. La costumbre.'],
+          prize: [['respect', 10], ['perk', 'helados']],
+        },
+      },
+    },
+    {
       id: 'copa', era: [1, 2, 3], respect: 0, who: 'ms_elvira', title: 'La Copa del Barrio',
       hola: ['Soy Elvira. Organizo la Copa del Barrio: un concurso que no existe, en un sitio que no digo, con un jurado que nunca ha venido.', 'Me dicen que en tu local se hacen cosas finas. ¿Te apuntas?'],
       opts: [
@@ -1324,6 +1632,38 @@
   // =========================================================================
   const FAVORS = [
     {
+      id: 'bici', era: [0], giver: 'cliente', title: 'Una bici con timbre', days: 2, step: { do: 'caso', task: 'Averigua quién se llevó la bici: pregunta por el barrio y descarta caras.', mal: ['{mal} no sabe montar en bici. Lo ha demostrado delante de mí. Se ha hecho daño.', 'Mira mejor, que me quedo sin barrio al que preguntar.'] },
+      hola: ['Me han robado la bici. La buena. La del timbre.', 'Una amiga estaba haciendo fotos de la calle justo entonces. Salen seis caras. ¿Me averiguas cuál?'],
+      si: 'Mándame esas caras', no: 'Ahora no puedo', vale: 'Ahí van. Una de las seis está pedaleando en mi sillín ahora mismo. Se me revuelve todo.', pasa: 'Pues a pie. Como los romanos.',
+      fin: ['¡{quien}! Tenía la bici en el pasillo, de perchero.', 'Me la ha devuelto con la cadena engrasada. Le he hablado de ti a medio carril bici.'], tarde: ['La he visto pasar por la avenida. Con otro timbre. Ya no es la misma.'],
+      falla: ['{mal} tampoco era. Ya me da vergüenza preguntar. Me compro un patinete.'],
+      prize: [['giver', 12], ['contact', 1], ['respect', 3]],
+    },
+    {
+      id: 'geranio', era: [0, 1, 2, 3], giver: 'op_vecina', title: 'El geranio del rellano', days: 2, step: { do: 'caso', task: 'Averigua quién se llevó el geranio: pregunta a quien vio algo y descarta caras.', mal: ['{mal} tiene alergia a los geranios. Me ha enseñado el sarpullido. Entero.', 'La próxima vez pregunta tú, que yo ya he visto bastante.'] },
+      hola: ['Me han robado el geranio del rellano. Veinte años llevamos juntos. Más que con mi marido.', 'He mirado por la mirilla toda la noche y he apuntado seis caras. Averíguame cuál.'],
+      si: 'Enséñemelas', no: 'Hoy no puedo', vale: 'Las seis pasaron entre las cuatro y las cinco. Yo no espío. Yo estaba despierta.', pasa: 'Pues sigo mirando. Total, no duermo.',
+      fin: ['Ha sido {quien}. Quería un esqueje y le daba vergüenza pedirlo. Hemos acabado merendando.', 'El geranio está bien. Y si alguien pregunta por ti en esta escalera, aquí no vive nadie.'], tarde: ['Ha vuelto el geranio, pero cambiado. No me habla.'],
+      falla: ['{mal} tampoco. Ya no puedo salir a la escalera de la vergüenza. Déjalo, me compro un cactus.'],
+      prize: [['heat', -10], ['respect', 3]],
+    },
+    {
+      id: 'paquete', era: [0], giver: 'ms_dolores', title: 'Falta un paquete en el carro', days: 2, when: (state, q) => !!q.perks.buzon, step: { do: 'caso', task: 'Averigua quién se llevó el paquete de Dolores: pregunta por el barrio y descarta caras.', mal: ['{mal} estaba esperando un paquete, pero el suyo. Lleva ocho meses. Hemos llorado los dos.', 'Fíjate bien, que solo me queda pedir perdón una vez.'] },
+      hola: ['Me han quitado un paquete del carro. Con lo que pesa ese carro, y se llevan lo único ligero.', 'Había seis personas en la parada del bus. Caras no olvido ni una. Nombres, todos. ¿Me ayudas?'],
+      si: 'Dime cómo eran', no: 'Hoy no puedo', vale: 'Te las he dibujado de memoria. Me han salido bastante bien. Se me da mejor que repartir.', pasa: 'Pues pondré «entregado» y que Dios me perdone.',
+      fin: ['{quien}. Eran unas plantillas para los pies planos. Me lo ha devuelto andando rarísimo.', 'El destinatario está tan contento que me ha pedido tu número.'], tarde: ['He puesto «ausente». El ausente es el paquete, pero eso no lo pregunta el formulario.'],
+      falla: ['Tampoco era {mal}. He puesto «ausente» y se acabó. Gracias igual.'],
+      prize: [['contact', 1], ['respect', 3]],
+    },
+    {
+      id: 'monopoly', era: [1, 2, 3], giver: 'op_rubia', title: 'Billetes de mentira', days: 2.5, step: { do: 'caso', task: 'Averigua quién pagó con billetes de mentira: pregunta a quien vio algo y descarta caras.', mal: ['{mal} pagó en monedas de dos euros. Las conté yo. Me he tenido que disculpar, y no sé.', 'Otra así y cierro la timba por vergüenza.'] },
+      hola: ['Anoche, en la timba, alguien pagó con billetes del Monopoly. Y encima ganó la mano.', 'Tengo seis caras y muy mal despertar. ¿Me dices quién?'],
+      si: 'Enséñame esas caras', no: 'Esta semana no', vale: 'Eran de los amarillos. Ni siquiera eran de los buenos.', pasa: 'Pues la próxima noche reparto con guantes. De los de boxeo.',
+      fin: ['{quien}. Dice que se equivocó de cartera. La otra la tenía en casa, con el hotel.', 'Ha pagado el doble. Aquí va tu parte, en billetes de los que valen.'], tarde: ['Anoche volvió. Pagó con fichas del parchís. Le dejé ganar de la pena.'],
+      falla: ['Tampoco era {mal}. A partir de ahora, solo monedas. Déjalo.'],
+      prize: [['cash', [0, 350, 600, 900]], ['respect', 5]],
+    },
+    {
       id: 'certificado', era: [0], giver: 'ms_dolores', title: 'Un certificado que nadie abre', days: 2, when: (state, q) => !!q.perks.buzon, step: { do: 'go', zone: 'cliente', hours: [9, 21], task: 'Entrega el certificado de Dolores: es en {sitio}, de 9:00 a 21:00.', label: 'Llamar al timbre' },
       hola: ['Tengo un certificado que ha vuelto tres veces. En cuanto oyen «Correos», se hacen los muertos.', '¿Lo llevas tú? A ti te abre todo el mundo.'],
       si: 'Dame el sobre', no: 'Hoy no paso por ahí', vale: 'Es en {sitio}. Que firme con su nombre, no con un garabato.', pasa: 'Pues cuarta vuelta. Ya le tengo cariño al sobre.',
@@ -1497,6 +1837,108 @@
   // LAS ESCENAS (se juegan con core/jobs.js)
   // =========================================================================
   const MOMENTS = {
+    // --- El Cine Avenida ---
+    cine_1: {
+      text: 'La puerta de atrás del Avenida tiene una cadena del grosor de tu muñeca. Fidel dice que la puso él, para que no entrara nadie. Lleva once años sin entrar nadie.',
+      opts: [
+        o('fuerza', 'Tirar hasta que ceda la bisagra', 0.57, r('Cede la bisagra. La cadena sigue ahí, cerradísima, sujetando una puerta que ya no está.', 0.5, 6), r('Cede tu hombro. La puerta, en su sitio.', 0.2, 18)),
+        o('astucia', 'Buscar el ventanuco de la cabina', 0.6, r('Un cuadradito a tres metros. Si cabía la película, cabes tú.', 0.5, -2), r('Cabes hasta la cintura. Un buen rato.', 0.2, 14)),
+        s('Preguntarle si hay otra entrada', r('Había otra, y estaba abierta. «Es que por ahí no tiene emoción», dice Fidel.', 0.3, 4)),
+      ],
+    },
+    cine_2: {
+      text: 'Dentro huele a terciopelo y a palomitas de hace once años. En el gallinero duermen doscientas palomas, y la cabina está justo encima.',
+      opts: [
+        o('astucia', 'Descalzarte y pisar solo la moqueta', 0.6, r('Once años de polvo hacen de alfombra. No se mueve ni una pluma.', 0.5, -3), r('La moqueta se acaba. Tu calcetín también.', 0.2, 14)),
+        o('labia', 'Hablarles bajito', 0.54, r('No sabes qué les has dicho, pero una te deja sitio.', 0.55, 0, { respect: 1 }), r('Te contestan. Las doscientas.', 0.2, 24)),
+        s('Tirar migas a la otra punta', r('Se van todas a cenar a la fila siete.', 0.3, 5, { mins: 10 })),
+      ],
+    },
+    cine_3: {
+      text: 'El proyector pesa ochenta kilos y la escalera tiene veintidós peldaños. Fuera pasa alguien con una linterna.',
+      opts: [
+        o('fuerza', 'Echártelo a la espalda', 0.55, r('Bajas los veintidós. Fidel los cuenta en voz alta, como en un parto.', 0.6, 4), r('Bajas diez. El proyector, los otros doce.', 0.2, 24)),
+        o('conduccion', 'Bajarlo montado en una butaca', 0.58, r('Fila doce, asiento seis. Nunca una butaca ha corrido tanto.', 0.6, 2), r('La butaca frena. El proyector no.', 0.2, 22)),
+        s('Esperar a que pase la linterna', r('Era alguien buscando a su perro. Luego lo bajáis despacio, peldaño a peldaño.', 0.32, 3, { mins: 20 })),
+      ],
+    },
+    // --- El almacén de los bancos ---
+    banco_1: {
+      text: 'La valla del almacén municipal mide dos metros y tiene un cartel: «No saltar». Alguien ha añadido a boli «por favor».',
+      opts: [
+        o('fuerza', 'Saltarla', 0.58, r('Un salto limpio. Caes de pie y saludas a nadie.', 0.5, 4), r('Caes de culo en un macetero. Precioso, eso sí.', 0.2, 16)),
+        o('astucia', 'Colarte detrás del camión de las farolas', 0.58, r('Entras entre dos farolas. Muy tiesa la postura: nadie nota la diferencia.', 0.5, -3), r('El conductor mira por el retrovisor y toca el claxon. Por educación.', 0.2, 18)),
+        s('Buscar un agujero', r('Hay uno a la altura de un gato. De un gato grande. Cabes.', 0.3, 3, { mins: 10 })),
+      ],
+    },
+    banco_2: {
+      text: 'Cuarenta bancos verdes en fila, todos iguales. Uno es el del Pipas. En el último ronca el vigilante.',
+      opts: [
+        o('astucia', 'Buscar cáscaras entre los listones', 0.62, r('Banco diecisiete. Medio kilo de cáscaras. No hay duda.', 0.55, 0), r('Encuentras cáscaras. De cacahuete. Aquí hay otra historia.', 0.2, 12)),
+        o('fuerza', 'Sentarte en todos hasta dar con la forma', 0.58, r('En el diecisiete encajas como en un molde. Es este.', 0.55, 4), r('En el veintitrés hay un clavo.', 0.2, 22)),
+        s('Llamar al Pipas y describírselos', r('«¿Cruje al sentarte?». Cruje. «Pues ese».', 0.3, 6, { mins: 15 })),
+      ],
+    },
+    banco_3: {
+      text: 'El banco pesa como un banco y hay seis calles hasta El Puente. En la primera, un coche azul se acerca muy despacio.',
+      opts: [
+        o('labia', 'Sentarte en mitad de la acera y saludar', 0.57, r('Un banco con alguien sentado no llama la atención. Te dan las buenas noches.', 0.6, -5, { respect: 2 }), r('«¿Este banco estaba aquí ayer?». Buena pregunta.', 0.2, 26)),
+        o('fuerza', 'Correr con el banco en la cabeza', 0.54, r('Pareces una mesa con prisa. Nadie persigue a una mesa.', 0.6, 8), r('Se te cae en un paso de cebra. Te ceden el paso.', 0.2, 26)),
+        s('Esconderlo entre dos coches y esperar', r('Alguien intenta aparcar encima. Luego se va, y tú también.', 0.32, 5, { mins: 25 })),
+      ],
+    },
+    // --- El inquilino de la pared ---
+    inquilino_1: {
+      text: 'El local está a oscuras y hay un yogur de limón encima de la mesa. Algo rasca detrás de la pared.',
+      opts: [
+        o('astucia', 'No mover ni una pestaña', 0.6, r('Se abre un panel que no sabías que era un panel. Sale una mano con una cucharilla.', 0.5, 0), r('Te pica la nariz. Siempre pica la nariz.', 0.2, 14)),
+        o('labia', 'Decir en voz alta que el yogur caduca hoy', 0.58, r('Silencio. Y luego, una voz: «¿Hoy, hoy?».', 0.5, 0, { respect: 1 }), r('Alguien apaga la luz del pasillo. No estaba encendida.', 0.2, 12)),
+        s('Comerte tú el yogur', r('Se oye un suspiro muy triste detrás de la pared. Ya sabes dónde está.', 0.3, 4)),
+      ],
+    },
+    inquilino_2: {
+      text: 'Detrás del panel hay una escalera estrecha que huele a aceite y a sopa. Arriba hacen tictac por lo menos cuarenta relojes.',
+      opts: [
+        o('fuerza', 'Subir a pulso, sin pisar los escalones', 0.57, r('Ni un crujido. Arriba, cuarenta relojes marcan la misma hora.', 0.5, 0), r('Pisas uno. Dan las doce los cuarenta a la vez.', 0.2, 22)),
+        o('astucia', 'Subir al compás del tictac', 0.6, r('Un paso por segundo. Para los relojes eres uno más.', 0.5, -3), r('Hay un reloj que adelanta. Justo ese.', 0.2, 16)),
+        s('Subir otro yogur, por si acaso', r('Alguien te lo coge en el tercer escalón y te da las gracias.', 0.3, 0)),
+      ],
+    },
+    inquilino_3: {
+      who: 'ms_teofilo',
+      text: '«No soy un ladrón. Los yogures los pago». Lleva bata, zapatillas de cuadros y un destornillador muy pequeño, y te apunta con él.',
+      opts: [
+        o('labia', 'Decirle que tiene el altillo precioso', 0.6, r('Baja el destornillador. «¿Se ha fijado en los rodapiés? Nadie se fija».', 0.6, 0, { respect: 1 }), r('«No me haga la pelota, que se oye todo desde aquí. Todo».', 0.2, 14)),
+        o('astucia', 'Pedirle que te mire el reloj', 0.6, r('Se le olvida el susto. A los dos minutos estáis tomando sopa.', 0.6, 0), r('No llevas reloj. Se da cuenta. Se ofende.', 0.2, 12)),
+        s('Levantar las manos y sentarte', r('Se sienta también. Os miráis un rato. Te ofrece medio yogur.', 0.32, 0, { mins: 15 })),
+      ],
+    },
+    // --- La furgoneta de Renata ---
+    helados_1: {
+      who: 'ms_renata',
+      text: '«Date prisa, que esto se nota». Abre la furgoneta y se enciende el cucurucho del techo. Metro y medio de cucurucho de neón.',
+      opts: [
+        o('fuerza', 'Arrancar el cable', 0.57, r('El cucurucho se apaga con un suspiro. Renata te lo apunta en la cuenta.', 0.5, 3), r('Era otro cable. Ahora el cucurucho parpadea.', 0.2, 20)),
+        o('astucia', 'Taparlo con una lona', 0.6, r('Queda un bulto de metro y medio en el techo. Nadie pregunta.', 0.5, -2), r('La lona empieza a oler a verano. Y luego a humo.', 0.2, 16)),
+        s('Entrar deprisa y cerrar', r('Dos segundos de neón. En la acera de enfrente ya hay alguien con un tarro vacío.', 0.3, 6)),
+      ],
+    },
+    helados_2: {
+      text: 'Seis congeladores, sesenta litros y una cinta. Está «entre la nata y la fresa». Hay cuatro natas y tres fresas.',
+      opts: [
+        o('astucia', 'Buscar el bote que no tiene escarcha', 0.62, r('Lo han abierto hace poco. Ahí está la cinta, en una bolsa y con virutas.', 0.55, 0), r('Lo han abierto hace poco. Para comérselo.', 0.2, 10)),
+        o('fuerza', 'Meter el brazo hasta el hombro', 0.58, r('Al tercer bote tocas plástico. Ya no sientes los dedos, pero tienes la cinta.', 0.55, 0), r('Al tercer bote ya no sientes el brazo.', 0.2, 8)),
+        s('Ir probando con una cuchara', r('Renata lleva la cuenta: once cucharadas. La cinta estaba en la doce.', 0.3, 4, { mins: 15 })),
+      ],
+    },
+    helados_3: {
+      text: 'Vas a salir y la puerta no se abre desde dentro. Vuelven Segura y Bravo: uno se ha dejado el bocadillo.',
+      opts: [
+        o('conduccion', 'Quitar el freno y dejarla rodar', 0.56, r('La furgoneta baja la calle sola, con la musiquilla puesta. Los dos corren detrás pidiendo perdón a la gente.', 0.6, 6, { respect: 2 }), r('Rueda dos metros y se para contra una papelera.', 0.2, 26)),
+        o('labia', 'Abrir la ventanilla y preguntarles de qué lo quieren', 0.57, r('«De pistacho». Les sirves dos y se los van a comer a un banco.', 0.6, -6), r('«¿Y tú quién eres?». Te quedas sin sabores.', 0.2, 26)),
+        s('Meterte en el congelador grande', r('Cogen el bocadillo, le dan las buenas noches a la vainilla y se van. Sales con las pestañas blancas.', 0.32, 4)),
+      ],
+    },
     // --- El taller de Remedios ---
     taller_1: {
       text: 'La ventana cede con un suspiro. Dentro hay veinte mesas tapadas con sábanas y un maniquí que te mira.',

@@ -112,9 +112,9 @@
     const pays = d.short ? d.msgShort : d.agreed.price;
     el.classList.toggle('ready', ready);
     $('.deal-cash').disabled = !ready;
-    $('.deal-cash').innerHTML = `${cashHtml(pays)}<strong>${pays} €</strong>`;
+    $('.deal-cash').innerHTML = `${cashHtml(pays)}<strong>${IC.State.dots(pays)} €</strong>`;
     $('.deal-owe').innerHTML = d.short
-      ? `<span>Y te deja a deber ${d.agreed.price - pays} €</span><button data-deal="demand" ${ready ? '' : 'disabled'}>O los ${d.agreed.price} € o nada</button>`
+      ? `<span>Y te deja a deber ${IC.State.dots(d.agreed.price - pays)} €</span><button data-deal="demand" ${ready ? '' : 'disabled'}>O los ${IC.State.dots(d.agreed.price)} € o nada</button>`
       : `<span>${ready ? 'Coge el dinero para cerrar el pase' : 'Primero, la bolsa'}</span>`;
   }
 
@@ -301,9 +301,9 @@
     $('.deal-result').innerHTML = o.left
       ? `<strong class="bad">Se va sin comprar</strong><button data-deal="close">Seguir</button>`
       : `
-        <strong>+${o.paid} €</strong>
+        <strong>+${IC.State.dots(o.paid)} €</strong>
         <ul>
-          ${o.owed > 0 ? chip(`Te debe ${o.owed} €`, 'warn') : ''}
+          ${o.owed > 0 ? chip(`Te debe ${IC.State.dots(o.owed)} €`, 'warn') : ''}
           ${o.trust ? chip(`${sign(o.trust)} de confianza`, o.trust > 0 ? 'good' : 'bad') : ''}
           ${chip(`+${o.heat} de calor`, o.heat <= 1 ? 'good' : '')}
           ${o.fooled ? chip('No se ha dado cuenta', 'warn') : ''}
@@ -374,10 +374,10 @@
     if ($('.deal-street').dataset.patrol) return;
     say(
       short
-        ? `Oye, solo llevo ${msg.shortOffer}€. ¿Te debo los otros ${agreed.price - msg.shortOffer}€?`
+        ? `Oye, solo llevo ${IC.State.dots(msg.shortOffer)}€. ¿Te debo los otros ${IC.State.dots(agreed.price - msg.shortOffer)}€?`
         : trust !== null && trust >= 70
         ? `¡Hombre! ¿Traes mis ${agreed.grams}g de ${st}?`
-        : `¿Lo tienes? ${agreed.grams}g de ${st}, ${agreed.price}€. Rápido, anda.`
+        : `¿Lo tienes? ${agreed.grams}g de ${st}, ${IC.State.dots(agreed.price)}€. Rápido, anda.`
     );
   }
 

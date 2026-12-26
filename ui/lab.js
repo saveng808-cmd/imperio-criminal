@@ -261,7 +261,7 @@
         ${seg('Lote', 'lab-size', i, p.size, Object.entries(D.SIZES).map(([id, z]) => [id, z.label]))}
         ${seg('Material', 'lab-mat', i, p.mat, Object.entries(D.BOXES).map(([id, b]) => [id, b.label, lab.mat[id] ? boxes(lab.mat[id]) : 'no queda']))}
         ${qualityBar(f, 'Saldría de calidad')}
-        <dl class="cw-tiles"><div><dt>Saldrían</dt><dd>${L.amount(p.item, f.units)}</dd></div><div><dt>${(Math.round(price * 10) / 10).toString().replace('.', ',')} € ${unit}</dt><dd>${euros(f.value)}</dd></div><div><dt>Estaría listo</dt><dd>${cap(when(state, f.endV))}</dd></div></dl>
+        <dl class="cw-tiles"><div><dt>Saldrían</dt><dd>${L.amount(p.item, f.units)}</dd></div><div><dt>${IC.State.dots((Math.round(price * 10) / 10).toString().replace('.', ','))} € ${unit}</dt><dd>${euros(f.value)}</dd></div><div><dt>Estaría listo</dt><dd>${cap(when(state, f.endV))}</dd></div></dl>
         ${
           h.life.off
             ? `<p class="lb-warn">${esc(IC.Crew.nowOf(state, h).text)}. Hasta que vuelva no puede empezar nada.</p>`

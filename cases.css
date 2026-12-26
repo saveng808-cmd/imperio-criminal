@@ -1,0 +1,76 @@
+/* Imperio Criminal — los casos de «¿quién ha sido?» (los pinta ui/cases.js dentro de la ventana de las misiones) */
+
+.ms-win.cs { flex-direction: column; gap: 16px; width: min(1010px, 100%); padding: 22px 26px 20px; }
+.cs-top { display: flex; align-items: flex-start; gap: 18px; }
+.cs-top .ms-win-face .npc-sprite-frame { width: 96px !important; height: 96px !important; }
+.cs-top h2 { margin: 2px 0 8px; font-size: clamp(1.35rem, 3.4vw, 1.7rem); }
+.cs-top .ms-speech { gap: 4px; }
+.cs-top .ms-speech p { max-width: 78ch; font-size: 1.02rem; }
+
+.cs-body { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 12fr); gap: 22px; align-items: start; }
+
+/* --- LAS CARAS --- */
+.cs-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cs-face { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 7px 7px 8px; border: 2px solid #000; border-radius: 11px; background: #33403b; color: #f5fff8; font: inherit; text-align: center; cursor: pointer; transition: transform 0.14s ease-out, background 0.14s ease-out; }
+.cs-face:hover { background: #42544d; transform: translateY(-2px); }
+.cs-face.no { cursor: default; transform: none; background: #3a2623; }
+.cs-pic { position: relative; display: block; width: 100%; }
+.cs-pic .npc-sprite-frame { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 8px; transition: filter 0.2s ease-out; }
+.cs-pic > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: #ff5a47; stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.75)); }
+.cs-pic > svg path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset 0.16s ease-out; }
+.cs-pic > svg path + path { transition-delay: 0.1s; }
+.cs-face.out { background: #221f1d; color: #b9b2a8; }
+.cs-face.out .npc-sprite-frame { filter: grayscale(0.9) brightness(0.5); }
+.cs-face.out > .cs-pic > svg path { stroke-dashoffset: 0; opacity: 1; }
+.cs-name { max-width: 100%; overflow: hidden; font-size: 1.02rem; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.cs-face small { color: #ffb09c; font-size: 0.9rem; line-height: 1.1; }
+
+/* --- QUIÉN VIO ALGO --- */
+.cs-seen { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cs-seen h3 { margin: 0; font-family: var(--font-serif); font-size: 1.2rem; line-height: 1.2; }
+.cs-seen ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cs-seen li { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 9px 12px; border-radius: 10px; background: #101211; }
+.cs-seen li.got { background: #243029; }
+.cs-seen li .npc-sprite-frame { flex: none; border-radius: 8px; }
+.cs-seen li > div:not(.npc-sprite-frame) { flex: 1; min-width: 0; }
+.cs-seen strong { font-size: 1rem; line-height: 1.25; }
+.cs-seen li strong { display: block; }
+.cs-seen li small { display: block; margin-top: 2px; color: #c6cdc6; font-size: 0.92rem; line-height: 1.35; }
+.cs-seen li p { margin: 2px 0 0; color: #f4ecdc; font-family: var(--font-serif); font-size: 1.02rem; line-height: 1.38; text-wrap: pretty; }
+.cs-seen li .btn { flex: none; min-height: 44px; max-width: 156px; padding: 7px 14px; font-size: 0.96rem; }
+
+.cs-foot { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.cs-foot p { margin: 0; max-width: 52ch; color: #dbe0da; font-size: 0.98rem; line-height: 1.4; }
+.cs-foot .ms-win-btns { flex: none; flex-direction: row-reverse; margin: 0; }
+
+/* Quien ha sido, cuando ya se sabe */
+.cs-who { display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 14px; border-radius: 10px; background: #101211; }
+.cs-who .npc-sprite-frame { flex: none; border-radius: 8px; }
+.cs-who figcaption { font-size: 1.05rem; }
+
+@media (max-width: 760px) {
+  .ms-win.cs { gap: 12px; padding: 16px 14px 14px; }
+  .cs-top { gap: 12px; }
+  .cs-top .ms-win-face { align-self: flex-start; }
+  .cs-top .ms-win-face .npc-sprite-frame { width: 64px !important; height: 64px !important; }
+  .cs .ms-win-who, .cs h2 { text-align: left; }
+  .cs-top .ms-speech p { font-size: 1rem; line-height: 1.38; }
+  .cs-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cs-line { gap: 7px; }
+  .cs-face { padding: 5px 5px 6px; gap: 3px; }
+  .cs-name { font-size: 0.96rem; }
+  .cs-seen h3 { display: none; }
+  .cs-seen li { gap: 10px; min-height: 64px; padding: 8px 10px; }
+  .cs-seen li .npc-sprite-frame { width: 46px !important; height: 46px !important; }
+  .cs-seen li p { font-size: 1rem; }
+  .cs-seen li .btn { max-width: 124px; padding: 7px 10px; }
+  .cs-foot { flex-direction: column; align-items: stretch; gap: 10px; }
+  .cs-foot .ms-win-btns { flex-direction: column; }
+  /* Con una sola cara, el botón de acusar no se pierde de vista aunque los testigos hayan hablado mucho */
+  .cs-foot.ready { position: sticky; bottom: -10px; z-index: 2; margin: 0 -14px -14px; padding: 16px 14px 18px; border-radius: 0 0 12px 12px; background: linear-gradient(rgba(23, 24, 23, 0), #171817 16px); }
+  .cs-foot.ready .ms-win-btns { flex-flow: row-reverse nowrap; }
+  .cs-foot.ready .ms-win-btns .btn { flex: 1 1 0; width: auto; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-face, .cs-pic > svg path, .cs-pic .npc-sprite-frame { transition: none; }
+}

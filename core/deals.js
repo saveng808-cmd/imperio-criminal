@@ -1220,7 +1220,7 @@
     const car = n && n.cars.find((c) => c.id === id);
     if (!car || D.CARS[car.kind].own) return fail('Ese coche no es tuyo.');
     if (car.seen < 8) return fail('A ese coche aún no lo conoce nadie.');
-    if (state.cash < PLATES) return fail(`Necesitas ${PLATES} €.`);
+    if (state.cash < PLATES) return fail(`Necesitas ${IC.State.dots(PLATES)} €.`);
     IC.Books.move(state, 'negocios', -PLATES);
     car.seen = 0;
     car.told = 0;

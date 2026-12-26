@@ -659,7 +659,7 @@
           break;
         case 'collect-client-debt': {
           whenDone(IC.Actions.collectClientDebt(state, id, now), (res) =>
-            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash}€` : '', 'green')
+            handleActionResult(res, 'cash', btn, res.ok ? `+${IC.State.dots(res.netCash)}€` : '', 'green')
           );
           break;
         }
@@ -1020,7 +1020,7 @@
         // Lo que pasa en la calle (core/barrio.js)
         case 'street-answer':
           whenDone(IC.Actions.answerStreet(state, id), (res) =>
-            handleActionResult(res, res.sting ? 'alert' : res.cash > 0 ? 'cash' : 'click', btn, res.cash > 0 ? `+${res.cash} €` : '', 'green')
+            handleActionResult(res, res.sting ? 'alert' : res.cash > 0 ? 'cash' : 'click', btn, res.cash > 0 ? `+${IC.State.dots(res.cash)} €` : '', 'green')
           );
           break;
         case 'street-done':
@@ -1092,7 +1092,9 @@
         case 'quest-do':
           whenDone(IC.Actions.questDo(state, id, btn.dataset.k || ''), (res) => {
             handleActionResult(res, res.gained > 0 ? 'cash' : 'click');
-            if (res.ok && res.quest) IC.QuestsUI.open(state, res.quest.uid);
+            if (!res.ok || !res.quest) return;
+            if (res.quest.mode === 'end') IC.QuestsUI.openEnd(state, res.quest);
+            else IC.QuestsUI.open(state, res.quest.uid);
           });
           break;
         case 'quest-later':
@@ -1639,7 +1641,7 @@
     }
     if (summary.streetPayout > 0) {
       if (IC.FX) IC.FX.playSfx('cash');
-      IC.View.showToast(`Venta callejera cobrada: +${summary.streetPayout}€`, 'success');
+      IC.View.showToast(`Venta callejera cobrada: +${IC.State.dots(summary.streetPayout)}€`, 'success');
     }
     IC.SkillsUI.announce(summary);
     IC.PoliceUI.announce(summary);

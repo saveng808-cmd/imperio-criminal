@@ -195,7 +195,7 @@
     const mins = IC.Actions.getTravelCostMins(b.state);
     return `<button class="btn ${cls || 'btn-amber'}" data-action="travel-loc" data-id="${m.locationId}">Salir hacia ${esc(place(m.locationId))}<small>+${mins} min</small></button>`;
   }
-  const meetLine = (x) => `${x.a.price} €, a las ${hm(x.msg.meetAtV)} en ${esc(place(x.msg.locationId))}`;
+  const meetLine = (x) => `${IC.State.dots(x.a.price)} €, a las ${hm(x.msg.meetAtV)} en ${esc(place(x.msg.locationId))}`;
 
   function orderHtml(x, list) {
     const { msg, a } = x;

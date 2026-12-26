@@ -186,7 +186,7 @@
         <label>Qué lleva<select data-action="trip-set" data-key="trip-lot" data-id="${h.id}" data-field="lot">${p.lots.map((l) => `<option value="${esc(l.key)}" ${l.key === p.lot ? 'selected' : ''}>${esc(lotName(l))} (${S.lotAmount(l, l.grams)})</option>`).join('')}</select></label>
         <label>Cómo lo lleva<select data-action="trip-set" data-key="trip-how" data-id="${h.id}" data-field="method">${IC.Catalog.CAMOUFLAGE_METHODS.map((m) => {
           const lock = S.methodLock(state, m.id);
-          return `<option value="${m.id}" ${m.id === p.method ? 'selected' : ''} ${lock ? 'disabled' : ''}>${esc(m.name.split(' (')[0])} (${lock || `hasta ${S.lotAmount(go.lot, S.maxLoad(state, m, go.lot))}, ${m.cost ? `${m.cost} €` : 'gratis'}`})</option>`;
+          return `<option value="${m.id}" ${m.id === p.method ? 'selected' : ''} ${lock ? 'disabled' : ''}>${esc(m.name.split(' (')[0])} (${lock || `hasta ${S.lotAmount(go.lot, S.maxLoad(state, m, go.lot))}, ${m.cost ? `${IC.State.dots(m.cost)} €` : 'gratis'}`})</option>`;
         }).join('')}</select></label>
         <label class="wide">Cuánto<output>${S.lotAmount(go.lot, p.grams)}</output><input type="range" min="${Math.min(step, p.max)}" max="${p.max}" step="${step}" value="${p.grams}" data-action="trip-set" data-key="trip-g" data-id="${h.id}" data-field="grams"></label>
       </div>

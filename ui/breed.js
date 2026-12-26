@@ -159,7 +159,7 @@
     const plot = st.lineage === 'sativa' && IC.Rooms.isOpen(state, 'outdoor') ? 'outdoor' : 'indoor';
     const p = IC.Actions.computeGrowPreview(state, plot, st.id, '');
     return IC.GrowShop.facts([
-      ['Se vende a', `${st.prices.neutra}–${st.prices.excelente} €/g`],
+      ['Se vende a', `${st.prices.neutra}–${IC.State.dots(st.prices.excelente)} €/g`],
       ['Tarda', lasts(p.durationVMins)],
       ['Da unos', `${p.grams} g`],
     ]);

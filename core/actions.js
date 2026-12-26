@@ -22,7 +22,8 @@
 
   function checkAndTriggerRaid(state, now) {
     if (state.heat < 100) return false;
-    const lostCash = Math.floor(state.cash * 0.4);
+    const share = IC.Quests.perk(state, 'doble') ? 0.2 : 0.4; // Con un doble, no saben a cuál de los dos llevarse
+    const lostCash = Math.floor(state.cash * share);
     state.cash = Math.max(0, state.cash - lostCash);
     state.heat = 30;
     const injurySecs = calcInjuryDuration(state, 900, now);
@@ -30,7 +31,7 @@
     IC.Crew.onRaid(state);
     IC.State.addLog(
       state,
-      `¡REDADA AUTOMÁTICA! Pierdes ${lostCash.toLocaleString('es-ES', { useGrouping: 'always' })}€ (40%), el Calor baja a 30% y acabas con una herida: ${Math.ceil(injurySecs / 60)} min.`,
+      `¡REDADA AUTOMÁTICA! Pierdes ${lostCash.toLocaleString('es-ES', { useGrouping: 'always' })}€ (${Math.round(share * 100)}%), el Calor baja a 30% y acabas con una herida: ${Math.ceil(injurySecs / 60)} min.`,
       'danger',
       now
     );
@@ -247,7 +248,7 @@
       msg.status = 'accepted';
       const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || msg.locationId;
       const horaStr = IC.State.formatVirtualHM(msg.meetAtV || state.worldMinutes);
-      IC.State.addLog(state, `📱 Trato cerrado con ${msg.sender}: ${agreed.grams}g (${IC.Catalog.WEED_STRAINS[agreed.strainId]?.name}) por ${agreed.price}€ a las ${horaStr} en ${locName}.`, 'info', ts);
+      IC.State.addLog(state, `📱 Trato cerrado con ${msg.sender}: ${agreed.grams}g (${IC.Catalog.WEED_STRAINS[agreed.strainId]?.name}) por ${IC.State.dots(agreed.price)}€ a las ${horaStr} en ${locName}.`, 'info', ts);
       IC.Tell.deal(state, msg);
       IC.State.saveState(state);
       return ok(`Cita cerrada con ${msg.sender} a las ${horaStr} en ${locName}.`);
@@ -529,7 +530,7 @@
           reasons.push(`Confianza media (${clientTrust})`);
         } else {
           score -= 22;
-          reasons.push(`Poca confianza (${clientTrust}) para ${Math.round(askedUnit)}€/g`);
+          reasons.push(`Poca confianza (${clientTrust}) para ${IC.State.dots(Math.round(askedUnit))}€/g`);
         }
 
         if (pitchTone === 'premium') {
@@ -540,7 +541,7 @@
 
         if (credRatio > 1.0) {
           score -= (credRatio - 1.0) * 95;
-          reasons.push(`Duda que valga ${Math.round(askedUnit)}€/g`);
+          reasons.push(`Duda que valga ${IC.State.dots(Math.round(askedUnit))}€/g`);
         } else if (credRatio <= 0.85) {
           score += 6;
           reasons.push('Precio top razonable para él');
@@ -721,7 +722,7 @@
       else reasons.unshift(note);
     }
     if (mem) {
-      const note = `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${euroUnit(mem.unit)}€/g`;
+      const note = `${mem.same ? 'Ya te la pagó' : 'Antes se la dejabas'} a ${IC.State.dots(euroUnit(mem.unit))}€/g`;
       // El móvil enseña el principio de la lista si pinta bien y el final si pinta mal
       if (chance < 40) reasons.push(note);
       else reasons.unshift(note);
@@ -849,7 +850,7 @@
     // Cada uno contesta a su manera (core/voice.js)
     const who = IC.People.personOf(state, msg);
     const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || '';
-    const words = IC.Voice.goods({ g, p, st: stDef.name, h: horaStr, w: locName, req: reqDef && reqDef.name, pide: `${details.reqGramsSafe}g`, ahora: `${euroUnit(p / g)}€` });
+    const words = IC.Voice.goods({ g, p, st: stDef.name, h: horaStr, w: locName, req: reqDef && reqDef.name, pide: `${details.reqGramsSafe}g`, ahora: `${IC.State.dots(euroUnit(p / g))}€` });
     const speak = (key, more) => IC.Voice.say(who, key, more ? Object.assign({}, words, more) : words);
     const kId = (details.knowledge && details.knowledge.id) || 'habitual';
     const isNovato = kId === 'novato';
@@ -882,19 +883,19 @@
         : 'si_otra_nuevo';
       let acceptLine = speak(key);
       const fameLine = known || (isPremium && !sameStrain) ? '' : IC.Breed.says(state, strainId, reqStrainId === strainId); // Una de las tuyas, que no se ve en ningún otro sitio
-      if (fameLine) acceptLine = `${fameLine} ${g}g por ${p}€, a las ${horaStr} en ${locName}.`;
+      if (fameLine) acceptLine = `${fameLine} ${g}g por ${IC.State.dots(p)}€, a las ${horaStr} en ${locName}.`;
       // Si ya llevabais un rato hablando, cierra contestando a lo último
       if (msg.rounds > 1) acceptLine = IC.Chat.dealLine(msg, prevCo, prevOffer, offer, `Nos vemos a las ${horaStr} en ${locName}.`, who);
       if (owes) {
-        acceptLine = speak('si_debe', { lleva: `${msg.shortOffer}€`, falta: `${p - msg.shortOffer}€` });
+        acceptLine = speak('si_debe', { lleva: `${IC.State.dots(msg.shortOffer)}€`, falta: `${IC.State.dots(p - msg.shortOffer)}€` });
       }
       msg.chatLog.push({ from: 'client', text: acceptLine, vMin: vCurr });
       IC.Skills.practice(state, 'labia', msg.haggling || msg.held || prevCo ? 0.14 : 0.07); // Regatear enseña más
       IC.Chat.planFollowUp(state, msg, vCurr);
-      IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${g}g ${stDef.name} (${qDef.name}) por ${p}€ a las ${horaStr}.`, 'success', ts);
+      IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${g}g ${stDef.name} (${qDef.name}) por ${IC.State.dots(p)}€ a las ${horaStr}.`, 'success', ts);
       IC.Tell.deal(state, msg);
       IC.State.saveState(state);
-      return ok(`¡Trato cerrado! ${g}g por ${p}€ a las ${horaStr}.`, { accepted: true });
+      return ok(`¡Trato cerrado! ${g}g por ${IC.State.dots(p)}€ a las ${horaStr}.`, { accepted: true });
     }
 
     const life = details.life;
@@ -909,11 +910,11 @@
         msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
-          text: speak(prevCo ? 'no_llega2' : 'no_llega', { c: `${fitPrice}€`, lleva: `${life.wallet}€`, ug2: fits === 1 ? 'un gramo' : `${fits}g` }),
+          text: speak(prevCo ? 'no_llega2' : 'no_llega', { c: `${IC.State.dots(fitPrice)}€`, lleva: `${IC.State.dots(life.wallet)}€`, ug2: fits === 1 ? 'un gramo' : `${fits}g` }),
           vMin: vCurr,
         });
         IC.State.saveState(state);
-        return ok(`A ${msg.sender} no le llega: te pide ${fits}g por ${fitPrice}€.`, { countered: true });
+        return ok(`A ${msg.sender} no le llega: te pide ${fits}g por ${IC.State.dots(fitPrice)}€.`, { countered: true });
       }
       msg.chatLog.push({ from: 'client', text: IC.People.refusal(life, p), vMin: vCurr });
       IC.Chat.drop(state, msg, vCurr, 180);
@@ -946,11 +947,11 @@
         msg.counterOffer = { strainId, qualityId, grams: g, price: less, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
-          text: speak('rebaja', { c: `${less}€` }),
+          text: speak('rebaja', { c: `${IC.State.dots(less)}€` }),
           vMin: vCurr,
         });
         IC.State.saveState(state);
-        return ok(`${msg.sender} te pide una rebaja pequeña: ${less}€.`, { countered: true });
+        return ok(`${msg.sender} te pide una rebaja pequeña: ${IC.State.dots(less)}€.`, { countered: true });
       }
     }
 
@@ -960,11 +961,11 @@
       msg.counterOffer = { strainId, qualityId, grams: g, price: before, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
-        text: speak('antes', { c: `${before}€`, antes: `${euroUnit(known.unit)}€` }),
+        text: speak('antes', { c: `${IC.State.dots(before)}€`, antes: `${IC.State.dots(euroUnit(known.unit))}€` }),
         vMin: vCurr,
       });
       IC.State.saveState(state);
-      return ok(`${msg.sender} te ofrece lo que pagó la otra vez: ${before}€.`, { countered: true });
+      return ok(`${msg.sender} te ofrece lo que pagó la otra vez: ${IC.State.dots(before)}€.`, { countered: true });
     }
 
     // Le pides mucho más de lo que suele pagar: si os conocéis, te dice lo que sí pagaría
@@ -973,16 +974,16 @@
       msg.counterOffer = { strainId, qualityId, grams: g, price: top, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
-        text: speak('pasada', { c: `${top}€` }),
+        text: speak('pasada', { c: `${IC.State.dots(top)}€` }),
         vMin: vCurr,
       });
       IC.State.saveState(state);
-      return ok(`A ${msg.sender} le parece carísimo: te ofrece ${top}€.`, { countered: true });
+      return ok(`A ${msg.sender} le parece carísimo: te ofrece ${IC.State.dots(top)}€.`, { countered: true });
     }
 
     if (prevCo && IC.Chat.holdFirm(msg, prevCo, offer, vCurr, who)) {
       IC.State.saveState(state);
-      return ok(`${msg.sender} no pasa de ${prevCo.price}€. ¿Aceptas?`, { countered: true });
+      return ok(`${msg.sender} no pasa de ${IC.State.dots(prevCo.price)}€. ¿Aceptas?`, { countered: true });
     }
 
     const willingRefTotal = isPremium
@@ -999,10 +1000,10 @@
       );
       const finalCounter = targetPrice >= p ? Math.max(g * 2, p - 2) : targetPrice;
       msg.counterOffer = { strainId, qualityId, grams: g, price: finalCounter, pitchedAsPremium: details.premiumPitch };
-      const counterLine = speak(isPremium ? (isNovato ? 'contra_top_novato' : isEntendido ? 'contra_top_entiende' : 'contra_top') : sameStrain ? 'contra' : 'contra_otra', { c: `${finalCounter}€` });
+      const counterLine = speak(isPremium ? (isNovato ? 'contra_top_novato' : isEntendido ? 'contra_top_entiende' : 'contra_top') : sameStrain ? 'contra' : 'contra_otra', { c: `${IC.State.dots(finalCounter)}€` });
       msg.chatLog.push({ from: 'client', text: counterLine, vMin: vCurr });
       IC.State.saveState(state);
-      return ok(`${msg.sender} contraoferta ${finalCounter}€. ¿Aceptas?`, { countered: true });
+      return ok(`${msg.sender} contraoferta ${IC.State.dots(finalCounter)}€. ¿Aceptas?`, { countered: true });
     }
 
     if (IC.Chat.afterReject(state, msg, details, offer, vCurr, prevCo)) {
@@ -1034,7 +1035,7 @@
         : 'no_otra'
     );
     msg.chatLog.push({ from: 'client', text: rejectLine, vMin: vCurr });
-    IC.State.addLog(state, `📱 ${msg.sender} rechazó tu oferta (${g}g ${stDef.name} por ${p}€).`, 'info', ts);
+    IC.State.addLog(state, `📱 ${msg.sender} rechazó tu oferta (${g}g ${stDef.name} por ${IC.State.dots(p)}€).`, 'info', ts);
     IC.State.saveState(state);
     return ok(`${msg.sender} rechazó tu oferta.`);
   }
@@ -1054,12 +1055,12 @@
     const horaStr = IC.State.formatVirtualHM(msg.meetAtV || vCurr + 30);
     const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || '';
     msg.chatLog = msg.chatLog || [];
-    msg.chatLog.push({ from: 'me', text: IC.Voice.say(null, 'yo_hecho', { p: `${co.price}€` }), vMin: vCurr });
+    msg.chatLog.push({ from: 'me', text: IC.Voice.say(null, 'yo_hecho', { p: `${IC.State.dots(co.price)}€` }), vMin: vCurr });
     msg.chatLog.push({ from: 'client', text: IC.Voice.say(IC.People.personOf(state, msg), 'trato', { h: horaStr, w: locName }), vMin: vCurr });
-    IC.State.addLog(state, `📱 Contraoferta aceptada con ${msg.sender}: ${co.grams}g por ${co.price}€ a las ${horaStr}.`, 'success', ts);
+    IC.State.addLog(state, `📱 Contraoferta aceptada con ${msg.sender}: ${co.grams}g por ${IC.State.dots(co.price)}€ a las ${horaStr}.`, 'success', ts);
     IC.Tell.deal(state, msg);
     IC.State.saveState(state);
-    return ok(`Cerrado en ${co.price}€ a las ${horaStr}.`);
+    return ok(`Cerrado en ${IC.State.dots(co.price)}€ a las ${horaStr}.`);
   }
 
   function startOutgoingPitch(state, contactId, now) {
@@ -1169,7 +1170,7 @@
 
     if (choice === 'compensate') {
       if (state.cash < refundAmt) {
-        return fail(`Necesitas ${refundAmt}€ en efectivo para devolverle esa parte.`);
+        return fail(`Necesitas ${IC.State.dots(refundAmt)}€ en efectivo para devolverle esa parte.`);
       }
       state.cash -= refundAmt;
       const tGain = 9;
@@ -1179,15 +1180,15 @@
 
       msg.chatLog.push({
         from: 'me',
-        text: `Tienes razón y no quiero malos rollos. Te devuelvo ${refundAmt}€.`,
+        text: `Tienes razón y no quiero malos rollos. Te devuelvo ${IC.State.dots(refundAmt)}€.`,
         vMin: vCurr,
       });
-      msg.chatLog.push({ from: 'client', text: `Al menos das la cara. Con los ${refundAmt}€ lo dejamos pasar, pero que no se repita.`, vMin: vCurr });
+      msg.chatLog.push({ from: 'client', text: `Al menos das la cara. Con los ${IC.State.dots(refundAmt)}€ lo dejamos pasar, pero que no se repita.`, vMin: vCurr });
       msg.status = 'done';
-      IC.State.addLog(state, `🎁 Compensaste a ${msg.sender} (-${refundAmt}€, +${tGain} Confianza, +${mGain} Moral).`, 'success', ts);
+      IC.State.addLog(state, `🎁 Compensaste a ${msg.sender} (-${IC.State.dots(refundAmt)}€, +${tGain} Confianza, +${mGain} Moral).`, 'success', ts);
       IC.Tell.say(state, 'devuelvo', { who: msg.sender, cash: refundAmt });
       IC.State.saveState(state);
-      return ok(`Compensaste a ${msg.sender} (-${refundAmt}€, +${tGain} Confianza).`);
+      return ok(`Compensaste a ${msg.sender} (-${IC.State.dots(refundAmt)}€, +${tGain} Confianza).`);
     }
 
     if (choice === 'tough') {
@@ -1258,7 +1259,7 @@
 
     if (IC.Road.closed(state, def.id)) return fail(`${def.dealerName} ya no te vende nada.`);
     const cost = IC.Road.dealerPrice(state, def.id, slot.strainId, slot.qualityId, g, rel.trust);
-    if (state.cash < cost) return fail(`Necesitas ${cost}€ en efectivo (tienes ${Math.floor(state.cash)}€).`);
+    if (state.cash < cost) return fail(`Necesitas ${IC.State.dots(cost)}€ en efectivo (tienes ${IC.State.dots(Math.floor(state.cash))}€).`);
 
     state.cash -= cost;
     slot.stockGrams -= g;
@@ -1276,15 +1277,15 @@
     rel.lastMood = 'happy';
     rel.lastDialogue =
       tierInfo.tier >= 2
-        ? `Trato hecho, ${g}g de ${stName} por ${cost}€. Contigo da gusto hacer negocios, te mantengo precio de socio.`
-        : `Toma tus ${g}g de ${stName} (${cost}€). Sigue comprando al contado y pronto te bajaré el precio.`;
+        ? `Trato hecho, ${g}g de ${stName} por ${IC.State.dots(cost)}€. Contigo da gusto hacer negocios, te mantengo precio de socio.`
+        : `Toma tus ${g}g de ${stName} (${IC.State.dots(cost)}€). Sigue comprando al contado y pronto te bajaré el precio.`;
 
     IC.Supplier.clear(state, def, rel);
 
-    IC.State.addLog(state, `🤝 Compras ${g}g de ${stName} (${qName}) a ${def.dealerName} por ${cost}€ (+${trustGain} Confianza).`, 'success', ts);
+    IC.State.addLog(state, `🤝 Compras ${g}g de ${stName} (${qName}) a ${def.dealerName} por ${IC.State.dots(cost)}€ (+${trustGain} Confianza).`, 'success', ts);
     IC.Tell.say(state, 'compra', { dealer: def.dealerName, strain: slot.strainId, quality: slot.qualityId, grams: g, cash: cost });
     IC.State.saveState(state);
-    return ok(`+${g}g ${stName} (${qName}) por ${cost}€ (+${trustGain} Confianza).`, { dealerId: def.id, mood: 'happy' });
+    return ok(`+${g}g ${stName} (${qName}) por ${IC.State.dots(cost)}€ (+${trustGain} Confianza).`, { dealerId: def.id, mood: 'happy' });
   }
 
   // Hasta cuánto te fía: según lo que se fía de ti, tu labia y lo grande que sea
@@ -1322,9 +1323,9 @@
     if (!isFirstTutorial && rel.debt > 0 && rel.debtDueAtV > 0 && vCurr >= rel.debtDueAtV) {
       rel.trust = IC.State.clamp((rel.trust || 0) - 4, 0, 100);
       rel.lastMood = 'angry';
-      rel.lastDialogue = `¿Otra vez pidiendo fiado? Me debes ${rel.debt} € y se te ha pasado el plazo. Primero me pagas y luego hablamos.`;
+      rel.lastDialogue = `¿Otra vez pidiendo fiado? Me debes ${IC.State.dots(rel.debt)} € y se te ha pasado el plazo. Primero me pagas y luego hablamos.`;
       IC.State.saveState(state);
-      return fail(`${def.dealerName} se niega: tienes ${rel.debt}€ vencidos (-4 Confianza).`);
+      return fail(`${def.dealerName} se niega: tienes ${IC.State.dots(rel.debt)}€ vencidos (-4 Confianza).`);
     }
 
     const tierInfo = IC.Catalog.getTrustTierInfo(rel.trust);
@@ -1340,11 +1341,11 @@
       rel.lastMood = overRatio > 1.45 ? 'angry' : 'suspicious';
       rel.lastDialogue =
         overRatio > 1.45
-          ? `¿Tú te crees que nací ayer? Pedirme ${debtAdd} € fiados es echarle mucha cara. Te fío ${maxLimit} € y gracias.`
-          : `Demasiado riesgo. Hasta que nos conozcamos mejor te fío ${maxLimit} € en total. Pide menos o paga ahora.`;
-      IC.State.addLog(state, `🗣 ${def.dealerName} rechaza fiarte ${g}g (${debtAdd}€) — confianza insuficiente (-${trustLoss} Confianza).`, 'warning', ts);
+          ? `¿Tú te crees que nací ayer? Pedirme ${IC.State.dots(debtAdd)} € fiados es echarle mucha cara. Te fío ${IC.State.dots(maxLimit)} € y gracias.`
+          : `Demasiado riesgo. Hasta que nos conozcamos mejor te fío ${IC.State.dots(maxLimit)} € en total. Pide menos o paga ahora.`;
+      IC.State.addLog(state, `🗣 ${def.dealerName} rechaza fiarte ${g}g (${IC.State.dots(debtAdd)}€) — confianza insuficiente (-${trustLoss} Confianza).`, 'warning', ts);
       IC.State.saveState(state);
-      return fail(`${def.dealerName} rechaza el fiado (-${trustLoss} Confianza). Límite: ${maxLimit}€.`);
+      return fail(`${def.dealerName} rechaza el fiado (-${trustLoss} Confianza). Límite: ${IC.State.dots(maxLimit)}€.`);
     }
 
     // Acepta fiártelo con plazo virtual realista!
@@ -1367,11 +1368,11 @@
     rel.lastMood = 'suspicious';
     rel.lastDialogue = isFirstTutorial
       ? `Cinco bolsitas de un gramo, de ${stName}. Tráeme los 12 € antes de mañana a las ${dueHM} y nos llevaremos bien.`
-      : `Vale, te fío ${g} g de ${stName}. Quiero mis ${debtAdd} € antes del día ${dueDay} a las ${dueHM}. No me falles.`;
+      : `Vale, te fío ${g} g de ${stName}. Quiero mis ${IC.State.dots(debtAdd)} € antes del día ${dueDay} a las ${dueHM}. No me falles.`;
 
     IC.State.addLog(
       state,
-      `🤝 ${def.dealerName} te fía ${g}g de ${stName} (${qName}) por ${debtAdd}€ — Plazo: Día ${dueDay} ${dueHM}.`,
+      `🤝 ${def.dealerName} te fía ${g}g de ${stName} (${qName}) por ${IC.State.dots(debtAdd)}€ — Plazo: Día ${dueDay} ${dueHM}.`,
       'info',
       ts
     );
@@ -1384,7 +1385,7 @@
     }
 
     IC.State.saveState(state);
-    return ok(`+${g}g ${stName} fiados (+${debtAdd}€ deuda · plazo ${deadlineHours}h).`, { dealerId: def.id, mood: 'suspicious' });
+    return ok(`+${g}g ${stName} fiados (+${IC.State.dots(debtAdd)}€ deuda · plazo ${deadlineHours}h).`, { dealerId: def.id, mood: 'suspicious' });
   }
 
   function payDealerDebt(state, empId, now) {
@@ -1417,7 +1418,7 @@
         : `Ya era hora de ver mi dinero. Estamos en paz, pero la próxima vez no me hagas esperar.`;
       IC.State.addLog(
         state,
-        `💶 Deuda saldada con ${def.dealerName} (${pay}€ · ${onTime ? `A TIEMPO +${trustBonus} Confianza` : 'con retraso'}).`,
+        `💶 Deuda saldada con ${def.dealerName} (${IC.State.dots(pay)}€ · ${onTime ? `A TIEMPO +${trustBonus} Confianza` : 'con retraso'}).`,
         'success',
         ts
       );
@@ -1425,14 +1426,14 @@
     } else {
       rel.trust = IC.State.clamp((rel.trust || 0) + 3, 0, 100);
       rel.lastMood = 'neutral';
-      rel.lastDialogue = `Me quedo estos ${pay} €, pero todavía me debes ${rel.debt} €. Trae el resto a tiempo.`;
-      IC.State.addLog(state, `Pagas ${pay}€ a cuenta a ${def.dealerName}. Pendiente: ${rel.debt}€.`, 'info', ts);
+      rel.lastDialogue = `Me quedo estos ${IC.State.dots(pay)} €, pero todavía me debes ${IC.State.dots(rel.debt)} €. Trae el resto a tiempo.`;
+      IC.State.addLog(state, `Pagas ${IC.State.dots(pay)}€ a cuenta a ${def.dealerName}. Pendiente: ${IC.State.dots(rel.debt)}€.`, 'info', ts);
     }
     IC.Tell.say(state, rel.debt > 0 ? 'acuenta' : 'pago', { dealer: def.dealerName, cash: pay, owe: rel.debt });
 
     IC.State.saveState(state);
     return ok(
-      rel.debt === 0 ? `¡Deuda saldada con ${def.dealerName}!` : `Pagados ${pay}€ (restan ${rel.debt}€).`,
+      rel.debt === 0 ? `¡Deuda saldada con ${def.dealerName}!` : `Pagados ${IC.State.dots(pay)}€ (restan ${IC.State.dots(rel.debt)}€).`,
       { dealerId: def.id, mood: rel.lastMood }
     );
   }
@@ -1587,12 +1588,12 @@
     if (left < count) return fail(`A Nico solo le ${left === 1 ? 'queda 1 semilla' : `quedan ${left} semillas`} de ${st.name}.`);
     const unitPrice = IC.Catalog.getSeedPrice(st.id);
     const totalCost = count >= 3 ? Math.round(unitPrice * count * 0.9) : unitPrice * count;
-    if (state.cash < totalCost) return fail(`Necesitas ${totalCost}€ para comprar ${count} semilla(s) de ${st.name}.`);
+    if (state.cash < totalCost) return fail(`Necesitas ${IC.State.dots(totalCost)}€ para comprar ${count} semilla(s) de ${st.name}.`);
 
     state.cash -= totalCost;
     IC.Shop.take(state, 'seeds', st.id, count);
     g.seeds[st.id] = (g.seeds[st.id] || 0) + count;
-    IC.State.addLog(state, `🏪 Grow Shop: compras ${count} ${count === 1 ? 'semilla' : 'semillas'} de ${st.name} (-${totalCost}€).`, 'info', ts);
+    IC.State.addLog(state, `🏪 Grow Shop: compras ${count} ${count === 1 ? 'semilla' : 'semillas'} de ${st.name} (-${IC.State.dots(totalCost)}€).`, 'info', ts);
     IC.Tell.say(state, 'semillas', { strain: st.id, n: count, cash: totalCost });
     IC.State.saveState(state);
     return ok(`${count === 1 ? 'Una semilla' : `${count} semillas`} de ${st.name}. Ya tienes ${g.seeds[st.id]}.`);
@@ -1607,12 +1608,12 @@
     const item = IC.Catalog.GROW_FERTILIZERS[itemId] || IC.Catalog.GROW_REMEDIES[itemId];
     if (!item) return fail('Producto no encontrado en el Grow Shop.');
     if (IC.Shop.suppliesLeft(state, item.id) < 1) return fail(`A Nico no le queda ${item.name}. Trae género ${IC.Shop.nextText(state)}.`);
-    if (state.cash < item.cost) return fail(`Necesitas ${item.cost}€ para comprar ${item.name}.`);
+    if (state.cash < item.cost) return fail(`Necesitas ${IC.State.dots(item.cost)}€ para comprar ${item.name}.`);
 
     state.cash -= item.cost;
     IC.Shop.take(state, 'supplies', item.id, 1);
     g.supplies[item.id] = (g.supplies[item.id] || 0) + 1;
-    IC.State.addLog(state, `🏪 Grow Shop: compras ${item.icon} ${item.name} (-${item.cost}€).`, 'info', ts);
+    IC.State.addLog(state, `🏪 Grow Shop: compras ${item.icon} ${item.name} (-${IC.State.dots(item.cost)}€).`, 'info', ts);
     IC.Tell.say(state, 'grow', { item: IC.Tell.plain(item.name), times: 1, cash: item.cost });
     IC.State.saveState(state);
     return ok(`${item.icon} +1 ${item.name} (tienes ${g.supplies[item.id]}).`);
@@ -1632,11 +1633,11 @@
     const id = shared ? '' : IC.Rooms.plotOf(equipId, plotId);
     if (!shared && (!IC.Rooms.isOpen(state, id) || (equipId === 'fan' && state.era === 0))) return fail(LOCAL_ONLY);
     if (!info.next) return fail('Ya tienes este equipo al máximo nivel.');
-    if (state.cash < info.next.cost) return fail(`Necesitas ${info.next.cost}€ para comprar ${info.next.name}.`);
+    if (state.cash < info.next.cost) return fail(`Necesitas ${IC.State.dots(info.next.cost)}€ para comprar ${info.next.name}.`);
 
     state.cash -= info.next.cost;
     IC.Rooms.setLevel(state, equipId, id, info.next.level);
-    IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name}${shared ? '' : ` para ${IC.Rooms.place(state, id)}`} (-${info.next.cost}€).`, 'success', ts);
+    IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name}${shared ? '' : ` para ${IC.Rooms.place(state, id)}`} (-${IC.State.dots(info.next.cost)}€).`, 'success', ts);
     IC.Tell.say(state, shared ? 'grow' : 'equipo', { item: IC.Tell.plain(info.next.name), room: shared ? '' : IC.Rooms.place(state, id), times: 1, cash: info.next.cost });
     IC.State.saveState(state);
     return ok(`${info.next.name}: ${shared ? 'ya lo tienes' : `en ${IC.Rooms.place(state, id)}`}.`);
@@ -1652,12 +1653,12 @@
     const missing = getMissingGrowGear(state, plotId);
     if (!missing.length) return fail('Ya tiene todo lo que hace falta.');
     const cost = missing.reduce((s, m) => s + m.cost, 0);
-    if (state.cash < cost) return fail(`Montarlo cuesta ${cost}€ y no te llega.`);
+    if (state.cash < cost) return fail(`Montarlo cuesta ${IC.State.dots(cost)}€ y no te llega.`);
 
     state.cash -= cost;
     missing.forEach((m) => IC.Rooms.setLevel(state, m.id, plotId, 1));
     const where = IC.Rooms.place(state, plotId);
-    IC.State.addLog(state, `🏪 Montas ${where}: ${missing.map((m) => m.name.toLowerCase()).join(', ')} (-${cost}€).`, 'success', now || IC.State.nowSec());
+    IC.State.addLog(state, `🏪 Montas ${where}: ${missing.map((m) => m.name.toLowerCase()).join(', ')} (-${IC.State.dots(cost)}€).`, 'success', now || IC.State.nowSec());
     IC.Tell.say(state, 'sala', { room: where, cash: cost });
     IC.State.saveState(state);
     return ok(`Listo: ya puedes plantar en ${where}.`);
@@ -1783,7 +1784,7 @@
       return ok('Planta curada.');
     }
     if ((g.supplies[rem.id] || 0) < 1) {
-      return fail(`Necesitas ${rem.icon} ${rem.name} (${rem.cost}€ en el 🏪 Grow Shop) para curar ${dis.name}.`);
+      return fail(`Necesitas ${rem.icon} ${rem.name} (${IC.State.dots(rem.cost)}€ en el 🏪 Grow Shop) para curar ${dis.name}.`);
     }
 
     g.supplies[rem.id] -= 1;
@@ -1997,7 +1998,7 @@
     );
     IC.Tell.say(state, 'cosecha', { strain: st.id, grams: finalGrams, quality: qualityId });
     IC.State.saveState(state);
-    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) ${IC.State.inStore(state)}.${state.era === 0 ? ` En la calle valen unos ${Math.round(worth)} €.` : ''}${up ? ` ${up}` : ''}`);
+    return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) ${IC.State.inStore(state)}.${state.era === 0 ? ` En la calle valen unos ${IC.State.dots(Math.round(worth))} €.` : ''}${up ? ` ${up}` : ''}`);
   }
 
   function upgradeGrowDrying(state, plotId, now) {
@@ -2009,13 +2010,13 @@
     if (!IC.Rooms.isOpen(state, info.plotId)) return fail(LOCAL_ONLY);
     if (!info.next) return fail('Ya tienes el mejor sistema de secado aquí.');
     if (state.cash < info.next.cost) {
-      return fail(`Necesitas ${info.next.cost}€ para instalar ${info.next.name}.`);
+      return fail(`Necesitas ${IC.State.dots(info.next.cost)}€ para instalar ${info.next.name}.`);
     }
 
     state.cash -= info.next.cost;
     IC.Rooms.setLevel(state, 'dryer', info.plotId, info.next.level);
     const where = IC.Rooms.place(state, info.plotId);
-    IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name} para ${where} (-${info.next.cost}€).`, 'success', ts);
+    IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name} para ${where} (-${IC.State.dots(info.next.cost)}€).`, 'success', ts);
     IC.Tell.say(state, 'equipo', { item: IC.Tell.plain(info.next.name), room: where, times: 1, cash: info.next.cost });
     IC.State.saveState(state);
     return ok(`${info.next.name}: en ${where}.`);
@@ -2121,7 +2122,7 @@
       if (Math.random() < persuadeChance && grams > 0) {
         msg.shortOffer = 0;
         IC.Skills.practice(state, 'labia', 0.15);
-        IC.State.addLog(state, `🗣 Convences a ${msg.sender} de que saque el resto: paga los ${fullPrice}€ completos.`, 'success', ts);
+        IC.State.addLog(state, `🗣 Convences a ${msg.sender} de que saque el resto: paga los ${IC.State.dots(fullPrice)}€ completos.`, 'success', ts);
       } else {
         msg.status = 'declined';
         const cRef = state.phone.contacts.find((c) => c.id === msg.contactId);
@@ -2375,8 +2376,8 @@
     IC.State.addLog(
       state,
       owedNow > 0
-        ? `🤝 Pase de ${say(grams)}g ${stName} (${qualDef.name}) con ${msg.sender}: cobras ${paidNow}€, debe ${owedNow}€ · ${satisfactionNote}.`
-        : `🤝 Pase de ${say(grams)}g ${stName} (${qualDef.name}) con ${msg.sender}: +${paidNow}€ · ${satisfactionNote}${addedNewContact ? ' (★ ¡Añadido a tu agenda!)' : ''}.`,
+        ? `🤝 Pase de ${say(grams)}g ${stName} (${qualDef.name}) con ${msg.sender}: cobras ${IC.State.dots(paidNow)}€, debe ${IC.State.dots(owedNow)}€ · ${satisfactionNote}.`
+        : `🤝 Pase de ${say(grams)}g ${stName} (${qualDef.name}) con ${msg.sender}: +${IC.State.dots(paidNow)}€ · ${satisfactionNote}${addedNewContact ? ' (★ ¡Añadido a tu agenda!)' : ''}.`,
       qualDef.tier === 0 ? 'warning' : 'success',
       ts
     );
@@ -2386,10 +2387,10 @@
     IC.State.saveState(state);
     return ok(
       owedNow > 0
-        ? `Cobras ${paidNow}€ (debe ${owedNow}€) · ${msg.sender}: ${satisfactionNote}.`
+        ? `Cobras ${IC.State.dots(paidNow)}€ (debe ${IC.State.dots(owedNow)}€) · ${msg.sender}: ${satisfactionNote}.`
         : addedNewContact
-        ? `+${paidNow}€ · ${satisfactionNote} · ★ ¡Añadido a tu agenda!`
-        : `+${paidNow}€ · ${msg.sender}: ${satisfactionNote}.`,
+        ? `+${IC.State.dots(paidNow)}€ · ${satisfactionNote} · ★ ¡Añadido a tu agenda!`
+        : `+${IC.State.dots(paidNow)}€ · ${msg.sender}: ${satisfactionNote}.`,
       { raid, netCash: paidNow, outcome }
     );
   }
@@ -2408,10 +2409,10 @@
       c.owedToYou = 0;
       c.trust = IC.State.clamp((c.trust || 50) + 6, 0, 100);
     }
-    IC.State.addLog(state, `💶 ${msg.sender} te devuelve los ${amt}€ que te debía. ¡Es de palabra!`, 'success', ts);
+    IC.State.addLog(state, `💶 ${msg.sender} te devuelve los ${IC.State.dots(amt)}€ que te debía. ¡Es de palabra!`, 'success', ts);
     IC.Tell.say(state, 'cobro', { who: msg.sender, cash: amt });
     IC.State.saveState(state);
-    return ok(`Cobrados +${amt}€ de ${msg.sender}.`, { netCash: amt });
+    return ok(`Cobrados +${IC.State.dots(amt)}€ de ${msg.sender}.`, { netCash: amt });
   }
 
   function askEmployerStock(state, now) {
@@ -2424,7 +2425,7 @@
         const stN = IC.Catalog.WEED_STRAINS[s.strainId]?.name;
         const qN = IC.Catalog.WEED_QUALITIES[s.qualityId]?.name;
         const c5 = IC.Road.dealerPrice(state, def.id, s.strainId, s.qualityId, 5, rel.trust);
-        return `${stN} [${qN}] (${s.stockGrams}g disp. · 5g=${c5}€)`;
+        return `${stN} [${qN}] (${s.stockGrams}g disp. · 5g=${IC.State.dots(c5)}€)`;
       })
       .join(' y ');
     pushPhoneMessage(state, {
@@ -2432,7 +2433,7 @@
       sender: def.name.split(' (')[0],
       roleTag: 'Proveedor',
       kind: 'boss_note',
-      text: `${stockSummary ? `Hoy tengo en el Almacén: ${stockSummary}` : 'Hoy me lo han quitado todo de las manos. Pásate luego'}.${rel.debt > 0 ? ` Recuerda que me debes ${rel.debt}€.` : ''}`,
+      text: `${stockSummary ? `Hoy tengo en el Almacén: ${stockSummary}` : 'Hoy me lo han quitado todo de las manos. Pásate luego'}.${rel.debt > 0 ? ` Recuerda que me debes ${IC.State.dots(rel.debt)}€.` : ''}`,
       status: 'read',
       ts,
       expiresAtV: 0,

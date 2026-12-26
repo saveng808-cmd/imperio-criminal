@@ -315,7 +315,7 @@
     const s = L.stamp;
     if (s.shape === shape && s.color === color && s.chosen) return ok('');
     if (s.chosen) {
-      if (state.cash < STAMP_COST) return fail(`Hacer un sello nuevo cuesta ${STAMP_COST} €.`);
+      if (state.cash < STAMP_COST) return fail(`Hacer un sello nuevo cuesta ${IC.State.dots(STAMP_COST)} €.`);
       pay(state, -STAMP_COST);
       s.rep = Math.min(s.rep, 28); // Hay que volver a darse a conocer
     }

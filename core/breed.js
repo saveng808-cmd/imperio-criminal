@@ -225,10 +225,10 @@
     if (state.era === 0 && state.street.location !== 'growshop') return fail('El semillero lo vende Nico: ve primero al Grow Shop.');
     const no = lock(state);
     if (no) return fail(no);
-    if (state.cash < next.cost) return fail(`Necesitas ${next.cost} € para comprar ${next.name}.`);
+    if (state.cash < next.cost) return fail(`Necesitas ${IC.State.dots(next.cost)} € para comprar ${next.name}.`);
     state.cash -= next.cost;
     ensure(state).lvl = next.level;
-    IC.State.addLog(state, `Grow Shop: ${next.name} (-${next.cost} €).`, 'success', now || IC.State.nowSec());
+    IC.State.addLog(state, `Grow Shop: ${next.name} (-${IC.State.dots(next.cost)} €).`, 'success', now || IC.State.nowSec());
     IC.Tell.say(state, 'grow', { item: IC.Tell.plain(next.name), times: 1, cash: next.cost });
     return { ok: true, message: next.level === 1 ? 'Ya tienes semillero. Elige dos variedades y a cruzar.' : `${next.name}: ya lo tienes.` };
   }
@@ -287,11 +287,11 @@
     const no = full(state);
     if (no) return fail(no);
     const b = batch(state, id);
-    if (state.cash < b.cost) return fail(`Sacar ${b.n} semillas cuesta ${b.cost} € y no te llega.`);
+    if (state.cash < b.cost) return fail(`Sacar ${b.n} semillas cuesta ${IC.State.dots(b.cost)} € y no te llega.`);
     state.cash -= b.cost;
     const v = vNow(state);
     ensure(state).trays.push({ id: `t_${newId(state).slice(2)}`, kind: 'seeds', strain: id, atV: v, endV: v + b.hours * 60, n: b.n });
-    IC.State.addLog(state, `Pones a sacar ${b.n} semillas de ${nameOf(id)} (-${b.cost} €).`, 'info', now || IC.State.nowSec());
+    IC.State.addLog(state, `Pones a sacar ${b.n} semillas de ${nameOf(id)} (-${IC.State.dots(b.cost)} €).`, 'info', now || IC.State.nowSec());
     IC.Tell.say(state, 'copias', { strain: id, n: b.n, cash: b.cost });
     return { ok: true, message: `En ${b.hours} horas tendrás ${b.n} semillas de ${nameOf(id)}.` };
   }
@@ -390,7 +390,7 @@
     const now = fameLevel(r.fame);
     if (now === was) return;
     register(state);
-    if (now > was) IC.State.addLog(state, `${r.name}: ${G.FAME[now].name.toLowerCase()}. Ya se paga a ${cat()[id].prices.excelente} €/g si sale excelente.`, 'success');
+    if (now > was) IC.State.addLog(state, `${r.name}: ${G.FAME[now].name.toLowerCase()}. Ya se paga a ${IC.State.dots(cat()[id].prices.excelente)} €/g si sale excelente.`, 'success');
   }
 
   // Lo que le suena tu variedad a alguien que pidió otra

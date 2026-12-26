@@ -200,7 +200,7 @@
     const busy = !!issue;
     const list = [
       b('crew-talk', '¿Qué tal vas?', C.canTalk(state, h) ? 'Para saber de su vida' : off && off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado', C.canTalk(state, h)),
-      b('pay-bonus', `Darle ${C.BONUS.cost} €`, !C.canBonus(state, h) ? 'Ya tuvo su extra' : state.cash < C.BONUS.cost ? 'No te llega' : 'Un extra por su trabajo', C.canBonus(state, h) && state.cash >= C.BONUS.cost),
+      b('pay-bonus', `Darle ${IC.State.dots(C.BONUS.cost)} €`, !C.canBonus(state, h) ? 'Ya tuvo su extra' : state.cash < C.BONUS.cost ? 'No te llega' : 'Un extra por su trabajo', C.canBonus(state, h) && state.cash >= C.BONUS.cost),
       b('crew-dayoff', 'Darle el día libre', off ? 'Ahora no está' : trip ? 'Está en la carretera' : busy ? 'Contéstale primero' : !C.canRest(state, h) ? 'Ya ha descansado' : 'Vuelve mañana por la noche', !off && !trip && !busy && C.canRest(state, h)),
       b('crew-panel', 'Hablar en serio', off ? 'Ahora no está' : busy ? 'Contéstale primero' : C.canFace(state, h) ? 'Si te da mala espina' : 'Ya se lo has preguntado', !off && !busy && C.canFace(state, h), `data-choice="serio" aria-expanded="${panel === 'serio'}"`),
       b('crew-panel', `Echar a ${name}`, off && off.why === 'jail' ? 'Está en el calabozo' : trip ? 'Está en la carretera' : 'Te devuelve lo tuyo', !(off && off.why === 'jail') && !trip, `data-choice="echar" aria-expanded="${panel === 'echar'}"`),
@@ -295,7 +295,7 @@
           return `<button class="${r === trade ? 'on' : ''}" data-action="hire-trade" data-id="${r}" aria-pressed="${r === trade}">${esc(IC.Catalog.HENCHMAN_ROLES[r].group)}${n ? ` <b>${n}</b>` : ''}</button>`;
         })
         .join('')}</div>
-      <div class="cw-what"><p>${esc(R.bonusDesc)}${trade === 'quimico' && !IC.Lab.isOpen(state) ? ' Antes hay que comprar el laboratorio, en el barrio.' : ''}</p><button class="btn btn-secondary" data-action="refresh-candidates" data-id="${trade}" ${state.cash < IC.Staff.REFRESH ? 'disabled' : ''}>Ver a otros (${IC.Staff.REFRESH} €)</button></div>
+      <div class="cw-what"><p>${esc(R.bonusDesc)}${trade === 'quimico' && !IC.Lab.isOpen(state) ? ' Antes hay que comprar el laboratorio, en el barrio.' : ''}</p><button class="btn btn-secondary" data-action="refresh-candidates" data-id="${trade}" ${state.cash < IC.Staff.REFRESH ? 'disabled' : ''}>Ver a otros (${IC.State.dots(IC.Staff.REFRESH)} €)</button></div>
       <div class="cw-hire">${list
         .map((c) => {
           const why = full ? 'No te cabe nadie más' : state.cash < c.cost ? `Te faltan ${euros(c.cost - state.cash)}` : '';

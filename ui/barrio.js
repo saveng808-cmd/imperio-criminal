@@ -26,8 +26,8 @@
   // QUIÉN TIENES DELANTE
   // =========================================================================
   function optHtml(o) {
-    const sub = o.why || cap([o.lot, o.note, o.stat && `${STAT[o.stat]} ${o.lvl}`, o.stat && o.cost && `cuesta ${o.cost} €`, o.energy && `gasta ${o.energy} de energía`, o.mins && `${o.mins} min`].filter(Boolean).join(', '));
-    const side = o.why ? '' : o.stat ? `<b class="${tone(o.chance)}">${pct(o.chance)}</b>` : o.pays ? `<b class="good">+${o.pays} €</b>` : o.cost ? `<b class="low">-${o.cost} €</b>` : '';
+    const sub = o.why || cap([o.lot, o.note, o.stat && `${STAT[o.stat]} ${o.lvl}`, o.stat && o.cost && `cuesta ${IC.State.dots(o.cost)} €`, o.energy && `gasta ${o.energy} de energía`, o.mins && `${o.mins} min`].filter(Boolean).join(', '));
+    const side = o.why ? '' : o.stat ? `<b class="${tone(o.chance)}">${pct(o.chance)}</b>` : o.pays ? `<b class="good">+${IC.State.dots(o.pays)} €</b>` : o.cost ? `<b class="low">-${IC.State.dots(o.cost)} €</b>` : '';
     return `<button class="br-opt" data-action="street-answer" data-id="${o.id}" ${o.why ? 'disabled' : ''}><span>${glue(o.label)}${sub ? `<small>${glue(sub)}</small>` : ''}</span>${side}</button>`;
   }
 

@@ -1215,7 +1215,7 @@
   function refresh(state, role) {
     if (!ensure(state)) return fail('Primero necesitas tu propio local.');
     if (role && !openRoles(state).includes(role)) return fail('Oficio inválido.');
-    if (state.cash < REFRESH) return fail(`Necesitas ${REFRESH} €.`);
+    if (state.cash < REFRESH) return fail(`Necesitas ${IC.State.dots(REFRESH)} €.`);
     pay(state, 'gente', -REFRESH);
     renewPool(state, role);
     return ok('Ya hay otra gente interesada.');

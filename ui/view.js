@@ -35,7 +35,7 @@
     if (!IC.State.isContrabandSlot(sl)) {
       const st = IC.Catalog.WEED_STRAINS[sl.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
       const q = IC.Catalog.WEED_QUALITIES[sl.qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
-      return { name: st.name, q, color: q.color, bg: q.bg, art: renderWeedIconSvg(sl.strainId, sl.qualityId, size), each: `${comma(price)} €/g`, worth };
+      return { name: st.name, q, color: q.color, bg: q.bg, art: renderWeedIconSvg(sl.strainId, sl.qualityId, size), each: `${IC.State.dots(comma(price))} €/g`, worth };
     }
     const item = IC.Catalog.CONTRABAND_CATALOG[sl.itemId] || IC.Catalog.CONTRABAND_CATALOG.purple_drank;
     const q = IC.LabData.GOODS[sl.itemId] ? IC.Catalog.WEED_QUALITIES[IC.State.gradeOf(sl)] : null; // Unas joyas no tienen calidad
@@ -61,11 +61,11 @@
     const q = IC.Catalog.WEED_QUALITIES[qualityId] || IC.Catalog.WEED_QUALITIES.neutra;
     const ppg = IC.Catalog.getStreetPricePerGram(strainId, qualityId);
     return `
-      <div class="weed-chip tier-${q.tier}" style="--q-color:${q.color};--q-bg:${q.bg}" title="${esc(st.name)} · Calidad ${esc(q.name)} (${q.stars}) · ~${ppg}€/g">
+      <div class="weed-chip tier-${q.tier}" style="--q-color:${q.color};--q-bg:${q.bg}" title="${esc(st.name)} · Calidad ${esc(q.name)} (${q.stars}) · ~${IC.State.dots(ppg)}€/g">
         <span class="weed-bag-icon">${renderWeedIconSvg(strainId, qualityId)}</span>
         <div class="weed-chip-info">
           <span class="weed-chip-name">${esc(st.name)} ${typeof grams === 'number' ? `<strong>(${IC.State.formatWeight(grams)})</strong>` : ''}</span>
-          <span class="weed-chip-sub">${q.stars} ${esc(q.name)} · ${ppg}€/g</span>
+          <span class="weed-chip-sub">${q.stars} ${esc(q.name)} · ${IC.State.dots(ppg)}€/g</span>
         </div>
       </div>
     `;
@@ -162,7 +162,7 @@
         return `
           <div class="whc-pbox ${isAct ? 'active-q' : ''}" style="--q-color:${qd.color};--q-bg:${qd.bg};color:${qd.color}">
             <div>${qd.short}</div>
-            <div>${st.prices[qid]}€/g</div>
+            <div>${IC.State.dots(st.prices[qid])}€/g</div>
           </div>
         `;
       })
@@ -175,7 +175,7 @@
         <span class="weed-bag-icon" style="--q-color:${accentColor}">${renderWeedIconSvg(strainId, qualityId || 'neutra')}</span>
         <div>
           <div class="whc-title">${esc(st.name)}</div>
-          <div class="whc-qual">${q ? `${q.stars} Calidad ${esc(q.name)} · ${st.prices[q.id]}€/g` : 'Cualquier calidad, tú eliges'}</div>
+          <div class="whc-qual">${q ? `${q.stars} Calidad ${esc(q.name)} · ${IC.State.dots(st.prices[q.id])}€/g` : 'Cualquier calidad, tú eliges'}</div>
           <div style="font-size:0.65rem;color:${lin.color};margin-top:2px">${lin.icon} ${esc(lin.name)} · ${envLabel}</div>
         </div>
       </div>
@@ -704,7 +704,7 @@
                        hasRem
                          ? `<button class="btn btn-green btn-sm" style="width:100%;margin-top:6px" data-action="treat-plant" data-id="${plotId}">🩺 Curar con ${remDef.icon} ${esc(remDef.name)} (${suppliesMap[remDef.id]})</button>`
                          : isAtShop
-                         ? `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:6px" data-action="open-growshop" data-tab="supplies">🏪 Comprar ${remDef.icon} ${esc(remDef.name)} (${remDef.cost}€)</button>`
+                         ? `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:6px" data-action="open-growshop" data-tab="supplies">🏪 Comprar ${remDef.icon} ${esc(remDef.name)} (${IC.State.dots(remDef.cost)}€)</button>`
                          : `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:6px" data-action="travel-loc" data-id="growshop">🚶 Ir al Grow Shop a por ${remDef.icon} ${esc(remDef.name)}</button>`
                      }
                    </div>`
@@ -914,7 +914,7 @@
                     : rel.meet
                     ? '<span class="dealer-pin-note good">Quiere conocerte</span>'
                     : unlocked
-                    ? `<span class="dealer-pin-note">${rel.debt > 0 ? `<b class="bad">Le debes ${rel.debt} €</b>` : (state.tutorialStep || 0) === 0 ? '<b>Te está esperando</b>' : `${stockCount === 0 ? 'No le queda nada' : stockCount === 1 ? 'Tiene una variedad' : `Tiene ${stockCount} variedades`}`}</span>`
+                    ? `<span class="dealer-pin-note">${rel.debt > 0 ? `<b class="bad">Le debes ${IC.State.dots(rel.debt)} €</b>` : (state.tutorialStep || 0) === 0 ? '<b>Te está esperando</b>' : `${stockCount === 0 ? 'No le queda nada' : stockCount === 1 ? 'Tiene una variedad' : `Tiene ${stockCount} variedades`}`}</span>`
                     : `<span class="dealer-pin-note">Te recibe con ${emp.minRespect} de respeto</span>`
                 }
               </div>
@@ -939,7 +939,7 @@
               ? `<strong>${esc(m.sender)}</strong><p>Llega a las ${IC.State.formatVirtualHM(m.meetAtV)}, faltan ${early} min</p>${
                   IC.Coop.getPresence(state) ? '' : `<button class="btn btn-amber" data-action="wait-meetup" data-id="${m.id}">Esperar aquí</button>`
                 }`
-              : `<strong>${esc(m.sender)}</strong><p>${ag.grams}g de ${stName} por ${ag.price}€. Se va a las ${IC.State.formatVirtualHM(m.expiresAtV || vCurr + 60)}</p>${
+              : `<strong>${esc(m.sender)}</strong><p>${ag.grams}g de ${stName} por ${IC.State.dots(ag.price)}€. Se va a las ${IC.State.formatVirtualHM(m.expiresAtV || vCurr + 60)}</p>${
                   hasAny
                     ? `<button class="btn btn-amber" data-action="open-deal" data-id="${m.id}">Hacer el pase</button>`
                     : how === 'casa'

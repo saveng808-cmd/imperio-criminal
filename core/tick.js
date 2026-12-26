@@ -39,7 +39,8 @@
           const disDef = b.diseaseId ? IC.Catalog.GROW_DISEASES[b.diseaseId] : null;
           const disGrowthMult = disDef ? disDef.growthMult : 1.0;
           const hydGrowthMult = b.hydration < 15 ? 0.35 : b.hydration < 30 ? 0.72 : 1.0;
-          const growthMult = hydGrowthMult * disGrowthMult;
+          const lamps = envId !== 'outdoor' && IC.Quests.perk(state, 'relojes') ? 1.1 : 1; // Teófilo las tiene en hora
+          const growthMult = hydGrowthMult * disGrowthMult * lamps;
 
           b.progressV = Math.min(b.durationVMins, (b.progressV || 0) + deltaV * growthMult);
           b.endsAtV = vCurr + Math.ceil((b.durationVMins - b.progressV) / Math.max(0.25, growthMult));
@@ -161,7 +162,7 @@
 
   // Lo que te dice al reclamarte. fb.why: de dónde sacó lo que esperaba (core/people.js)
   function complaint(knows, fb, name) {
-    const p = `${fb.paidNow}€`;
+    const p = `${IC.State.dots(fb.paidNow)}€`;
     if (fb.missing) {
       return [
         `Acabo de pesar lo tuyo en casa y ${fb.missing === 1 ? 'falta' : 'faltan'} ${IC.Stash.nice(fb.missing)}g. ¿Te crees que no miro?`,
@@ -266,21 +267,21 @@
           rel.suspicion = IC.State.clamp((rel.suspicion || 0) + 25, 0, 100);
           state.heat = IC.State.clamp(state.heat + 4, 0, 100);
           rel.lastMood = 'angry';
-          rel.lastDialogue = `Se te pasó el plazo de los ${rel.debt}€ que me debes. Has perdido mi confianza (-22). Ven a pagar YA si quieres volver a comprar.`;
+          rel.lastDialogue = `Se te pasó el plazo de los ${IC.State.dots(rel.debt)}€ que me debes. Has perdido mi confianza (-22). Ven a pagar YA si quieres volver a comprar.`;
           const angryMsg = {
             id: `msg_overdue_${empDef.id}_${now}`,
             contactId: empDef.id,
             sender: empDef.dealerName,
             roleTag: '⚠ Deuda vencida',
             kind: 'boss_note',
-            text: `Se acabó el plazo para pagarme los ${rel.debt}€. Me has fallado (-22 Confianza). No te vuelvo a fiar hasta que saldes esto.`,
+            text: `Se acabó el plazo para pagarme los ${IC.State.dots(rel.debt)}€. Me has fallado (-22 Confianza). No te vuelvo a fiar hasta que saldes esto.`,
             status: 'unread',
             ts: now,
             vMin: vCurr,
             expiresAtV: 0,
           };
           IC.Actions.pushPhoneMessage(state, angryMsg);
-          IC.State.addLog(state, `🚨 ¡PLAZO VENCIDO con ${empDef.dealerName}! Debes ${rel.debt}€ (-22 Confianza).`, 'danger', now);
+          IC.State.addLog(state, `🚨 ¡PLAZO VENCIDO con ${empDef.dealerName}! Debes ${IC.State.dots(rel.debt)}€ (-22 Confianza).`, 'danger', now);
           summary.newPhoneMsg = angryMsg;
         }
       });
@@ -384,7 +385,7 @@
           if (state.era > 0) {
             c.owedToYou = 0;
             IC.Books.move(state, 'contactos', owed);
-            IC.State.addLog(state, `${c.name} paga los ${owed} € que te debía.`, 'success', now);
+            IC.State.addLog(state, `${c.name} paga los ${IC.State.dots(owed)} € que te debía.`, 'success', now);
             return;
           }
           const trustFactor = (c.trust || 40) / 100;
@@ -401,14 +402,14 @@
               sender: c.name,
               roleTag: '🐀 Desaparecido',
               kind: 'boss_note',
-              text: `[Usuario no disponible — te bloqueó y desapareció sin pagarte los ${owed}€ que te debía.]`,
+              text: `[Usuario no disponible — te bloqueó y desapareció sin pagarte los ${IC.State.dots(owed)}€ que te debía.]`,
               status: 'read',
               ts: now,
               vMin: vCurr,
               expiresAtV: 0,
             };
             IC.Actions.pushPhoneMessage(state, ghostMsg);
-            IC.State.addLog(state, `🐀 ¡Te la jugó! ${c.name} desapareció como un perro sin pagarte los ${owed}€.`, 'danger', now);
+            IC.State.addLog(state, `🐀 ¡Te la jugó! ${c.name} desapareció como un perro sin pagarte los ${IC.State.dots(owed)}€.`, 'danger', now);
             summary.newPhoneMsg = ghostMsg;
           } else {
             const repayMsg = {
@@ -418,7 +419,7 @@
               roleTag: 'Pago de deuda',
               kind: 'debt_repay',
               payout: owed,
-              text: IC.Voice.say(c, 'paga', { p: `${owed}€` }),
+              text: IC.Voice.say(c, 'paga', { p: `${IC.State.dots(owed)}€` }),
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -467,7 +468,7 @@
             c.trust = IC.State.clamp((c.trust || 40) + extraTrust, 0, 100);
             state.respect += (qDef.tier >= 3 ? 1 : 0) + (fb.later ? fb.later.respect : 0);
             const kId = c.weedKnowledge || 'habitual';
-            const words = { st: stName, p: `${fb.paidNow}€` };
+            const words = { st: stName, p: `${IC.State.dots(fb.paidNow)}€` };
             const fine = qDef.tier >= 3;
             // Si la has creado tú, no la ha visto en ningún otro sitio
             const made = IC.Breed.isMade(fb.strainId) && Math.random() < 0.6;
@@ -512,7 +513,7 @@
               sender: c.name,
               roleTag: 'Le ha sabido a poco',
               kind: 'boss_note',
-              text: IC.Voice.say(c, lost < -5 ? 'floja' : 'floja_barata', { st: stName, p: `${fb.paidNow}€` }) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
+              text: IC.Voice.say(c, lost < -5 ? 'floja' : 'floja_barata', { st: stName, p: `${IC.State.dots(fb.paidNow)}€` }) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -708,7 +709,7 @@
               isTrap: false,
               meetAtV,
               expiresAtV: meetAtV + 90,
-              text: `¡Hola! Vaya día llevo. ¿Tienes ${gNeed} g de ${IC.Catalog.WEED_STRAINS[tutWish].name}? Llevo unos ${gNeed * 4} €. A las ${horaStr}, si puede ser.`,
+              text: `¡Hola! Vaya día llevo. ¿Tienes ${gNeed} g de ${IC.Catalog.WEED_STRAINS[tutWish].name}? Llevo unos ${IC.State.dots(gNeed * 4)} €. A las ${horaStr}, si puede ser.`,
               status: 'unread',
               ts: now,
               vMin: vCurr,
@@ -826,7 +827,7 @@
                 claimedRefName: fakeRef.name,
                 grams,
                 payout,
-                text: trapTpl.text.replace('{f}', IC.State.firstName(fakeRef.name)).replace('{g}', `${grams}g`).replace('{p}', `${payout}€`),
+                text: trapTpl.text.replace('{f}', IC.State.firstName(fakeRef.name)).replace('{g}', `${grams}g`).replace('{p}', `${IC.State.dots(payout)}€`),
               });
               newMsg = {
                 id: `msg_trap_${now}_${Math.floor(Math.random() * 9999)}`,

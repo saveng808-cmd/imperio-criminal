@@ -113,7 +113,7 @@
       const rel = (state.street.employers || {})[key] || { trust: 0, debt: 0 };
       const house = dealer.name.split(' (')[0];
       const mood = IC.Road.moodFor(state, key);
-      const sub = rel.debt > 0 ? `Le debes ${rel.debt}€` : mood ? mood.label : rel.out ? 'Ya no está en el barrio' : IC.Road.closed(state, key) ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : rel.rank === 2 ? IC.Supplier.titleOf(state, dealer) : house === dealer.dealerName ? 'Tu primer proveedor' : house;
+      const sub = rel.debt > 0 ? `Le debes ${IC.State.dots(rel.debt)}€` : mood ? mood.label : rel.out ? 'Ya no está en el barrio' : IC.Road.closed(state, key) ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : rel.rank === 2 ? IC.Supplier.titleOf(state, dealer) : house === dealer.dealerName ? 'Tu primer proveedor' : house;
       return { kind: 'dealer', name: dealer.dealerName, trust: Math.round(rel.trust || 0), dealer, sub, tone: rel.debt > 0 ? 'hot' : mood ? { bien: 'ok', vigila: 'off', mosca: 'hot' }[mood.id] || 'bad' : '' };
     }
     return { kind: 'new', name: msg ? msg.sender : key, trust: null, sub: msg ? msg.roleTag || 'Número desconocido' : '', tone: '' };
@@ -347,11 +347,11 @@
         const note =
           m.kind === 'client_order'
             ? {
-                done: a ? `Entregado: ${a.grams}g de ${strainName(a.strainId)} por ${a.price}€` : 'Entregado',
+                done: a ? `Entregado: ${a.grams}g de ${strainName(a.strainId)} por ${IC.State.dots(a.price)}€` : 'Entregado',
                 expired: a ? 'No llegaste a la cita' : m.isOutgoing ? (log.length ? 'No le contestaste' : '') : 'Se le acabó la paciencia',
                 declined: 'No hubo trato',
               }[m.status]
-            : { debt_repay: { done: `Te pagó ${m.payout || 0}€` }, client_dispute: { expired: 'No le contestaste a tiempo' }, side_errand: { done: 'Golpe terminado', declined: 'Pasaste del golpe' } }[m.kind]?.[m.status];
+            : { debt_repay: { done: `Te pagó ${IC.State.dots(m.payout || 0)}€` }, client_dispute: { expired: 'No le contestaste a tiempo' }, side_errand: { done: 'Golpe terminado', declined: 'Pasaste del golpe' } }[m.kind]?.[m.status];
         if (note) items.push({ note, good: m.status === 'done', v });
         if (m.status === 'blocked') items.push({ note: 'Lo bloqueaste', v });
         if (m.status === 'unread' && EXTRA[m.kind]) items.push({ card: m, v });
@@ -376,11 +376,11 @@
         <div class="ph-card">
           <p>Tiene razón: ${m.missing ? `le diste ${IC.Stash.nice(m.missing)} g de menos` : WHY_UPSET[m.why] || WHY_UPSET.price}. Espera tu respuesta hasta las ${IC.State.formatVirtualHM(m.expiresAtV || vNow(state) + 600)}.</p>
           <button data-action="resolve-dispute" data-id="${m.id}" data-choice="calm">Darle una excusa<small>Depende de tu Labia y su confianza</small></button>
-          <button data-action="resolve-dispute" data-id="${m.id}" data-choice="compensate" ${state.cash >= refund ? '' : 'disabled'}>Devolverle ${refund}€<small>Sube su confianza seguro</small></button>
+          <button data-action="resolve-dispute" data-id="${m.id}" data-choice="compensate" ${state.cash >= refund ? '' : 'disabled'}>Devolverle ${IC.State.dots(refund)}€<small>Sube su confianza seguro</small></button>
           <button class="danger" data-action="resolve-dispute" data-id="${m.id}" data-choice="tough">Ponerte serio<small>Puede que no vuelva a escribirte</small></button>
         </div>`;
     },
-    debt_repay: (state, m) => `<div class="ph-card"><button class="go" data-action="collect-client-debt" data-id="${m.id}">Cobrar los ${m.payout}€ que te debía</button></div>`,
+    debt_repay: (state, m) => `<div class="ph-card"><button class="go" data-action="collect-client-debt" data-id="${m.id}">Cobrar los ${IC.State.dots(m.payout)}€ que te debía</button></div>`,
     broker_flash: (state, m) => `
       <div class="ph-card">
         <p>+${m.bonusPct}% en envíos a ${esc(m.destName)}</p>
@@ -511,7 +511,7 @@
         <div class="ph-comp">
           ${vet}
           <div class="ph-replies">
-            <button class="go" data-action="accept-counter" data-id="${id}">Vale, ${deal.co.price}€<small>por ${deal.co.grams}g</small></button>
+            <button class="go" data-action="accept-counter" data-id="${id}">Vale, ${IC.State.dots(deal.co.price)}€<small>por ${deal.co.grams}g</small></button>
             ${deal.moves.map((x) => `<button data-action="haggle" data-id="${id}" data-price="${x.price}">${x.label}<small>${x.chance}% de que sí</small></button>`).join('')}
           </div>
           <div class="ph-mini"><button data-action="neg-more" data-id="${id}">Hacerle otra oferta</button><button data-action="phone-decline" data-id="${id}">Dejarlo para otro día</button></div>
@@ -552,11 +552,11 @@
     return `
       <div class="ph-comp">
         ${vet}
-        ${co ? `<button class="ph-main go" data-action="accept-counter" data-id="${id}">Aceptar ${co.grams}g por ${co.price}€</button>` : ''}
+        ${co ? `<button class="ph-main go" data-action="accept-counter" data-id="${id}">Aceptar ${co.grams}g por ${IC.State.dots(co.price)}€</button>` : ''}
         ${lotBar}
         <div class="ph-steps">
           <div class="ph-step"><button data-action="neg-grams" data-id="${id}" data-delta="-1" aria-label="Un gramo menos" ${d.grams <= 1 ? 'disabled' : ''}>−</button><span><strong>${d.grams} g</strong><small>${m.isOutgoing && !m.picked ? 'le ofreces' : `pide ${m.requestedGrams || 2} g`}</small></span><button data-action="neg-grams" data-id="${id}" data-delta="1" aria-label="Un gramo más">+</button></div>
-          <div class="ph-step"><button data-action="neg-price" data-id="${id}" data-delta="-${step}" aria-label="Bajar el precio">−</button><span><strong>${d.price} €</strong><small>${(d.price / d.grams).toFixed(1).replace('.0', '').replace('.', ',')} €/g</small></span><button data-action="neg-price" data-id="${id}" data-delta="${step}" aria-label="Subir el precio">+</button></div>
+          <div class="ph-step"><button data-action="neg-price" data-id="${id}" data-delta="-${step}" aria-label="Bajar el precio">−</button><span><strong>${IC.State.dots(d.price)} €</strong><small>${IC.State.dots((d.price / d.grams).toFixed(1).replace('.0', '').replace('.', ','))} €/g</small></span><button data-action="neg-price" data-id="${id}" data-delta="${step}" aria-label="Subir el precio">+</button></div>
         </div>
         <div class="ph-tones with-top">
           ${tone('deal', 'Rebaja', d.price < fair, 'Un 15% menos de lo que vale')}
@@ -587,7 +587,7 @@
           <button class="ph-pick ${on ? 'on' : ''}" style="--q:${q.color}" data-action="neg-lot" data-id="${id}" data-lot="${lot.strainId}|${lot.qualityId}" aria-pressed="${on}">
             ${IC.Plants.renderBudIcon(lot.strainId, lot.qualityId, 44)}
             <span>${name ? `<strong>${esc(name)}</strong><small>${what}</small>` : what}</span>
-            <span class="r"><strong>${unitPrice(lot)} €/g</strong>${right}</span>
+            <span class="r"><strong>${IC.State.dots(unitPrice(lot))} €/g</strong>${right}</span>
           </button>`;
     };
     const rows = IC.Chat.byStrain(state, m)
@@ -603,7 +603,7 @@
           </section>`;
       })
       .join('');
-    const wants = m.picked ? `Te pregunta por ${m.requestedGrams || 2}g de ${esc(strainName(asked))}` : m.isOutgoing ? `Suele gastarse unos ${m.clientBudget || 10}€` : `Pide ${m.requestedGrams || 2}g${asked ? ` de ${esc(strainName(asked))}` : ' de lo que sea'}${m.clientBudget ? ` y lleva unos ${m.clientBudget}€` : ''}`;
+    const wants = m.picked ? `Te pregunta por ${m.requestedGrams || 2}g de ${esc(strainName(asked))}` : m.isOutgoing ? `Suele gastarse unos ${IC.State.dots(m.clientBudget || 10)}€` : `Pide ${m.requestedGrams || 2}g${asked ? ` de ${esc(strainName(asked))}` : ' de lo que sea'}${m.clientBudget ? ` y lleva unos ${IC.State.dots(m.clientBudget)}€` : ''}`;
     return {
       cls: 'is-pick',
       view: 'pick',
@@ -641,7 +641,7 @@
         ${loc.art ? `<img src="${loc.art}" alt="" />` : ''}
         <div class="ph-meet-info">
           <strong>${IC.State.formatVirtualHM(m.meetAtV || v)}, ${esc(placeName(m.locationId))}</strong>
-          <span>${a.grams}g de ${esc(strainName(a.strainId))} por ${a.price}€</span>
+          <span>${a.grams}g de ${esc(strainName(a.strainId))} por ${IC.State.dots(a.price)}€</span>
           <small>${mins > 0 ? `Faltan ${mins} min` : 'Te está esperando'}${ready ? `, <b>${bag.how === 'bolsa' ? 'bolsa lista' : 'lo llevas en chivatos'}</b>` : ''}</small>
         </div>
         ${go}
@@ -762,7 +762,7 @@
   // Lo que ya te ha pagado por ella, para que no tengas que acordarte tú
   function paysFor(c, strainId) {
     const p = IC.People.paidFor(c, strainId);
-    return p ? `. Te la pagó a ${String(Math.round(p.unit * 10) / 10).replace('.', ',')} €/g` : '';
+    return p ? `. Te la pagó a ${IC.State.dots(String(Math.round(p.unit * 10) / 10).replace('.', ','))} €/g` : '';
   }
 
   function screenPerson(state) {
@@ -794,7 +794,7 @@
         <div class="ph-trio">
           <div><strong>${deals}</strong><small>${deals === 1 ? 'pase' : 'pases'}</small></div>
           <div><strong style="color:${know.color}">${esc(know.label.replace(/^[^\wÁÉÍÓÚáéíóú]+/, ''))}</strong><small>de hierba</small></div>
-          <div class="${c.owedToYou > 0 ? 'owes' : ''}"><strong>${c.owedToYou || 0}€</strong><small>te debe</small></div>
+          <div class="${c.owedToYou > 0 ? 'owes' : ''}"><strong>${IC.State.dots(c.owedToYou || 0)}€</strong><small>te debe</small></div>
         </div>
         <ul class="ph-facts">
           ${facts.map((f) => `<li>${ico(f.icon)}<span>${esc(f.text)}</span></li>`).join('')}
@@ -829,7 +829,7 @@
               ${avatar(c.id, c.name, 46)}
               <span class="ph-row-main">
                 <span class="ph-row-top"><strong>${esc(c.name)}</strong><time style="color:${trustTone(c.trust || 0).color}">${Math.round(c.trust || 0)}</time></span>
-                <span class="ph-row-sub"><span>${esc(c.relation)}</span><em class="tone-${now.tone}">${esc(c.owedToYou > 0 ? `Te debe ${c.owedToYou}€` : now.text)}</em></span>
+                <span class="ph-row-sub"><span>${esc(c.relation)}</span><em class="tone-${now.tone}">${esc(c.owedToYou > 0 ? `Te debe ${IC.State.dots(c.owedToYou)}€` : now.text)}</em></span>
               </span>
             </button>`
             )
@@ -990,7 +990,7 @@
             ${avatar(emp.id, emp.dealerName, 54)}
             <div><strong style="color:${emp.color}">${esc(emp.dealerName)}</strong>${emp.name.startsWith(emp.dealerName) ? '' : `<small>${esc(emp.name.split(' (')[0])}</small>`}
             <small>${!open ? `Necesitas ${emp.minRespect} de respeto` : shut ? 'Ya no te vende' : rel.meet ? 'Quiere conocerte' : done ? 'Por hoy, no hay más tratos' : `${esc(tier.label)}. ${esc(tier.priceModLabel)}`}</small>
-            ${rel.debt > 0 ? `<em>Le debes ${rel.debt}€</em>` : ''}</div>
+            ${rel.debt > 0 ? `<em>Le debes ${IC.State.dots(rel.debt)}€</em>` : ''}</div>
             ${open ? (here ? `<button class="ph-main" data-action="open-dealer" data-id="${emp.id}">${rel.meet ? 'Conocer' : state.era > 0 && !done ? 'Negociar' : 'Hablar'}</button>` : `<button class="ph-main" data-action="travel-loc" data-id="trastero">Ir</button>`) : ''}
           </div>`;
       })
