@@ -277,7 +277,11 @@
       : strainName
       ? 'normal'
       : 'cualquiera';
-    if (grudge(contact, v)) return `${V.say(contact, 'rencor')} ${V.say(contact, key, vars)}`;
+    if (grudge(contact, v)) {
+      // Si saluda, el reproche va al final
+      const [text, sting] = [V.say(contact, key, vars), V.say(contact, 'rencor')];
+      return /^¡?(hola|buenas|ey|oye|perdona)/i.test(text) ? `${text} ${sting}` : `${sting} ${text}`;
+    }
     // Pagó una barbaridad y ya le han dicho lo que cuesta
     const was = contact.wiser;
     if (was) {
@@ -528,7 +532,8 @@
     const V = IC.Voice;
     if (j.block === 'dia') return V.pick(`dia:${j.away.id}`, j.away.lines);
     if (j.block === 'servido') return V.say(j.who, j.sore ? 'servido_enfado' : 'servido', { d: formatDays(j.daysLeft) });
-    return V.say(j.who, 'sindinero', { p: `${IC.State.dots(price)}€`, lleva: `${IC.State.dots(j.wallet)}€`, cobra: payText(j.next) });
+    // Quien lleva para una compra normal no está sin blanca: es que le pides demasiado
+    return V.say(j.who, j.wallet >= Math.max(price * 0.4, 12) || j.wallet >= 80 ? 'nollega_hoy' : 'sindinero', { p: `${IC.State.dots(price)}€`, lleva: `${IC.State.dots(j.wallet)}€`, cobra: payText(j.next) });
   }
 
     // --- LO QUE LE CAMBIA LA VIDA ---

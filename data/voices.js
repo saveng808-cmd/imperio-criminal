@@ -113,7 +113,7 @@
       ],
       joven: [
         '¡He cobrado! Quiero {ug}{deq} antes de que me lo gaste en tonterías. ¿A las {h}? Llevo {p}.',
-        'Buah, por fin he cobrado. ¿Me pones {ug}{de} para las {h}? Tengo {p} y ninguna vergüenza.',
+        'Buah, por fin he cobrado. ¿Me pones {ug}{de} para las {h}? Llevo {p} y ninguna vergüenza.',
         'Hoy invito yo, que ha entrado dinero. {g}{deq}, a las {h}. {p}.',
       ],
       barrio: [
@@ -130,7 +130,7 @@
         'Buenas. Este mes voy con holgura: {ug}{deq}, sobre {p}. ¿Te viene bien a las {h}?',
       ],
       majo: [
-        '¡Hola! Que ya he cobrado 🎉 ¿Me apartas {ug}{deq} para las {h}? Tengo {p}.',
+        '¡Hola! Que ya he cobrado 🎉 ¿Me apartas {ug}{deq} para las {h}? Llevo {p}.',
         'Hola, ¿cómo vas? Ha entrado la nómina y me doy un capricho: {ug}{deq}. ¿A las {h}? Llevo {p}.',
       ],
       seco: ['He cobrado. {g}{deq}. A las {h}. {p}.', 'Hay dinero. {g}{deq}, a las {h}. Llevo {p}.'],
@@ -241,7 +241,7 @@
     rec_urge: {
       all: [
         'Hola, vengo de parte de {f}. Me ha dado a probar la {st} que le pasaste y necesito {ug} ya. Llevo unos {p}. ¿A las {h}?',
-        'Buenas, soy {n}, del móvil de {f}. Me corre prisa: {ug} de {st}, a las {h}. Tengo {p}.',
+        'Buenas, soy {n}. Tu número me lo ha pasado {f}. Me corre prisa: {ug} de {st}, a las {h}. Tengo {p}.',
       ],
       seco: ['{f} me ha dado tu número. {g} de {st}. Hoy, a las {h}. {p}.'],
       mayor: ['Buenas. Soy {n}, me manda {f}. Me haría falta {ug} de {st} para las {h}, si no es abusar. Llevo {p}.'],
@@ -504,6 +504,25 @@
       seco: ['No tengo {p}. Cobro {cobra}.', 'Sin dinero. {cobra}.'],
       noche: ['La noche me ha dejado {lleva}. Cobro {cobra}.', 'Estoy en números rojos. {cobra} resucito.'],
       dos: ['Entre los dos juntamos {lleva}. Da pena verlo. Cobramos {cobra}.'],
+    },
+    // Le has pedido una barbaridad y le parece bien. Nadie normal contesta esto
+    trampa_cara: [
+      'Sí, sí, {p}, lo que sea. Pero los traes tú, ¿no? En persona. A las {h}.',
+      'Me da igual el precio. {p}. ¿Seguro que vienes? A las {h}, en {w}.',
+      'Vale, {p}, sin problema. Y trae todo lo que tengas, por si acaso. A las {h}.',
+      '¿{p}? Perfecto. Cuanto más, mejor. Quiero decir, que perfecto. A las {h} en {w}.',
+    ],
+    // Tiene dinero, pero no tanto
+    nollega_hoy: {
+      all: ['A {p} no llego: tengo {lleva}. Otro día será.', 'Con {lleva} no me da, y no voy a pedir prestado para esto. Otro día.', '{p} es más de lo que tengo. Lo dejo para otra vez.'],
+      joven: ['Ni vendiendo el patinete llego a {p}. Otro día.', 'Mira, tengo {lleva} y muchas ganas. Con las ganas no se paga, ¿no? Otro día.'],
+      barrio: ['¿{p}? Tengo {lleva} y dos hijos. Bueno, un perro. Otro día.', 'No me llega, y tampoco voy a hacer el primo. Otro día.'],
+      mayor: ['A {p} no llego. En mis tiempos con eso se iba uno de vacaciones.', 'Tengo {lleva} y las lentejas por comprar. Otro día.'],
+      fino: ['{p} se me va de presupuesto. Lo dejamos para otra ocasión.', 'Ahora mismo no puedo dedicarle {p} a esto. Hablamos.'],
+      majo: ['Ay, es que a {p} no llego 😅 ¿Lo dejamos para otro día?', 'Me encantaría, pero {p} es muchísimo para mí. Otro día.'],
+      seco: ['No llego. Otro día.', '{p}, no.'],
+      noche: ['{p} es la noche entera. Otro día.', 'Con {lleva} tengo que llegar al domingo. Hoy no.'],
+      dos: ['Hemos juntado {lleva}. Para {p} haría falta un tercero. Otro día.'],
     },
     menu_sindinero: ['Qué pinta todo, pero no me queda un euro hasta que cobre. Otro día.', 'No me enseñes esto con la cartera vacía, que es crueldad. Cuando cobre.', 'Lo quiero todo y no puedo pagar nada. Otro día.'],
     menu_nada: ['Pues de todo eso no me convence nada. Otro día.', 'Hoy ninguna me dice nada. Ya te escribo.'],

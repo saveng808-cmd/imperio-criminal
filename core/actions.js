@@ -415,6 +415,13 @@
 
   const euroUnit = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
+  // Lo que daría por gramo cuando le pides demasiado. Cuanto más te pasas, menos: pedir una barbaridad no sirve para que te digan su tope
+  function wouldGive(details, unit) {
+    const from = Math.min(details.ceiling * 0.92, Math.max(details.statedUnitBudget, details.street * 0.95));
+    const give = IC.State.clamp(0.6 - (unit / details.ceiling - 1) * 1.1, 0.05, 0.6) * (0.75 + Math.random() * 0.5);
+    return from + (details.ceiling * 0.97 - from) * give;
+  }
+
   function weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem) {
     const eff = IC.State.getEffectiveStats(state);
     const reqStrainId = msg.requestedStrainId || 'og_kush';
@@ -727,8 +734,8 @@
     const pull = askedUnit / ceiling;
     const over = pull > 1.004;
     const from = Math.max(expectedUnit, sameStrain ? statedUnitBudget : 0, buyer ? IC.People.believes(buyer, strainId, how) : 0);
-    const drag = over ? 24 + (pull - 1) * 260 : trusted || odds || askedUnit <= from ? 0 : 24 * IC.State.clamp((askedUnit - from) / Math.max(0.5, ceiling - from), 0, 1);
-    const chance = again || (life && life.block) || pull > 1.4 ? 0 : IC.State.clamp(Math.round(Math.min(score, maxCap) - drag), 5, maxCap);
+    const drag = over ? 24 + (pull - 1) * 600 : trusted || odds || askedUnit <= from ? 0 : 24 * IC.State.clamp((askedUnit - from) / Math.max(0.5, ceiling - from), 0, 1);
+    const chance = again || (life && life.block) || pull > 1.4 ? 0 : IC.State.clamp(Math.round(Math.min(score, maxCap) - drag), pull > 1.1 ? 0 : 5, maxCap);
     const street = buyer ? IC.People.knownPrice(buyer, strainId, how) : baseNeutraUnit;
     let limit = '';
     if (over && !again) {
@@ -887,7 +894,9 @@
     if (msg.isTrap || (chance > 0 && Math.random() * 100 <= chance)) {
       const owes = IC.Chat.seal(msg, offer, details.life);
       const trusts = details.clientTrust >= 60;
-      const key = isPremium && isNovato
+      const key = msg.isTrap && details.over
+        ? 'trampa_cara' // Quien dice que sí a cualquier precio no está mirando el precio
+        : isPremium && isNovato
         ? trusts ? 'top_novato_fia' : 'top_novato'
         : isPremium && isEntendido
         ? trusts ? 'top_entiende_fia' : 'top_entiende'
@@ -927,21 +936,30 @@
 
     const life = details.life;
     if (life && life.block) {
-      if (IC.Chat.askCredit(state, msg, life, offer, vCurr)) {
+      // Si además es una burrada, lo primero es el precio: ni lo pide fiado ni se lleva menos a eso
+      if (!details.over && IC.Chat.askCredit(state, msg, life, offer, vCurr)) {
         IC.State.saveState(state);
         return ok(`A ${msg.sender} no le llega y te pide que le fíes.`, { countered: true });
       }
-      const fits = Math.min(g - 1, life.maxGrams);
-      if (life.block === 'dinero' && fits >= 1 && tries <= 2 && (life.who.trust || 0) >= 30) {
-        const fitPrice = Math.max(1, Math.min(life.wallet, Math.round((p / g) * fits)));
+      const dear = details.over || (known && !known.same);
+      const unit = Math.min(p / g, known && !known.same ? known.unit : details.over ? wouldGive(details, p / g) : Infinity);
+      const fits = Math.min(dear ? g : g - 1, Math.floor((life.wallet + 0.01) / Math.max(0.5, unit)));
+      if (life.block === 'dinero' && fits >= 1 && tries <= 2 && ((life.who.trust || 0) >= 30 || (dear && Math.random() < 0.7))) {
+        const fitPrice = Math.max(1, Math.min(life.wallet, p - 1, Math.round(unit * fits)));
+        const all = fits === g; // Dinero para eso sí tiene: lo que no paga es ese precio
         msg.counterOffer = { strainId, qualityId, grams: fits, price: fitPrice, pitchedAsPremium: details.premiumPitch };
         msg.chatLog.push({
           from: 'client',
-          text: speak(prevCo ? 'no_llega2' : 'no_llega', { c: `${IC.State.dots(fitPrice)}€`, lleva: `${IC.State.dots(life.wallet)}€`, ug2: fits === 1 ? 'un gramo' : `${fits}g` }),
+          text: speak(all ? (known && !known.t ? 'antes' : details.sees ? 'techo_ve' : 'techo') : prevCo ? 'no_llega2' : 'no_llega', {
+            c: `${IC.State.dots(fitPrice)}€`,
+            lleva: `${IC.State.dots(life.wallet)}€`,
+            ug2: fits === 1 ? 'un gramo' : `${fits}g`,
+            antes: known ? `${IC.State.dots(euroUnit(known.unit))}€` : '',
+          }),
           vMin: vCurr,
         });
         IC.State.saveState(state);
-        return ok(`A ${msg.sender} no le llega: te pide ${fits}g por ${IC.State.dots(fitPrice)}€.`, { countered: true });
+        return ok(all ? `A ${msg.sender} le parece carísimo: te ofrece ${IC.State.dots(fitPrice)}€.` : `A ${msg.sender} no le llega: te pide ${fits}g por ${IC.State.dots(fitPrice)}€.`, { countered: true });
       }
       msg.chatLog.push({ from: 'client', text: IC.People.refusal(life, p), vMin: vCurr });
       IC.Chat.drop(state, msg, vCurr, 180);
@@ -998,10 +1016,7 @@
     // Le pides mucho más de lo que suele pagar, o de lo que cuesta: te dice lo que sí pagaría
     const steep = !!life && life.stretch > 0 && details.clientTrust >= 40;
     if (life && tries === 1 && sameStrain && (steep || (details.over && (details.clientTrust >= 40 || Math.random() < 0.7)))) {
-      // Cuanto más te pasas, menos te ofrece: pedir una barbaridad no sirve para que te digan su tope
-      const from = Math.min(details.ceiling * 0.92, Math.max(details.statedUnitBudget, details.street * 0.95));
-      const give = IC.State.clamp(0.6 - (p / g / details.ceiling - 1) * 1.1, 0.05, 0.6) * (0.75 + Math.random() * 0.5);
-      const top = Math.max(1, Math.min(p - 1, life.wallet, Math.round(Math.min(steep ? life.fairUnit : Infinity, from + (details.ceiling * 0.97 - from) * give) * g)));
+      const top = Math.max(1, Math.min(p - 1, life.wallet, Math.round(Math.min(steep ? life.fairUnit : Infinity, wouldGive(details, p / g)) * g)));
       msg.counterOffer = { strainId, qualityId, grams: g, price: top, pitchedAsPremium: details.premiumPitch };
       msg.chatLog.push({
         from: 'client',
@@ -1012,6 +1027,8 @@
       return ok(`A ${msg.sender} le parece carísimo: te ofrece ${IC.State.dots(top)}€.`, { countered: true });
     }
 
+    // Ahora que ve en la foto lo que es, lo que ofrecía antes le parece mucho
+    if (prevCo && details.sees && prevCo.price > details.ceiling * prevCo.grams) prevCo.price = Math.max(1, Math.floor(details.ceiling * 0.97 * prevCo.grams));
     if (prevCo && IC.Chat.holdFirm(msg, prevCo, offer, vCurr, who)) {
       IC.State.saveState(state);
       return ok(`${msg.sender} no pasa de ${IC.State.dots(prevCo.price)}€. ¿Aceptas?`, { countered: true });

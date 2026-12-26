@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'sinfugas', day: '2026-12-26', title: 'Los precios, ahora sí',
+      lines: [
+        'Quedaban atajos para cobrar una burrada: que te la pidieran fiada o que se llevaran menos gramos a ese mismo precio. Ya no.',
+        'Si a alguien no le llega, te dice lo que tiene y te pide menos, pero a un precio normal.',
+        'Y si alguien te dice que sí a cualquier precio, desconfía.',
+      ],
+    },
+    {
       id: 'patio', day: '2026-12-26', title: 'El Patio, la red del barrio',
       lines: [
         'App nueva en el móvil: tus clientes, los vecinos, los comercios y tu gente publican lo que les va pasando. También lo que les pasa contigo.',
