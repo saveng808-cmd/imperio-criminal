@@ -17,6 +17,8 @@
 .mt-who:has(.mt-say) { z-index: 12; }
 .mt-say { pointer-events: none; position: absolute; left: 14%; bottom: calc(100% + 4px); width: max-content; max-width: 250px; padding: 8px 13px 9px; border-radius: 14px; background: #f6eddd; color: #1b1410; font-size: 0.98rem; line-height: 1.32; text-align: left; text-wrap: pretty; overflow-wrap: anywhere; box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45); animation: mtSay 0.22s cubic-bezier(0.2, 1.3, 0.4, 1); }
 .mt-say::after { content: ''; position: absolute; left: 24px; top: 100%; border: solid transparent; border-width: 9px 13px 0 0; border-top-color: #f6eddd; }
+.mt-say.ph-typing { padding: 12px 15px; }
+.mt-say.ph-typing i { background: #7d7060; }
 @keyframes mtSay { from { opacity: 0; transform: translateY(8px) scale(0.9); } }
 
 /* Al tocarle: la misma tarjeta que cuando alguien se te acerca, con el color de cada uno. Tapa a quien esté a ese lado */

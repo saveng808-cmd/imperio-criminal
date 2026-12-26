@@ -171,7 +171,9 @@
 
   const EMOJIS = '😀 😂 😅 😉 😎 😍 🤔 😴 😬 😱 😡 🤯 🥳 🙏 👍 👎 👌 💪 👏 🤝 👀 🔥 💯 ❤️ 💸 💰 🌿 🍃 💨 🚬 🚨 🚔 🏠 📦 🛒 ⏰ ✅ ❌ ⚠️ 🎉'.split(' ');
 
+  const REACTIONS = ['👍', '❤️', '😂', '😮', '🔥', '💸']; // Las que salen al tocar un mensaje
+
   const WELCOME = 'Cada uno tiene su móvil. La pasta, el género y las plantas son de todos, y lo importante que hagáis se avisa solo por el chat. Si uno le está vendiendo a un contacto, los demás esperan. Los clientes nuevos son de quien los consigue.';
 
-  IC.TalkData = { SAYS, JOIN, ASKS, ANSWERS, MOOD, SPOTS, FLEET, PROPER, EMOJIS, WELCOME };
+  IC.TalkData = { SAYS, JOIN, ASKS, ANSWERS, MOOD, SPOTS, FLEET, PROPER, EMOJIS, REACTIONS, WELCOME };
 })(window);

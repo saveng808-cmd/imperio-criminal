@@ -50,9 +50,10 @@
       .slice(0, spots.length)
       .map((p, i) => {
         const said = IC.TalkUI.saying(p.id);
+        const typing = !said && IC.TalkUI.isWriting(state, p.id);
         return `
         <button class="mt-who ${spots[i] > 50 ? 'right' : ''} ${PHONE[i] > 50 ? 'm-right' : ''} ${small ? 'small' : ''}" data-key="mt-${p.id}" data-mate="open" data-id="${p.id}" style="--x:${spots[i]}%;--m:${PHONE[i]}%;--c:${IC.TalkUI.tone(state, p.id)}" aria-label="${esc(p.name)} está aquí" ${busy ? 'disabled' : ''}>
-          ${said ? `<span class="mt-say">${esc(said)}</span>` : ''}
+          ${said ? `<span class="mt-say">${esc(said)}</span>` : typing ? '<span class="mt-say ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></span>' : ''}
           ${portrait(p.face, 150)}
           <span class="mt-name">${esc(p.name)}${p.sleeping ? ' <small>durmiendo</small>' : ''}</span>
         </button>`;

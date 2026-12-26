@@ -6,7 +6,8 @@
 //
 //   Un mensaje es { n, from, text, v }: su número, quién lo manda ('' si es un aviso del juego), qué dice y a qué hora del
 //   juego. Además puede llevar a: 1 (lo ha mandado el juego por esa persona, core/tell.js), k (de qué va), r (de qué
-//   encargo habla) y e (cuántas veces se ha completado: «He regado la Amnesia» pasa a ser «... y la OG Kush»).
+//   encargo habla), e (cuántas veces se ha completado: «He regado la Amnesia» pasa a ser «... y la OG Kush»), q (a qué
+//   mensaje contesta: { n, from, text }) y x (cómo han reaccionado: { quién: emoticono }).
 
 (function (global) {
   'use strict';
@@ -18,9 +19,12 @@
   const MAX = 500; // Letras de un mensaje
   const ROWS = 12; // Líneas de un mensaje
   const QUEUE = 10; // Mensajes que puede tener un invitado esperando a que vuelva la conexión
+  const CITE = 90; // Letras que se guardan del mensaje al que se contesta
+  const WRITING = 5000; // Cuánto dura «escribiendo...» desde la última tecla
   const PART = 'talk:'; // Los mensajes de cada conversación le llegan al invitado en un trozo con este nombre delante
 
   const old = new Set(); // Invitados que han entrado con una versión del juego sin chat
+  const writing = {}; // Quién está escribiendo ahora, por su seña: { to, until }. No se guarda en la partida
   let outbox = []; // Lo que ha escrito un invitado y al anfitrión aún no le consta
   let lastId = 0;
 
@@ -47,6 +51,14 @@
       if (typeof raw.r === 'string' && /^[\w.:-]{1,60}$/.test(raw.r)) out.r = raw.r;
     }
     return out;
+  }
+
+  // El mensaje al que se contesta, en corto. Se copia para que siga ahí aunque el original se borre por antiguo
+  function citeOf(list, n) {
+    const m = Number.isSafeInteger(n) && list.find((x) => x.n === n && x.from);
+    if (!m) return {};
+    const text = m.text.length > CITE ? `${m.text.slice(0, CITE - 3).replace(/[\ud800-\udbff]$/, '').trim()}...` : m.text;
+    return { q: { n, from: m.from, text } };
   }
 
   // --- LO QUE SE GUARDA ---
@@ -101,11 +113,38 @@
     const all = everyone(state);
     const text = clean(raw);
     if (!text || !canWrite(all, me, to)) return false;
-    const n = push(state, keyOf(me, to), Object.assign({ from: me, text }, aboutOf(about)));
+    const key = keyOf(me, to);
+    const n = push(state, key, Object.assign({ from: me, text }, aboutOf(about), about && citeOf(linesOf(chat, key), about.q)));
+    delete writing[me];
     if (to === GROUP) signGroup(chat, all, me);
     markSeen(chat, me, to, n); // Quien contesta ya ha leído lo de antes
     return true;
   }
+
+  // Reaccionar a un mensaje. e: el emoticono, o '' para quitarlo. Cada uno tiene uno por mensaje
+  function react(state, who, to, n, e) {
+    const me = idOf(who);
+    if (!canWrite(everyone(state), me, to) || (e && !IC.TalkData.REACTIONS.includes(e))) return false;
+    const line = linesOf(chatOf(state), keyOf(me, to)).find((m) => m.n === n && m.from);
+    return !!line && mark(line, me, e);
+  }
+  function mark(line, me, e) {
+    const x = Object.assign({}, line.x);
+    if ((x[me] || '') === e) return false;
+    if (e) x[me] = e;
+    else delete x[me];
+    if (Object.keys(x).length) line.x = x;
+    else delete line.x;
+    return true;
+  }
+
+  // Está escribiendo ahora mismo. Solo lo ve a quien le escribe
+  function write(who, to) {
+    writing[idOf(who)] = { to, until: Date.now() + WRITING };
+    return true;
+  }
+  const writersFor = (me, to) =>
+    Object.keys(writing).filter((id) => id !== me && writing[id].until > Date.now() && (to === GROUP ? writing[id].to === GROUP : id === to && writing[id].to === me));
 
   // Con quién habla el juego por ti: con el grupo o, si solo sois dos, con la otra persona. '' si no hay nadie más
   function mainOf(state, who) {
@@ -173,6 +212,10 @@
       .filter((p) => p.on || linesOf(chat, keyOf(me, p.id)).length > 0)
       .map((p) => ({ to: p.id, seen: mine[p.id] || 0, read: (chat.seen[p.id] || {})[me] || 0 }));
     if (group.length > 0 || others.filter((p) => p.on).length > 1) threads.unshift({ to: GROUP, seen: mine[GROUP] || 0, read: 0 });
+    threads.forEach((t) => {
+      const w = writersFor(me, t.to);
+      if (w.length) t.w = w;
+    });
     const wanted = new Set(threads.map((t) => t.to).concat(me, group.map((m) => m.from)));
     const people = all.map((p, i) => Object.assign({ c: i }, p)).filter((p) => p.on || wanted.has(p.id));
     // Quien escribió en el grupo y ya no está entre los invitados
@@ -219,6 +262,7 @@
           lines,
           wait,
           read: t.read,
+          writing: t.w || [], // Quién te está escribiendo aquí ahora mismo
           last: end ? end.n : 0,
           edit: end ? end.e || 0 : 0,
           fresh: lines.filter((m) => m.n > t.seen && m.from !== me).length,
@@ -230,7 +274,7 @@
   }
 
   const unread = (state) => list(state).filter((t) => t.fresh > 0).length; // Conversaciones con algo nuevo
-  const signature = (state) => list(state).map((t) => [t.to, t.name, t.on, t.old.length, t.last, t.edit, t.fresh, t.read, t.wait.length]);
+  const signature = (state) => list(state).map((t) => [t.to, t.name, t.on, t.old.length, t.last, t.edit, t.fresh, t.read, t.wait.length, t.writing, t.lines.filter((m) => m.x).map((m) => [m.n, m.x])]);
 
   // --- INVITADO: LO QUE ESPERA A LLEGAR ---
   // Lo que escribes se queda aquí hasta que el anfitrión dice que lo tiene. Si se corta la conexión, se vuelve a mandar
@@ -239,7 +283,7 @@
     pending(state);
     if (!text || outbox.length >= QUEUE) return null;
     lastId = Math.max(Date.now(), lastId, state.talk.got) + 1;
-    const m = Object.assign({ id: lastId, to, text, v: Math.floor(state.worldMinutes || 0) }, aboutOf(about));
+    const m = Object.assign({ id: lastId, to, text, v: Math.floor(state.worldMinutes || 0) }, aboutOf(about), about && citeOf(state[PART + to] || [], about.q));
     outbox.push(m);
     return m;
   }
@@ -254,12 +298,18 @@
     const t = state.talk.threads.find((x) => x.to === to);
     if (t && n > t.seen) t.seen = n;
   }
+  function peekReact(state, to, n, e) {
+    const line = (state[PART + to] || []).find((m) => m.n === n);
+    if (line) mark(line, state.talk.me, e);
+  }
 
   // --- ANFITRIÓN: LO QUE LLEGA DE UN INVITADO ---
   // Viene de otro navegador, así que no se da nada por bueno. Devuelve si ha cambiado algo
   function hear(state, pid, msg) {
     if (typeof msg.to !== 'string') return false;
     if (msg.t === 'seen') return Number.isSafeInteger(msg.n) && see(state, pid, msg.to, msg.n);
+    if (msg.t === 'react') return typeof msg.e === 'string' && react(state, pid, msg.to, msg.n, msg.e);
+    if (msg.t === 'write') return canWrite(everyone(state), idOf(pid), msg.to) && write(pid, msg.to);
     return Number.isSafeInteger(msg.id) && typeof msg.x === 'string' && say(state, pid, msg.to, msg.x, msg.id, msg);
   }
 
@@ -272,6 +322,8 @@
     clean,
     say,
     see,
+    react,
+    write,
     mainOf,
     auto,
     amend,
@@ -284,6 +336,7 @@
     queue,
     pending,
     peek,
+    peekReact,
     hear,
     reset: () => (outbox = []),
     setOld: (pid, v) => (v ? old.add(pid) : old.delete(pid)),

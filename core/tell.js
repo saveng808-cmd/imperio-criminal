@@ -162,7 +162,7 @@
     const mine = lines.map((m) => m.from === me && !m.a).lastIndexOf(true);
     const theirs = lines
       .slice(mine + 1)
-      .filter((m) => m.from && m.from !== me && c.v - m.v < STALE)
+      .filter((m) => m.from && m.from !== me && c.v - m.v < STALE && !(m.x && m.x[me])) // Una reacción ya es una respuesta
       .slice(-RECENT)
       .reverse();
     return theirs.find((m) => isWanted(c, m)) || theirs[0] || null;

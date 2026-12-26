@@ -295,10 +295,10 @@
       sendSnapshot(link, state);
       link.send({ t: 'res', id: msg.id, res });
       h.cb.onChange();
-    } else if ((msg.t === 'say' || msg.t === 'seen') && link.inGame) {
+    } else if (/^(say|seen|react|write)$/.test(msg.t) && link.inGame) {
       link.budget -= 1;
       if (link.budget < 0 || !IC.Talk.hear(state, link.pid, msg)) return;
-      IC.State.saveState(state);
+      if (msg.t !== 'write') IC.State.saveState(state); // Que alguien esté escribiendo no se guarda
       pushTalk();
       h.cb.onTalk();
     } else if (msg.t === 'leave') link.close();
