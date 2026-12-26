@@ -189,6 +189,7 @@
       if (!c.home) put(A.para[0]);
       return put(A.para[1]);
     }
+    if (m.k === 'paso' && m.a) return some('paso', 2);
     if (/^voy-/.test(m.k || '')) return all('thanks'); // Se ha ofrecido
     if (!m.a) return /\?\s*$/.test(m.text) ? all('ask') : some('talk', 3);
     const mood = Object.keys(D.MOOD).find((id) => D.MOOD[id].includes(m.k)) || 'care';

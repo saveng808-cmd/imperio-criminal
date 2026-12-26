@@ -182,6 +182,17 @@
     return `<i class="fp fp-${slot}" style="background:url('assets/caras/${piece.sheet}.png') ${x.toFixed(2)}% ${y.toFixed(2)}%/${piece.cols * 100}% ${piece.rows * 100}%;${style || ''}${IC.Faces.TWEAKS[piece.name] || ''}"></i>`;
   }
 
+  // La cara de un jugador, pieza a pieza (core/face.js). '' si no ha elegido ninguna
+  function renderFace(raw, opts) {
+    const own = IC.Face.parse(raw);
+    if (!own) return '';
+    const F = IC.Faces;
+    const f = { skin: F.SKINS[own.piel], hair: F.HAIRS[own.tono], eyeY: 0, eyeW: 1, noseY: 0, noseW: 1, mouthY: 0, mouthW: 1 };
+    Object.keys(F.PIECES).forEach((slot) => (f[slot] = F.PIECES[slot].find((p) => p.name === own[slot]) || null));
+    const { size = 64, mood = 'neutral', rim = '#f59e0b' } = opts || {};
+    return paint(f, mood, `style="width:${size}px;height:${size}px;--rim:${rim}"`);
+  }
+
   function renderPortrait(seedStr, opts) {
     const o = opts || {};
     const size = o.size || 64;
@@ -191,12 +202,15 @@
       return `<div class="npc-sprite-frame no-photo" ${attrs}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM3 24c0-5.5 3.5-9 9-9s9 3.5 9 9z"/></svg></div>`;
     }
 
-    const f = buildFace(t.key, t.female);
+    return paint(buildFace(t.key, t.female), o.mood || 'neutral', attrs);
+  }
+
+  function paint(f, mood, attrs) {
     const move = (y, w) => `transform:translateY(${y.toFixed(2)}%) scaleX(${w.toFixed(3)});`;
     const hairColor = `filter:${f.hair};`;
     // Bajo un gorro solo asoma el pelo de los lados
     const underHat = f.gorro ? 'clip-path:inset(29% 0 0 0);' : '';
-    return `<div class="npc-sprite-frame mood-${o.mood || 'neutral'}" ${attrs}><div class="face">${[
+    return `<div class="npc-sprite-frame mood-${mood}" ${attrs}><div class="face">${[
       layer(f.cabeza, 'cabeza', `filter:${f.skin};`),
       layer(f.marca, 'marca'),
       layer(f.ojos, 'ojos', move(f.eyeY, f.eyeW)),
@@ -216,5 +230,5 @@
     IC.Plants.keep([...sheets].sort((a, b) => b.startsWith('pelos') - a.startsWith('pelos')).map((s) => `assets/caras/${s}.png`));
   }
 
-  IC.Portraits = { getCharacterTraits, getVoiceProfile, renderPortrait, preload };
+  IC.Portraits = { getCharacterTraits, getVoiceProfile, renderPortrait, renderFace, preload };
 })(window);

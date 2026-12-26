@@ -63,8 +63,17 @@
       <input type="text" id="coop-name" class="cartel-input" maxlength="18" autocomplete="off" placeholder="Cómo te verán los demás" value="${esc(savedName())}" />
     </label>`;
 
+  // Tu cara, que es la que ven los demás
+  const faceRow = (state) => `
+    <div class="fc-row">
+      ${IC.MatesUI.portrait(state.face, 58)}
+      <span>${state.face ? 'Así te ven los demás.' : 'Todavía no tienes cara: los demás te ven en sombra.'}</span>
+      <button class="btn ${state.face ? 'btn-secondary' : 'btn-amber'} btn-sm" data-action="open-face">${state.face ? 'Cambiarla' : 'Elegir cara'}</button>
+    </div>`;
+
   function soloHtml(state) {
     return `
+      ${faceRow(state)}
       ${nameField()}
       <div class="tools-section">
         <h4>Invitar a tu partida</h4>
@@ -101,6 +110,7 @@
   function hostHtml(state) {
     return `
       ${chatHtml(state)}
+      ${faceRow(state)}
       ${inviteHtml()}
       ${profilesHtml(state)}
       <div class="tools-section">
@@ -126,6 +136,7 @@
         return `
           <div class="coop-player">
             <div>
+              ${IC.MatesUI.portrait(p.face, 40)}
               <strong>${esc(p.name)}</strong> <span class="tag ${on ? 'tag-green' : ''}">${on ? 'Jugando' : 'Sin conexión'}</span>
               <div class="muted-sm">${n} contacto${n === 1 ? '' : 's'} propio${n === 1 ? '' : 's'}${on || n === 0 ? '' : ` · guardado${n === 1 ? '' : 's'} hasta que vuelva`}</div>
             </div>
@@ -156,8 +167,9 @@
     const view = state.coopView;
     return `
       ${chatHtml(state)}
+      ${faceRow(state)}
       <p class="modal-desc">Juegas en la partida de <strong>${esc(view ? view.hostName : '')}</strong>. Los contactos nuevos que consigas quedan guardados en tu perfil de esta partida.</p>
-      ${view ? view.players.map((p) => `<div class="coop-player"><strong>${esc(p.name)}${p.you ? ' (tú)' : ''}</strong><span class="muted-sm">${esc(p.place)}</span></div>`).join('') : ''}
+      ${view ? view.players.map((p) => `<div class="coop-player">${IC.MatesUI.portrait(p.face, 40)}<strong>${esc(p.name)}${p.you ? ' (tú)' : ''}</strong><span class="muted-sm">${esc(p.place)}</span></div>`).join('') : ''}
       ${view && !state.talk ? `<p class="muted-sm">Para que podáis escribiros, ${esc(view.hostName)} tiene que recargar el juego: su versión todavía no tiene chat.</p>` : ''}
       <button class="btn btn-danger coop-gap" data-action="coop-exit">Salir al menú</button>`;
   }

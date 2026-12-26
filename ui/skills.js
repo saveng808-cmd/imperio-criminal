@@ -72,7 +72,7 @@
     return `
       <section class="card sk">
         <div class="sk-me">
-          <img src="assets/portrait_boss.jpg" alt="" />
+          <button class="fc-me" data-action="open-face" title="Cambiar tu cara">${IC.FaceUI.mine(state, 76)}<span>Cambiar</span></button>
           <div><h4>Tus habilidades</h4><p>Nadie te las vende: se ganan yendo un poco cada día. Puedes saltarte un día sin perder la racha.</p></div>
           <strong>${esc(IC.State.getPlayerRank(state.respect, state.era))}</strong>
         </div>

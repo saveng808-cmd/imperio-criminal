@@ -661,6 +661,51 @@
   }
 
   // =========================================================================
+  // PASARSE BOLSAS: en cooperativo, cuando dos coincidís en la calle
+  // =========================================================================
+  // Quien tienes delante. to: su seña del chat. null si ya no está aquí
+  function beside(state, to) {
+    const mate = isOut(state) && !state.street.travelingTo ? IC.Coop.mateOf(state, to) : null;
+    return mate && !mate.at.travelingTo && mate.at.location === state.street.location ? mate : null;
+  }
+  // use: { bolsa: gramos }, siempre de una misma hierba
+  function pass(state, mate, lot, use) {
+    mate.at.carry = mate.at.carry || {};
+    Object.keys(use).forEach((p) => {
+      const one = Object.assign({}, lot, { pack: Number(p) });
+      const k = keyOf(one);
+      carryAdd(state, one, -use[p]);
+      mate.at.carry[k] = (mate.at.carry[k] || 0) + use[p];
+    });
+  }
+
+  function passBag(state, to, strainId, qualityId, pack) {
+    const mate = beside(state, to);
+    if (!mate) return fail('Ya no está aquí.');
+    const p = Number(pack);
+    const lot = { strainId, qualityId };
+    if (!ofLot(state, 'out', lot).some((l) => l.pack && l.pack === p && p <= POCKET)) return fail('Esa bolsa ya no la llevas.');
+    pass(state, mate, lot, { [p]: p });
+    IC.Tell.say(state, 'paso', { mate: mate.name, strain: strainId, grams: p });
+    return ok(`Le has pasado ${packName(p)} de ${strainName(strainId)} a ${mate.name}.`);
+  }
+
+  // Lo que le falta para una cita suya, si te sale justo con tus bolsas
+  function passFor(state, to, msgId) {
+    const mate = beside(state, to);
+    if (!mate) return fail('Ya no está aquí.');
+    const msg = mate.phone.messages.find((m) => m.id === msgId);
+    if (!msg || !openOrder(msg)) return fail('Esa cita ya no está en pie.');
+    const a = agreedOf(msg);
+    const lot = { strainId: a.strainId, qualityId: a.qualityId };
+    const use = combo(ofLot(state, 'out', lot).filter((l) => l.pack && l.pack <= POCKET), a.grams);
+    if (!use) return fail('No llevas bolsas que sumen justo eso.');
+    pass(state, mate, lot, use);
+    IC.Tell.say(state, 'paso', { mate: mate.name, strain: a.strainId, grams: a.grams, who: msg.sender }, msg.id);
+    return ok(`Le has dado a ${mate.name} lo de ${IC.State.firstName(msg.sender)}.`);
+  }
+
+  // =========================================================================
   // PARTIDAS DE ANTES: cada variedad iba en un solo hueco, sin límite
   // =========================================================================
   const phonesOf = (state) => [IC.Coop ? IC.Coop.hostPhoneOf(state) : state.phone].concat(Object.values((state.coop && state.coop.profiles) || {}).map((p) => p.phone));
@@ -725,6 +770,6 @@
   IC.Stash = {
     PACKS, POCKET, LOOSE, PER_SLOT, KILO, LEAST, tenth, nice, dustOf, capOf, packName, keyOf, pour, fits, free, used, big, small, canAdd, add, take, list, lots, combo,
     orders, agreedOf, board, statusOf, isReady, atHome, homeName, prepare, prepareFor, undo, sweep, release, bagGrams, promise, preview, make, open, packUp,
-    leave, hand, canHand, amounts, lose, readyAll, migrate, signature,
+    leave, hand, canHand, amounts, lose, passBag, passFor, readyAll, migrate, signature,
   };
 })(window);

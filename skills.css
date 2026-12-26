@@ -4,7 +4,6 @@
 /* --- FICHA --- */
 .sk { container-type: inline-size; }
 .sk-me { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.sk-me img { width: 58px; height: 66px; object-fit: cover; object-position: 50% 12%; border: 2px solid var(--amber); border-radius: 8px; }
 .sk-me div { flex: 1; min-width: 0; }
 .sk-me h4 { margin: 0 0 3px; font-family: var(--font-serif); font-size: 1.2rem; }
 .sk-me p { margin: 0; max-width: 62ch; font-size: 0.86rem; line-height: 1.4; color: var(--text-muted); }

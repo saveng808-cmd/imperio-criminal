@@ -269,6 +269,7 @@
       }
       link.pid = msg.pid;
       link.name = IC.Coop.cleanName(msg.name) || 'Invitado';
+      link.face = IC.Face.clean(msg.face);
       link.ready = !!msg.ready;
       link.inGame = false;
       link.sent = new Map();
@@ -313,7 +314,7 @@
       links.forEach((link) => {
         if (!link.ready || link.inGame) return;
         const state = h.cb.getState();
-        IC.Coop.connect(state, link.pid, link.name);
+        IC.Coop.connect(state, link.pid, link.name, link.face);
         link.inGame = true;
         sendSnapshot(link, state);
         h.cb.onNotice(`👥 ${link.name} ha entrado en la partida.`, 'success');
@@ -330,8 +331,8 @@
 
   function buildRoom(h, forLink) {
     const state = h.cb.getState();
-    const players = [{ name: state.coop.hostName || 'Anfitrión', ready: h.ready, inGame: h.cb.isPlaying(), you: !forLink }];
-    h.guests.forEach((l) => players.push({ name: l.name, ready: l.ready, inGame: l.inGame, you: l === forLink }));
+    const players = [{ name: state.coop.hostName || 'Anfitrión', face: state.face || '', ready: h.ready, inGame: h.cb.isPlaying(), you: !forLink }];
+    h.guests.forEach((l) => players.push({ name: l.name, face: l.face || '', ready: l.ready, inGame: l.inGame, you: l === forLink }));
     return { gameName: state.meta.name, players };
   }
 
@@ -447,7 +448,7 @@
     return id;
   }
 
-  // cb: { onStatus(texto), onRoom(sala), onSnapshot(partes), onSummary(s), onEnd(motivo) }
+  // cb: { getFace(), onStatus(texto), onRoom(sala), onSnapshot(partes), onSummary(s), onEnd(motivo) }
   function joinGame(code, name, cb) {
     leaveGame();
     IC.Talk.reset();
@@ -482,7 +483,7 @@
         onMessage: (_, m) => onHostMessage(g, m),
         onClose: () => onLinkLost(g),
       });
-      g.link.send({ t: 'hello', pid: playerId(), name: g.name, ready: g.ready, chat: true });
+      g.link.send({ t: 'hello', pid: playerId(), name: g.name, face: g.cb.getFace(), ready: g.ready, chat: true });
       g.ping = setInterval(() => g.link && g.link.send({ t: 'ping' }), 5000);
     };
 

@@ -2986,6 +2986,8 @@
   IC.Actions = {
     // La hierba en bolsas (core/stash.js)
     prepareBag: saved((state, msgId, qualityId, grams) => IC.Stash.prepare(state, msgId, qualityId, grams)),
+    passBag: saved((state, to, strainId, qualityId, pack) => IC.Stash.passBag(state, to, strainId, qualityId, pack)),
+    passFor: saved((state, to, msgId) => IC.Stash.passFor(state, to, msgId)),
     prepareFor: saved((state, owner, msgId, qualityId, grams) => IC.Stash.prepareFor(state, owner, msgId, qualityId, grams)),
     undoBag: saved((state, msgId) => IC.Stash.undo(state, msgId)),
     makeBags: saved((state, strainId, qualityId, packs) => IC.Stash.make(state, strainId, qualityId, packs)),

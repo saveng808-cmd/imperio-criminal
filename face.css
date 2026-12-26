@@ -1,0 +1,58 @@
+/* Imperio Criminal — Tu cara (la pinta ui/face.js): montarla pieza a pieza y dónde sale */
+
+/* --- MONTARLA --- */
+.face-modal { width: min(900px, calc(100vw - 24px)); max-width: none; }
+.menu-panel:has(.fc) { width: min(860px, 100%); padding-top: 5vh; }
+.fc { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.fc-now { display: grid; gap: 10px; }
+.fc-now .npc-sprite-frame { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 12px; }
+.fc-now .btn, .fc-mine .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.fc .hm-ico, .fc-mine .hm-ico { flex: none; width: 19px; height: 19px; }
+.fc-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.fc-tabs button { min-height: 40px; padding: 4px 2px; border: 2px solid #000; border-radius: 8px; background: #2a231d; color: #e9dcc8; font: inherit; font-size: 0.92rem; cursor: pointer; touch-action: manipulation; }
+.fc-tabs button:hover { background: #3a3027; }
+.fc-tabs button[aria-pressed='true'] { background: var(--amber-bright); color: #1b1206; font-weight: 700; }
+.fc-tabs button:focus-visible, .fc-grid button:focus-visible, .fc-me:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); align-content: start; gap: 8px; min-height: 304px; }
+.fc-grid button { padding: 0; overflow: hidden; border: 3px solid #000; border-radius: 10px; background: none; line-height: 0; cursor: pointer; touch-action: manipulation; }
+.fc-grid button:hover { border-color: #6b5a45; }
+.fc-grid button[aria-pressed='true'] { border-color: var(--amber-bright); }
+.fc-grid .npc-sprite-frame { width: 100% !important; height: auto !important; aspect-ratio: 1; border: 0; border-radius: 0; box-shadow: none; }
+/* Lo pequeño se enseña de cerca */
+.z-ojos .face, .z-nariz .face, .z-boca .face { transform: scale(1.75); }
+.z-ojos .face { transform-origin: 50% 44%; }
+.z-nariz .face { transform-origin: 50% 52%; }
+.z-boca .face { transform-origin: 50% 64%; }
+.fc-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+/* --- DÓNDE SALE --- */
+/* En la barra de arriba */
+.boss-avatar .npc-sprite-frame { position: absolute; left: 50%; top: 0; width: auto !important; height: 100% !important; aspect-ratio: 1; transform: translateX(-50%); border: 0; border-radius: 0; box-shadow: none; }
+/* En tus habilidades: se toca para cambiarla */
+.fc-me { position: relative; flex: none; width: 76px; height: 76px; padding: 0; overflow: hidden; border: 2px solid var(--amber); border-radius: 10px; background: none; color: #fff3dc; font: inherit; cursor: pointer; }
+.fc-me img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+.fc-me .npc-sprite-frame { width: 100% !important; height: 100% !important; border: 0; border-radius: 0; box-shadow: none; }
+.fc-me span { position: absolute; inset: auto 0 0; padding: 2px 0 3px; background: rgba(12, 10, 9, 0.86); font-size: 0.82rem; line-height: 1.2; text-align: center; }
+.fc-me:hover span { background: var(--amber); color: #1b1206; }
+/* En los formularios del menú y en la ventana del cooperativo */
+.fc-mine { display: flex; align-items: center; gap: 14px; }
+.fc-mine .npc-sprite-frame { border-radius: 10px; }
+.fc-mine strong { display: block; margin-bottom: 7px; font-size: 0.95rem; font-weight: 600; }
+.fc-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 8px 12px 8px 8px; border: 1px solid var(--border-subtle); border-radius: 10px; font-size: 0.92rem; line-height: 1.35; }
+.fc-row span { flex: 1; min-width: 0; }
+.fc-row .npc-sprite-frame, .room-player .npc-sprite-frame, .coop-player .npc-sprite-frame { flex: none; border-radius: 8px; }
+.room-player strong { flex: 1; min-width: 0; }
+.coop-player > .npc-sprite-frame + strong { flex: 1; min-width: 0; }
+.coop-player div > .npc-sprite-frame { margin-right: 9px; vertical-align: middle; }
+/* La foto de la ficha, en el calabozo */
+.fc-mug { flex: none; display: block; width: 78px; border: 2px solid #000; background: #cfc8b8; line-height: 0; }
+.fc-mug .npc-sprite-frame { display: block; width: 100% !important; border: 0; border-radius: 0; box-shadow: none; background: repeating-linear-gradient(#b9b2a3 0 11px, #98917f 11px 12px); }
+.fc-mug b { display: block; padding: 3px 0; color: #1b1714; font-size: 0.86rem; line-height: 1.1; text-align: center; }
+
+@media (max-width: 700px) {
+  .fc { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .fc-now { grid-template-columns: 148px minmax(0, 1fr); align-items: center; }
+  .fc-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 0; }
+  .fc-foot .btn { width: 100%; min-height: 46px; justify-content: center; }
+}

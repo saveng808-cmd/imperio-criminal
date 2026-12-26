@@ -58,6 +58,8 @@
       phoneContacts: (s.phone.contacts || []).map((c) => `${c.id}:${c.trust}:${c.ghosted ? 1 : 0}:${c.cooldownUntilV || 0}`).join(','),
       uwCount: (s.phone.underworldContacts || []).length,
       phoneApp: s.phone.activeApp,
+      face: s.face,
+      mate: IC.MatesUI.signature(),
       police: IC.PoliceUI.signature(s),
       tons: s.exports.tonsStock,
       ships: s.exports.activeShipments.map((x) => x.id),
@@ -309,6 +311,8 @@
     bindTimeControls();
     IC.HaggleUI.init({ state: () => state, whenDone, done: handleActionResult });
     IC.TalkUI.init({ state: () => state, toast: IC.View.showToast, refresh: refreshAll });
+    IC.FaceUI.init({ state: () => state, act: (res) => handleActionResult(res) });
+    IC.MatesUI.init({ state: () => state, act: (res, btn) => handleActionResult(res, 'stamp', btn), refresh: refreshAll });
     IC.DealsUI.init({
       state: () => state,
       whenDone,
@@ -386,6 +390,7 @@
         IC.View.closeDealerModal();
         IC.GrowShop.close();
         IC.BreedUI.close();
+        IC.FaceUI.close();
         IC.SkillsUI.close();
         IC.HomeUI.closeStash();
         IC.HqUI.closeBed();
@@ -1136,6 +1141,10 @@
           handleActionResult(IC.Actions.collectTapaderaVault(state), 'cash', btn, `+${amt.toLocaleString('es-ES')}€`, 'green');
           break;
         }
+        case 'open-face':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.FaceUI.open();
+          break;
         case 'open-skills':
           if (IC.FX) IC.FX.playSfx('click');
           IC.SkillsUI.open(state);
@@ -1659,6 +1668,7 @@
       lastStructuralRenderSig = computeStructuralSignature(state);
       IC.Menu.hide();
       IC.CoopUI.updateButton();
+      IC.MatesUI.reset();
       IC.TalkUI.start(state);
       IC.View.showToast(`Estás en la partida de ${state.coopView.hostName}.`, 'success');
     } else if (Object.keys(parts).some((k) => k.startsWith('talk'))) refreshAll(); // Lo que te escriben, al momento
@@ -1693,6 +1703,10 @@
   // Pone en marcha la partida cargada (en cooperativo, cuando todos están listos)
   function play() {
     if (!IC.State.TIME_SCALES.includes(state.timeScale)) state.timeScale = 1;
+    // Tu cara va contigo: la de la partida pasa al navegador, o al revés si la partida es de antes
+    if (IC.Face.clean(state.face)) IC.FaceUI.keep(IC.FaceUI.saved() || state.face);
+    else state.face = IC.FaceUI.saved();
+    IC.MatesUI.reset();
     IC.State.startClock(state);
     const now = IC.State.nowSec();
     playing = true;

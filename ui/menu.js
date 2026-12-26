@@ -6,7 +6,9 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   let app = null; // { setState, play, leave, showToast, closeAllModals, onGuestSnapshot, onGuestSummary }
-  let screen = 'main'; // 'main' | 'new' | 'saves' | 'join' | 'connecting' | 'room'
+  let screen = 'main'; // 'main' | 'new' | 'saves' | 'join' | 'face' | 'connecting' | 'room'
+  let from = 'main'; // Desde dónde has ido a elegir tu cara
+  let typed = null; // Lo que habías escrito allí, para no perderlo
   let visible = true;
   let guestRoom = null; // Sala tal como la ve un invitado (null si la sala es tuya)
   let error = '';
@@ -19,10 +21,23 @@
   const el = (id) => document.getElementById(id);
 
   function go(name) {
+    if (name === 'face') {
+      from = screen;
+      typed = Array.from(el('menu-body').querySelectorAll('input:not([type=file])')).map((i) => [i.type === 'radio' ? i.checked : i.value, i.type]);
+      IC.FaceUI.begin();
+    }
+    const back = screen === 'face' && name === from ? typed : null;
     screen = name;
     confirmDelete = '';
     renaming = '';
     render();
+    if (back) {
+      Array.from(el('menu-body').querySelectorAll('input:not([type=file])')).forEach((i, n) => {
+        if (i.type === 'radio') i.checked = back[n][0];
+        else i.value = back[n][0];
+        if (i.checked && i.name === 'mode') i.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
     el('main-menu').scrollTop = 0;
   }
 
@@ -39,7 +54,7 @@
   }
 
   function html() {
-    const screens = { main: mainHtml, new: newHtml, saves: savesHtml, join: joinHtml, connecting: connectingHtml, room: roomHtml };
+    const screens = { main: mainHtml, new: newHtml, saves: savesHtml, join: joinHtml, face: faceHtml, connecting: connectingHtml, room: roomHtml };
     return (error ? `<div class="menu-error" role="alert">${esc(error)}</div>` : '') + screens[screen]();
   }
   function render() {
@@ -74,6 +89,7 @@
         ${last ? `<button class="menu-item" data-menu="saves">Mis partidas<small>${saves.length} guardada${saves.length === 1 ? '' : 's'}</small></button>` : ''}
         <button class="menu-item" data-menu="join">Unirme a la partida de otro</button>
         <button class="menu-item" data-menu="import">Importar partida (JSON)</button>
+        <button class="menu-item" data-menu="face">Tu cara<small>${IC.FaceUI.saved() ? 'Así te ven los demás. Puedes cambiarla' : 'Aún no has elegido ninguna'}</small></button>
         ${appHtml()}
       </nav>
       <input type="file" id="menu-import" accept=".json" hidden />`;
@@ -84,6 +100,16 @@
       <input type="text" id="menu-player" class="cartel-input" maxlength="18" autocomplete="off" placeholder="Cómo te verán los demás" value="${esc(IC.CoopUI.savedName())}" />
     </label>`;
 
+  function faceHtml() {
+    return `
+      <h2 class="menu-h2">Tu cara</h2>
+      ${IC.FaceUI.host()}
+      <div class="menu-actions">
+        <button class="btn btn-amber" data-menu="face-ok">Quedarme con esta</button>
+        <button class="btn btn-secondary" data-menu="main" data-back="${from}">Volver</button>
+      </div>`;
+  }
+
   function newHtml() {
     return `
       <h2 class="menu-h2">Nueva partida</h2>
@@ -92,6 +118,7 @@
           <label><input type="radio" name="mode" value="solo" checked /><strong>En solitario</strong>Juegas a tu ritmo. Puedes invitar a alguien cuando quieras.</label>
           <label><input type="radio" name="mode" value="coop" /><strong>Solo cooperativa</strong>Solo avanza con alguien más dentro. Empieza cuando todos estáis listos.</label>
         </fieldset>
+        ${IC.FaceUI.field()}
         <label class="coop-field"><span>Nombre de la partida</span>
           <input type="text" id="menu-name" class="cartel-input" maxlength="28" autocomplete="off" value="Partida ${IC.State.listSaves().length + 1}" />
         </label>
@@ -144,6 +171,7 @@
           <input type="text" id="menu-code" class="cartel-input coop-code-input" maxlength="8" autocomplete="off" value="${esc(IC.CoopUI.joinCodeFromUrl())}" />
         </label>
         ${nameField()}
+        ${IC.FaceUI.field()}
         <p class="muted-sm">Tus partidas no se tocan. Si ya habías jugado en esta, recuperas tu móvil y tus contactos.</p>
         <div class="menu-actions">
           <button type="submit" class="btn btn-green">Entrar en la sala</button>
@@ -172,7 +200,7 @@
       ${guestRoom ? '' : IC.CoopUI.inviteHtml()}
       <div class="coop-gap">
         ${room.players
-          .map((p) => `<div class="room-player ${p.ready ? 'ready' : ''}"><strong>${esc(p.name)}${p.you ? ' (tú)' : ''}</strong><span class="tag ${p.ready ? 'tag-green' : ''}">${p.inGame ? 'Jugando' : p.ready ? '✓ Listo' : 'Esperando'}</span></div>`)
+          .map((p) => `<div class="room-player ${p.ready ? 'ready' : ''}">${IC.MatesUI.portrait(p.face, 46)}<strong>${esc(p.name)}${p.you ? ' (tú)' : ''}</strong><span class="tag ${p.ready ? 'tag-green' : ''}">${p.inGame ? 'Jugando' : p.ready ? '✓ Listo' : 'Esperando'}</span></div>`)
           .join('')}
       </div>
       <p class="modal-desc" role="status">${esc(hint)}</p>
@@ -213,6 +241,8 @@
       return;
     }
     const state = IC.State.createInitialState(IC.State.nowSec(), el('menu-seed').value, el('menu-name').value, mode);
+    IC.FaceUI.keep(IC.FaceUI.current());
+    state.face = IC.FaceUI.saved();
     if (!IC.State.writeSave(state)) {
       app.showToast('No se pudo guardar: el navegador no tiene espacio.', 'error');
       return;
@@ -225,10 +255,12 @@
     const name = savePlayerName();
     if (code.length < 6) return app.showToast('El código tiene 6 letras o números.', 'error');
     if (!name) return app.showToast('Escribe tu nombre para entrar.', 'error');
+    IC.FaceUI.keep(IC.FaceUI.current());
     error = '';
     status = 'Conectando con la partida...';
     go('connecting');
     IC.Net.joinGame(code, name, {
+      getFace: IC.FaceUI.saved,
       onStatus: (text) => {
         status = text;
         if (!visible) app.showToast(text, 'info');
@@ -331,8 +363,13 @@
       case 'leave':
         app.leave();
         break;
+      case 'face-ok':
+        IC.FaceUI.keep(IC.FaceUI.current());
+        go(from);
+        break;
       default:
-        go(btn.dataset.menu);
+        if (screen === 'face') IC.FaceUI.undo();
+        go(btn.dataset.back || btn.dataset.menu);
     }
   }
 

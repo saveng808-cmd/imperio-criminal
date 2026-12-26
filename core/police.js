@@ -226,6 +226,7 @@
     c -= (IC.State.getEffectiveStats(state).astucia - 3) * 0.02;
     if (st.hidden) c *= 0.5;
     c *= IC.Barrio.watchMult(state); // El Pipas silba antes de que lleguen
+    if (IC.Coop.hasCompany(state)) c *= 0.7; // En cooperativo, con otro jugador al lado
     if (IC.Quests.perk(state, 'sargento')) c *= 0.65; // Sargento se para en seco
     return clamp(c, 0.02, 0.65);
   }

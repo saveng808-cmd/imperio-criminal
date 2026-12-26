@@ -12,7 +12,7 @@
 
   const HOST = 'host';
   const STREET_KEYS = ['location', 'travelingTo', 'lastRestAt', 'light', 'carry', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
-  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op', 'barrio'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op', 'barrio', 'face'];
   const REST_COOLDOWN_SECS = 45;
 
   const online = new Set(); // ids de invitados conectados
@@ -56,6 +56,7 @@
       policeStop: null,
       op: null,
       barrio: null,
+      face: '',
       phone: {
         activeApp: 'home',
         nextMsgAtV: v + 8,
@@ -159,13 +160,32 @@
     return ids;
   }
 
-  // Otro jugador, por su seña del chat (core/talk.js): { name, phone, home }, o null si no está
+  // La cara de cada jugador (core/face.js). '' si no ha elegido ninguna
+  function faceOf(state, pid) {
+    const from = pid === getActorId() ? state : pid === HOST ? saved.root : state.coop.profiles[pid];
+    return from.face || '';
+  }
+
+  // Otro jugador, por su seña del chat (core/talk.js): { name, phone, home, at }, o null si no está. at: dónde anda y qué lleva
   function mateOf(state, id) {
     const pid = id === HOST ? HOST : Array.from(online).find((p) => IC.Talk.idOf(p) === id);
     if (!pid || pid === getActorId()) return null;
     const p = pid === HOST ? null : state.coop.profiles[pid];
     const at = p || (saved ? saved.street : state.street);
-    return { name: p ? p.name : getHostName(state), phone: p ? p.phone : hostPhoneOf(state), home: at.location === 'piso' && !at.travelingTo };
+    return { name: p ? p.name : getHostName(state), phone: p ? p.phone : hostPhoneOf(state), home: at.location === 'piso' && !at.travelingTo, at };
+  }
+
+  // ¿Hay otro jugador en el mismo sitio que quien actúa? Dos ven venir antes a la policía que uno
+  function hasCompany(state) {
+    if (state.street.travelingTo) return false;
+    if (mode === 'guest') return ((state.coopView || {}).players || []).some((p) => !p.you && p.at === state.street.location && !p.go);
+    if (!online.size) return false;
+    const me = getActorId();
+    return [HOST].concat(Array.from(online)).some((pid) => {
+      if (pid === me) return false;
+      const at = pid === HOST ? saved.street : state.coop.profiles[pid];
+      return at.location === state.street.location && !at.travelingTo;
+    });
   }
 
   // Las citas de los demás y cómo llevan cada bolsa, por si se la preparas tú. pid: para quién; sin nada, para el anfitrión
@@ -218,13 +238,14 @@
   }
 
   // --- ENTRAR Y SALIR ---
-  function connect(state, pid, rawName) {
+  function connect(state, pid, rawName, rawFace) {
     const coop = ensureCoop(state);
     const name = cleanName(rawName) || 'Invitado';
     const known = Object.prototype.hasOwnProperty.call(coop.profiles, pid);
     if (!known) coop.profiles[pid] = createProfile(state, pid, name);
     const profile = coop.profiles[pid];
     profile.name = name;
+    profile.face = IC.Face.clean(rawFace) || profile.face || '';
     // La bienvenida es ahora el primer mensaje del chat con el anfitrión. A quien aún la tuviera suelta en el móvil se le pasa allí
     const hi = profile.phone.messages.find((m) => /^msg_welcome_/.test(m.id));
     if (hi) profile.phone.messages = profile.phone.messages.filter((m) => m !== hi);
@@ -280,6 +301,9 @@
       {
         id: IC.Talk.HOST,
         name: state.coop.hostName || 'Anfitrión',
+        face: faceOf(state, HOST),
+        at: state.street.location,
+        go: state.street.travelingTo ? state.street.travelingTo.locationId : '',
         place: placeName(state, state.street.location, state.street.travelingTo),
         you: !forPid,
         sleeping: sleeping.has(HOST),
@@ -290,6 +314,9 @@
       players.push({
         id: IC.Talk.idOf(pid),
         name: p.name,
+        face: faceOf(state, pid),
+        at: p.location,
+        go: p.travelingTo ? p.travelingTo.locationId : '',
         place: placeName(state, p.location, p.travelingTo),
         you: pid === forPid,
         sleeping: sleeping.has(pid),
@@ -341,7 +368,7 @@
     'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
     'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'questAnswer', 'questDo', 'questLater', 'questResume', 'questClaim', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
-    'prepareBag', 'prepareFor', 'undoBag', 'makeBags', 'openBags', 'packUp',
+    'setFace', 'passBag', 'passFor', 'prepareBag', 'prepareFor', 'undoBag', 'makeBags', 'openBags', 'packUp',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'fitOutRoom', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'buyBreeder', 'crossSeeds', 'multiplySeeds', 'collectCross', 'tossCross', 'renameStrain',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
@@ -469,6 +496,8 @@
     getActorName,
     getHostName,
     hostPhoneOf,
+    faceOf,
+    hasCompany,
     mateOf,
     mates,
     getPresence,

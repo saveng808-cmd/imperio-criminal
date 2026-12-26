@@ -66,8 +66,8 @@
   // Quien abre la partida y todos los que han entrado alguna vez, en el orden en que llegaron
   function everyone(state) {
     const { hostName, profiles } = IC.Coop.ensureCoop(state);
-    return [{ id: HOST, name: hostName || 'Anfitrión', on: true, old: false }].concat(
-      Object.keys(profiles).map((pid) => ({ id: idOf(pid), name: profiles[pid].name, on: IC.Coop.isOnline(pid), old: old.has(pid) }))
+    return [{ id: HOST, name: hostName || 'Anfitrión', face: IC.Coop.faceOf(state, HOST), on: true, old: false }].concat(
+      Object.keys(profiles).map((pid) => ({ id: idOf(pid), name: profiles[pid].name, face: IC.Coop.faceOf(state, pid), on: IC.Coop.isOnline(pid), old: old.has(pid) }))
     );
   }
 

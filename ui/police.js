@@ -347,7 +347,9 @@
   function jailCard(state) {
     const until = state.street.jailUntilV;
     if (!until) return '';
-    return `<div class="tr-panel pl-jail"><span class="tr-ico">${HANDS}</span><div class="tr-main"><strong>En el calabozo</strong><p>Te sueltan a las ${hm(until)}. Puedes usar el móvil mientras tanto.</p></div><div class="tr-side"><time><span data-vcountdown="${until}">${IC.View.util.formatVirtualDuration(until - Math.floor(state.worldMinutes))}</span></time></div></div>`;
+    // La foto de la ficha: solo si has elegido cara
+    const mug = IC.Portraits.renderFace(state.face, { size: 74, mood: 'suspicious' });
+    return `<div class="tr-panel pl-jail">${mug ? `<span class="fc-mug">${mug}<b>Nº ${1000 + (IC.State.hashString(state.face) % 9000)}</b></span>` : `<span class="tr-ico">${HANDS}</span>`}<div class="tr-main"><strong>En el calabozo</strong><p>Te sueltan a las ${hm(until)}. Puedes usar el móvil mientras tanto.</p></div><div class="tr-side"><time><span data-vcountdown="${until}">${IC.View.util.formatVirtualDuration(until - Math.floor(state.worldMinutes))}</span></time></div></div>`;
   }
 
   // Lo que cambia el aspecto del mapa y de la escena (para saber cuándo repintar)

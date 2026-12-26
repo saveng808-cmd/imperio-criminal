@@ -1,0 +1,58 @@
+/* Imperio Criminal — Los demás jugadores en la escena y en el mapa (los pinta ui/mates.js). La tarjeta usa la de barrio.css */
+
+.mt-who { position: absolute; left: var(--x); bottom: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; padding: 0; transform: translateX(-50%); border: 0; background: none; color: #f4ecdf; font: inherit; cursor: pointer; touch-action: manipulation; animation: mtIn 0.4s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes mtIn { from { opacity: 0; transform: translateX(calc(-50% - 40px)); } }
+@keyframes mtInRight { from { opacity: 0; transform: translateX(calc(-50% + 40px)); } }
+.mt-who .npc-sprite-frame { border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 16px rgba(0, 0, 0, 0.7)); }
+.mt-who .npc-sprite-frame::after { display: none; }
+.mt-who .no-photo svg, .mt-card .no-photo svg { fill: #17130f; }
+.mt-who.small .npc-sprite-frame { width: 112px !important; height: 112px !important; }
+.mt-name { max-width: 170px; padding: 4px 13px 5px; overflow: hidden; border-top: 3px solid var(--c); background: rgba(12, 10, 9, 0.92); font-family: var(--font-serif); font-size: 1.05rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.mt-name small { font-family: var(--font-sans); font-size: 0.86rem; color: #cdbfa9; }
+.mt-who:enabled:hover .mt-name { background: #2c231b; }
+.mt-who:disabled { cursor: default; }
+.mt-who:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+
+/* Lo que acaba de decir, encima de su cabeza y por delante de los botones, que se siguen pudiendo tocar */
+.mt-who:has(.mt-say) { z-index: 12; }
+.mt-say { pointer-events: none; position: absolute; left: 14%; bottom: calc(100% + 4px); width: max-content; max-width: 250px; padding: 8px 13px 9px; border-radius: 14px; background: #f6eddd; color: #1b1410; font-size: 0.98rem; line-height: 1.32; text-align: left; text-wrap: pretty; overflow-wrap: anywhere; box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45); animation: mtSay 0.22s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.mt-say::after { content: ''; position: absolute; left: 24px; top: 100%; border: solid transparent; border-width: 9px 13px 0 0; border-top-color: #f6eddd; }
+@keyframes mtSay { from { opacity: 0; transform: translateY(8px) scale(0.9); } }
+
+/* Al tocarle: la misma tarjeta que cuando alguien se te acerca, con el color de cada uno. Tapa a quien esté a ese lado */
+.mt-card { border-top: 3px solid var(--c); }
+
+
+/* Junto al local, desde la Era II */
+.mt-home .bldg-pin-card { gap: 6px; }
+.mt-home .npc-sprite-frame { flex: none; border-width: 1px; border-radius: 50%; }
+
+/* En el mapa del móvil */
+.mt-pin { position: absolute; right: 66%; top: 50%; display: flex; transform: translateY(-50%); }
+.mt-pin .npc-sprite-frame { border: 2px solid #14110f; border-radius: 50%; box-shadow: none; }
+.mt-pin .npc-sprite-frame + .npc-sprite-frame { margin-left: -8px; }
+
+@media (max-height: 800px) and (min-width: 701px) {
+  .mt-who .npc-sprite-frame { width: 132px !important; height: 132px !important; }
+  .mt-who.small .npc-sprite-frame { width: 100px !important; height: 100px !important; }
+}
+@media (min-width: 701px) {
+  .mt-who.right { animation-name: mtInRight; }
+  .mt-who.right .mt-say { left: auto; right: 14%; }
+  .mt-who.right .mt-say::after { left: auto; right: 24px; border-width: 9px 0 0 13px; }
+  .stage-wrap:has(.br-talk) .mt-who:not(.right) { display: none; }
+}
+@media (max-width: 700px) {
+  .mt-who { left: var(--m); }
+  .mt-who.m-right { animation-name: mtInRight; }
+  .mt-who.m-right .mt-say { left: auto; right: 4%; }
+  .mt-who.m-right .mt-say::after { left: auto; right: 24px; border-width: 9px 0 0 13px; }
+  .stage-wrap:has(.br-talk) .mt-who:not(.m-right) { display: none; }
+  .mt-who .npc-sprite-frame { width: 92px !important; height: 92px !important; }
+  .mt-who.small .npc-sprite-frame { width: 78px !important; height: 78px !important; }
+  .mt-name { max-width: 116px; padding: 3px 9px 4px; font-size: 0.95rem; }
+  .mt-say { max-width: 190px; padding: 6px 11px 7px; font-size: 0.92rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-who, .mt-say { animation: none; }
+}

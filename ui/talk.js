@@ -13,6 +13,7 @@
   const GAP = 50; // Minutos del juego sin escribir a partir de los que se vuelve a poner la hora
   const TALL = 118; // Lo más que crece la caja de escribir
   const QUICK = 210; // Letras que caben entre todas las respuestas rápidas
+  const SHORT = 110; // Lo más largo que cabe encima de la cabeza de alguien
   const TONES = ['#c98a3c', '#4f8fb0', '#7a9a4e', '#b0627a', '#8a74b8', '#4d9a8a'];
 
   let app = null; // { state, toast, refresh }
@@ -41,10 +42,22 @@
   // =========================================================================
   // LAS CONVERSACIONES
   // =========================================================================
-  // La inicial, con el color de cada uno. Un punto verde si está jugando ahora
-  const disc = (name, color, size, on) =>
-    `<span class="tk-av ${on ? 'on' : ''}" style="--s:${size}px;--c:${color}">${esc((Array.from(name.trim())[0] || '?').toLocaleUpperCase('es'))}</span>`;
-  const face = (t, size) => (t.group ? `<span class="tk-av all" style="--s:${size}px">${ico('people')}</span>` : disc(t.name, TONES[t.c % TONES.length], size, t.on));
+  // Su cara o, si aún no ha elegido una, la inicial, con el color de cada uno. Un punto verde si está jugando ahora
+  function disc(p, size, on) {
+    const own = IC.Portraits.renderFace(p.face, { size });
+    return `<span class="tk-av ${own ? 'own' : ''} ${on ? 'on' : ''}" style="--s:${size}px;--c:${TONES[p.c % TONES.length]}">${own || esc((Array.from(p.name.trim())[0] || '?').toLocaleUpperCase('es'))}</span>`;
+  }
+  const personOf = (t, id) => t.people.find((p) => p.id === id) || { name: 'Alguien', c: 0 };
+  const face = (t, size) => (t.group ? `<span class="tk-av all" style="--s:${size}px">${ico('people')}</span>` : disc(personOf(t, t.to), size, t.on));
+
+  // El color de cada uno, también fuera del chat
+  function tone(state, id) {
+    const t = IC.Talk.list(state).find((x) => x.people.some((p) => p.id === id));
+    return t ? toneOf(t, id) : TONES[0];
+  }
+  // Lo que acaba de decir alguien: si está delante de ti, le sale encima un momento (ui/mates.js)
+  const said = {};
+  const saying = (id) => (said[id] && said[id].until > Date.now() ? said[id].text : '');
 
   function rows(state) {
     const v = vNow(state);
@@ -360,6 +373,7 @@
     sentAt = 0;
     emojis = false;
     Object.keys(drafts).forEach((k) => delete drafts[k]);
+    Object.keys(said).forEach((k) => delete said[k]);
   }
 
   // Lo que ha llegado desde la última vez. Si lo ha escrito alguien suena y vibra más que lo que se avisa solo
@@ -373,10 +387,12 @@
       if (!fresh.length) return;
       news = true;
       loud = loud || fresh.some((m) => !m.a);
-      if (IC.Phone.isFront(KEY + t.to) && !document.hidden) return;
       const m = fresh.filter((x) => !x.a).pop() || fresh[fresh.length - 1];
+      said[m.from] = { text: m.text.length > SHORT ? `${m.text.slice(0, SHORT - 3).trim()}...` : m.text, until: Date.now() + 5000 + Math.min(SHORT, m.text.length) * 60 };
+      if (IC.Phone.isFront(KEY + t.to) && !document.hidden) return;
+      if (m.text.length <= SHORT && fresh.every((x) => x.from === m.from) && IC.MatesUI.sees(m.from)) return;
       const name = nameOf(t, m.from);
-      IC.Phone.notifyTalk(KEY + t.to, disc(name, toneOf(t, m.from), 42, false), t.group ? `${name}, en el grupo` : name, m.text);
+      IC.Phone.notifyTalk(KEY + t.to, disc(personOf(t, m.from), 42, false), t.group ? `${name}, en el grupo` : name, m.text);
     });
     if (!news) return;
     if (IC.FX) IC.FX.playSfx(loud ? 'ring' : 'hum');
@@ -400,6 +416,12 @@
     IC.Phone.openChat(state, KEY + t.to);
   }
 
+  function openWith(state, id) {
+    if (!find(state, id)) return;
+    IC.Phone.toggle(true);
+    IC.Phone.openChat(state, KEY + id);
+  }
+
   function init(hooks) {
     app = hooks;
     bind();
@@ -410,6 +432,9 @@
     start,
     tick,
     open,
+    openWith,
+    saying,
+    tone,
     rows,
     screen,
     settle,

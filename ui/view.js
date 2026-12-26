@@ -278,6 +278,7 @@
 
     document.getElementById('cartel-name-title').textContent =
       state.era === 0 ? 'IMPERIO CRIMINAL' : state.cartelName.toUpperCase();
+    IC.Paint.into(document.getElementById('boss-avatar'), IC.FaceUI.mine(state, 60));
     document.getElementById('era-badge').textContent = `Era ${['I', 'II', 'III', 'IV'][state.era] || 'I'}`;
     document.getElementById('player-rank-badge').textContent = IC.State.getPlayerRank(state.respect, state.era);
     document.getElementById('res-cash').textContent = `${Math.floor(state.cash).toLocaleString('es-ES')}€`;
@@ -961,7 +962,8 @@
       hotspotsHtml = '';
     }
     if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId) + IC.BarrioUI.spots(state, locId) + IC.JobsUI.spots(state, locId) + IC.QuestsUI.spots(state, locId); // Con dos clientes delante no queda sitio
-    const talkHtml = IC.BarrioUI.panel(state);
+    const strangerHtml = IC.BarrioUI.panel(state);
+    const talkHtml = strangerHtml || IC.MatesUI.panel(state);
     if (talkHtml) pinsHtml = talkHtml; // Con alguien delante, lo demás espera
     if (st.travelingTo) pinsHtml = '';
 
@@ -989,6 +991,7 @@
             ${state.era > 0 ? '<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="piso">Volver al barrio</button>' : ''}
           </div>
         </div>
+        ${IC.MatesUI.layer(state, !!strangerHtml)}
         ${hotspotsHtml}
         ${travelHtml}
       </div>
@@ -1125,7 +1128,7 @@
           </div>
         </div>
       </div>
-      <div class="scene-pins">${IC.BarrioUI.panel(state) || lootBubbleHtml + hotspotsHtml + IC.BarrioUI.spots(state, 'piso')}</div>
+      <div class="scene-pins">${IC.BarrioUI.panel(state) || IC.MatesUI.panel(state) || lootBubbleHtml + hotspotsHtml + IC.MatesUI.pins(state) + IC.BarrioUI.spots(state, 'piso')}</div>
       <p class="stage-note">Entra en tu local para plantar y guardar${IC.Lab.isOpen(state) ? ', y en el laboratorio para hacer lo demás' : ''}. Toca los demás edificios para comprarlos o mejorarlos.</p>
       ${IC.SkillsUI.panel(state)}
       </div>

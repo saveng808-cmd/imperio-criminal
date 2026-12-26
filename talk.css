@@ -5,6 +5,8 @@
 .ph-list + .tk-h { margin-top: 16px; }
 .tk-av { position: relative; flex: none; display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 50%; background: color-mix(in srgb, var(--c, #4b4640) 62%, #14110f); color: #fff6e6; font-size: calc(var(--s) * 0.44); font-weight: 700; line-height: 1; }
 .tk-av.all { background: #2b6b4f; }
+.tk-av.own { background: none; }
+.tk-av.own .npc-sprite-frame { width: 100% !important; height: 100% !important; border: 2px solid var(--c); border-radius: 50%; box-shadow: none; }
 .tk-av.all .ph-ico { width: 56%; height: 56%; }
 .tk-av.on::after { content: ''; position: absolute; right: 0; bottom: 0; width: 24%; height: 24%; border: 2px solid var(--bg); border-radius: 50%; background: var(--good); }
 .ph-row-sub em.tk-n { min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--good); color: #0c2015; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }

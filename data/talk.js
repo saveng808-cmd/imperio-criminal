@@ -27,6 +27,7 @@
       'Bolsa de {who} lista, {mate}. Son {g} de {strain}.[ {pick}]',
     ],
     cojo: ['Ya tengo la bolsa de {who}. ¡Gracias, {mate}!', 'Cojo la bolsa de {who} que me has dejado hecha. ¡Gracias, {mate}!'],
+    paso: ['<{mate}, te|Te> he pasado {g} de {strain}[ para {who}].', '<{mate}, ahí|Ahí> tienes {g} de {strain}[ para {who}].'],
     chivatos: ['He embolsado {strain}: {item}.', 'He hecho bolsas de {strain}: {item}.'],
     junto: ['He juntado la {strain} en bolsas grandes.'],
     venta: [
@@ -116,7 +117,7 @@
   };
 
   // Lo que se junta en un solo mensaje si haces varias seguidas
-  const JOIN = ['chivatos', 'compra', 'semillas', 'grow', 'abono', 'riego', 'poda', 'guiado', 'guardo', 'saco'];
+  const JOIN = ['paso', 'chivatos', 'compra', 'semillas', 'grow', 'abono', 'riego', 'poda', 'guiado', 'guardo', 'saco'];
 
   // --- LO QUE TE SALE DECIR SEGÚN CÓMO TE VA ---
   const ASKS = {
@@ -145,6 +146,7 @@
     'pide-riego': ['Voy yo.', 'Ahora no puedo.'],
     trato: ['Te preparo la bolsa.'],
     para: ['Voy a por ella.', '¡Gracias!'],
+    paso: ['¡Gracias!', 'Me viene de lujo.', '👍'],
     thanks: ['¡Gracias!', '👍'],
     good: ['¡Bien!', '💸💸', '¡Qué máquina!', '👏'],
     buy: ['Perfecto.', '👍', 'Buena compra.'],
