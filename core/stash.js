@@ -8,6 +8,7 @@
 //   state.street.slots: un hueco es { strainId, qualityId, pack, grams } (pack 0 o sin poner = suelta) o género del laboratorio
 //   state.street.carry: lo que lleva encima quien está en la calle, por 'variedad|calidad|bolsa'. En casa no cuenta
 //   msg.bag:            la bolsa que has preparado para una cita, { strainId, qualityId, grams }. No ocupa hueco
+//   msg.bagHome:        en cooperativo, la que te ha preparado otro jugador (by). Se queda en casa hasta que pases a por ella
 //   state.street.dust:  las bolsas de las citas se pesan a mano, con décimas. Aquí queda el pico de cada hierba, de 0,1 a 0,9 g,
 //                       por 'variedad|calidad': así los huecos llevan siempre gramos enteros y no se pierde nada
 
@@ -320,13 +321,15 @@
   const orders = (state) => (state.phone.messages || []).filter(openOrder).sort((a, b) => (a.meetAtV || 0) - (b.meetAtV || 0));
   const agreedOf = (m) => m.agreed || { strainId: m.requestedStrainId || 'og_kush', qualityId: 'neutra', grams: m.grams || 2, price: m.payout || 6 };
 
-  // how: 'bolsa' ya la has preparado, 'justo' te sale con los chivatos que llevas, 'casa' hay que embolsarla, 'nada' no tienes
+  // how: 'bolsa' ya la has preparado, 'justo' te sale con los chivatos que llevas, 'casa' hay que embolsarla, 'nada' no tienes,
+  // 'espera' te la ha hecho otro jugador y está en casa
   function board(state) {
     const pool = list(state, 'out').filter((l) => l.pack && l.pack <= POCKET);
     const mine = list(state, 'mine');
     return orders(state).map((msg) => {
       const a = agreedOf(msg);
       if (msg.bag) return { msg, a, how: 'bolsa', grams: msg.bag.grams };
+      if (msg.bagHome) return { msg, a, how: 'espera', grams: msg.bagHome.grams };
       const bags = pool.filter((l) => sameLot(l, a));
       const use = combo(bags, a.grams);
       if (use) {
@@ -347,13 +350,26 @@
 
   // Devuelve a su sitio lo que había en la bolsa de una cita
   function giveBack(state, msg, how, opt) {
-    const b = msg.bag;
+    const b = msg.bag || msg.bagHome;
+    const o = Object.assign({ force: true }, msg.bag ? null : { home: true }, opt);
     delete msg.bag;
-    if (b && b.grams > 0) weighIn(state, b.strainId, b.qualityId, b.grams, how, Object.assign({ force: true }, opt));
+    delete msg.bagHome;
+    if (b && b.grams > 0) weighIn(state, b.strainId, b.qualityId, b.grams, how, o);
   }
 
-  function prepare(state, msgId, qualityId, grams) {
-    const msg = state.phone.messages.find((m) => m.id === msgId);
+  // Al estar en casa coges las bolsas que te ha dejado hechas otro jugador
+  function collect(state) {
+    if (!atHome(state)) return;
+    orders(state).filter((m) => m.bagHome).forEach((m) => {
+      const { by, strainId, qualityId, grams } = m.bagHome;
+      m.bag = { strainId, qualityId, grams };
+      delete m.bagHome;
+      IC.Tell.say(state, 'cojo', { who: m.sender, mate: by }, m.id);
+    });
+  }
+
+  // Pesa la bolsa de una cita. where: 'bag' si ya la tiene quien ha quedado, 'bagHome' si se queda en casa esperando
+  function weigh(state, msg, qualityId, grams, where) {
     if (!msg || !openOrder(msg)) return fail('Esa cita ya no está en pie.');
     if (!atHome(state)) return fail(`Las bolsas se preparan en ${homeName(state)}.`);
     const a = agreedOf(msg);
@@ -364,9 +380,31 @@
     if (tenth(sum(ofLot(state, 'home', lot)) + dustOf(state, a.strainId, q) + inBag) < g) return fail(`No te quedan ${nice(g)} g de ${strainName(a.strainId)}.`);
     if (msg.bag) giveBack(state, msg, 'loose');
     weighOut(state, a.strainId, q, g);
-    msg.bag = { strainId: a.strainId, qualityId: q, grams: g };
+    msg[where] = { strainId: a.strainId, qualityId: q, grams: g };
     wait(state, ORDER_MINS);
     return ok(`Bolsa lista: ${nice(g)} g de ${strainName(a.strainId)} para ${IC.State.firstName(msg.sender)}.`, { bagged: g });
+  }
+
+  function prepare(state, msgId, qualityId, grams) {
+    collect(state);
+    const msg = state.phone.messages.find((m) => m.id === msgId);
+    const res = weigh(state, msg, qualityId, grams, 'bag');
+    if (res.ok) IC.Tell.say(state, 'bolsa', { who: msg.sender, grams: res.bagged, strain: msg.bag.strainId }, msg.id);
+    return res;
+  }
+
+  // La bolsa de una cita de otro jugador (owner es su seña del chat). Si está aquí se la das en mano; si no, le espera en casa
+  function prepareFor(state, owner, msgId, qualityId, grams) {
+    const mate = IC.Coop.mateOf(state, owner);
+    const msg = mate && mate.phone.messages.find((m) => m.id === msgId);
+    if (!msg) return fail('Esa cita ya no está en pie.');
+    if (msg.bag || msg.bagHome) return fail(`La bolsa de ${IC.State.firstName(msg.sender)} ya está hecha.`);
+    const where = mate.home ? 'bag' : 'bagHome';
+    const res = weigh(state, msg, qualityId, grams, where);
+    if (!res.ok) return res;
+    if (!mate.home) msg.bagHome.by = IC.Coop.getActorName(state) || IC.Coop.getHostName(state);
+    IC.Tell.say(state, 'para', { who: msg.sender, mate: mate.name, grams: res.bagged, strain: msg[where].strainId, pick: mate.home ? '' : 'Pasa por el piso a cogerla.' }, msg.id);
+    return res;
   }
 
   function undo(state, msgId) {
@@ -380,12 +418,13 @@
   // Las bolsas de las citas que se han caído vuelven con las demás, en chivatos para poder venderlas a otro
   function sweep(state) {
     (state.phone.messages || []).forEach((m) => {
-      if (m.bag && !openOrder(m)) giveBack(state, m, 'bags');
+      if ((m.bag || m.bagHome) && !openOrder(m)) giveBack(state, m, 'bags');
     });
+    collect(state);
   }
   // Quien se va de la partida deja aquí las bolsas que tuviera hechas
   function release(state, phone) {
-    (phone.messages || []).forEach((m) => m.bag && giveBack(state, m, 'bags', { home: true }));
+    (phone.messages || []).forEach((m) => (m.bag || m.bagHome) && giveBack(state, m, 'bags', { home: true }));
   }
   const bagGrams = (state) => tenth((state.phone.messages || []).reduce((n, m) => n + (m.bag ? m.bag.grams : 0), 0));
 
@@ -495,6 +534,9 @@
     IC.State.syncLegacyInventory(state);
     state.street.packed = 2; // Ya sabe hacerlos
     wait(state, p.mins);
+    const packs = {};
+    p.want.forEach((x) => (packs[x.pack] = (packs[x.pack] || 0) + x.n));
+    IC.Tell.say(state, 'chivatos', { strain: strainId, packs });
     return ok(`Embolsado: ${listing(p.want.map((x) => `${x.n} de ${packName(x.pack)}`))}.`, { bags: p.n });
   }
 
@@ -530,6 +572,7 @@
     big(g).forEach(([pack, n]) => pour(slots, Object.assign({}, lot, { pack }), n));
     IC.State.syncLegacyInventory(state);
     wait(state, 5);
+    IC.Tell.say(state, 'junto', { strain: strainId });
     return ok(`${strainName(strainId)}: ${listing(big(g).map(([p, n]) => (p ? `${n / p} de ${packName(p)}` : `${n} g sueltos`)))}.`);
   }
 
@@ -539,6 +582,7 @@
   // Al salir de casa: todos los chivatos, o solo lo que necesitas para tus citas
   function leave(state) {
     const st = state.street;
+    collect(state);
     st.carry = {};
     if (state.era > 0) return;
     if (st.light) {
@@ -626,6 +670,11 @@
     phonesOf(state).forEach((phone) =>
       ((phone && phone.messages) || []).forEach((m) => {
         if (!openOrder(m) || m.bag) return;
+        if (m.bagHome) {
+          m.bag = m.bagHome;
+          delete m.bagHome;
+          return;
+        }
         const a = agreedOf(m);
         const l = lots(state, 'home').filter((x) => x.strainId === a.strainId).sort((x, y) => (y.qualityId === a.qualityId) - (x.qualityId === a.qualityId))[0];
         const g = l ? Math.min(l.grams, a.grams) : 0;
@@ -671,11 +720,11 @@
     IC.State.syncLegacyInventory(state);
   }
 
-  const signature = (state) => [state.street.carry || 0, state.street.others || 0, (state.phone.messages || []).map((m) => (m.bag ? `${m.id}${m.bag.qualityId}${m.bag.grams}` : '')).join('')];
+  const signature = (state) => [state.street.carry || 0, state.street.others || 0, (state.phone.messages || []).map((m) => (m.bag ? `${m.id}${m.bag.qualityId}${m.bag.grams}` : m.bagHome ? `${m.id}casa` : '')).join('')];
 
   IC.Stash = {
     PACKS, POCKET, LOOSE, PER_SLOT, KILO, LEAST, tenth, nice, dustOf, capOf, packName, keyOf, pour, fits, free, used, big, small, canAdd, add, take, list, lots, combo,
-    orders, agreedOf, board, statusOf, isReady, atHome, homeName, prepare, undo, sweep, release, bagGrams, promise, preview, make, open, packUp,
+    orders, agreedOf, board, statusOf, isReady, atHome, homeName, prepare, prepareFor, undo, sweep, release, bagGrams, promise, preview, make, open, packUp,
     leave, hand, canHand, amounts, lose, readyAll, migrate, signature,
   };
 })(window);

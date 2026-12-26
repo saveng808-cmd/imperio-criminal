@@ -40,6 +40,7 @@
     if (left > SOON && !learning) return null;
     const late = left <= 0;
     if (how === 'casa') return { text: late ? `${first(m.sender)} te está esperando y no llevas su bolsa` : `${first(m.sender)} te espera a las ${hm(m.meetAtV)} y su bolsa está por hacer`, label: 'Ir al piso', action: 'go-bag', id: m.id, hot: late };
+    if (how === 'espera') return goTo('piso', `La bolsa de ${first(m.sender)} ya está hecha y te espera en el piso. La cita es a las ${hm(m.meetAtV)}`, { label: 'Ir al piso', hot: late });
     if (how === 'nada' && state.street.location !== 'trastero') return goTo('trastero', `No tienes los ${a.grams} g de ${strain(list[0])} de ${first(m.sender)}. Es a las ${hm(m.meetAtV)}`, { label: 'Ir a Proveedores', hot: late });
     if (state.street.location === m.locationId) return { text: left > 0 ? `${first(m.sender)} llega aquí a las ${hm(m.meetAtV)}` : `${first(m.sender)} ha llegado. Haz el pase` };
     return goTo(m.locationId, left > 0 ? `${first(m.sender)} te espera a las ${hm(m.meetAtV)} en ${place(m.locationId)}` : `${first(m.sender)} te está esperando en ${place(m.locationId)}`, { hot: left <= 0 });
@@ -186,10 +187,11 @@
   function flatSpots(state) {
     const gain = IC.Skills.restGain(state.stats.fuerza);
     const todo = IC.Stash.board(state).filter((x) => x.how === 'casa').length;
+    const theirs = todo ? null : IC.Coop.mates(state).find((x) => x.how === 'casa');
     // En los primeros pasos solo sale lo que ya sirve de algo
     const now = (useful, html) => ((state.tutorialStep || 0) >= 3 || useful ? html : '');
     return (
-      now(IC.State.getTotalGrams(state) > 0, spot(71, 75, 'open-bags', 'bag', 'Embolsar', todo ? `${todo === 1 ? '1 bolsa' : `${todo} bolsas`} por hacer` : 'chivatos de 1 g a 1 kg', 'Preparar los encargos y hacer chivatos')) +
+      now(IC.State.getTotalGrams(state) > 0, spot(71, 75, 'open-bags', 'bag', 'Embolsar', todo ? `${todo === 1 ? '1 bolsa' : `${todo} bolsas`} por hacer` : theirs ? `${esc(theirs.name)} necesita una bolsa` : 'chivatos de 1 g a 1 kg', 'Preparar los encargos y hacer chivatos')) +
       now(state.energy < 75, spot(19, 64, 'rest-piso', 'bed', 'Descansar', `45 min, +${gain} de energía`, `Pasan 45 minutos y recuperas ${gain} de energía`)) +
       now(state.energy < 75 || IC.State.getDayPhase(state.worldMinutes).id === 'noche', spot(19, 77, 'sleep-morning', 'moon', 'Dormir', 'hasta las 09:00', 'Hasta las 09:00: toda la energía y 10 % menos de calor')) +
       now(state.cash >= 50 || state.street.mattressCash > 0, spot(45, 72, 'open-stash', 'cash', 'Escondite', `${money(state.street.mattressCash)} a salvo`, 'Esconder dinero o sacarlo'))

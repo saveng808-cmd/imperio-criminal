@@ -111,14 +111,27 @@
           osc.start(now + t);
           osc.stop(now + t + 0.1);
         });
-      } else if (kind === 'buzz') {
-        // Vibración / notificación de móvil desechable
-        [0, 0.14].forEach((offset) => {
+      } else if (kind === 'hum') {
+        // Un mensaje que se ha mandado solo: un toque suave
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150, now);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else if (kind === 'buzz' || kind === 'ring') {
+        // Vibración / notificación de móvil desechable. 'ring', dos veces y más fuerte: te ha escrito otro jugador
+        const loud = kind === 'ring';
+        (loud ? [0, 0.14, 0.5, 0.64] : [0, 0.14]).forEach((offset) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sawtooth';
           osc.frequency.setValueAtTime(145, now + offset);
-          gain.gain.setValueAtTime(0.06, now + offset);
+          gain.gain.setValueAtTime(loud ? 0.09 : 0.06, now + offset);
           gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
           osc.connect(gain);
           gain.connect(ctx.destination);

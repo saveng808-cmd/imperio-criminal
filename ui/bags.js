@@ -100,6 +100,13 @@
     if (risk.gap > 0) out.push(`${EXPECTS[risk.why]} ${risk.spot ? 'Entiende mucho: te pilla' : 'No lo ve; al probarla lo nota'} ${times(risk.p)}.`);
     return { ok: !w.diff, diff: w.diff, text: out.join(' ') || (w.real ? 'Casi clavado. Nadie lo nota.' : 'Clavado.') };
   }
+  // Con el cliente de otro jugador no sabes en qué se fija: solo ves lo que marca la báscula
+  function weighed(a, grams, qualityId) {
+    const real = tenth(grams - a.grams);
+    const diff = Math.abs(real) <= IC.People.slack(a.grams) + 0.01 ? 0 : real;
+    const what = diff < 0 ? `${lacks(-diff)}.` : diff > 0 ? `Lleva ${nice(diff)} g de más.` : real ? 'Casi clavado.' : 'Clavado.';
+    return { ok: !diff, diff, text: `${what}${qualityId === a.qualityId ? '' : ` Han hablado de calidad ${quality(a.qualityId).name.toLowerCase()}.`}` };
+  }
 
   // =========================================================================
   // ARRASTRAR: lo usan esta ventana y la del pase
@@ -156,16 +163,17 @@
   let b = null; // { state, onDone, view: 'order' | 'stock', id, lot, grams, own, sel, want, note, busy }
   const root = document.getElementById('modal-bags');
   const $ = (sel) => root.querySelector(sel);
-  const msgOf = (id) => b.state.phone.messages.find((m) => m.id === id);
-  const orderNow = () => IC.Stash.board(b.state).find((x) => x.msg.id === b.id) || null;
+  // Tus citas y, jugando con más gente, las suyas que aún no tienen bolsa (llevan owner y name, de IC.Coop.mates). id: la que estás mirando
+  const boardOf = (state, id) => IC.Stash.board(state).concat(IC.Coop.mates(state).filter((x) => x.how === 'casa' || x.msg.id === id));
+  const orderNow = () => boardOf(b.state, b.id).find((x) => x.msg.id === b.id) || null;
   const homeLots = () => IC.Stash.lots(b.state, 'home');
 
-  const SAYS = { bolsa: 'Lista', justo: 'Te sale', casa: 'Por hacer', nada: 'No tienes' };
+  const SAYS = { bolsa: 'Lista', justo: 'Te sale', casa: 'Por hacer', nada: 'No tienes', espera: 'En casa' };
   function tabs(list) {
     const one = (x) => `
       <button class="zb-tab ${b.view === 'order' && b.id === x.msg.id ? 'on' : ''} is-${x.how}" data-key="${x.msg.id}" data-bag="order" data-id="${x.msg.id}" aria-pressed="${b.view === 'order' && b.id === x.msg.id}">
         ${IC.Portraits.renderPortrait(x.msg.contactId || x.msg.sender, { size: 42, name: x.msg.sender })}
-        <span><strong>${esc(first(x.msg.sender))}</strong><small>${x.a.grams} g, ${hm(x.msg.meetAtV)}</small><em>${ICON[IC.Stash.isReady(x) ? 'ok' : x.how === 'nada' ? 'none' : 'bag']}${SAYS[x.how]}</em></span>
+        <span><strong>${esc(first(x.msg.sender))}</strong><small>${x.a.grams} g, ${hm(x.msg.meetAtV)}</small><em>${ICON[IC.Stash.isReady(x) ? 'ok' : x.how === 'nada' ? 'none' : 'bag']}${x.owner && x.how === 'casa' ? `De ${esc(x.name)}` : SAYS[x.how]}</em></span>
       </button>`;
     return `<nav class="zb-tabs">${list.map(one).join('')}${b.state.era > 0 ? '' : `<button class="zb-tab own ${b.view === 'stock' ? 'on' : ''}" data-key="own" data-bag="stock" aria-pressed="${b.view === 'stock'}">${ICON.bag}<span><strong>Hacer chivatos</strong><small>De 1 g a 1 kg</small></span></button>`}</nav>`;
   }
@@ -193,8 +201,16 @@
     const { msg, a } = x;
     const name = esc(first(msg.sender));
     const st = esc(strain(a.strainId).name);
-    const nextUp = list.find((o) => o.msg.id !== msg.id && !IC.Stash.isReady(o) && o.how !== 'nada');
+    const nextUp = list.find((o) => o.msg.id !== msg.id && o.how === 'casa' && (x.owner || !o.owner));
     const more = nextUp ? `<button class="btn btn-secondary" data-bag="order" data-id="${nextUp.msg.id}">Ahora, la de ${esc(first(nextUp.msg.sender))}</button>` : '';
+    if (x.owner && (x.how === 'espera' || IC.Stash.isReady(x))) {
+      return `
+        <section class="zb-done" data-key="theirs-${msg.id}">
+          ${icon({ strainId: a.strainId, qualityId: a.qualityId, pack: 20 }, 170, '')}
+          <div><h3>La bolsa de ${name} ya está hecha</h3><p>${x.how === 'espera' ? `Se queda aquí hasta que ${esc(x.name)} pase a por ella.` : `La tiene ${esc(x.name)}.`}</p><p>${meetLine(x)}</p>
+          <div class="zb-btns">${more}<button class="btn btn-amber" data-bag="close">Listo</button></div></div>
+        </section>`;
+    }
     if (x.how === 'bolsa') {
       const bag = msg.bag;
       const q = quality(bag.qualityId);
@@ -220,13 +236,13 @@
     if (!lots.length) {
       return `
         <section class="zb-done" data-key="none-${msg.id}">
-          <div><h3>No te queda ${st}</h3><p>${name} espera ${a.grams} g: ${meetLine(x)}</p>
+          <div><h3>No ${x.owner ? 'nos' : 'te'} queda ${st}</h3><p>${name} espera ${a.grams} g${x.owner ? ` de ${esc(x.name)}` : ''}: ${meetLine(x)}</p>
           <div class="zb-btns"><button class="btn btn-amber" data-action="travel-loc" data-id="trastero">Ir a Proveedores</button></div></div>
         </section>`;
     }
     return `
       <section class="deal-table zb-table" data-key="weigh-${msg.id}">
-        <div class="deal-pack"><h3>Tu ${st}</h3><div class="deal-slots">${lots.map((l) => lotBtn(l, a)).join('')}</div></div>
+        <div class="deal-pack"><h3>${x.owner ? 'Vuestra' : 'Tu'} ${st}</h3><div class="deal-slots">${lots.map((l) => lotBtn(l, a)).join('')}</div></div>
         <div class="deal-mid">
           <div class="deal-scale" data-key="scale">
             <div class="deal-plate"></div>
@@ -237,7 +253,7 @@
           </div>
           <p class="deal-note"></p>
         </div>
-        <div class="zb-out"><h3>Para ${name}</h3><p>${a.grams} g de ${st}, ${esc(quality(a.qualityId).name)}<br>${meetLine(x)}</p><button class="btn btn-amber" data-bag="seal">Cerrar la bolsa</button></div>
+        <div class="zb-out"><h3>Para ${name}</h3><p>${x.owner ? `Ha quedado con ${esc(x.name)}<br>` : ''}${a.grams} g de ${st}, ${esc(quality(a.qualityId).name)}<br>${meetLine(x)}</p><button class="btn btn-amber" data-bag="seal">Cerrar la bolsa</button></div>
       </section>`;
   }
 
@@ -251,9 +267,9 @@
   function paintScale() {
     const plate = $('.deal-plate');
     if (!plate) return;
-    const msg = msgOf(b.id);
-    const a = IC.Stash.agreedOf(msg);
-    const v = b.grams ? verdict(b.state, msg, a, b.grams, b.lot.split('|')[1]) : null;
+    const x = orderNow();
+    const a = x.a;
+    const v = b.grams ? (x.owner ? weighed(a, b.grams, b.lot.split('|')[1]) : verdict(b.state, x.msg, a, b.grams, b.lot.split('|')[1])) : null;
     $('.deal-scale').classList.toggle('ok', !!v && v.ok);
     $('.deal-lcd strong').textContent = b.grams.toFixed(1).replace('.', ',');
     $('.deal-lcd span').textContent = `de ${a.grams} g`;
@@ -319,10 +335,10 @@
   }
 
   // --- PINTAR ---
-  const signature = () => JSON.stringify([IC.State.getSlots(b.state), IC.Stash.signature(b.state), IC.Stash.orders(b.state).map((m) => [m.id, m.meetAtV, m.locationId])]);
+  const signature = () => JSON.stringify([IC.State.getSlots(b.state), IC.Stash.signature(b.state), IC.Stash.orders(b.state).map((m) => [m.id, m.meetAtV, m.locationId]), IC.Coop.mates(b.state).map((x) => [x.msg.id, x.how, x.name])]);
   function paint() {
     const { state } = b;
-    const list = IC.Stash.board(state);
+    const list = boardOf(state, b.id);
     if (b.view === 'order' && !list.some((x) => x.msg.id === b.id)) {
       b.view = 'stock';
       b.lot = null;
@@ -353,13 +369,13 @@
   // --- ECHAR HIERBA ---
   // Cae a puñados desiguales y sin parar sola: hay que soltar a tiempo y rematar a pellizcos
   const rnd = (from, to) => from + Math.random() * (to - from);
-  const agreedGrams = () => IC.Stash.agreedOf(msgOf(b.id)).grams;
+  const agreedGrams = () => orderNow().a.grams;
   const handful = () => tenth(Math.max(rnd(0.1, 0.4), agreedGrams() * rnd(0.04, 0.12)));
   const pinch = () => tenth(Math.max(rnd(0.06, 0.24), IC.People.slack(agreedGrams()) * rnd(0.5, 1.2)));
 
   function addWeed(key, amount) {
     const l = homeLots().find((x) => keyOf(x) === key);
-    if (!l || !msgOf(b.id) || b.busy) return false;
+    if (!l || !orderNow() || b.busy) return false;
     if (b.lot !== key) {
       b.lot = key;
       b.grams = 0;
@@ -467,7 +483,9 @@
     seal() {
       if (b.grams < IC.Stash.LEAST) return;
       clearTimeout(b.timer);
-      run(IC.Actions.prepareBag(b.state, b.id, b.lot.split('|')[1], b.grams), () => {
+      const x = orderNow();
+      const q = b.lot.split('|')[1];
+      run(x.owner ? IC.Actions.prepareFor(b.state, x.owner, b.id, q, b.grams) : IC.Actions.prepareBag(b.state, b.id, q, b.grams), () => {
         sfx('stamp');
         b.lot = null;
         b.grams = 0;
@@ -548,8 +566,8 @@
   function open(state, msgId, lotKey, onDone) {
     if (!useful(state)) return false;
     close();
-    const list = IC.Stash.board(state);
-    const pick = list.find((x) => x.msg.id === msgId) || (lotKey ? null : list.find((x) => x.how === 'casa'));
+    const list = boardOf(state, msgId);
+    const pick = list.find((x) => x.msg.id === msgId) || (lotKey ? null : list.find((x) => x.how === 'casa')); // Las tuyas van delante
     b = { state, onDone: onDone || (() => {}), view: pick ? 'order' : 'stock', id: pick ? pick.msg.id : null, lot: null, grams: 0, own: false, sel: lotKey || '', want: {}, note: '', busy: false };
     root.innerHTML = '<div class="deal-box zb-box"></div>';
     root.classList.remove('hidden');

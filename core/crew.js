@@ -966,6 +966,7 @@
     if (state.cash < BONUS.cost) return fail(`Necesitas ${BONUS.cost} €.`);
     state.cash -= BONUS.cost;
     h.life.bonusV = vNow(state);
+    IC.Tell.say(state, 'prima', { who: h.name, cash: BONUS.cost });
     shift(h, BONUS.loy);
     const text = pick(D.SAY.bonusBack);
     post(state, h, 'crew_talk', [{ from: 'me', text: D.SAY.bonus }, { text }], { status: 'done' });
@@ -983,6 +984,7 @@
     const got = leave(state, h, 'bien');
     if (angry) heat(state, 8);
     IC.State.addLog(state, `${h.name} deja la banda.${got ? ` Te devuelve ${money(got)} €.` : ''}${angry ? ' Se va enfadado y habla de más: +8 % de Calor.' : ''}`, 'warning');
+    IC.Tell.say(state, 'echo', { who: h.name });
     return ok(angry ? `${first(h.name)} se va dando un portazo. Y hablando de más.` : `${first(h.name)} recoge sus cosas y se va.`);
   }
 

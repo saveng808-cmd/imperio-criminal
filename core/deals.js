@@ -1199,6 +1199,7 @@
     if (!n.told.primer) please(state, 4, 'Por fin hay coche de empresa');
     n.told.primer = n.told.comprar = 1;
     IC.State.addLog(state, `Compras un coche para la empresa: ${C.name.toLowerCase()} (-${money(C.price)} €).`, 'success');
+    IC.Tell.say(state, 'coche', { item: C.name.toLowerCase(), cash: C.price });
     return ok(`${C.name}: ya es tuyo.`);
   }
 
@@ -1210,6 +1211,7 @@
     const back = Math.round(D.CARS[car.kind].price * RESALE);
     n.cars = n.cars.filter((c) => c !== car);
     IC.Books.move(state, 'negocios', back);
+    IC.Tell.say(state, 'vendo', { item: D.CARS[car.kind].name.toLowerCase(), cash: back });
     return ok(`Vendido por ${money(back)} €.`, { netCash: back });
   }
 

@@ -1208,6 +1208,7 @@
     pay(state, 'gente', -cand.cost);
     const h = join(state, cand);
     IC.State.addLog(state, `${cand.name} entra en la banda.`, 'success');
+    IC.Tell.say(state, 'ficho', { who: cand.name, cash: cand.cost });
     return ok(`${cand.name} ya trabaja para ti.`, { id: h.id });
   }
 
@@ -1237,6 +1238,7 @@
     const n = gather(state, h);
     if (n < 1) return fail(`${first(h)} aún no tiene nada para ti.`);
     IC.State.addLog(state, `Cobras ${money(n)} € de ${first(h)}.`, 'success');
+    IC.Tell.say(state, 'cobros', { who: h.name, cash: n });
     return ok(`${first(h)} te da ${money(n)} €.`, { netCash: n });
   }
   function collectAll(state) {
@@ -1244,6 +1246,7 @@
     const n = gather(state);
     if (n < 1) return fail('Nadie tiene dinero tuyo todavía.');
     IC.State.addLog(state, `Cobras lo de todos: ${money(n)} €.`, 'success');
+    IC.Tell.say(state, 'recojo', { cash: n });
     return ok(`Recoges ${money(n)} €.`, { netCash: n });
   }
 

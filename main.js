@@ -13,6 +13,8 @@
     return JSON.stringify({
       era: s.era,
       coop: IC.Coop.getPresence(s),
+      talk: IC.Talk.signature(s),
+      mates: IC.Coop.mates(s),
       tut: s.tutorialStep,
       vMin: Math.floor(s.worldMinutes || 570), // Lo que falta para una cita o una patrulla, siempre al minuto
       vPhase: IC.State.getDayPhase(s.worldMinutes || 570).id,
@@ -306,6 +308,7 @@
   function bindEvents() {
     bindTimeControls();
     IC.HaggleUI.init({ state: () => state, whenDone, done: handleActionResult });
+    IC.TalkUI.init({ state: () => state, toast: IC.View.showToast, refresh: refreshAll });
     IC.DealsUI.init({
       state: () => state,
       whenDone,
@@ -448,6 +451,11 @@
           btn.remove();
           IC.Phone.toggle(true);
           IC.Phone.openChat(state, id);
+          break;
+        case 'open-talk':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.CoopUI.close();
+          IC.TalkUI.open(state);
           break;
         case 'close-chat':
           if (IC.FX) IC.FX.playSfx('click');
@@ -888,7 +896,8 @@
           break;
         case 'go-to-grow': {
           if (IC.FX) IC.FX.playSfx('click');
-          btn.remove();
+          if (btn.closest('#burner-phone')) IC.Phone.toggle(false);
+          else btn.remove();
           IC.View.setTab('sede', state);
           IC.View.openGrowRoom(state, IC.View.getUrgentPlotId(state));
           break;
@@ -1650,8 +1659,9 @@
       lastStructuralRenderSig = computeStructuralSignature(state);
       IC.Menu.hide();
       IC.CoopUI.updateButton();
+      IC.TalkUI.start(state);
       IC.View.showToast(`Estás en la partida de ${state.coopView.hostName}.`, 'success');
-    }
+    } else if (Object.keys(parts).some((k) => k.startsWith('talk'))) refreshAll(); // Lo que te escriben, al momento
     if (!hadPending && state.pendingEvent) IC.View.renderEventModal(state, now);
   }
 
@@ -1659,6 +1669,7 @@
     const now = IC.State.nowSec();
     IC.View.renderHeader(state, now);
     renderIfChanged(now);
+    IC.TalkUI.tick(state);
   }
 
   // --- ENTRAR Y SALIR DE UNA PARTIDA ---
@@ -1691,6 +1702,7 @@
     const summary = IC.Tick.processTick(state, now, true);
     IC.State.saveState(state);
     IC.Menu.hide();
+    IC.TalkUI.start(state);
     IC.View.setTab('sede', state);
     IC.View.renderAll(state, now);
     lastStructuralRenderSig = computeStructuralSignature(state);
@@ -1763,6 +1775,7 @@
         IC.View.renderHeader(state, tickNow);
         IC.View.updateCountdownsInPlace(tickNow, state);
         renderIfChanged(tickNow);
+        IC.TalkUI.tick(state);
         refreshPolice();
         return;
       }
@@ -1829,6 +1842,7 @@
       IC.View.updateCountdownsInPlace(tickNow, state);
 
       renderIfChanged(tickNow);
+      IC.TalkUI.tick(state);
       refreshPolice();
 
       if (!hadPending && state.pendingEvent) {

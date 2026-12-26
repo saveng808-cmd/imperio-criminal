@@ -238,6 +238,7 @@
     }
     patrolPass(state, state.op, vNow(state), vNow(state) + stepMins(state, def));
     IC.State.addLog(state, `Empiezas un encargo: ${def.title}.`, 'info');
+    IC.Tell.say(state, 'voy', { item: IC.Tell.title(def.title) });
     IC.State.saveState(state);
     return { ok: true, message: '' };
   }
@@ -498,6 +499,8 @@
         : `Dejas un encargo a medias: ${def.title}${got ? ` (${got})` : ''}.`,
       caught ? 'danger' : how === 'done' ? 'success' : 'warning'
     );
+    if (caught) IC.Tell.say(state, 'pillan', { room: 'mitad de un encargo', cash: end.fine, v: end.jail ? state.street.jailUntilV : 0 });
+    else if (!ownerOf(op)) IC.Tell.say(state, how === 'left' ? 'dejo' : 'hecho', { item: IC.Tell.title(def.title), cash: end.money });
     end.heat = Math.round(state.heat - heatBefore);
     end.respect = state.respect - respectBefore;
     const ts = IC.State.nowSec();

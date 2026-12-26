@@ -239,6 +239,7 @@
       events: [],
       wait: false,
     };
+    IC.Tell.say(state, 'lab', { item: inText(itemId) });
     return ok(`${first(h)} se pone con ${inText(itemId)}.`);
   }
 

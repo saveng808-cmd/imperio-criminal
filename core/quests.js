@@ -694,6 +694,7 @@
         cashIn(state, g.pay);
         if (rec.fav) rec.data.pay = g.pay;
         IC.State.addLog(state, `${rec.who.name} te paga ${money(g.pay)} € por ${needOf(rec, step)} g.`, 'success');
+        IC.Tell.say(state, 'llevo', { who: rec.who.name, grams: needOf(rec, step), cash: g.pay });
       }
       passStep(state, rec, null);
       state.worldMinutes += 5;

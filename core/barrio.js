@@ -646,6 +646,7 @@
       got.push({ text: `-${d.g} g de ${strainName(d.strain)}`, good: false });
       IC.Skills.practice(state, 'labia', 0.05);
       IC.State.addLog(state, `Vendes ${d.g} g de ${strainName(d.strain)} en ${placeName(ev.zone)} por ${price} €.`, 'success', now);
+      IC.Tell.say(state, 'calle', { strain: d.strain, grams: d.g, place: ev.zone, cash: price });
       if (contact && ev.id !== 'trae') {
         IC.People.onSale(contact, d.g, price, v);
         IC.People.remember(contact, d.strain, d.q, price / d.g);
@@ -655,6 +656,7 @@
     if (r.swap) {
       IC.State.removeInventoryLot(state, d.strain, d.q, d.g);
       IC.State.addInventoryLot(state, d.strain2, d.q2, d.g, 'bags');
+      IC.Tell.say(state, 'cambio', { strain: d.strain, other: d.strain2, grams: d.g });
       got.push({ text: `+${d.g} g de ${strainName(d.strain2)}, ${qualityOf(d.q2).name.toLowerCase()}`, good: true });
       got.push({ text: `-${d.g} g de ${strainName(d.strain)}`, good: false });
     }
@@ -811,6 +813,10 @@
       return { ok: true, win: false, sting: true, message: '' };
     }
     const got = apply(state, ev, r, v, ts);
+    // Lo que se han llevado sin que tú quisieras: se avisa a los demás
+    const lost = win || r.sell || r.swap || r.lend ? [] : got.filter((x) => !x.good && /( g|€)$/.test(x.text)).map((x) => x.text.slice(1));
+    if (o.giveAll) lost.push(`${ev.d.g} g`);
+    if (lost.length) IC.Tell.say(state, 'lio', { place: ev.zone, item: IC.Tell.listing(lost) });
     if (cost > 0) got.unshift({ text: `-${cost} €`, good: false });
     if (r.stay) {
       ev.used.push(o.id);

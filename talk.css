@@ -1,0 +1,78 @@
+/* Imperio Criminal — El chat entre jugadores (lo pinta ui/talk.js). Los globos y la cabecera son los del móvil, en phone.css */
+
+/* --- LOS JUGADORES EN LA LISTA DE MENSAJES --- */
+.tk-h { margin: 2px 2px 4px; }
+.ph-list + .tk-h { margin-top: 16px; }
+.tk-av { position: relative; flex: none; display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 50%; background: color-mix(in srgb, var(--c, #4b4640) 62%, #14110f); color: #fff6e6; font-size: calc(var(--s) * 0.44); font-weight: 700; line-height: 1; }
+.tk-av.all { background: #2b6b4f; }
+.tk-av.all .ph-ico { width: 56%; height: 56%; }
+.tk-av.on::after { content: ''; position: absolute; right: 0; bottom: 0; width: 24%; height: 24%; border: 2px solid var(--bg); border-radius: 50%; background: var(--good); }
+.ph-row-sub em.tk-n { min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--good); color: #0c2015; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+
+/* --- LA CONVERSACIÓN --- */
+.is-talk .ph-who:hover { background: none; }
+.tk-msg { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+.tk-msg.big { padding: 2px 4px; background: none !important; font-size: 38px; line-height: 1.2; }
+.tk-who { display: block; margin-bottom: 1px; color: color-mix(in srgb, var(--c) 58%, #fff); font-size: 13px; }
+.tk-msg.big .tk-who { font-size: 13px; line-height: 1.35; }
+.tk-msg[data-state] { position: relative; margin-bottom: 21px; }
+.tk-msg[data-state]::after { content: attr(data-state); position: absolute; right: 3px; top: 100%; padding-top: 1px; color: var(--soft); font-size: 12.5px; line-height: 1.4; white-space: nowrap; }
+
+/* --- ESCRIBIR --- */
+.tk-hint { margin: 0; color: var(--soft); font-size: 13px; text-align: center; }
+.tk-do { flex-direction: row; gap: 4px 10px; flex-wrap: wrap; }
+.tk-quick { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.tk-quick button { max-width: 100%; min-height: 38px; padding: 7px 13px; border: 1px solid rgba(127, 199, 154, 0.45); border-radius: 17px; background: rgba(47, 122, 91, 0.18); font-size: 13.5px; line-height: 1.25; text-align: left; }
+.tk-quick button:hover { background: rgba(47, 122, 91, 0.42); }
+.tk-quick button:active { transform: scale(0.97); }
+/* En cuanto escribes tú, o si el teclado ocupa media pantalla, sobran */
+.tk-box:has(#tk-text:not(:placeholder-shown)) :is(.tk-quick, .tk-do), .tk-keys :is(.tk-quick, .tk-do) { display: none; }
+
+.tk-line { display: flex; align-items: flex-end; gap: 7px; }
+.tk-line button { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.tk-smile { margin: 0 -3px 0 -6px; color: var(--soft) !important; }
+.tk-smile:hover { background: var(--raise) !important; color: var(--ink) !important; }
+.tk-smile .ph-ico { width: 27px; height: 27px; }
+.tk-send { background: var(--gold) !important; color: #1b1206 !important; }
+.tk-send:hover { background: #f1b549 !important; }
+.tk-send:active { transform: scale(0.92); }
+.tk-send .ph-ico { width: 21px; height: 21px; }
+.tk-line:has(#tk-text:placeholder-shown) .tk-send { background: var(--raise) !important; color: var(--soft) !important; }
+#tk-text { flex: 1; min-width: 0; height: var(--tk-h, 42px); min-height: 42px; max-height: 118px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 21px; outline: 0; background: var(--panel); color: var(--ink); font: 16px/22px var(--font-sans); resize: none; overflow-y: auto; scrollbar-width: none; }
+#tk-text:focus { border-color: #6b6157; }
+#tk-text::placeholder { color: var(--soft); opacity: 1; }
+
+.tk-emojis { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.tk-emojis button { height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 25px; line-height: 1; }
+.tk-emojis button:hover { background: var(--raise); }
+.tk-emojis button:active { transform: scale(0.85); }
+
+/* --- LOS AVISOS --- */
+/* Lo que se avisa solo casi no se nota; lo que escribe alguien, sí */
+.ph.humming { animation: phUp 0.24s cubic-bezier(0.22, 1, 0.36, 1), tkHum 0.26s ease-in-out; }
+.phone-fab.humming { animation: tkHum 0.26s ease-in-out; border-color: #22c55e; }
+.ph.buzzing.loud { animation: phUp 0.24s cubic-bezier(0.22, 1, 0.36, 1), tkRing 0.95s ease-in-out; }
+.phone-fab.buzzing.loud { animation: tkRing 0.95s ease-in-out; }
+@keyframes tkHum {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-1.5px); }
+  70% { transform: translateX(1.5px); }
+}
+@keyframes tkRing {
+  0%, 42%, 54%, 100% { transform: translateX(0); }
+  6%, 18%, 30%, 60%, 72%, 84% { transform: translateX(-6px) rotate(-1.2deg); }
+  12%, 24%, 36%, 66%, 78%, 90% { transform: translateX(6px) rotate(1.2deg); }
+}
+
+/* Con una conversación delante, los avisos del juego salen arriba: abajo está lo que escribes */
+@media (max-width: 700px) {
+  body:has(#burner-phone:not(.hidden) .is-talk) .toast-container { top: 156px; bottom: auto; }
+}
+
+/* El botón de la cinta del cooperativo */
+.coop-btns { flex: none; display: flex; gap: 8px; }
+.coop-btns b { margin-left: 6px; padding: 0 7px; border-radius: 10px; background: #0c2015; color: #b9f0cd; font-size: 0.86rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ph.humming, .ph.buzzing.loud, .phone-fab.humming, .phone-fab.buzzing.loud { animation: none; }
+}

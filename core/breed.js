@@ -229,6 +229,7 @@
     state.cash -= next.cost;
     ensure(state).lvl = next.level;
     IC.State.addLog(state, `Grow Shop: ${next.name} (-${next.cost} €).`, 'success', now || IC.State.nowSec());
+    IC.Tell.say(state, 'grow', { item: IC.Tell.plain(next.name), times: 1, cash: next.cost });
     return { ok: true, message: next.level === 1 ? 'Ya tienes semillero. Elige dos variedades y a cruzar.' : `${next.name}: ya lo tienes.` };
   }
 
@@ -271,6 +272,7 @@
     g.n += 1;
     g.trays.push({ id: `t_${child.id.slice(2)}`, kind: 'cross', a, b, atV: v, endV: v + gr.hours * 60, n: gr.seeds, child });
     IC.State.addLog(state, `Cruzas ${nameOf(a)} con ${nameOf(b)}. Lo que salga estará en ${gr.hours} horas.`, 'info', now || IC.State.nowSec());
+    IC.Tell.say(state, 'cruce', { strain: a, other: b, n: gr.hours });
     return { ok: true, message: `Cruce en marcha. Estará en ${gr.hours} horas.` };
   }
 
@@ -290,6 +292,7 @@
     const v = vNow(state);
     ensure(state).trays.push({ id: `t_${newId(state).slice(2)}`, kind: 'seeds', strain: id, atV: v, endV: v + b.hours * 60, n: b.n });
     IC.State.addLog(state, `Pones a sacar ${b.n} semillas de ${nameOf(id)} (-${b.cost} €).`, 'info', now || IC.State.nowSec());
+    IC.Tell.say(state, 'copias', { strain: id, n: b.n, cash: b.cost });
     return { ok: true, message: `En ${b.hours} horas tendrás ${b.n} semillas de ${nameOf(id)}.` };
   }
 
@@ -329,6 +332,7 @@
     state.respect += first ? 5 : 1;
     const up = IC.Garden.learn(state, 0.3);
     IC.State.addLog(state, `Has creado una variedad nueva: ${nameOf(t.child.id)}, hija de ${nameOf(t.a)} y ${nameOf(t.b)}.`, 'success', ts);
+    IC.Tell.say(state, 'nueva', { strain: t.child.id, item: nameOf(t.a), other: t.b });
     return { ok: true, message: up || `${nameOf(t.child.id)} ya es tuya. Tienes ${many(t.n, 'semilla', 'semillas')}.`, strainId: t.child.id };
   }
 
@@ -344,8 +348,10 @@
     if (!has(g.made, id)) return fail('Solo puedes cambiarle el nombre a las tuyas.');
     const no = nameTrouble(state, rawName, id);
     if (no) return fail(no);
+    const was = nameOf(id);
     g.made[id].name = cleanName(rawName);
     register(state);
+    IC.Tell.say(state, 'nombre', { item: was, strain: id });
     return { ok: true, message: `Ahora se llama ${g.made[id].name}.` };
   }
 

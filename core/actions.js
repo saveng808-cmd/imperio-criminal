@@ -193,6 +193,7 @@
     state.cash -= amt;
     state.street.mattressCash += amt;
     IC.State.addLog(state, `Escondes ${amt.toLocaleString('es-ES')}€ bajo el colchón (a salvo de redadas).`, 'info');
+    IC.Tell.say(state, 'guardo', { cash: amt });
     IC.State.saveState(state);
     return ok(`${amt.toLocaleString('es-ES')}€ guardados bajo el colchón.`);
   }
@@ -208,6 +209,7 @@
     state.cash += amt;
     state.street.mattressCash = all - amt;
     IC.State.addLog(state, `Sacas ${amt.toLocaleString('es-ES')}€ de tu escondite del colchón.`, 'info');
+    IC.Tell.say(state, 'saco', { cash: amt });
     IC.State.saveState(state);
     return ok(`Recuperados ${amt.toLocaleString('es-ES')}€.`);
   }
@@ -246,6 +248,7 @@
       const locName = IC.Catalog.STREET_LOCATIONS[msg.locationId]?.name || msg.locationId;
       const horaStr = IC.State.formatVirtualHM(msg.meetAtV || state.worldMinutes);
       IC.State.addLog(state, `📱 Trato cerrado con ${msg.sender}: ${agreed.grams}g (${IC.Catalog.WEED_STRAINS[agreed.strainId]?.name}) por ${agreed.price}€ a las ${horaStr} en ${locName}.`, 'info', ts);
+      IC.Tell.deal(state, msg);
       IC.State.saveState(state);
       return ok(`Cita cerrada con ${msg.sender} a las ${horaStr} en ${locName}.`);
     }
@@ -889,6 +892,7 @@
       IC.Skills.practice(state, 'labia', msg.haggling || msg.held || prevCo ? 0.14 : 0.07); // Regatear enseña más
       IC.Chat.planFollowUp(state, msg, vCurr);
       IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${g}g ${stDef.name} (${qDef.name}) por ${p}€ a las ${horaStr}.`, 'success', ts);
+      IC.Tell.deal(state, msg);
       IC.State.saveState(state);
       return ok(`¡Trato cerrado! ${g}g por ${p}€ a las ${horaStr}.`, { accepted: true });
     }
@@ -1053,6 +1057,7 @@
     msg.chatLog.push({ from: 'me', text: IC.Voice.say(null, 'yo_hecho', { p: `${co.price}€` }), vMin: vCurr });
     msg.chatLog.push({ from: 'client', text: IC.Voice.say(IC.People.personOf(state, msg), 'trato', { h: horaStr, w: locName }), vMin: vCurr });
     IC.State.addLog(state, `📱 Contraoferta aceptada con ${msg.sender}: ${co.grams}g por ${co.price}€ a las ${horaStr}.`, 'success', ts);
+    IC.Tell.deal(state, msg);
     IC.State.saveState(state);
     return ok(`Cerrado en ${co.price}€ a las ${horaStr}.`);
   }
@@ -1180,6 +1185,7 @@
       msg.chatLog.push({ from: 'client', text: `Al menos das la cara. Con los ${refundAmt}€ lo dejamos pasar, pero que no se repita.`, vMin: vCurr });
       msg.status = 'done';
       IC.State.addLog(state, `🎁 Compensaste a ${msg.sender} (-${refundAmt}€, +${tGain} Confianza, +${mGain} Moral).`, 'success', ts);
+      IC.Tell.say(state, 'devuelvo', { who: msg.sender, cash: refundAmt });
       IC.State.saveState(state);
       return ok(`Compensaste a ${msg.sender} (-${refundAmt}€, +${tGain} Confianza).`);
     }
@@ -1276,6 +1282,7 @@
     IC.Supplier.clear(state, def, rel);
 
     IC.State.addLog(state, `🤝 Compras ${g}g de ${stName} (${qName}) a ${def.dealerName} por ${cost}€ (+${trustGain} Confianza).`, 'success', ts);
+    IC.Tell.say(state, 'compra', { dealer: def.dealerName, strain: slot.strainId, quality: slot.qualityId, grams: g, cash: cost });
     IC.State.saveState(state);
     return ok(`+${g}g ${stName} (${qName}) por ${cost}€ (+${trustGain} Confianza).`, { dealerId: def.id, mood: 'happy' });
   }
@@ -1368,6 +1375,7 @@
       'info',
       ts
     );
+    IC.Tell.say(state, 'fiado', { dealer: def.dealerName, strain: slot.strainId, grams: g, owe: rel.debt, due: rel.debtDueAtV });
 
     if (isFirstTutorial) {
       state.tutorialStep = 1;
@@ -1420,6 +1428,7 @@
       rel.lastDialogue = `Me quedo estos ${pay} €, pero todavía me debes ${rel.debt} €. Trae el resto a tiempo.`;
       IC.State.addLog(state, `Pagas ${pay}€ a cuenta a ${def.dealerName}. Pendiente: ${rel.debt}€.`, 'info', ts);
     }
+    IC.Tell.say(state, rel.debt > 0 ? 'acuenta' : 'pago', { dealer: def.dealerName, cash: pay, owe: rel.debt });
 
     IC.State.saveState(state);
     return ok(
@@ -1584,6 +1593,7 @@
     IC.Shop.take(state, 'seeds', st.id, count);
     g.seeds[st.id] = (g.seeds[st.id] || 0) + count;
     IC.State.addLog(state, `🏪 Grow Shop: compras ${count} ${count === 1 ? 'semilla' : 'semillas'} de ${st.name} (-${totalCost}€).`, 'info', ts);
+    IC.Tell.say(state, 'semillas', { strain: st.id, n: count, cash: totalCost });
     IC.State.saveState(state);
     return ok(`${count === 1 ? 'Una semilla' : `${count} semillas`} de ${st.name}. Ya tienes ${g.seeds[st.id]}.`);
   }
@@ -1603,6 +1613,7 @@
     IC.Shop.take(state, 'supplies', item.id, 1);
     g.supplies[item.id] = (g.supplies[item.id] || 0) + 1;
     IC.State.addLog(state, `🏪 Grow Shop: compras ${item.icon} ${item.name} (-${item.cost}€).`, 'info', ts);
+    IC.Tell.say(state, 'grow', { item: IC.Tell.plain(item.name), times: 1, cash: item.cost });
     IC.State.saveState(state);
     return ok(`${item.icon} +1 ${item.name} (tienes ${g.supplies[item.id]}).`);
   }
@@ -1626,6 +1637,7 @@
     state.cash -= info.next.cost;
     IC.Rooms.setLevel(state, equipId, id, info.next.level);
     IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name}${shared ? '' : ` para ${IC.Rooms.place(state, id)}`} (-${info.next.cost}€).`, 'success', ts);
+    IC.Tell.say(state, shared ? 'grow' : 'equipo', { item: IC.Tell.plain(info.next.name), room: shared ? '' : IC.Rooms.place(state, id), times: 1, cash: info.next.cost });
     IC.State.saveState(state);
     return ok(`${info.next.name}: ${shared ? 'ya lo tienes' : `en ${IC.Rooms.place(state, id)}`}.`);
   }
@@ -1646,6 +1658,7 @@
     missing.forEach((m) => IC.Rooms.setLevel(state, m.id, plotId, 1));
     const where = IC.Rooms.place(state, plotId);
     IC.State.addLog(state, `🏪 Montas ${where}: ${missing.map((m) => m.name.toLowerCase()).join(', ')} (-${cost}€).`, 'success', now || IC.State.nowSec());
+    IC.Tell.say(state, 'sala', { room: where, cash: cost });
     IC.State.saveState(state);
     return ok(`Listo: ya puedes plantar en ${where}.`);
   }
@@ -1725,6 +1738,7 @@
       prev.match.rating === 'bad' ? 'warning' : 'info',
       ts
     );
+    IC.Tell.say(state, 'planto', { strain: st.id, room: where });
     const raid = checkAndTriggerRaid(state, ts);
     IC.State.saveState(state);
     return ok(`🌱 Semilla de ${st.name} plantada en ${where}${fertNote}.`, { raid });
@@ -1751,6 +1765,7 @@
 
     const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
     IC.State.addLog(state, `${fert.icon} Aplicas ${fert.name} a tu ${st.name}.`, 'success', ts);
+    IC.Tell.say(state, 'abono', { item: IC.Tell.plain(fert.name), list: [b.strainId] });
     IC.State.saveState(state);
     return ok(`${fert.icon} ${fert.name} aplicado a ${st.name}.`);
   }
@@ -1779,6 +1794,7 @@
     const up = IC.Garden.learn(state, IC.Garden.LEARN.cure);
     const st = IC.Catalog.WEED_STRAINS[b.strainId] || IC.Catalog.WEED_STRAINS.og_kush;
     IC.State.addLog(state, `🩺 Curas la ${dis.name} de tu ${st.name} con ${rem.icon} ${rem.name} (+5% Cuidado).`, 'success', ts);
+    IC.Tell.say(state, 'cura', { strain: b.strainId, item: IC.Tell.plain(dis.name) });
     IC.State.saveState(state);
     return ok(`🩺 ¡${dis.name} curada con ${rem.icon} ${rem.name}!${up ? ` ${up}` : ''}`);
   }
@@ -1811,6 +1827,7 @@
       'success',
       ts
     );
+    IC.Tell.say(state, 'riego', { list: [b.strainId] });
     IC.State.saveState(state);
     return ok(up || `💧 ${note} (${gainText} · Humedad 100%).`);
   }
@@ -1848,6 +1865,7 @@
     const up = IC.Garden.learn(state, IC.Garden.LEARN.train);
     const st = IC.Catalog.WEED_STRAINS[b.strainId];
     IC.State.addLog(state, `${tr.icon} ${st.name} (${getPlotLabel(plotId, state)}): ${tr.name}. ${tr.desc}.`, 'info', now || IC.State.nowSec());
+    if (tr.id !== 'natural') IC.Tell.say(state, tr.id === 'lst' ? 'guiado' : 'poda', { list: [b.strainId] });
     IC.State.saveState(state);
     return ok(up || `${tr.icon} ${tr.name}: hecho.`);
   }
@@ -1873,6 +1891,7 @@
     b.status = 'ready_harvest';
     b.harvestNotified = true;
     IC.State.addLog(state, `✂️ Decides cortar ${IC.Catalog.WEED_STRAINS[b.strainId].name} antes de tiempo.`, 'info', now || IC.State.nowSec());
+    IC.Tell.say(state, 'pronto', { strain: b.strainId });
     IC.State.saveState(state);
     return ok('✂️ La cortas antes de tiempo. Recorta los cogollos.');
   }
@@ -1932,6 +1951,7 @@
       'info',
       ts
     );
+    IC.Tell.say(state, 'corto', { strain: b.strainId });
     IC.State.saveState(state);
     return ok(`✂️ Cortada y secando en ${dryDef.icon} ${dryDef.name} (${hrs}h virtuales).`);
   }
@@ -1975,6 +1995,7 @@
       qDef.tier === 0 ? 'warning' : 'success',
       ts
     );
+    IC.Tell.say(state, 'cosecha', { strain: st.id, grams: finalGrams, quality: qualityId });
     IC.State.saveState(state);
     return ok(`📦 +${IC.State.formatWeight(finalGrams)} de ${st.name} (${qDef.stars} ${qDef.name}) ${IC.State.inStore(state)}.${state.era === 0 ? ` En la calle valen unos ${Math.round(worth)} €.` : ''}${up ? ` ${up}` : ''}`);
   }
@@ -1995,6 +2016,7 @@
     IC.Rooms.setLevel(state, 'dryer', info.plotId, info.next.level);
     const where = IC.Rooms.place(state, info.plotId);
     IC.State.addLog(state, `🏪 Grow Shop: ${info.next.name} para ${where} (-${info.next.cost}€).`, 'success', ts);
+    IC.Tell.say(state, 'equipo', { item: IC.Tell.plain(info.next.name), room: where, times: 1, cash: info.next.cost });
     IC.State.saveState(state);
     return ok(`${info.next.name}: en ${where}.`);
   }
@@ -2024,6 +2046,7 @@
       });
       state.respect += 1;
       IC.State.addLog(state, `🔍 ${refName} confirma que "${msg.sender}" es una TRAMPA. ¡Esquivada!`, 'warning', ts);
+      IC.Tell.say(state, 'dudoso', { who: msg.sender });
       IC.State.saveState(state);
       return ok(`⚠ ¡TRAMPA DETECTADA! ${refName} no conoce a esa persona.`);
     } else {
@@ -2040,6 +2063,7 @@
         expiresAt: 0,
       });
       IC.State.addLog(state, `🔍 ${refName} verifica que ${msg.sender} es de fiar.`, 'success', ts);
+      IC.Tell.say(state, 'fiable', { who: msg.sender });
       IC.State.saveState(state);
       return ok(`✓ Verificado por ${refName}: cliente de fiar.`);
     }
@@ -2072,6 +2096,7 @@
         jobTitle: `Encuentro sospechoso con ${msg.sender}`,
       };
       IC.State.addLog(state, `🚨 ¡ERA UNA TRAMPA! ${msg.sender} no venía de parte de ${msg.referredByName}.`, 'danger', ts);
+      IC.Tell.say(state, 'trampa', { who: msg.sender });
       IC.State.saveState(state);
       return ok('¡ERA UNA TRAMPA! Decide cómo salir de esta.', { betrayalTriggered: true, netCash: 0 });
     }
@@ -2105,6 +2130,7 @@
           IC.People.onMissed(cRef, state.worldMinutes);
         }
         IC.State.addLog(state, `✋ No le fías a ${msg.sender}. Se va y conservas tu mercancía.`, 'info', ts);
+        IC.Tell.say(state, 'sinfiar', { who: msg.sender });
         IC.State.saveState(state);
         return ok(`No le fiaste a ${msg.sender}. Conservas tus gramos.`, {
           netCash: 0,
@@ -2354,6 +2380,7 @@
       qualDef.tier === 0 ? 'warning' : 'success',
       ts
     );
+    IC.Tell.say(state, owedNow > 0 ? 'debe' : 'venta', { who: msg.sender, strain: agreed.strainId, grams, cash: paidNow, owe: owedNow }, msg.id);
 
     const raid = checkAndTriggerRaid(state, ts);
     IC.State.saveState(state);
@@ -2382,6 +2409,7 @@
       c.trust = IC.State.clamp((c.trust || 50) + 6, 0, 100);
     }
     IC.State.addLog(state, `💶 ${msg.sender} te devuelve los ${amt}€ que te debía. ¡Es de palabra!`, 'success', ts);
+    IC.Tell.say(state, 'cobro', { who: msg.sender, cash: amt });
     IC.State.saveState(state);
     return ok(`Cobrados +${amt}€ de ${msg.sender}.`, { netCash: amt });
   }
@@ -2491,6 +2519,7 @@
         ? `Buen golpe. Tú no tienes a quién vendérselo, así que se encarga mi gente. Toma, ${paid}.`
         : `No es lo que más se mueve por aquí, pero lo colocaré. ${paid}.`;
     IC.State.addLog(state, `Le vendes ${what} a ${def.dealerName}: +${paid}.`, 'success');
+    IC.Tell.say(state, 'coloco', { item: what, dealer: def.dealerName, cash: deal.pay });
     IC.State.saveState(state);
     return ok(`${def.dealerName} te da ${paid} por ${what}.`, { netCash: deal.pay, dealerId: def.id, mood: 'happy' });
   }
@@ -2515,6 +2544,7 @@
       'success',
       ts
     );
+    IC.Tell.say(state, 'cartel', { item: state.cartelName });
   }
 
   function foundOwnCartel(state, customName, now) {
@@ -2598,6 +2628,7 @@
       state.buildings[buildingId] = 1;
       state.respect += 4;
       IC.State.addLog(state, `Compras ${name}.`, 'success', ts);
+      IC.Tell.say(state, 'compro', { item: IC.Tell.building(state, buildingId), cash: def.unlockCost });
       if (buildingId === 'enfermeria') IC.Lab.onBuy(state);
       checkEraAdvancement(state, ts);
       IC.State.saveState(state);
@@ -2620,6 +2651,7 @@
       endsAt: ts + duration,
     };
     IC.State.addLog(state, `Empieza la obra: ${name} pasa a nivel ${currentLevel + 1} (-${cost.toLocaleString('es-ES')}€).`, 'info', ts);
+    IC.Tell.say(state, 'obra', { item: IC.Tell.building(state, buildingId), n: currentLevel + 1, cash: cost });
     IC.State.saveState(state);
     return ok(`Empieza la obra: ${name}, nivel ${currentLevel + 1}.`);
   }
@@ -2630,6 +2662,7 @@
     state.cash += amount;
     state.buildings.tapaderaVault = 0;
     IC.State.addLog(state, `Caja fuerte del Negocio Tapadera vaciada: +${amount.toLocaleString('es-ES')}€.`, 'success');
+    IC.Tell.say(state, 'caja', { cash: amount });
     IC.State.saveState(state);
     return ok(`Recogidos ${amount.toLocaleString('es-ES')}€ de la Tapadera.`);
   }
@@ -2749,6 +2782,7 @@
     adjustFaction(state, 'firma', 3);
     adjustFaction(state, 'puerto', -2);
     IC.State.addLog(state, `Soborno pagado a ${def.name} (${def.cost.toLocaleString('es-ES')}€, ${def.durationLabel}).`, 'info', ts);
+    IC.Tell.say(state, 'soborno', { item: IC.Tell.plain(def.name), cash: def.cost });
     IC.State.saveState(state);
     return ok(`${def.name} en nómina (${def.durationLabel}).`);
   }
@@ -2808,6 +2842,7 @@
     state.cash += amount;
     state.pendingDistrictTax = 0;
     IC.State.addLog(state, `Cobras lo de tus barrios: +${amount.toLocaleString('es-ES')}€.`, 'success');
+    IC.Tell.say(state, 'barrios', { cash: amount });
     IC.State.saveState(state);
     return ok(`Tus barrios te dejan ${amount.toLocaleString('es-ES')} €.`);
   }
@@ -2839,6 +2874,7 @@
     state.cash -= cost;
     state.exports.tonsStock = Number((state.exports.tonsStock + tonsAmount).toFixed(2));
     IC.State.addLog(state, `Almacén cargado: compras ${tonsAmount} tonelada(s) al por mayor por ${cost.toLocaleString('es-ES')}€.`, 'info');
+    IC.Tell.say(state, 'toneladas', { item: IC.Tell.tons(tonsAmount), cash: cost });
     IC.State.saveState(state);
     return ok(`+${tonsAmount} t en el almacén.`);
   }
@@ -2854,6 +2890,7 @@
     state.exports.unlockedVehicles.push(vehicleId);
     state.respect += 20;
     IC.State.addLog(state, `★ ¡FLOTA AMPLIADA! Has adquirido: ${v.name} (Capacidad ${v.capacityTons} t).`, 'success');
+    IC.Tell.say(state, 'compro', { item: IC.TalkData.FLEET[v.id] || v.name, cash: v.unlockCost });
     IC.State.saveState(state);
     return ok(`${v.name} lista para operar.`);
   }
@@ -2922,6 +2959,7 @@
       'info',
       ts
     );
+    IC.Tell.say(state, 'envio', { item: IC.Tell.tons(v.capacityTons), room: d.name });
     const raid = checkAndTriggerRaid(state, ts);
     IC.State.saveState(state);
     return ok(`${v.name} rumbo a ${d.name} (${v.capacityTons} t).`, { raid });
@@ -2948,6 +2986,7 @@
   IC.Actions = {
     // La hierba en bolsas (core/stash.js)
     prepareBag: saved((state, msgId, qualityId, grams) => IC.Stash.prepare(state, msgId, qualityId, grams)),
+    prepareFor: saved((state, owner, msgId, qualityId, grams) => IC.Stash.prepareFor(state, owner, msgId, qualityId, grams)),
     undoBag: saved((state, msgId) => IC.Stash.undo(state, msgId)),
     makeBags: saved((state, strainId, qualityId, packs) => IC.Stash.make(state, strainId, qualityId, packs)),
     openBags: saved((state, slotIdx) => IC.Stash.open(state, slotIdx)),

@@ -737,6 +737,7 @@
     }
     if (pct || mode === 'golpe') remember(state, pct ? `+${pct} % en ${zone}.` : `El golpe en ${zone} no sale.`, pct ? 'good' : 'bad');
     IC.State.addLog(state, `${opDef(state, op).title}: ${pct ? `+${pct} % en ${zone} (${now} %)` : 'te vas sin nada'}${end.money ? ` y +${money(end.money)} €` : ''}.`, pct ? 'success' : 'warning');
+    if (!caught) IC.Tell.say(state, pct ? 'terreno' : 'nada', { room: zone, n: now, cash: end.money });
     // El jefe se entera
     if (now >= 100 && before < 100) {
       later(state, rnd(20, 60), 'say', f, { key: 'perdido', d });

@@ -96,11 +96,18 @@
 
   // Convierte cualquier mención a las 25 variedades de hierba en una etiqueta con color de calidad + tooltip hover
   function formatRichChatText(rawText, fallbackQualityId) {
-    const safe = IC.Voice.tidy(
-      esc(rawText || '')
-        .replace(/([Ee])sos 1g\b/g, '$1se gramo')
-        .replace(/([Ss]olo (?:me|te) queda)n 1g\b/g, '$1 1g')
+    return markStrains(
+      IC.Voice.tidy(
+        esc(rawText || '')
+          .replace(/([Ee])sos 1g\b/g, '$1se gramo')
+          .replace(/([Ss]olo (?:me|te) queda)n 1g\b/g, '$1 1g')
+      ),
+      fallbackQualityId
     );
+  }
+
+  // Resalta las variedades en un texto que ya ha pasado por esc()
+  function markStrains(safe, fallbackQualityId) {
     const allStrains = Object.values(IC.Catalog.WEED_STRAINS).concat(IC.Breed.named());
     const byLower = {};
     allStrains.forEach((s) => {
@@ -117,8 +124,9 @@
     const inWord = (ch) => !!ch && /[A-Za-zÀ-ÿ0-9]/.test(ch);
     return safe.replace(regex, (fullMatch, strainLabel, qualSuffix, at) => {
       const strainId = byLower[strainLabel.toLowerCase()] || 'og_kush';
-      // Las tuyas pueden llamarse como cualquier palabra: solo cuentan escritas tal cual y sueltas
-      if (IC.Breed.isMade(strainId) && (strainLabel !== IC.Catalog.WEED_STRAINS[strainId].name || inWord(safe[at - 1]) || inWord(safe[at + strainLabel.length]))) return fullMatch;
+      // Solo cuentan sueltas («Tailandia» no es Thai). Las tuyas pueden llamarse como cualquier palabra: además, tal cual
+      if (inWord(safe[at - 1]) || inWord(safe[at + strainLabel.length])) return fullMatch;
+      if (IC.Breed.isMade(strainId) && strainLabel !== IC.Catalog.WEED_STRAINS[strainId].name) return fullMatch;
       const qId = detectQualityFromHint(qualSuffix, fallbackQualityId);
       const qDef = qId ? IC.Catalog.WEED_QUALITIES[qId] : null;
       const stDef = IC.Catalog.WEED_STRAINS[strainId];
@@ -354,12 +362,17 @@
 
     const crew = IC.Coop ? IC.Coop.getPresence(state) : null;
     if (crew) {
+      const chat = IC.Talk.list(state);
+      const fresh = chat.reduce((n, t) => n + t.fresh, 0);
       html.push(`
         <div class="banner coop-banner">
           <span><strong>👥 ${crew.isGuest ? `EN LA PARTIDA DE ${esc(crew.hostName.toUpperCase())}` : 'COOPERATIVO'}:</strong> ${crew.players
             .map((p) => `${esc(p.name)}${p.you ? ' (tú)' : ''} · ${esc(p.place)}${p.sleeping ? ' 🌙' : ''}`)
             .join(' &nbsp;|&nbsp; ')}</span>
-          <button class="btn btn-secondary btn-sm" data-action="open-coop">Ver</button>
+          <span class="coop-btns">
+            ${chat.length ? `<button class="btn btn-green btn-sm" data-action="open-talk">Chat${fresh ? `<b>${fresh}</b>` : ''}</button>` : ''}
+            <button class="btn btn-secondary btn-sm" data-action="open-coop">Ver</button>
+          </span>
         </div>
       `);
     }
@@ -918,7 +931,7 @@
           const early = Math.max(0, (m.meetAtV || 0) - vCurr);
           // Vale con llevar algo de esa variedad en bolsas: darle de menos o de otra calidad es cosa tuya
           const hasAny = !!m.bag || IC.Stash.list(state, 'out').some((l) => l.strainId === ag.strainId && l.pack && l.pack <= IC.Stash.POCKET);
-          const atHome = !hasAny && (IC.Stash.statusOf(state, m) || {}).how === 'casa';
+          const how = hasAny ? '' : (IC.Stash.statusOf(state, m) || {}).how;
           const body =
             early > 0
               ? `<strong>${esc(m.sender)}</strong><p>Llega a las ${IC.State.formatVirtualHM(m.meetAtV)}, faltan ${early} min</p>${
@@ -927,8 +940,10 @@
               : `<strong>${esc(m.sender)}</strong><p>${ag.grams}g de ${stName} por ${ag.price}€. Se va a las ${IC.State.formatVirtualHM(m.expiresAtV || vCurr + 60)}</p>${
                   hasAny
                     ? `<button class="btn btn-amber" data-action="open-deal" data-id="${m.id}">Hacer el pase</button>`
-                    : atHome
+                    : how === 'casa'
                     ? `<button class="btn btn-secondary" data-action="go-bag" data-id="${m.id}">Ir al piso a embolsarla</button>`
+                    : how === 'espera'
+                    ? '<button class="btn btn-secondary" data-action="travel-loc" data-id="piso">Tu bolsa está en el piso. Ir a por ella</button>'
                     : `<button class="btn btn-secondary" data-action="travel-loc" data-id="trastero">No te queda ${stName}. Ir a Proveedores</button>`
                 }`;
           return `
@@ -2018,7 +2033,7 @@
     renderAll,
     deliveries,
     getTab: () => activeTab,
-    util: { esc, weedChip: renderWeedChip, slotChip: renderSlotChip, formatRichChatText, formatDuration, formatVirtualDuration, formatClock },
+    util: { esc, weedChip: renderWeedChip, slotChip: renderSlotChip, formatRichChatText, markStrains, formatDuration, formatVirtualDuration, formatClock },
     renderHeader,
     renderActiveTab,
     renderLog,

@@ -61,24 +61,12 @@
         nextMsgAtV: v + 8,
         nextErrandAtV: v + 2 * 1440,
         lastClientId: '',
-        unreadCount: 1,
+        unreadCount: 0,
         flashExportBonus: null,
         contacts: [],
         underworldContacts: [],
         blockedList: [],
-        messages: [
-          {
-            id: `msg_welcome_${now}`,
-            sender: state.coop.hostName || 'Tu socio',
-            roleTag: 'Tu socio',
-            kind: 'boss_note',
-            text: 'Aquí tienes tu propio móvil. La pasta, el género y las plantas son de los dos. Puedes escribir a mis contactos, pero si uno de los dos le vende a alguien, el otro tiene que esperar. Los clientes nuevos que te lleguen son tuyos.',
-            status: 'unread',
-            ts: now,
-            vMin: v,
-            expiresAtV: 0,
-          },
-        ],
+        messages: [],
       },
     };
   }
@@ -171,6 +159,37 @@
     return ids;
   }
 
+  // Otro jugador, por su seña del chat (core/talk.js): { name, phone, home }, o null si no está
+  function mateOf(state, id) {
+    const pid = id === HOST ? HOST : Array.from(online).find((p) => IC.Talk.idOf(p) === id);
+    if (!pid || pid === getActorId()) return null;
+    const p = pid === HOST ? null : state.coop.profiles[pid];
+    const at = p || (saved ? saved.street : state.street);
+    return { name: p ? p.name : getHostName(state), phone: p ? p.phone : hostPhoneOf(state), home: at.location === 'piso' && !at.travelingTo };
+  }
+
+  // Las citas de los demás y cómo llevan cada bolsa, por si se la preparas tú. pid: para quién; sin nada, para el anfitrión
+  function matesOf(state, pid) {
+    if (state.era > 0) return [];
+    const out = [];
+    [HOST].concat(Array.from(online)).forEach((who) => {
+      if (who === (pid || HOST)) return;
+      const list = who === HOST ? IC.Stash.board(state) : runAs(state, who, (s) => IC.Stash.board(s));
+      list.forEach(({ msg, a, how, short }) => {
+        const { id, kind, status, sender, contactId, agreed, meetAtV, locationId } = msg;
+        out.push({
+          owner: IC.Talk.idOf(who),
+          name: who === HOST ? getHostName(state) : state.coop.profiles[who].name,
+          msg: { id, kind, status, sender, contactId, agreed, meetAtV, locationId },
+          a, how, short: short || 0,
+        });
+      });
+    });
+    return out;
+  }
+  // Las que ve quien está delante de esta pantalla
+  const mates = (state) => (mode === 'guest' ? state.mates || [] : online.size ? matesOf(state) : []);
+
   // Contactos que ya son de alguien, incluidos los guardados en perfiles desconectados
   function getTakenContactIds(state) {
     const ids = hostPhoneOf(state).contacts.map((c) => c.id);
@@ -206,6 +225,10 @@
     if (!known) coop.profiles[pid] = createProfile(state, pid, name);
     const profile = coop.profiles[pid];
     profile.name = name;
+    // La bienvenida es ahora el primer mensaje del chat con el anfitrión. A quien aún la tuviera suelta en el móvil se le pasa allí
+    const hi = profile.phone.messages.find((m) => /^msg_welcome_/.test(m.id));
+    if (hi) profile.phone.messages = profile.phone.messages.filter((m) => m !== hi);
+    if (hi || !known) IC.Talk.note(state, pid, IC.TalkData.WELCOME, !!hi && hi.status !== 'unread');
     IC.Skills.shiftDays(profile.skills, IC.Skills.dayOf(state.worldMinutes) - profile.skills.day);
     online.add(pid);
     // Tratos que dejó a medias: caducan si mientras tanto otro jugador se ocupó de ese cliente
@@ -236,6 +259,7 @@
 
   function removeProfile(state, pid) {
     if (online.has(pid) || !state.coop) return;
+    IC.Talk.forget(state, pid);
     delete state.coop.profiles[pid];
   }
 
@@ -254,6 +278,7 @@
   function buildPresence(state, forPid) {
     const players = [
       {
+        id: IC.Talk.HOST,
         name: state.coop.hostName || 'Anfitrión',
         place: placeName(state, state.street.location, state.street.travelingTo),
         you: !forPid,
@@ -263,6 +288,7 @@
     online.forEach((pid) => {
       const p = state.coop.profiles[pid];
       players.push({
+        id: IC.Talk.idOf(pid),
         name: p.name,
         place: placeName(state, p.location, p.travelingTo),
         you: pid === forPid,
@@ -275,8 +301,9 @@
   // Lo que ve un invitado, por trozos en JSON: así solo se envía lo que cambia
   function snapshotFor(state, pid) {
     const view = buildPresence(state, pid);
+    const more = Object.assign({ mates: JSON.stringify(matesOf(state, pid)) }, IC.Talk.partsFor(state, pid));
     return runAs(state, pid, (s) => {
-      const parts = {};
+      const parts = more;
       Object.keys(s).forEach((k) => {
         // Lo que llevan encima los demás no está en casa, y eso su navegador no puede calcularlo
         if (k !== 'coop') parts[k] = JSON.stringify(k === 'street' ? Object.assign({}, s.street, { others: othersCarry(s) }) : s[k]);
@@ -314,7 +341,7 @@
     'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
     'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'questAnswer', 'questDo', 'questLater', 'questResume', 'questClaim', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
-    'prepareBag', 'undoBag', 'makeBags', 'openBags', 'packUp',
+    'prepareBag', 'prepareFor', 'undoBag', 'makeBags', 'openBags', 'packUp',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'fitOutRoom', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'buyBreeder', 'crossSeeds', 'multiplySeeds', 'collectCross', 'tossCross', 'renameStrain',
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
@@ -335,13 +362,17 @@
     const awake = IC.War.keepsAwake(state);
     if (awake) return deny(awake);
     IC.Skills.leave(state);
+    const lying = sleeping.has(me);
     sleeping.add(me);
     const missing = [];
     if (!sleeping.has(HOST)) missing.push(getHostName(state));
     online.forEach((pid) => {
       if (!sleeping.has(pid)) missing.push(state.coop.profiles[pid].name);
     });
-    if (missing.length > 0) return { ok: true, message: `🌙 Te acuestas. Falta que se acueste: ${missing.join(', ')}.` };
+    if (missing.length > 0) {
+      if (!lying) IC.Tell.say(state, 'duermo', {});
+      return { ok: true, message: `🌙 Te acuestas. Falta que se acueste: ${missing.join(', ')}.` };
+    }
 
     sleeping.clear();
     const res = original(state);
@@ -438,6 +469,8 @@
     getActorName,
     getHostName,
     hostPhoneOf,
+    mateOf,
+    mates,
     getPresence,
     whoIsDealingWith,
     getBusyElsewhereIds,

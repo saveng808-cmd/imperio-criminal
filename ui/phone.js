@@ -310,9 +310,11 @@
       state.era === 0 && (state.tutorialStep || 0) >= 3
         ? `<button class="ph-ghost" data-action="ask-supplier">${ico('box')}Preguntar a ${esc(def.dealerName || def.name.split(' (')[0])} si tiene algo</button>`
         : '';
+    const hood = rows ? `<div class="ph-list">${rows}</div>` : '<p class="ph-empty">Aún no te ha escrito nadie. Cuando a alguien se le acabe, sonará.</p>';
+    const players = IC.TalkUI.rows(state);
     return {
       head: header('Mensajes'),
-      body: rows ? `<div class="ph-list">${rows}</div>` : '<p class="ph-empty">Aún no te ha escrito nadie. Cuando a alguien se le acabe, sonará.</p>',
+      body: players ? `<h3 class="ph-group tk-h">Jugadores</h3><div class="ph-list" data-key="players">${players}</div><h3 class="ph-group tk-h">El barrio</h3>${hood}` : hood,
       foot: ask,
       dock: 'chats',
     };
@@ -626,6 +628,8 @@
         ? IC.Stash.atHome(state)
           ? main('open-bags', m.id, 'Preparar la bolsa', bag.short ? `Te faltan ${bag.short} g` : 'Estás en el piso')
           : main('go-bag', m.id, 'Ir al piso a prepararla', bag.short ? `${trip}. Te faltan ${bag.short} g` : trip)
+        : bag && bag.how === 'espera'
+        ? main('travel-loc', 'piso', 'Pasar por el piso', `Tu bolsa ya está hecha. ${trip}`)
         : bag && bag.how === 'nada' && state.street.location !== 'trastero'
         ? main('travel-loc', 'trastero', 'Ir a Proveedores', `No te queda ${esc(strainName(a.strainId))}`)
         : here
@@ -1044,7 +1048,7 @@
     if (!phone || !root) return;
     const now = nowTs || IC.State.nowSec();
     const counts = {
-      open: phone.messages.filter((m) => (isNote(m) ? m.status === 'unread' : isOpen(m) && !isDraft(m))).length,
+      open: phone.messages.filter((m) => (isNote(m) ? m.status === 'unread' : isOpen(m) && !isDraft(m))).length + IC.Talk.unread(state),
       meet: phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted').length,
     };
     const fab = document.getElementById('phone-fab-badge');
@@ -1055,11 +1059,14 @@
 
     const app = phone.activeApp === 'gps' ? 'maps' : phone.activeApp || 'home';
     if (openPerson && !phone.contacts.some((c) => c.id === openPerson)) openPerson = null;
-    if (openThread && !IC.War.byFace(openThread) && !phone.messages.some((m) => threadKey(m) === openThread)) openThread = null;
+    if (openThread && !IC.War.byFace(openThread) && !IC.TalkUI.has(state, openThread) && !phone.messages.some((m) => threadKey(m) === openThread)) openThread = null;
+    const talk = app === 'chats' && !openPerson && IC.TalkUI.toOf(openThread); // Una conversación con otro jugador
     const s = openPerson
       ? screenPerson(state)
       : app === 'chats'
-      ? openThread
+      ? talk
+        ? IC.TalkUI.screen(state, talk)
+        : openThread
         ? screenThread(state, now)
         : screenInbox(state)
       : app === 'contacts'
@@ -1098,8 +1105,9 @@
         el.scrollTop = was.top;
         el.scrollLeft = was.left;
       }
-      if (s.count !== undefined && el.dataset.keep === 'main' && (!was || was.end || grew)) el.scrollTop = el.scrollHeight;
+      if (s.count !== undefined && el.dataset.keep === 'main' && (!was || was.end || (grew && s.pull !== false))) el.scrollTop = el.scrollHeight;
     });
+    if (talk && !sameView) IC.TalkUI.settle();
     if (app === 'jobs') IC.View.updateCountdownsInPlace(now, state); // Las entregas en camino se rellenan sin repintar
     if (sameView && grew) root.querySelectorAll('.ph-thread > :last-child').forEach((el) => el.classList.add('fresh'));
   }
@@ -1177,19 +1185,24 @@
     }
   }
 
-  function buzz() {
-    ['burner-phone', 'btn-toggle-phone'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('buzzing');
+  // how: 'soft' para lo que se avisa solo y 'loud' para lo que te escribe otro jugador. Sin nada, los mensajes del barrio
+  const BUZZ = { soft: ['humming'], loud: ['buzzing', 'loud'] };
+  let still = 0;
+  function buzz(how) {
+    const all = ['burner-phone', 'btn-toggle-phone'].map((id) => document.getElementById(id)).filter(Boolean);
+    const stop = () => all.forEach((el) => el.classList.remove('buzzing', 'loud', 'humming'));
+    clearTimeout(still);
+    stop();
+    all.forEach((el) => {
       void el.offsetWidth;
-      el.classList.add('buzzing');
-      setTimeout(() => el.classList.remove('buzzing'), 550);
+      el.classList.add(...(BUZZ[how] || ['buzzing']));
     });
+    still = setTimeout(stop, how === 'loud' ? 1000 : 550);
   }
 
   // --- AVISOS ---
-  function pushBanner(action, id, art, title, text, ms) {
+  // plain: el texto va tal cual, sin pasarlo a la forma de escribir del barrio
+  function pushBanner(action, id, art, title, text, ms, plain) {
     const drawer = document.getElementById('burner-phone');
     const inside = drawer && !drawer.classList.contains('hidden');
     const host = document.getElementById(inside ? 'phone-notifs' : 'phone-banner-host');
@@ -1198,7 +1211,7 @@
     el.className = 'ph-banner';
     el.dataset.action = action;
     if (id) el.dataset.id = id;
-    el.innerHTML = `${art}<span><strong>${esc(title)}</strong><span>${esc(IC.Voice.tidy(text))}</span></span><time>ahora</time>`;
+    el.innerHTML = `${art}<span><strong>${esc(title)}</strong><span>${esc(plain ? text : IC.Voice.tidy(text))}</span></span><time>ahora</time>`;
     host.prepend(el);
     while (host.children.length > 2) host.lastElementChild.remove();
     setTimeout(() => {
@@ -1207,12 +1220,21 @@
     }, ms);
   }
 
+  function isFront(key) {
+    const drawer = document.getElementById('burner-phone');
+    return key === openThread && !openPerson && !!drawer && !drawer.classList.contains('hidden');
+  }
+
+  // Lo que escribe otro jugador (ui/talk.js). De cada conversación solo queda el último aviso
+  function notifyTalk(key, art, title, text) {
+    document.querySelectorAll('.ph-banner').forEach((el) => el.dataset.id === key && el.remove());
+    pushBanner('open-notif-chat', key, art, title, text, 6000, true);
+  }
+
   function notifyMessage(msg) {
     if (!msg) return;
     const key = threadKey(msg);
-    const drawer = document.getElementById('burner-phone');
-    // Con esa misma conversación delante no hace falta avisar
-    if (key === openThread && !openPerson && drawer && !drawer.classList.contains('hidden')) return;
+    if (isFront(key)) return; // Con esa misma conversación delante no hace falta avisar
     pushBanner('open-notif-chat', key, avatar(key, msg.sender, 42), msg.sender, msg.text || '', 5600);
   }
 
@@ -1248,5 +1270,5 @@
     if (drafts[msgId]) drafts[msgId].pick = false;
   }
 
-  IC.Phone = { closePick, render, openChat, openJobs, openQuests, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
+  IC.Phone = { ico, whenLabel, isFront, notifyTalk, closePick, render, openChat, openJobs, openQuests, closeChat, showPerson, updateDraft, getDraft, beginReply, endReply, toggle, buzz, notifyMessage, notifyPlant, notifyJobs, notifyArrival, notifyStreet, notifyShop, notifyGoal };
 })(window);

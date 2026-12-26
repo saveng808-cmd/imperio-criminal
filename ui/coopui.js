@@ -100,6 +100,7 @@
 
   function hostHtml(state) {
     return `
+      ${chatHtml(state)}
       ${inviteHtml()}
       ${profilesHtml(state)}
       <div class="tools-section">
@@ -110,6 +111,9 @@
         }
       </div>`;
   }
+
+  // Se escribe en los mensajes del móvil: desde aquí se llega de un toque
+  const chatHtml = (state) => (IC.Coop.getPresence(state) && IC.Talk.list(state).length ? '<button class="btn btn-green coop-gap" data-action="open-talk">Abrir el chat</button>' : '');
 
   function profilesHtml(state) {
     const coop = IC.Coop.ensureCoop(state);
@@ -122,7 +126,7 @@
         return `
           <div class="coop-player">
             <div>
-              <strong>${esc(p.name)}</strong> <span class="tag ${on ? 'tag-green' : ''}">${on ? 'Jugando' : 'Desconectado'}</span>
+              <strong>${esc(p.name)}</strong> <span class="tag ${on ? 'tag-green' : ''}">${on ? 'Jugando' : 'Sin conexión'}</span>
               <div class="muted-sm">${n} contacto${n === 1 ? '' : 's'} propio${n === 1 ? '' : 's'}${on || n === 0 ? '' : ` · guardado${n === 1 ? '' : 's'} hasta que vuelva`}</div>
             </div>
             <div class="btn-row">
@@ -148,10 +152,13 @@
   }
 
   function guestHtml() {
-    const view = app.getState().coopView;
+    const state = app.getState();
+    const view = state.coopView;
     return `
+      ${chatHtml(state)}
       <p class="modal-desc">Juegas en la partida de <strong>${esc(view ? view.hostName : '')}</strong>. Los contactos nuevos que consigas quedan guardados en tu perfil de esta partida.</p>
       ${view ? view.players.map((p) => `<div class="coop-player"><strong>${esc(p.name)}${p.you ? ' (tú)' : ''}</strong><span class="muted-sm">${esc(p.place)}</span></div>`).join('') : ''}
+      ${view && !state.talk ? `<p class="muted-sm">Para que podáis escribiros, ${esc(view.hostName)} tiene que recargar el juego: su versión todavía no tiene chat.</p>` : ''}
       <button class="btn btn-danger coop-gap" data-action="coop-exit">Salir al menú</button>`;
   }
 
@@ -183,6 +190,7 @@
         if (isOpen()) render();
       },
       onNotice: app.showToast,
+      onTalk: app.refresh,
     });
     if (isOpen()) render();
   }
@@ -282,5 +290,5 @@
     updateButton();
   }
 
-  IC.CoopUI = { init, open, host, stopHost, resumeHosting, updateButton, joinCodeFromUrl, pageUrl, inviteHtml, savedName, NAME_KEY };
+  IC.CoopUI = { init, open, close, host, stopHost, resumeHosting, updateButton, joinCodeFromUrl, pageUrl, inviteHtml, savedName, NAME_KEY };
 })(window);

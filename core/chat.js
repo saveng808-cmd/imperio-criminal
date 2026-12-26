@@ -505,6 +505,7 @@
       }
       planFollowUp(state, msg, v);
       IC.State.addLog(state, `📱 Acuerdo con ${msg.sender}: ${o.grams}g ${strain(o.strainId).name} por ${o.price}€ a las ${hm(msg.meetAtV)}.`, 'success', ts);
+      IC.Tell.deal(state, msg);
       return done({ accepted: true });
     }
 

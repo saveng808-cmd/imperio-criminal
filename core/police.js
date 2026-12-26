@@ -558,6 +558,7 @@
       win ? 'success' : 'danger',
       ts
     );
+    IC.Tell.say(state, win ? 'libre' : 'pillan', { place: s.zone, grams: out.lost, cash: out.fine, v: out.jail ? st.jailUntilV : 0 });
     const raid = IC.Actions.checkAndTriggerRaid(state, ts);
     IC.State.saveState(state);
     return { ok: true, message: '', raid, stop: out };

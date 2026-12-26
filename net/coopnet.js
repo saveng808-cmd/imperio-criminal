@@ -273,6 +273,7 @@
       link.inGame = false;
       link.sent = new Map();
       link.budget = 20;
+      IC.Talk.setOld(msg.pid, !msg.chat);
       h.guests.set(msg.pid, link);
       link.send({ t: 'welcome', now: IC.State.nowSec() });
       if (!link.ready) h.cb.onNotice(`👥 ${link.name} está en la sala.`, 'info');
@@ -293,6 +294,12 @@
       sendSnapshot(link, state);
       link.send({ t: 'res', id: msg.id, res });
       h.cb.onChange();
+    } else if ((msg.t === 'say' || msg.t === 'seen') && link.inGame) {
+      link.budget -= 1;
+      if (link.budget < 0 || !IC.Talk.hear(state, link.pid, msg)) return;
+      IC.State.saveState(state);
+      pushTalk();
+      h.cb.onTalk();
     } else if (msg.t === 'leave') link.close();
   }
 
@@ -350,8 +357,17 @@
     updateRoom(h);
   }
 
-  function sendSnapshot(link, state) {
-    const parts = IC.Coop.snapshotFor(state, link.pid);
+  const sendSnapshot = (link, state) => sendParts(link, IC.Coop.snapshotFor(state, link.pid));
+
+  // Lo que se ha escrito en el chat, sin esperar al siguiente segundo
+  function pushTalk() {
+    if (!host) return;
+    const state = host.cb.getState();
+    host.guests.forEach((link) => link.inGame && sendParts(link, IC.Talk.partsFor(state, link.pid)));
+  }
+
+  // Solo viaja lo que ha cambiado desde la última vez
+  function sendParts(link, parts) {
     const changed = {};
     let any = false;
     Object.keys(parts).forEach((k) => {
@@ -434,6 +450,7 @@
   // cb: { onStatus(texto), onRoom(sala), onSnapshot(partes), onSummary(s), onEnd(motivo) }
   function joinGame(code, name, cb) {
     leaveGame();
+    IC.Talk.reset();
     const g = { code, name, cb, pending: new Map(), nextId: 1, joined: false, ready: false, tries: 0, link: null };
     guest = g;
     connectGuest(g);
@@ -465,7 +482,7 @@
         onMessage: (_, m) => onHostMessage(g, m),
         onClose: () => onLinkLost(g),
       });
-      g.link.send({ t: 'hello', pid: playerId(), name: g.name, ready: g.ready });
+      g.link.send({ t: 'hello', pid: playerId(), name: g.name, ready: g.ready, chat: true });
       g.ping = setInterval(() => g.link && g.link.send({ t: 'ping' }), 5000);
     };
 
@@ -598,6 +615,9 @@
     return { ok: true, pending: true, message: '', onDone: (fn) => callbacks.push(fn) };
   }
 
+  // El chat no pasa por las acciones del juego: lleva cualquier texto. Devuelve si ha salido
+  const sendTalk = (msg) => !!guest && !!guest.link && !!guest.link.send(msg);
+
   function leaveGame() {
     const g = guest;
     if (!g) return;
@@ -624,5 +644,7 @@
     joinGame,
     leaveGame,
     sendAction,
+    sendTalk,
+    pushTalk,
   };
 })(window);

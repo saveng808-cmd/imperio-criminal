@@ -211,6 +211,7 @@
     rel.lastDialogue = say;
     const what = `${weight(done.grams)} de ${IC.Catalog.WEED_STRAINS[o.strainId].name} (${IC.Catalog.WEED_QUALITIES[o.qualityId].name})`;
     IC.State.addLog(state, `Trato con ${def.dealerName}: ${what} por ${euros(done.money)}${done.owe ? `, la mitad fiada hasta el ${done.due}` : ''}.`, 'success');
+    IC.Tell.say(state, done.owe ? 'medias' : 'compra', { dealer: def.dealerName, strain: o.strainId, quality: o.qualityId, grams: done.grams, cash: done.money - done.owe, owe: done.owe ? rel.debt : 0, due: done.owe ? rel.debtDueAtV : 0 });
     return Object.assign(done, { trust: x < 1 ? -2 : plus });
   }
 
@@ -257,6 +258,7 @@
       rel.lastMood = 'angry';
       rel.lastDialogue = pick(w.broke);
       IC.State.addLog(state, `${def.dealerName} se harta de ti y rompe el trato.`, 'warning');
+      IC.Tell.say(state, 'roto', { dealer: def.dealerName });
       return Object.assign(res, { kind: 'broke', say: rel.lastDialogue, trust: -6, grams: 0, money: 0 });
     }
     const grams = byGrams ? Math.round(run.grams * (planted ? LESS : x)) : run.grams;
