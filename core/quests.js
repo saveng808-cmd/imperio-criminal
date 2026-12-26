@@ -30,7 +30,7 @@
   const rnd = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
   const ok = (message, more) => Object.assign({ ok: true, message: message || '' }, more);
   const fail = (message) => ({ ok: false, message });
-  const money = (n) => Math.round(n).toLocaleString('es-ES');
+  const money = (n) => Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' });
   const tenth = (n) => Math.round(n * 10) / 10;
   const strainOf = (id) => IC.Catalog.WEED_STRAINS[id];
   const strainName = (id) => (strainOf(id) || { name: 'hierba' }).name;

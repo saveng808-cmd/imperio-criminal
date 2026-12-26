@@ -9,7 +9,7 @@
 
   const INK = '#0b0806';
   const esc = (s) => IC.View.util.esc(s);
-  const euros = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
+  const euros = (n) => `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
   const f1 = (n) => Math.round(n * 10) / 10;
 
   // El dibujo de cada sitio cambia pocas veces y cuesta hacerlo: se guarda el último

@@ -1104,7 +1104,7 @@
           summary.exportsCash += shp.payout;
           IC.State.addLog(
             state,
-            `${v ? v.icon : '✈'} ¡EXPORTACIÓN ENTREGADA en ${d ? d.name : ''}! ${shp.tons} t vendidas por +${shp.payout.toLocaleString('es-ES')}€.`,
+            `${v ? v.icon : '✈'} ¡EXPORTACIÓN ENTREGADA en ${d ? d.name : ''}! ${shp.tons} t vendidas por +${shp.payout.toLocaleString('es-ES', { useGrouping: 'always' })}€.`,
             'success',
             now
           );
@@ -1131,7 +1131,7 @@
           summary.cityDeliveriesCash += salvaged;
           IC.State.addLog(
             state,
-            `🚨 Control en ${del.districtName} durante "${del.methodName}": sobornas sobre la marcha y salvas ${salvaged.toLocaleString('es-ES')}€ (+12% Calor).`,
+            `🚨 Control en ${del.districtName} durante "${del.methodName}": sobornas sobre la marcha y salvas ${salvaged.toLocaleString('es-ES', { useGrouping: 'always' })}€ (+12% Calor).`,
             'warning',
             now
           );
@@ -1143,7 +1143,7 @@
           summary.cityDeliveriesCash += del.payout;
           IC.State.addLog(
             state,
-            `${del.methodIcon} ¡Entrega camuflada limpia en ${del.districtName}! ${del.amountText} de ${del.itemName} colocados por +${del.payout.toLocaleString('es-ES')}€.`,
+            `${del.methodIcon} ¡Entrega camuflada limpia en ${del.districtName}! ${del.amountText} de ${del.itemName} colocados por +${del.payout.toLocaleString('es-ES', { useGrouping: 'always' })}€.`,
             'success',
             now
           );
@@ -1181,7 +1181,7 @@
       state.heat = IC.State.clamp(state.heat + done.heat, 0, 100);
       summary.routesCompleted += 1;
       summary.routesCash += done.reward;
-      IC.State.addLog(state, `${h.name} terminó su reparto: +${done.reward.toLocaleString('es-ES')} €.`, 'success', done.endsAt);
+      IC.State.addLog(state, `${h.name} terminó su reparto: +${done.reward.toLocaleString('es-ES', { useGrouping: 'always' })} €.`, 'success', done.endsAt);
     });
 
     // 7b. Bolsas de partidas antiguas que no cabían en el almacén: quien las tenía las acaba de vender
@@ -1218,7 +1218,7 @@
             h.sellProgress = 0;
             IC.State.addLog(
               state,
-              `${h.name} ha vendido todo lo que tenía de ${stN}. Te guarda ${Math.floor(h.pendingCash).toLocaleString('es-ES')} €.`,
+              `${h.name} ha vendido todo lo que tenía de ${stN}. Te guarda ${Math.floor(h.pendingCash).toLocaleString('es-ES', { useGrouping: 'always' })} €.`,
               'success',
               now
             );

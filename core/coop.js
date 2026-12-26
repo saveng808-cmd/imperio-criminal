@@ -73,15 +73,13 @@
   }
 
   // --- ACTUAR COMO UN INVITADO ---
-  function runAs(state, pid, fn) {
+  function enter(state, pid) {
     const p = state.coop.profiles[pid];
-    if (!p || current) throw new Error('Jugador no válido');
     const hostPhone = state.phone;
     const hostContacts = hostPhone.contacts;
-    const hostSet = new Set(hostContacts);
     hostPhone.underworldContacts = hostPhone.underworldContacts || [];
 
-    saved = { phone: hostPhone, street: {}, root: {} };
+    saved = { phone: hostPhone, contacts: new Set(hostContacts), street: {}, root: {}, tutorial: state.tutorialStep };
     STREET_KEYS.forEach((k) => {
       saved.street[k] = state.street[k];
       state.street[k] = p[k];
@@ -94,27 +92,62 @@
     p.phone.underworldContacts = hostPhone.underworldContacts;
     state.phone = p.phone;
     current = pid;
-    const tutorialBefore = state.tutorialStep;
+  }
+  function exit(state) {
+    const p = state.coop.profiles[current];
+    p.phone = state.phone;
+    p.phone.contacts = p.phone.contacts.filter((c) => !saved.contacts.has(c));
+    p.phone.underworldContacts = [];
+    STREET_KEYS.forEach((k) => {
+      p[k] = state.street[k];
+      state.street[k] = saved.street[k];
+    });
+    ROOT_KEYS.forEach((k) => {
+      p[k] = state[k];
+      state[k] = saved.root[k];
+    });
+    state.phone = saved.phone;
+    // Si el invitado hace avanzar el tutorial, el siguiente mensaje llega al móvil del anfitrión
+    if (state.tutorialStep !== saved.tutorial) saved.phone.nextMsgAtV = state.worldMinutes + 3;
+    current = null;
+    saved = null;
+  }
+
+  function runAs(state, pid, fn) {
+    if (!state.coop.profiles[pid] || current) throw new Error('Jugador no válido');
+    enter(state, pid);
     try {
       return fn(state);
     } finally {
-      p.phone = state.phone;
-      p.phone.contacts = p.phone.contacts.filter((c) => !hostSet.has(c));
-      p.phone.underworldContacts = [];
-      STREET_KEYS.forEach((k) => {
-        p[k] = state.street[k];
-        state.street[k] = saved.street[k];
-      });
-      ROOT_KEYS.forEach((k) => {
-        p[k] = state[k];
-        state[k] = saved.root[k];
-      });
-      state.phone = hostPhone;
-      // Si el invitado hace avanzar el tutorial, el siguiente mensaje llega al móvil del anfitrión
-      if (state.tutorialStep !== tutorialBefore) hostPhone.nextMsgAtV = state.worldMinutes + 3;
-      current = null;
-      saved = null;
+      exit(state);
     }
+  }
+
+  // --- LO QUE SE HACE ENTRE DOS (core/duo.js) --- id: la seña de un jugador en el chat (core/talk.js)
+  const pidOf = (state, id) => (id === HOST ? HOST : Object.keys(state.coop.profiles).find((pid) => IC.Talk.idOf(pid) === id) || '');
+  const isOn = (state, id) => id === HOST || online.has(pidOf(state, id));
+
+  // Quien actúa le deja el sitio a otro jugador un momento, y luego sigue
+  function as(state, id, fn) {
+    const pid = pidOf(state, id);
+    const was = current;
+    if (pid === getActorId()) return fn(state);
+    if (was) exit(state);
+    try {
+      return pid === HOST ? fn(state) : runAs(state, pid, fn);
+    } finally {
+      if (was) enter(state, was);
+    }
+  }
+
+  // El encargo que lleva cada uno, esté o no conectado
+  function pocketOf(state, id) {
+    const pid = pidOf(state, id);
+    return pid === getActorId() ? state : pid === HOST ? saved.root : state.coop.profiles[pid] || {};
+  }
+  const opOf = (state, id) => pocketOf(state, id).op || null;
+  function setOp(state, id, op) {
+    pocketOf(state, id).op = op;
   }
 
   function getActorId() {
@@ -252,6 +285,7 @@
     if (hi || !known) IC.Talk.note(state, pid, IC.TalkData.WELCOME, !!hi && hi.status !== 'unread');
     IC.Skills.shiftDays(profile.skills, IC.Skills.dayOf(state.worldMinutes) - profile.skills.day);
     online.add(pid);
+    IC.Duo.back(state, IC.Talk.idOf(pid));
     // Tratos que dejó a medias: caducan si mientras tanto otro jugador se ocupó de ese cliente
     const busy = new Set(state.phone.messages.filter(isOpenDeal).map((m) => m.contactId));
     online.forEach((other) => {
@@ -324,7 +358,7 @@
     });
     const best = players.find((p) => p.id === IC.Day.crownOf(state));
     if (best) best.crown = true; // Ganó el último reto
-    return { isGuest: !!forPid, hostName: getHostName(state), players, duel: IC.Day.viewOf(state) };
+    return { isGuest: !!forPid, hostName: getHostName(state), players, duel: IC.Day.viewOf(state), pairs: true }; // pairs: hay encargos entre dos
   }
 
   // Lo que ve un invitado, por trozos en JSON: así solo se envía lo que cambia
@@ -376,7 +410,7 @@
     'waterPlant', 'waterAllPlants', 'trainPlant', 'pluckDeadLeaf', 'harvestEarly', 'snipPlantBud', 'cutAndDryPlant', 'collectDriedPlant', 'upgradeGrowDrying',
     'labSeat', 'labStart', 'labRepeat', 'labStop', 'labOrder', 'labAuto', 'labUpgrade', 'labStamp', 'labCheck', 'deliverContrabandToCartel',
     'askEmployerStock', 'takeBagsFromBoss', 'payBossDebt', 'startTraining', 'stopTraining', 'trainRep', 'answerStop', 'hideBag', 'openBag', 'closeBag', 'setLight', 'moveMeet', 'startBuildingUpgrade',
-    'collectTapaderaVault', 'startOp', 'chooseOp', 'leaveOp', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
+    'collectTapaderaVault', 'startOp', 'chooseOp', 'leaveOp', 'duoAid', 'duoTell', 'duoMove', 'duoSkip', 'refreshBoard', 'resolveNarrativeEvent', 'payPoliceBribe', 'executePoliceOp',
     'useFantasmasHeatClear', 'startHit', 'guardCrew', 'joinDefense', 'hireDefense', 'answerRival', 'callRival', 'collectDistrictTax', 'recruitHenchman',
     'collectHenchmanCash', 'collectAllHenchmenCash', 'refreshRecruitPool', 'staffTone', 'inspectStaff', 'setRoomKeeper', 'setRoomPlan', 'setKeeperShops',
     'dealAnswer', 'dealAsk', 'dealPrep', 'dealUndo', 'dealCancel', 'dealChoose', 'dealShare', 'carBuy', 'carSell', 'carPlates', 'pirriTalk', 'pirriReply',
@@ -501,6 +535,11 @@
     faceOf,
     hasCompany,
     mateOf,
+    isOn,
+    as,
+    opOf,
+    setOp,
+    wake: (id) => sleeping.delete(id === HOST ? HOST : Array.from(sleeping).find((pid) => IC.Talk.idOf(pid) === id)),
     mates,
     getPresence,
     whoIsDealingWith,

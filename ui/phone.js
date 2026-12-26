@@ -460,7 +460,7 @@
       <div class="ph-replies ph-crew">
         ${IC.Crew.options(state, issue)
           .map((o) => {
-            const side = o.why ? '' : o.cost ? `<b>-${o.cost.toLocaleString('es-ES')} €</b>` : o.stat || o.luck ? `<b>${Math.round(o.chance * 100)}%</b>` : '';
+            const side = o.why ? '' : o.cost ? `<b>-${o.cost.toLocaleString('es-ES', { useGrouping: 'always' })} €</b>` : o.stat || o.luck ? `<b>${Math.round(o.chance * 100)}%</b>` : '';
             const sub = o.why || [o.stat ? `Depende de tu ${IC.Catalog.STATS_META[o.stat].name.split(' /')[0]}` : o.luck ? 'Depende de su oficio' : '', o.hint].filter(Boolean).join('. ');
             return `<button data-action="crew-answer" data-id="${issue.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
           })
@@ -1004,7 +1004,7 @@
     const mine = inv
       .map((l) => {
         const q = IC.Catalog.WEED_QUALITIES[l.qualityId];
-        return `<li style="--q:${q.color}">${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 30)}<span><strong>${esc(strainName(l.strainId))}</strong><small>${esc(q.name)}, ${IC.State.formatWeight(l.grams)}</small></span><b>${(l.grams * unitPrice(l)).toLocaleString('es-ES')}€</b></li>`;
+        return `<li style="--q:${q.color}">${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 30)}<span><strong>${esc(strainName(l.strainId))}</strong><small>${esc(q.name)}, ${IC.State.formatWeight(l.grams)}</small></span><b>${(l.grams * unitPrice(l)).toLocaleString('es-ES', { useGrouping: 'always' })}€</b></li>`;
       })
       .join('');
     const quals = ['mala', 'neutra', 'buena', 'excelente'];
@@ -1025,7 +1025,7 @@
     return {
       head: header('Precios', { back: backHome }),
       body: `
-        <h3 class="ph-group">${state.era > 0 ? 'Lo del almacén vale' : 'Llevas encima'} <b>${total.toLocaleString('es-ES')}€</b></h3>
+        <h3 class="ph-group">${state.era > 0 ? 'Lo del almacén vale' : 'Llevas encima'} <b>${total.toLocaleString('es-ES', { useGrouping: 'always' })}€</b></h3>
         ${mine ? `<ul class="ph-stock">${mine}</ul>` : '<p class="ph-empty small">Ahora mismo, nada.</p>'}
         <h3 class="ph-group">Lo que se paga en la calle (€/g)</h3>
         <table class="ph-prices"><thead><tr><th></th>${quals.map((q) => `<td style="color:${IC.Catalog.WEED_QUALITIES[q].color}">${esc(IC.Catalog.WEED_QUALITIES[q].name)}</td>`).join('')}</tr></thead>${own}${guide}</table>`,

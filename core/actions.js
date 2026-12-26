@@ -30,7 +30,7 @@
     IC.Crew.onRaid(state);
     IC.State.addLog(
       state,
-      `¡REDADA AUTOMÁTICA! Pierdes ${lostCash.toLocaleString('es-ES')}€ (40%), el Calor baja a 30% y acabas con una herida: ${Math.ceil(injurySecs / 60)} min.`,
+      `¡REDADA AUTOMÁTICA! Pierdes ${lostCash.toLocaleString('es-ES', { useGrouping: 'always' })}€ (40%), el Calor baja a 30% y acabas con una herida: ${Math.ceil(injurySecs / 60)} min.`,
       'danger',
       now
     );
@@ -192,10 +192,10 @@
     if (amt <= 0) return fail('No tienes efectivo en mano para esconder.');
     state.cash -= amt;
     state.street.mattressCash += amt;
-    IC.State.addLog(state, `Escondes ${amt.toLocaleString('es-ES')}€ bajo el colchón (a salvo de redadas).`, 'info');
+    IC.State.addLog(state, `Escondes ${amt.toLocaleString('es-ES', { useGrouping: 'always' })}€ bajo el colchón (a salvo de redadas).`, 'info');
     IC.Tell.say(state, 'guardo', { cash: amt });
     IC.State.saveState(state);
-    return ok(`${amt.toLocaleString('es-ES')}€ guardados bajo el colchón.`);
+    return ok(`${amt.toLocaleString('es-ES', { useGrouping: 'always' })}€ guardados bajo el colchón.`);
   }
 
   // amount: cuánto sacas; sin decir nada, todo
@@ -208,10 +208,10 @@
     if (amt <= 0) return fail('No hay dinero bajo el colchón.');
     state.cash += amt;
     state.street.mattressCash = all - amt;
-    IC.State.addLog(state, `Sacas ${amt.toLocaleString('es-ES')}€ de tu escondite del colchón.`, 'info');
+    IC.State.addLog(state, `Sacas ${amt.toLocaleString('es-ES', { useGrouping: 'always' })}€ de tu escondite del colchón.`, 'info');
     IC.Tell.say(state, 'saco', { cash: amt });
     IC.State.saveState(state);
-    return ok(`Recuperados ${amt.toLocaleString('es-ES')}€.`);
+    return ok(`Recuperados ${amt.toLocaleString('es-ES', { useGrouping: 'always' })}€.`);
   }
 
   function restInApartment(state, now) {
@@ -2508,7 +2508,7 @@
     rel.deals = (rel.deals || 0) + 1;
     state.respect += state.era === 0 ? item.tier + (pref ? 2 : 1) : Math.floor(deal.pay / 400);
 
-    const paid = `${deal.pay.toLocaleString('es-ES')} €`;
+    const paid = `${deal.pay.toLocaleString('es-ES', { useGrouping: 'always' })} €`;
     rel.lastMood = 'happy';
     rel.lastDialogue =
       deal.drop < 0.7
@@ -2623,7 +2623,7 @@
     // Compra inicial (Nv.0 -> Nv.1) instantánea para el edificio bloqueado
     if (currentLevel === 0) {
       if (state.buildings.garito < 1) return fail('Primero necesitas tu propio local.');
-      if (state.cash < def.unlockCost) return fail(`Necesitas ${def.unlockCost.toLocaleString('es-ES')}€ para comprar ${name}.`);
+      if (state.cash < def.unlockCost) return fail(`Necesitas ${def.unlockCost.toLocaleString('es-ES', { useGrouping: 'always' })}€ para comprar ${name}.`);
       state.cash -= def.unlockCost;
       state.buildings[buildingId] = 1;
       state.respect += 4;
@@ -2641,7 +2641,7 @@
 
     const cost = def.upgradeCost(currentLevel);
     const duration = def.upgradeDuration(currentLevel);
-    if (state.cash < cost) return fail(`Necesitas ${cost.toLocaleString('es-ES')}€.`);
+    if (state.cash < cost) return fail(`Necesitas ${cost.toLocaleString('es-ES', { useGrouping: 'always' })}€.`);
 
     state.cash -= cost;
     state.buildings.upgrading = {
@@ -2650,7 +2650,7 @@
       startedAt: ts,
       endsAt: ts + duration,
     };
-    IC.State.addLog(state, `Empieza la obra: ${name} pasa a nivel ${currentLevel + 1} (-${cost.toLocaleString('es-ES')}€).`, 'info', ts);
+    IC.State.addLog(state, `Empieza la obra: ${name} pasa a nivel ${currentLevel + 1} (-${cost.toLocaleString('es-ES', { useGrouping: 'always' })}€).`, 'info', ts);
     IC.Tell.say(state, 'obra', { item: IC.Tell.building(state, buildingId), n: currentLevel + 1, cash: cost });
     IC.State.saveState(state);
     return ok(`Empieza la obra: ${name}, nivel ${currentLevel + 1}.`);
@@ -2661,10 +2661,10 @@
     if (amount <= 0) return fail('La caja fuerte está vacía.');
     state.cash += amount;
     state.buildings.tapaderaVault = 0;
-    IC.State.addLog(state, `Caja fuerte del Negocio Tapadera vaciada: +${amount.toLocaleString('es-ES')}€.`, 'success');
+    IC.State.addLog(state, `Caja fuerte del Negocio Tapadera vaciada: +${amount.toLocaleString('es-ES', { useGrouping: 'always' })}€.`, 'success');
     IC.Tell.say(state, 'caja', { cash: amount });
     IC.State.saveState(state);
-    return ok(`Recogidos ${amount.toLocaleString('es-ES')}€ de la Tapadera.`);
+    return ok(`Recogidos ${amount.toLocaleString('es-ES', { useGrouping: 'always' })}€ de la Tapadera.`);
   }
 
   function resolveNarrativeEvent(state, optionKey, now) {
@@ -2752,7 +2752,7 @@
     state.pendingEvent = null;
 
     const summaryParts = [];
-    summaryParts.push(cashDelta >= 0 ? `+${cashDelta.toLocaleString('es-ES')}€` : `-${Math.abs(cashDelta).toLocaleString('es-ES')}€`);
+    summaryParts.push(cashDelta >= 0 ? `+${cashDelta.toLocaleString('es-ES', { useGrouping: 'always' })}€` : `-${Math.abs(cashDelta).toLocaleString('es-ES', { useGrouping: 'always' })}€`);
     if (tonsDelta > 0 && state.era >= 1) summaryParts.push(`+${tonsDelta.toFixed(2)}t`);
     if (respectDelta) summaryParts.push(`+${respectDelta} Resp`);
     if (heatDelta) summaryParts.push(`+${heatDelta}% Calor`);
@@ -2773,7 +2773,7 @@
     const def = IC.Catalog.POLICE_CONTACTS.find((c) => c.id === contactId);
     if (!def) return fail('Contacto inválido.');
     if (state.buildings.garito < def.requiredHq) return fail(`Necesitas un local de nivel ${def.requiredHq}.`);
-    if (state.cash < def.cost) return fail(`Necesitas ${def.cost.toLocaleString('es-ES')}€.`);
+    if (state.cash < def.cost) return fail(`Necesitas ${def.cost.toLocaleString('es-ES', { useGrouping: 'always' })}€.`);
 
     state.cash -= def.cost;
     const key = `${contactId}Until`;
@@ -2781,7 +2781,7 @@
     state.moral = IC.State.clamp(state.moral - 2, -100, 100);
     adjustFaction(state, 'firma', 3);
     adjustFaction(state, 'puerto', -2);
-    IC.State.addLog(state, `Soborno pagado a ${def.name} (${def.cost.toLocaleString('es-ES')}€, ${def.durationLabel}).`, 'info', ts);
+    IC.State.addLog(state, `Soborno pagado a ${def.name} (${def.cost.toLocaleString('es-ES', { useGrouping: 'always' })}€, ${def.durationLabel}).`, 'info', ts);
     IC.Tell.say(state, 'soborno', { item: IC.Tell.plain(def.name), cash: def.cost });
     IC.State.saveState(state);
     return ok(`${def.name} en nómina (${def.durationLabel}).`);
@@ -2794,7 +2794,7 @@
     const faction = IC.Catalog.FACTIONS[factionId];
     if (!op || !faction) return fail('Operación inválida.');
     if ((state.police.opCooldowns[opId] || 0) > ts) return fail('Operación en enfriamiento.');
-    if (state.cash < op.cost) return fail(`Necesitas ${op.cost.toLocaleString('es-ES')}€.`);
+    if (state.cash < op.cost) return fail(`Necesitas ${op.cost.toLocaleString('es-ES', { useGrouping: 'always' })}€.`);
 
     state.cash -= op.cost;
     state.police.opCooldowns[opId] = ts + op.cooldownSecs;
@@ -2811,7 +2811,7 @@
       state.exports.tonsStock = Number((state.exports.tonsStock + 0.8).toFixed(2));
       state.heat = IC.State.clamp(state.heat + 6, 0, 100);
       state.respect += 10;
-      msg = `Redada contra ${faction.name}: confiscas ${loot.toLocaleString('es-ES')}€ y +0.8 t de mercancía.`;
+      msg = `Redada contra ${faction.name}: confiscas ${loot.toLocaleString('es-ES', { useGrouping: 'always' })}€ y +0.8 t de mercancía.`;
       checkAndTriggerRaid(state, ts);
     } else if (opId === 'orden_captura') {
       state.police.activeEffects.orden_captura = { factionId, endsAt: ts + op.effectSecs };
@@ -2841,10 +2841,10 @@
     if (amount <= 0) return fail('No hay impuestos pendientes.');
     state.cash += amount;
     state.pendingDistrictTax = 0;
-    IC.State.addLog(state, `Cobras lo de tus barrios: +${amount.toLocaleString('es-ES')}€.`, 'success');
+    IC.State.addLog(state, `Cobras lo de tus barrios: +${amount.toLocaleString('es-ES', { useGrouping: 'always' })}€.`, 'success');
     IC.Tell.say(state, 'barrios', { cash: amount });
     IC.State.saveState(state);
-    return ok(`Tus barrios te dejan ${amount.toLocaleString('es-ES')} €.`);
+    return ok(`Tus barrios te dejan ${amount.toLocaleString('es-ES', { useGrouping: 'always' })} €.`);
   }
 
   // --- TU BANDA ---
@@ -2870,10 +2870,10 @@
     if (state.era < 3) return fail('Desbloquea la Era IV (El Patrón) para comprar al por mayor.');
     const unitCost = 4200; // 4.200€ por tonelada al productor local
     const cost = Math.round(unitCost * tonsAmount);
-    if (state.cash < cost) return fail(`Necesitas ${cost.toLocaleString('es-ES')}€ para comprar ${tonsAmount} t.`);
+    if (state.cash < cost) return fail(`Necesitas ${cost.toLocaleString('es-ES', { useGrouping: 'always' })}€ para comprar ${tonsAmount} t.`);
     state.cash -= cost;
     state.exports.tonsStock = Number((state.exports.tonsStock + tonsAmount).toFixed(2));
-    IC.State.addLog(state, `Almacén cargado: compras ${tonsAmount} tonelada(s) al por mayor por ${cost.toLocaleString('es-ES')}€.`, 'info');
+    IC.State.addLog(state, `Almacén cargado: compras ${tonsAmount} tonelada(s) al por mayor por ${cost.toLocaleString('es-ES', { useGrouping: 'always' })}€.`, 'info');
     IC.Tell.say(state, 'toneladas', { item: IC.Tell.tons(tonsAmount), cash: cost });
     IC.State.saveState(state);
     return ok(`+${tonsAmount} t en el almacén.`);
@@ -2884,7 +2884,7 @@
     const v = IC.Catalog.EXPORT_VEHICLES.find((x) => x.id === vehicleId);
     if (!v) return fail('Vehículo inválido.');
     if (state.exports.unlockedVehicles.includes(vehicleId)) return fail('Ya tienes este transporte.');
-    if (state.cash < v.unlockCost) return fail(`Necesitas ${v.unlockCost.toLocaleString('es-ES')}€ para adquirir ${v.name}.`);
+    if (state.cash < v.unlockCost) return fail(`Necesitas ${v.unlockCost.toLocaleString('es-ES', { useGrouping: 'always' })}€ para adquirir ${v.name}.`);
 
     state.cash -= v.unlockCost;
     state.exports.unlockedVehicles.push(vehicleId);
@@ -2919,7 +2919,7 @@
     if (state.exports.tonsStock < v.capacityTons) {
       return fail(`Necesitas ${v.capacityTons} t en almacén (tienes ${state.exports.tonsStock.toFixed(2)} t).`);
     }
-    if (state.cash < v.runCost) return fail(`Necesitas ${v.runCost.toLocaleString('es-ES')}€ de costes logísticos.`);
+    if (state.cash < v.runCost) return fail(`Necesitas ${v.runCost.toLocaleString('es-ES', { useGrouping: 'always' })}€ de costes logísticos.`);
 
     const eff = IC.State.getEffectiveStats(state);
     const speedMult = Math.max(0.45, 1 - state.buildings.garaje * 0.05 - Math.max(0, eff.conduccion - 5) * 0.02);
@@ -2955,7 +2955,7 @@
 
     IC.State.addLog(
       state,
-      `${v.icon} Envío lanzado: ${v.capacityTons} t rumbo a ${d.name} (${duration}s · est. ${payout.toLocaleString('es-ES')}€ · riesgo ${Math.round(risk * 100)}%).`,
+      `${v.icon} Envío lanzado: ${v.capacityTons} t rumbo a ${d.name} (${duration}s · est. ${payout.toLocaleString('es-ES', { useGrouping: 'always' })}€ · riesgo ${Math.round(risk * 100)}%).`,
       'info',
       ts
     );
@@ -3121,6 +3121,11 @@
     startOp: (state, id, lot) => IC.Jobs.begin(state, id, lot),
     chooseOp: (state, index, key) => IC.Jobs.choose(state, index, key),
     leaveOp: (state) => IC.Jobs.leave(state),
+    // Los que hacéis entre dos: las reglas están en core/duo.js
+    duoAid: (state, id, key) => IC.Duo.aid(state, id, key),
+    duoTell: (state, what, key) => IC.Duo.tell(state, what, key),
+    duoMove: (state, what, key) => IC.Duo.move(state, what, key),
+    duoSkip: (state, key) => IC.Duo.skip(state, key),
     refreshBoard: (state) => IC.Jobs.refreshBoard(state),
     resolveNarrativeEvent,
     payPoliceBribe,

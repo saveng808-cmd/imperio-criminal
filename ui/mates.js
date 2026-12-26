@@ -118,7 +118,12 @@
       return '';
     }
     const duel = IC.Day.view(state);
-    const opts = gifts(state, p).concat({ act: 'talk', id: p.id, label: 'Escribirle', sub: '' }, duel && !duel.k ? { act: 'dare', id: p.id, label: 'Retarle', sub: 'A ver quién gana hoy' } : []);
+    const jobs = IC.Duo.mates(state).length ? IC.Jobs.ensure(state).list.filter((j) => !j.taken && !IC.Jobs.info(state, j.uid, null, true).why).length : 0;
+    const opts = gifts(state, p).concat(
+      { act: 'talk', id: p.id, label: 'Escribirle', sub: '' },
+      jobs ? { act: 'jobs', id: p.id, label: 'Hacer un encargo juntos', sub: 'Entre dos pagan más' } : [],
+      duel && !duel.k ? { act: 'dare', id: p.id, label: 'Retarle', sub: 'A ver quién gana hoy' } : []
+    );
     const score = IC.DayUI.short(state);
     return `
       <section class="br-talk done mt-card" data-key="mt-${p.id}" aria-label="${esc(p.name)}" style="--c:${IC.TalkUI.tone(state, p.id)}">
@@ -130,8 +135,10 @@
       </section>`;
   }
 
-  // ¿Se ve en la escena, sin nada delante? Entonces lo que dice sale encima de su cabeza y no hace falta avisar
+  // ¿Se ve en la escena, sin nada delante, o estáis en un encargo entre dos? Entonces ya ves lo que dice y no hace falta avisar
   function sees(id) {
+    if (document.querySelector(`.du-bar[data-mate-id="${id}"]`)) return !document.hidden;
+    if (!here(app.state()).some((p) => p.id === id)) return false; // Se acaba de ir
     const el = document.querySelector(`.mt-who[data-id="${id}"], .mt-card[data-key="mt-${id}"]`);
     if (!el || document.hidden || Array.from(document.querySelectorAll('#burner-phone, [id^="modal-"]')).some((x) => x.getClientRects().length > 0)) return false;
     const r = el.getBoundingClientRect();
@@ -157,6 +164,9 @@
     },
     dare(id) {
       IC.TalkUI.openWith(app.state(), id, true);
+    },
+    jobs() {
+      IC.Phone.openJobs(app.state());
     },
     bag(key, btn) {
       const [strainId, qualityId, pack] = key.split('|');

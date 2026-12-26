@@ -96,6 +96,7 @@
   // UNA CONVERSACIÓN
   // =========================================================================
   // Solo emoticonos, y pocos: se ven grandes
+  const whole = (text) => text.replace(/(\d) (€|k?g\b)/g, '$1\u00a0$2'); // Que el € no se quede solo en otra línea
   const isBig = (text) => /^[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\s]+$/u.test(text) && text.match(/\p{Extended_Pictographic}|\p{Regional_Indicator}/gu).length <= 6;
 
   function bubbles(t, vCurr) {
@@ -106,14 +107,14 @@
       .map((m, i) => {
         const when = `${day(m.v) === day(vCurr) ? 'Hoy' : `Día ${day(m.v)}`}, ${IC.State.formatVirtualHM(m.v)}`;
         const sep = parted[i] ? `<time class="ph-sep" data-key="s${m.n}">${when}</time>` : '';
-        if (!m.from) return sep + (m.p ? IC.DayUI.card(t, m) : `<div class="ph-note ${m.k === 'reto' ? 'dy-note' : ''}" data-key="m${m.n}">${esc(m.text)}</div>`);
+        if (!m.from) return sep + (m.p ? IC.DayUI.card(t, m) : `<div class="ph-note ${m.k ? 'dy-note' : ''}" data-key="m${m.n}">${esc(m.text)}</div>`);
         const next = all[i + 1];
         const mine = m.from === t.me;
         const tail = !next || next.from !== m.from || parted[i + 1];
         const who = t.group && !mine && (parted[i] || all[i - 1].from !== m.from) ? `<b class="tk-who" style="--c:${toneOf(t, m.from)}">${esc(nameOf(t, m.from))}</b>` : '';
         const state = !next && mine ? (m.wait ? 'Enviando...' : !t.group && t.read >= m.n ? 'Visto' : '') : '';
         const open = !m.wait && picked === m.n;
-        return `${sep}<div class="ph-msg tk-msg ${mine ? 'me' : 'them'} ${tail ? 'tail' : ''} ${isBig(m.text) ? 'big' : ''} ${m.k === 'reto' ? 'dare' : ''} ${m.x ? 'has-x' : ''} ${open ? 'open' : ''}" data-key="m${m.n}" ${m.wait ? '' : `data-n="${m.n}"`} ${state ? `data-state="${state}"` : ''} title="${when}">${who}${m.q ? cite(t, m.q) : ''}${markStrains(esc(m.text))}${m.x ? chips(t, m) : ''}</div>${open ? bar(t, m, mine) : ''}`;
+        return `${sep}<div class="ph-msg tk-msg ${mine ? 'me' : 'them'} ${tail ? 'tail' : ''} ${isBig(m.text) ? 'big' : ''} ${m.k === 'reto' || m.k === 'junto' ? 'dare' : ''} ${m.x ? 'has-x' : ''} ${open ? 'open' : ''}" data-key="m${m.n}" ${m.wait ? '' : `data-n="${m.n}"`} ${state ? `data-state="${state}"` : ''} title="${when}">${who}${m.q ? cite(t, m.q) : ''}${markStrains(esc(whole(m.text)))}${m.x ? chips(t, m) : ''}</div>${open ? bar(t, m, mine) : ''}`;
       })
       .join('');
   }
@@ -163,6 +164,8 @@
       ? `${IC.Tell.listing(t.old)} ${t.old.length > 1 ? 'no lo verán hasta que recarguen' : 'no lo verá hasta que recargue'} el juego.`
       : IC.Day.waiting(state, t)
       ? `Reto lanzado: falta que ${t.group ? 'alguien' : t.name} acepte.`
+      : IC.Duo.asking(state, t)
+      ? `Empezáis en cuanto ${t.group ? 'alguien' : t.name} diga que va.`
       : t.lines.filter((m) => m.from).length > 1 && !localStorage.getItem(TIP)
       ? 'Toca un mensaje para reaccionar o responder.'
       : '';
@@ -190,7 +193,7 @@
 
   function screen(state, to) {
     const t = find(state, to);
-    read(state, t);
+    if (inFront()) read(state, t);
     const re = citing[to] && t.lines.find((m) => m.n === citing[to]);
     const now = IC.Day.view(state);
     const canDare = !!now && !now.k && t.on > 0;
@@ -225,9 +228,9 @@
     };
   }
 
-  // Con la conversación delante, lo que hay ya está leído
+  // Lo que hay en la conversación ya está leído
   function read(state, t) {
-    if (!t.fresh || !inFront()) return;
+    if (!t.fresh || document.hidden) return;
     if (IC.Coop.isGuest()) {
       if (IC.Net.sendTalk({ t: 'seen', to: t.to, n: t.last })) IC.Talk.peek(state, t.to, t.last);
     } else if (IC.Talk.see(state, IC.Talk.HOST, t.to, t.last)) {
@@ -241,11 +244,10 @@
   // =========================================================================
   const post = (m) => IC.Net.sendTalk(Object.assign({ t: 'say', id: m.id, to: m.to, x: m.text }, m.k && { k: m.k }, m.r && { r: m.r }, m.q && { q: m.q.n }));
 
-  function send(raw, what) {
+  // Lo manda a una conversación. about: de qué va (core/talk.js). Devuelve si ha salido
+  function push(to, raw, about) {
     const state = app.state();
-    const to = here();
     if (!to || !IC.Talk.clean(raw)) return false;
-    const about = Object.assign({ q: citing[to] }, what);
     if (IC.Coop.isGuest()) {
       const m = IC.Talk.queue(state, to, raw, about);
       if (!m) {
@@ -259,13 +261,26 @@
       IC.State.saveState(state);
       IC.Net.pushTalk();
     }
+    typedAt = 0;
+    if (IC.FX) IC.FX.playSfx('click');
+    return true;
+  }
+
+  // Desde la conversación que tienes abierta
+  function send(raw, what) {
+    const to = here();
+    if (!push(to, raw, Object.assign({ q: citing[to] }, what))) return false;
     delete citing[to];
     picked = 0;
     daring = false;
-    typedAt = 0;
-    if (IC.FX) IC.FX.playSfx('click');
     app.refresh();
     return true;
+  }
+  // Desde otro sitio del juego
+  function sendTo(to, raw, about) {
+    const ok = push(to, raw, about);
+    if (ok) app.refresh();
+    return ok;
   }
 
   // Tu emoticono en un mensaje, o quitarlo si ya era ese
@@ -287,16 +302,16 @@
   }
 
   // Que se sepa que estás escribiendo
-  function tellTyping() {
-    const el = box();
-    if (!el || !el.value.trim() || Date.now() - typedAt < TYPING) return;
+  function typing(to, text) {
+    if (!text.trim() || Date.now() - typedAt < TYPING) return;
     typedAt = Date.now();
-    if (IC.Coop.isGuest()) IC.Net.sendTalk({ t: 'write', to: here() });
+    if (IC.Coop.isGuest()) IC.Net.sendTalk({ t: 'write', to });
     else {
-      IC.Talk.write(IC.Talk.HOST, here());
+      IC.Talk.write(IC.Talk.HOST, to);
       IC.Net.pushTalk();
     }
   }
+  const tellTyping = () => box() && typing(here(), box().value);
   function sendTyped() {
     const el = box();
     if (!el || !send(el.value)) return;
@@ -514,6 +529,7 @@
       if (m.from) tellNear(m.from, m.text.length > SHORT ? `${m.text.slice(0, SHORT - 3).trim()}...` : m.text);
       if (IC.Phone.isFront(KEY + t.to) && !document.hidden) return;
       if (m.text.length <= SHORT && fresh.every((x) => x.from === m.from) && IC.MatesUI.sees(m.from)) return;
+      if (m.k === 'junto' && !m.from) return IC.Phone.notifyTalk(KEY + t.to, `<span class="ph-banner-ico">${ico('clip')}</span>`, 'Encargo entre dos', m.text);
       if (!m.from) return IC.Phone.notifyTalk(KEY + t.to, IC.DayUI.badge(), m.p ? `Parte del día ${m.p.d}` : 'Reto', m.p ? m.text.replace(/^[^.]*\. /, '') : m.text);
       const name = nameOf(t, m.from);
       IC.Phone.notifyTalk(KEY + t.to, disc(personOf(t, m.from), 42, false), t.group ? `${name}, en el grupo` : name, m.text);
@@ -584,6 +600,10 @@
     tick,
     open,
     openWith,
+    sendTo,
+    typing,
+    see: (state, to) => find(state, to) && read(state, find(state, to)),
+    top: topOf,
     saying,
     isWriting,
     disc,

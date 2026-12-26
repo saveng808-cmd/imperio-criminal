@@ -475,14 +475,15 @@
     },
   };
 
+  // Te quitan lo que llevas. Lo que va cosido en el forro no lo encuentran (core/quests.js)
+  const strip = (state) => IC.Stash.lose(state, IC.Quests.perk(state, 'forro') ? Math.max(0, Math.floor(carriedGrams(state)) - IC.Quests.FORRO) : Infinity);
+
   // Te han pillado: la bolsa, la multa y, si toca, el calabozo
   function bust(state, f, takeBag) {
     const p = ensure(state);
     const st = state.street;
     const v = vNow(state);
-    // Lo que va cosido en el forro no lo encuentran (core/quests.js)
-    const all = IC.Quests.perk(state, 'forro') ? Math.max(0, Math.floor(carriedGrams(state)) - IC.Quests.FORRO) : Infinity;
-    const out = { lost: takeBag ? IC.Stash.lose(state, all) : 0, fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
+    const out = { lost: takeBag ? strip(state) : 0, fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
     out.unpaid = f.fine - out.fine;
     state.cash -= out.fine;
     p.record += 1;
@@ -503,6 +504,12 @@
     const grams = inStreet ? carriedGrams(state) : 0;
     const jail = !gave || grams >= JAIL_GRAMS || ensure(state).record >= 2;
     return bust(state, { fine: fine(state, gave ? 0.7 : 1.3, grams), jail }, inStreet);
+  }
+  // Te pillan con otro jugador, que ya paga la multa (core/duo.js). Devuelve los gramos que te quitan
+  function alsoCaught(state, { zone, jail }) {
+    const lost = BEATS[zone] ? strip(state) : 0;
+    if (jail) lockUp(state, vNow(state));
+    return lost;
   }
 
   function answer(state, choice, now) {
@@ -584,6 +591,6 @@
 
   IC.Police = {
     BEATS, OFFICERS, HIDE_ENERGY, JAIL_GRAMS, COMING, GRACE, ensure, tick, rounds, current, between, learn, notebook, nextKnown, clash, onTraining, learnRandom,
-    carried, carriedGrams, carriedOf, onLeave, setLight, hideBag, openBag, closeBag, stopChance, baseChance, sight, waitLimit, view, answer, arrest, blocked, releaseAt, sting,
+    carried, carriedGrams, carriedOf, onLeave, setLight, hideBag, openBag, closeBag, stopChance, baseChance, sight, waitLimit, view, answer, arrest, alsoCaught, blocked, releaseAt, sting,
   };
 })(window);

@@ -8,6 +8,7 @@
 //     path  = momentos que tocan, step = por cuál vas      chase = ahora mismo estás huyendo
 //     war   = si es un golpe, un trato o una defensa en un barrio (core/war.js): { mode, d, f }
 //     boss  = si es el encuentro con quien manda en el barrio (core/road.js): { mode, ally, who }
+//     duo   = si lo hacéis entre dos jugadores (core/duo.js), y over = ya ha acabado y falta que lo veáis
 
 (function (global) {
   'use strict';
@@ -142,15 +143,15 @@
     return { mins: IC.Actions.getTravelCostMins(state), energy: IC.Skills.travelEnergy(state.stats.fuerza, at === 'piso') };
   }
 
-  // Todo lo que hace falta saber de un encargo antes de aceptarlo. why = por qué ahora no puedes
-  function info(state, id, key) {
+  // Todo lo que hace falta saber de un encargo antes de aceptarlo. why = por qué ahora no puedes. pair: haciéndolo entre dos
+  function info(state, id, key, pair) {
     const f = find(state, id);
     if (!f) return null;
     const { def } = f;
     const v = vNow(state);
     const go = trip(state, def);
     const arriveV = v + go.mins;
-    const energy = def.energy + go.energy;
+    const energy = Math.round(def.energy * (pair ? IC.Duo.TIRED : 1)) + go.energy;
     const eff = IC.State.getEffectiveStats(state);
     const sale = f.kind === 'quick' ? saleOf(state, def, key) : null;
     const open = isOpen(def, arriveV);
@@ -173,7 +174,7 @@
     return {
       id, kind: f.kind, key: f.key, def, item: f.item || null, msg: f.msg || null, sale,
       title: def.title, place: placeOf(def), zone: def.zone || '', hours: hoursText(def), open,
-      pay: sale ? sale.pay : f.pay || 0, energy, mins: go.mins + mins, travel: go.mins, here: !go.mins,
+      pay: sale ? sale.pay : pair ? IC.Duo.payOf(f.pay || 0) : f.pay || 0, energy, mins: go.mins + mins, travel: go.mins, here: !go.mins,
       stats: def.stats.map((s) => ({ id: s, lvl: eff[s] })), clash, why,
     };
   }
@@ -191,27 +192,32 @@
   }
 
   // --- EMPEZAR ---
-  function begin(state, id, key) {
-    const i = info(state, id, key);
-    if (!i) return fail('Ese encargo ya no está.');
-    if (i.why) return fail(`${i.why}.`);
-    const { def } = i;
+  // Ir hasta allí y ponerse a ello. También lo hace quien acompaña (core/duo.js)
+  function arrive(state, def, energy) {
     const st = state.street;
-    const v0 = vNow(state);
-
     IC.Skills.leave(state);
-    if (i.sale) i.sale.lots.forEach((l) => IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.grams));
-    state.energy = clamp(state.energy - i.energy, 0, 100);
-    if (def.stake) state.cash -= def.stake;
+    state.energy = clamp(state.energy - energy, 0, 100);
     if (def.zone && st.location !== def.zone) {
       IC.Police.onLeave(state);
       st.location = def.zone;
-      state.worldMinutes += i.travel;
       IC.Skills.practice(state, 'conduccion', 0.04);
     }
     st.watch = null;
     st.hidden = null;
     st.handoff = null;
+  }
+
+  function begin(state, id, key, pair) {
+    const i = info(state, id, key, pair);
+    if (!i) return fail('Ese encargo ya no está.');
+    if (i.why) return fail(`${i.why}.`);
+    const { def } = i;
+    const v0 = vNow(state);
+
+    if (i.sale) i.sale.lots.forEach((l) => IC.State.removeInventoryLot(state, l.strainId, l.qualityId, l.grams));
+    if (def.stake) state.cash -= def.stake;
+    arrive(state, def, i.energy);
+    state.worldMinutes += i.travel;
 
     const twists = twistsFor(state, def.kinds);
     const path = [def.start];
@@ -238,7 +244,7 @@
     }
     patrolPass(state, state.op, vNow(state), vNow(state) + stepMins(state, def));
     IC.State.addLog(state, `Empiezas un encargo: ${def.title}.`, 'info');
-    IC.Tell.say(state, 'voy', { item: IC.Tell.title(def.title) });
+    if (!pair) IC.Tell.say(state, 'voy', { item: IC.Tell.title(def.title) });
     IC.State.saveState(state);
     return { ok: true, message: '' };
   }
@@ -274,6 +280,13 @@
     return clamp(opt.base + (eff[opt.stat] - needOf(state)) * 0.07 - (op.chase ? 0 : op.alert * 0.003) - lame + (op.chase ? 0 : op.help || 0), 0.08, 0.95);
   }
 
+  // Las posibilidades de quien actúa con cada opción del momento, y su nivel. null si es segura
+  function odds(state, op) {
+    const eff = IC.State.getEffectiveStats(state);
+    return momentOf(op).opts.map((x) => (x.sure ? null : { c: chanceOf(state, op, x), lvl: eff[x.stat] }));
+  }
+
+  const money = (n) => Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' });
   const amountText = (itemId, n) => {
     const it = IC.Catalog.CONTRABAND_CATALOG[itemId];
     return it ? `${it.unit === 'u' ? `${n} ${n === 1 ? 'ud' : 'uds'}` : IC.State.formatWeight(n)} de ${it.name}` : '';
@@ -282,7 +295,7 @@
   function secured(state, op, full) {
     if (ownerOf(op)) return ownerOf(op).secured(state, op);
     const loot = clamp(op.loot, 0, 1.9);
-    if (op.kind !== 'errand') return { money: Math.round(op.pay * loot), items: 0, text: `${Math.round(op.pay * loot)} €` };
+    if (op.kind !== 'errand') return { money: Math.round(op.pay * loot), items: 0, text: `${money(op.pay * loot)} €` };
     const items = loot > 0.05 ? Math.max(1, Math.round(op.amount * Math.min(1.5, loot))) : 0;
     const n = full ? Math.max(1, items) : items;
     return { money: 0, items: n, text: n ? amountText(op.itemId, n) : 'nada' };
@@ -293,7 +306,7 @@
     const k = scaleOf(state);
     const out = [];
     const add = (text, tone) => out.push({ text, tone: tone || '' });
-    const sign = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
+    const sign = (n) => (n > 0 ? '+' : '−') + money(Math.abs(n));
     if (e.end) add({ escaped: 'escapas', caught: 'multa y calabozo', surrender: 'pierdes lo del encargo, pero la multa es menor' }[e.end], { escaped: 'good', caught: 'bad' }[e.end]);
     if (e.loot) {
       if (op.boss || op.quest) add(ownerOf(op).opView(state, op).gain(e.loot), e.loot > 0 ? 'good' : 'bad');
@@ -301,7 +314,7 @@
       else if (op.kind === 'errand') add(`${sign(Math.round(e.loot * 100))}% del botín`, e.loot > 0 ? 'good' : 'bad');
       else add(`${sign(Math.round(op.pay * e.loot))} €`, e.loot > 0 ? 'good' : 'bad');
     }
-    if (e.cash) add(`pagas ${-e.cash * k} €`, 'bad');
+    if (e.cash) add(`pagas ${money(-e.cash * k)} €`, 'bad');
     if (e.tons) add(`+${e.tons} t`, 'good');
     if (e.alert) add(`${sign(e.alert)} de alerta`, e.alert > 0 ? 'bad' : 'good');
     if (e.hurt) add('acabas con una herida', 'bad');
@@ -318,7 +331,7 @@
 
   function view(state) {
     const op = state.op;
-    if (!op) return null;
+    if (!op || op.over) return null;
     const def = defOf(state, op);
     const m = momentOf(op);
     const eff = IC.State.getEffectiveStats(state);
@@ -330,7 +343,7 @@
     const opts = m.opts.map((x, i) => {
       if (x.sure) {
         const cost = -(x.win.cash || 0) * k;
-        return { i, sure: true, label: x.label, good: effectsOf(state, op, x.win), bad: [], why: cost > state.cash ? `Necesitas ${cost} €` : '' };
+        return { i, sure: true, label: x.label, good: effectsOf(state, op, x.win), bad: [], why: cost > state.cash ? `Necesitas ${money(cost)} €` : '' };
       }
       return { i, stat: x.stat, lvl: eff[x.stat], label: x.label, chance: chanceOf(state, op, x), good: effectsOf(state, op, x.win), bad: effectsOf(state, op, x.lose), why: '' };
     });
@@ -339,7 +352,7 @@
       giver: def.giver || '', giverName: def.giverName || '',
       step: op.step, steps: op.path.length, alert: Math.round(op.alert), chase: op.chase, hurt: op.hurt,
       patrol: !!op.patrolUntilV && vNow(state) < op.patrolUntilV,
-      have, total: op.kind === 'errand' ? amountText(op.itemId, op.amount) : `${op.pay} €`, share: clamp(op.loot, 0, 1), carry,
+      have, total: op.kind === 'errand' ? amountText(op.itemId, op.amount) : `${money(op.pay)} €`, share: clamp(op.loot, 0, 1), carry,
       goods: op.goods ? op.goods.reduce((n, l) => n + l.grams, 0) : 0,
       who: boss ? boss.id : m.who || '', whoName: boss ? boss.name : m.who ? D.PEOPLE[m.who] || def.giverName || '' : '', text: tale(m.text), opts,
       war: ownerOf(op) ? ownerOf(op).opView(state, op) : null,
@@ -352,20 +365,52 @@
   // key = el momento que tenías delante: un toque repetido no cuenta para el siguiente
   function choose(state, index, key) {
     const op = state.op;
-    if (!op) return fail('Ese encargo ya ha terminado.');
+    if (!op || op.over) return fail('Ese encargo ya ha terminado.');
     if (key && key !== keyOf(op)) return fail('Espera un momento.');
+    if (op.duo) {
+      if (IC.Duo.on(state)) return IC.Duo.choose(state, index);
+      IC.Duo.alone(state); // La otra persona se ha ido
+    }
+    const why = cannot(state, op, index);
+    if (why) return fail(why);
+    const { out, how } = play(state, index);
+    const last = how ? finish(state, how) : {};
+    if (how) Object.assign(out, { end: last.end, eraUp: last.eraUp });
+    IC.State.saveState(state);
+    return { ok: true, message: '', raid: last.raid || null, eraUp: out.eraUp, opx: out };
+  }
+
+  // Por qué esa opción no se puede elegir, o ''
+  function cannot(state, op, index) {
     const opt = momentOf(op).opts[index];
-    if (!opt) return fail('Eso ahora no puedes hacerlo.');
-    const k = scaleOf(state);
-    const def = defOf(state, op);
-    if (opt.sure && -(opt.win.cash || 0) * k > state.cash) return fail('No te llega el dinero.');
-    const now = IC.State.nowSec();
-    const chance = opt.sure ? 1 : chanceOf(state, op, opt);
+    if (!opt) return 'Eso ahora no puedes hacerlo.';
+    return opt.sure && -(opt.win.cash || 0) * scaleOf(state) > state.cash ? 'No te llega el dinero.' : '';
+  }
+
+  // Prueba suerte con una opción. boost: lo que aporta quien te cubre (core/duo.js). Devuelve lo mismo que land
+  function play(state, index, boost) {
+    const op = state.op;
+    const opt = momentOf(op).opts[index];
+    const b = Object.assign({ plus: 0, hush: 1, calm: 0, more: 0, noise: 0 }, boost);
+    const chance = opt.sure ? 1 : clamp(chanceOf(state, op, opt) + b.plus, 0.08, 0.97);
     const roll = Math.random();
     const win = !!opt.sure || roll < chance;
-    const e = win ? opt.win : opt.lose;
-    const wasChase = op.chase;
+    let e = win ? opt.win : opt.lose;
+    if (boost) {
+      const noise = e.alert || 0;
+      e = Object.assign({}, e, { loot: (e.loot || 0) + (win ? b.more : 0), alert: Math.round(noise * (noise > 0 ? b.hush : 1)) - b.calm + b.noise });
+    }
     if (opt.stat) IC.Skills.practice(state, opt.stat, win ? 0.3 : 0.15);
+    return land(state, e, { win, sure: !!opt.sure, chance, roll, stat: opt.stat || '' });
+  }
+
+  // Lo que pasa (e) y cómo queda el encargo. Devuelve { out, how }: lo que se enseña y, si con esto se acaba, de qué manera
+  function land(state, e, about) {
+    const op = state.op;
+    const k = scaleOf(state);
+    const def = defOf(state, op);
+    const now = IC.State.nowSec();
+    const wasChase = op.chase;
 
     op.loot = clamp(op.loot + (e.loot || 0), 0, 1.9);
     op.alert = clamp(op.alert + (e.alert || 0), 0, 100);
@@ -391,28 +436,18 @@
     const mins = (wasChase ? 6 : stepMins(state, def)) + (e.mins || 0);
     state.worldMinutes += mins;
 
-    const out = { win, sure: !!opt.sure, chance, roll, stat: opt.stat || '', text: e.text, fx, patrol: null, chase: false, end: null };
-    let raid = null;
-    const finishWith = (how) => {
-      const done = finish(state, how);
-      out.end = done.end;
-      raid = done.raid;
-      out.eraUp = done.eraUp;
-    };
-    if (e.end) finishWith(e.end);
-    else if (op.alert >= 100) startChase(op, out);
+    const out = Object.assign({}, about, { text: e.text, fx, patrol: null, chase: false, end: null });
+    if (e.end) return { out, how: e.end };
+    if (op.alert >= 100) startChase(op, out);
     else {
       op.step += 1;
       // Con la calle así ya no te tientan: coges lo tuyo y te vas
       const atGreed = def.greed && op.path[op.step] === def.greed;
-      if (op.step >= op.path.length || (atGreed && op.alert >= TOO_HOT)) finishWith('done');
-      else {
-        out.patrol = patrolPass(state, op, v + mins, v + mins + stepMins(state, def));
-        if (op.alert >= 100) startChase(op, out);
-      }
+      if (op.step >= op.path.length || (atGreed && op.alert >= TOO_HOT)) return { out, how: 'done' };
+      out.patrol = patrolPass(state, op, v + mins, v + mins + stepMins(state, def));
+      if (op.alert >= 100) startChase(op, out);
     }
-    IC.State.saveState(state);
-    return { ok: true, message: '', raid, eraUp: out.eraUp, opx: out };
+    return { out, how: '' };
   }
 
   function startChase(op, out) {
@@ -423,10 +458,25 @@
   function leave(state) {
     const op = state.op;
     if (!op) return fail('Ese encargo ya ha terminado.');
+    if (op.over) {
+      state.op = null; // Ya lo has visto
+      IC.State.saveState(state);
+      return { ok: true, message: '' };
+    }
+    if (op.duo) {
+      if (IC.Duo.on(state)) return IC.Duo.leave(state);
+      IC.Duo.alone(state);
+    }
     if (op.chase) return fail('Ya es tarde para irse andando.');
-    const done = finish(state, 'left');
+    const done = finish(state, isExtra(state, op) ? 'done' : 'left');
     IC.State.saveState(state);
     return { ok: true, message: '', raid: done.raid, eraUp: done.eraUp, opx: { left: true, end: done.end } };
+  }
+
+  // ¿Ya está hecho lo que te pidieron? Lo que queda es por tu cuenta: si te vas, el encargo está cumplido
+  function isExtra(state, op) {
+    const { greed } = defOf(state, op);
+    return !!greed && op.path[op.step] === greed;
   }
 
   // --- CÓMO ACABA --- how: done | left | escaped | caught | surrender
@@ -487,11 +537,11 @@
       const emp = st.employers[st.activeEmployer] || st.employers.tuerto;
       emp.deals += 1;
     }
-    const got = [end.money ? `+${end.money}€` : '', end.items ? `+${end.items}` : '', end.tons ? `+${end.tons} t` : ''].filter(Boolean).join(', ');
+    const got = [end.money ? `+${money(end.money)}€` : '', end.items ? `+${end.items}` : '', end.tons ? `+${end.tons} t` : ''].filter(Boolean).join(', ');
     if (!ownerOf(op) || caught) IC.State.addLog(
       state,
       caught
-        ? `Te pillan en mitad de un encargo (${def.title}). Multa de ${end.fine}€${end.jail ? ' y calabozo' : ''}.`
+        ? `Te pillan en mitad de un encargo (${def.title}). Multa de ${money(end.fine)}€${end.jail ? ' y calabozo' : ''}.`
         : how === 'done'
         ? `Encargo hecho: ${def.title}${got ? ` (${got})` : ''}.`
         : how === 'escaped'
@@ -499,7 +549,8 @@
         : `Dejas un encargo a medias: ${def.title}${got ? ` (${got})` : ''}.`,
       caught ? 'danger' : how === 'done' ? 'success' : 'warning'
     );
-    if (caught) IC.Tell.say(state, 'pillan', { room: 'mitad de un encargo', cash: end.fine, v: end.jail ? state.street.jailUntilV : 0 });
+    if (op.duo) IC.Duo.tellEnd(state, op, how, end);
+    else if (caught) IC.Tell.say(state, 'pillan', { room: 'mitad de un encargo', cash: end.fine, v: end.jail ? state.street.jailUntilV : 0 });
     else if (!ownerOf(op)) IC.Tell.say(state, how === 'left' ? 'dejo' : 'hecho', { item: IC.Tell.title(def.title), cash: end.money });
     end.heat = Math.round(state.heat - heatBefore);
     end.respect = state.respect - respectBefore;
@@ -541,5 +592,8 @@
     end.trust = delta;
   }
 
-  IC.Jobs = { REFRESH_COST, ensure, info, here, saleOf, stockOf, lotKey, begin, view, keyOf, choose, leave, refreshBoard, chanceOf, defOf, isOpen, hoursText, twistsFor };
+  IC.Jobs = {
+    REFRESH_COST, ensure, info, here, saleOf, stockOf, lotKey, begin, view, keyOf, choose, leave, refreshBoard, chanceOf, defOf, isOpen, hoursText, twistsFor,
+    arrive, momentOf, odds, cannot, play, land, isExtra, finish, // Para los que se hacen entre dos (core/duo.js)
+  };
 })(window);

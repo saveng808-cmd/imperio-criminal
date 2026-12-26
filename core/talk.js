@@ -123,6 +123,7 @@
     if (to === GROUP) signGroup(chat, all, me);
     markSeen(chat, me, to, n); // Quien contesta ya ha leído lo de antes
     IC.Day.heard(state, me, key, { k: what.k, text });
+    IC.Duo.heard(state, me, key, what);
     return true;
   }
 

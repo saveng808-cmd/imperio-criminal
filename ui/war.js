@@ -7,7 +7,7 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   const esc = (s) => IC.View.util.esc(s);
-  const euros = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
+  const euros = (n) => `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
   const first = (name) => IC.State.firstName(name);
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const pct = (n) => `${Math.round(n * 100)} %`;

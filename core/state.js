@@ -63,7 +63,7 @@
     if (!sl) return '0g';
     if (isContrabandSlot(sl)) {
       const def = IC.Catalog.CONTRABAND_CATALOG && IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
-      if (def && def.unit === 'u') return `${Math.round(sl.grams || 0).toLocaleString('es-ES')} ${def.unitName || 'uds'}`;
+      if (def && def.unit === 'u') return `${Math.round(sl.grams || 0).toLocaleString('es-ES', { useGrouping: 'always' })} ${def.unitName || 'uds'}`;
     }
     return formatWeight(sl.grams || 0);
   }

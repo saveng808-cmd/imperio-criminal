@@ -293,6 +293,7 @@
           : IC.Coop.handleRemoteAction(state, link.pid, msg.n, msg.a);
       IC.State.saveState(state);
       sendSnapshot(link, state);
+      if (IC.Duo.changed()) h.guests.forEach((other) => other !== link && other.inGame && sendSnapshot(other, state));
       link.send({ t: 'res', id: msg.id, res });
       h.cb.onChange();
     } else if (/^(say|seen|react|write)$/.test(msg.t) && link.inGame) {
@@ -360,11 +361,12 @@
 
   const sendSnapshot = (link, state) => sendParts(link, IC.Coop.snapshotFor(state, link.pid));
 
-  // Lo que se ha escrito en el chat, sin esperar al siguiente segundo
+  // Lo que se ha escrito en el chat, sin esperar al siguiente segundo. Y si estáis en un encargo entre dos, todo
   function pushTalk() {
     if (!host) return;
     const state = host.cb.getState();
-    host.guests.forEach((link) => link.inGame && sendParts(link, IC.Talk.partsFor(state, link.pid)));
+    const all = IC.Duo.changed();
+    host.guests.forEach((link) => link.inGame && (all ? sendSnapshot(link, state) : sendParts(link, IC.Talk.partsFor(state, link.pid))));
   }
 
   // Solo viaja lo que ha cambiado desde la última vez

@@ -31,7 +31,7 @@
   let painted = '';
 
   const esc = (s) => IC.View.util.esc(s);
-  const euros = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
+  const euros = (n) => `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
   const strains = () => IC.Catalog.WEED_STRAINS;
   const modal = () => document.getElementById('modal-growshop');
   const isOpen = () => !modal().classList.contains('hidden');

@@ -29,6 +29,7 @@
     cobro: cash,
     coloco: cash,
     hecho: job,
+    juntos: (d) => ({ cash: d.cash / 2, jobs: 1 }), // Entre dos: la mitad para cada uno
     terreno: job,
     compra: buy,
     medias: buy,
@@ -38,6 +39,7 @@
     cosecha: (d) => ({ crop: d.grams }),
     riego: () => ({ water: 1 }),
     pillan: () => ({ fine: 1 }),
+    'pillan-dos': () => ({ fine: 1 }),
   };
 
   // A qué se puede retar. key: lo que se mira. pair: cómo se dice un resultado. eras: cuándo tiene sentido

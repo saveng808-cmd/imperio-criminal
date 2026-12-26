@@ -11,7 +11,7 @@
   const esc = (s) => IC.View.util.esc(s);
   const euros = (n) => `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
   const grams = (n) => (n > 999 ? IC.State.formatWeight(n) : `${Math.round(n)} g`);
-  const perGram = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES')} €/g`;
+  const perGram = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES', { useGrouping: 'always' })} €/g`;
   const strain = (id) => (IC.Catalog.WEED_STRAINS[id] || { name: 'hierba' }).name;
   const quality = (id) => IC.Catalog.WEED_QUALITIES[id] || IC.Catalog.WEED_QUALITIES.neutra;
   const street = (l, g) => IC.Catalog.getStreetPricePerGram(l.strainId, l.qualityId) * g;

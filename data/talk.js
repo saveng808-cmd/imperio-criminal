@@ -94,6 +94,9 @@
     voy: ['Voy a hacer un encargo: {item}.', 'Me pongo con un encargo: {item}.'],
     hecho: ['Encargo hecho: {item}.[ Traigo {money}.]', 'Ya está el encargo: {item}.[ Son {money}.]'],
     dejo: ['He dejado un encargo a medias: {item}. No lo veía claro.'],
+    juntos: ['<Encargo hecho con {mate}|Encargo hecho>: {item}.[ Son {money}.]', '<{mate} y yo hemos|Hemos> hecho el encargo: {item}.[ Traemos {money}.]'],
+    dejamos: ['<{mate} y yo dejamos|Dejamos> un encargo a medias: {item}. Otro día será.'],
+    'pillan-dos': ['Nos ha pillado la policía en mitad de un encargo<, a {mate} y a mí|>.[ {money} de multa.][ Estamos en el calabozo hasta las {hm}.]'],
 
     // --- DESDE LA ERA II ---
     cartel: ['¡Ya tenemos local propio! Desde hoy somos {item}.'],
@@ -148,7 +151,9 @@
     para: ['Voy a por ella.', '¡Gracias!'],
     paso: ['¡Gracias!', 'Me viene de lujo.', '👍'],
     reto: ['Acepto.', 'Hoy no.'],
+    junto: ['Voy contigo.', 'Ahora no puedo.'],
     acepto: ['¡A por ello!', 'Te voy a ganar.', '😎'],
+    suerte: ['¡Suerte!', 'Traed algo 😏'], // Dos se van a un encargo y tú no
     'otro-dia': ['Vale, otro día.', '👍'],
     thanks: ['¡Gracias!', '👍'],
     good: ['¡Bien!', '💸💸', '¡Qué máquina!', '👏'],
@@ -161,9 +166,9 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
-    bad: ['trampa', 'pillan', 'lio', 'roto', 'sinfiar', 'nada'],
+    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada'],
     sleep: ['duermo'],
   };
 

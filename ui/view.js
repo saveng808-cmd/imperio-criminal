@@ -281,7 +281,7 @@
     IC.Paint.into(document.getElementById('boss-avatar'), IC.FaceUI.mine(state, 60));
     document.getElementById('era-badge').textContent = `Era ${['I', 'II', 'III', 'IV'][state.era] || 'I'}`;
     document.getElementById('player-rank-badge').textContent = IC.State.getPlayerRank(state.respect, state.era);
-    document.getElementById('res-cash').textContent = `${Math.floor(state.cash).toLocaleString('es-ES')}€`;
+    document.getElementById('res-cash').textContent = `${Math.floor(state.cash).toLocaleString('es-ES', { useGrouping: 'always' })}€`;
 
     const stockValEl = document.getElementById('res-stock');
     const bpSlotsEl = document.getElementById('res-backpack-slots');
@@ -331,7 +331,7 @@
     document.getElementById('hud-virtual-day').textContent = `Día ${vDay} · ${scale === 0 ? 'En pausa' : vPhase.name}`;
     document.getElementById('hud-clock-pill').title = `${vPhase.name}: ${vPhase.desc}`;
 
-    document.getElementById('res-respect').textContent = state.respect.toLocaleString('es-ES');
+    document.getElementById('res-respect').textContent = state.respect.toLocaleString('es-ES', { useGrouping: 'always' });
     document.getElementById('res-moral-label').textContent = moralDescriptor(state.moral);
     document.getElementById('bar-moral').style.left = `${((state.moral + 100) / 200) * 100}%`;
     document.querySelectorAll('.js-clock').forEach((el) => {
@@ -1067,7 +1067,7 @@
              class="vault-loot-bubble ${vaultPct >= 100 ? 'full' : ''}"
              style="left:24%;top:62%"
              data-action="collect-vault"
-           >💵 +${vaultAmt.toLocaleString('es-ES')}€</button>`
+           >💵 +${vaultAmt.toLocaleString('es-ES', { useGrouping: 'always' })}€</button>`
         : '';
 
     const selB = IC.Catalog.BUILDINGS[selectedBuildingId] || IC.Catalog.BUILDINGS.garaje;
@@ -1086,13 +1086,13 @@
       selExtraHtml = `
         <div class="progress-wrap">
           <div class="progress-labels">
-            <span>Caja Fuerte (${tapaderaRate.toLocaleString('es-ES')}€/h)</span>
-            <span>${vaultAmt.toLocaleString('es-ES')}€ / ${vaultCap.toLocaleString('es-ES')}€</span>
+            <span>Caja Fuerte (${tapaderaRate.toLocaleString('es-ES', { useGrouping: 'always' })}€/h)</span>
+            <span>${vaultAmt.toLocaleString('es-ES', { useGrouping: 'always' })}€ / ${vaultCap.toLocaleString('es-ES', { useGrouping: 'always' })}€</span>
           </div>
           <div class="progress-bar"><div class="progress-fill ${vaultPct >= 100 ? 'red' : 'green'}" style="width:${vaultPct}%"></div></div>
         </div>
         <button class="btn btn-green btn-sm" data-action="collect-vault" ${vaultAmt <= 0 ? 'disabled' : ''}>
-          💵 Vaciar Caja Fuerte (+${vaultAmt.toLocaleString('es-ES')}€)
+          💵 Vaciar Caja Fuerte (+${vaultAmt.toLocaleString('es-ES', { useGrouping: 'always' })}€)
         </button>
       `;
     }
@@ -1147,9 +1147,9 @@
             ${
               isMax
                 ? '<span class="tag tag-green">★ Nivel Máximo</span>'
-                : `<span class="mono-tag">${isLocked ? `Compra: ${cost.toLocaleString('es-ES')}€` : `Mejora: ${cost.toLocaleString('es-ES')}€ · ${formatDuration(dur)}`}</span>
+                : `<span class="mono-tag">${isLocked ? `Compra: ${cost.toLocaleString('es-ES', { useGrouping: 'always' })}€` : `Mejora: ${cost.toLocaleString('es-ES', { useGrouping: 'always' })}€ · ${formatDuration(dur)}`}</span>
                    <button class="btn btn-amber btn-sm" data-action="upgrade-building" data-id="${selB.id}" ${canUpgrade ? '' : 'disabled'}>
-                     ${isLocked ? `Comprar (${cost.toLocaleString('es-ES')}€)` : blockedByHq ? 'Amplía antes tu local' : upg ? 'Obra en curso' : `Mejorar a Nv.${selLvl + 1}`}
+                     ${isLocked ? `Comprar (${cost.toLocaleString('es-ES', { useGrouping: 'always' })}€)` : blockedByHq ? 'Amplía antes tu local' : upg ? 'Obra en curso' : `Mejorar a Nv.${selLvl + 1}`}
                    </button>`
             }
           </div>
@@ -1176,7 +1176,7 @@
           (del) => `
           <div class="progress-wrap">
             <div class="progress-labels">
-              <span>${esc(del.amountText)} de ${esc(del.itemName)} a <strong>${esc(del.districtName)}</strong>, por ${del.payout.toLocaleString('es-ES')} €</span>
+              <span>${esc(del.amountText)} de ${esc(del.itemName)} a <strong>${esc(del.districtName)}</strong>, por ${del.payout.toLocaleString('es-ES', { useGrouping: 'always' })} €</span>
               <span data-countdown="${del.endsAt}"></span>
             </div>
             <div class="progress-bar" style="height:7px"><div class="progress-fill green" data-progress-start="${del.startedAt}" data-progress-end="${del.endsAt}"></div></div>
@@ -1226,11 +1226,11 @@
             ${
               active
                 ? `Cobertura: <strong data-countdown="${until}">${formatDuration(until - ts)}</strong> · <span style="color:#fca5a5">+15% Calor si caduca</span>`
-                : `Soborno: <strong>${c.cost.toLocaleString('es-ES')}€ / ${c.durationLabel}</strong>`
+                : `Soborno: <strong>${c.cost.toLocaleString('es-ES', { useGrouping: 'always' })}€ / ${c.durationLabel}</strong>`
             }
           </div>
           <div class="card-footer">
-            <span class="mono-tag">${c.cost.toLocaleString('es-ES')}€</span>
+            <span class="mono-tag">${c.cost.toLocaleString('es-ES', { useGrouping: 'always' })}€</span>
             <button class="btn btn-amber btn-sm" data-action="pay-bribe" data-id="${c.id}" ${canPay ? '' : 'disabled'}>
               ${active ? 'Renovar' : 'Sobornar'}
             </button>
@@ -1250,7 +1250,7 @@
         <div class="card ${activeFx && activeFx.endsAt > ts ? 'highlight-red' : ''}">
           <div class="card-top">
             <h4 class="card-title">🚨 ${esc(op.name)}</h4>
-            <span class="level-badge">${op.cost.toLocaleString('es-ES')}€</span>
+            <span class="level-badge">${op.cost.toLocaleString('es-ES', { useGrouping: 'always' })}€</span>
           </div>
           <p class="card-desc">${esc(op.desc)}</p>
           ${
@@ -1408,19 +1408,19 @@
         <div class="card vehicle-card ${isSel ? 'selected' : ''}" data-action="select-export-vehicle" data-id="${v.id}">
           <div class="card-top">
             <h4 class="card-title">${v.icon} ${esc(v.name)}</h4>
-            <span class="tag ${unlocked ? 'tag-green' : ''}">${unlocked ? `${v.capacityTons} t` : `🔒 ${v.unlockCost.toLocaleString('es-ES')}€`}</span>
+            <span class="tag ${unlocked ? 'tag-green' : ''}">${unlocked ? `${v.capacityTons} t` : `🔒 ${v.unlockCost.toLocaleString('es-ES', { useGrouping: 'always' })}€`}</span>
           </div>
           <p class="card-desc">${esc(v.desc)}</p>
           <div class="pill-stats-row">
             <span class="stat-pill amber">⏱ ~${v.durationSecs}s</span>
-            <span class="stat-pill">Gasto: ${v.runCost.toLocaleString('es-ES')}€</span>
+            <span class="stat-pill">Gasto: ${v.runCost.toLocaleString('es-ES', { useGrouping: 'always' })}€</span>
             <span class="stat-pill red">Riesgo base ${Math.round(v.baseRisk * 100)}%</span>
           </div>
           ${
             !unlocked
               ? `<div class="card-footer">
                    <button class="btn btn-amber btn-sm" style="width:100%" data-action="unlock-vehicle" data-id="${v.id}" ${state.cash < v.unlockCost ? 'disabled' : ''}>
-                     Comprar ${v.icon} (${v.unlockCost.toLocaleString('es-ES')}€)
+                     Comprar ${v.icon} (${v.unlockCost.toLocaleString('es-ES', { useGrouping: 'always' })}€)
                    </button>
                  </div>`
               : ''
@@ -1481,13 +1481,13 @@
             <h4 class="card-title">🎯 Despacho hacia ${esc(selDest.name)} (${esc(selDest.region)})</h4>
             <p class="card-desc">${esc(selDest.desc)}</p>
           </div>
-          <span class="tag tag-green">${selDest.pricePerTon.toLocaleString('es-ES')}€ / tonelada</span>
+          <span class="tag tag-green">${selDest.pricePerTon.toLocaleString('es-ES', { useGrouping: 'always' })}€ / tonelada</span>
         </div>
         <div class="pill-stats-row">
           <span class="stat-pill amber">Transporte: ${selVeh.icon} ${esc(selVeh.name)} (${selVeh.capacityTons} t)</span>
-          <span class="stat-pill green">Cobro estimado: ${estPayout.toLocaleString('es-ES')}€${prefMult > 1 ? ' (+10% ruta ideal)' : ''}</span>
+          <span class="stat-pill green">Cobro estimado: ${estPayout.toLocaleString('es-ES', { useGrouping: 'always' })}€${prefMult > 1 ? ' (+10% ruta ideal)' : ''}</span>
           <span class="stat-pill red">Riesgo Aduana/Radar: ${Math.round(estRisk * 100)}%</span>
-          <span class="stat-pill">Logística: ${selVeh.runCost.toLocaleString('es-ES')}€</span>
+          <span class="stat-pill">Logística: ${selVeh.runCost.toLocaleString('es-ES', { useGrouping: 'always' })}€</span>
         </div>
         <div class="card-footer">
           <span class="muted-sm">El Inspector de Aduanas, Hackers, Los del Puerto y La Firma reducen el riesgo de intercepción.</span>
@@ -1555,9 +1555,9 @@
 
     const baseStrip = document.getElementById('event-base-strip');
     if (pending.exportShipment) {
-      baseStrip.textContent = `Cargamento en juego: ${pending.exportShipment.tons} t · Valor total: ${pending.exportShipment.payout.toLocaleString('es-ES')}€`;
+      baseStrip.textContent = `Cargamento en juego: ${pending.exportShipment.tons} t · Valor total: ${pending.exportShipment.payout.toLocaleString('es-ES', { useGrouping: 'always' })}€`;
     } else {
-      baseStrip.textContent = `Botín base: +${(pending.baseReward || 0).toLocaleString('es-ES')}€ · Calor base: +${pending.baseHeat || 0}%`;
+      baseStrip.textContent = `Botín base: +${(pending.baseReward || 0).toLocaleString('es-ES', { useGrouping: 'always' })}€ · Calor base: +${pending.baseHeat || 0}%`;
     }
 
     const optsHost = document.getElementById('event-options');
@@ -1567,7 +1567,7 @@
       if (ok) anyUnlocked = true;
       const fxParts = [];
       if (opt.effects.cash) {
-        fxParts.push(opt.effects.cash > 0 ? `+${opt.effects.cash.toLocaleString('es-ES')}€` : `-${Math.abs(opt.effects.cash).toLocaleString('es-ES')}€`);
+        fxParts.push(opt.effects.cash > 0 ? `+${opt.effects.cash.toLocaleString('es-ES', { useGrouping: 'always' })}€` : `-${Math.abs(opt.effects.cash).toLocaleString('es-ES', { useGrouping: 'always' })}€`);
       }
       if (opt.effects.tons) fxParts.push(`+${opt.effects.tons} t`);
       if (opt.effects.exportOutcome === 'full') fxParts.push('100% del cargamento');
@@ -1614,19 +1614,19 @@
     const modal = document.getElementById('modal-offline');
     const items = [];
     if (summary.energyGained > 0) items.push(`⚡ Energía regenerada: +${summary.energyGained}`);
-    if (summary.vaultAdded >= 1) items.push(`🏪 Caja Tapadera: +${Math.floor(summary.vaultAdded).toLocaleString('es-ES')}€`);
+    if (summary.vaultAdded >= 1) items.push(`🏪 Caja Tapadera: +${Math.floor(summary.vaultAdded).toLocaleString('es-ES', { useGrouping: 'always' })}€`);
     if (summary.tonsProduced > 0) items.push(`📦 Producción del cártel: +${summary.tonsProduced} t`);
     if (summary.heatReduced > 0) items.push(`❄ Calor reducido: -${summary.heatReduced}%`);
     if (summary.buildingCompleted) items.push(`🏛 Obra terminada: ${summary.buildingCompleted}`);
-    if (summary.exportsCompleted > 0) items.push(`✈ ${summary.exportsCompleted} exportación(es) completadas: +${summary.exportsCash.toLocaleString('es-ES')}€`);
+    if (summary.exportsCompleted > 0) items.push(`✈ ${summary.exportsCompleted} exportación(es) completadas: +${summary.exportsCash.toLocaleString('es-ES', { useGrouping: 'always' })}€`);
     if (summary.jobReady) items.push(`📋 Encuentro listo: "${summary.jobReady}"`);
-    if (summary.routesCompleted > 0) items.push(`🚚 Los viajes que quedaban por acabar: +${summary.routesCash.toLocaleString('es-ES')}€`);
-    if (summary.workerSalesCash > 0) items.push(`👥 Tu gente vendió ${IC.State.formatWeight(summary.workerSalesGrams)}: +${Math.floor(summary.workerSalesCash).toLocaleString('es-ES')}€`);
+    if (summary.routesCompleted > 0) items.push(`🚚 Los viajes que quedaban por acabar: +${summary.routesCash.toLocaleString('es-ES', { useGrouping: 'always' })}€`);
+    if (summary.workerSalesCash > 0) items.push(`👥 Tu gente vendió ${IC.State.formatWeight(summary.workerSalesGrams)}: +${Math.floor(summary.workerSalesCash).toLocaleString('es-ES', { useGrouping: 'always' })}€`);
     if (summary.promotions.length > 0) items.push(`★ Ya son lugartenientes: ${summary.promotions.join(', ')}`);
-    if (summary.taxAccrued > 0) items.push(`🗺 Impuestos territoriales: +${summary.taxAccrued.toLocaleString('es-ES')}€`);
+    if (summary.taxAccrued > 0) items.push(`🗺 Impuestos territoriales: +${summary.taxAccrued.toLocaleString('es-ES', { useGrouping: 'always' })}€`);
     if (summary.bribesExpired.length > 0) items.push(`⚠ Sobornos caducados (+15% Calor): ${summary.bribesExpired.join(', ')}`);
     if (summary.betrayals.length > 0) summary.betrayals.forEach((b) => items.push(`🗡 ${b}`));
-    if (summary.raidTriggered) items.push(`🚨 ¡REDADA AUTOMÁTICA! Perdiste ${summary.raidTriggered.lostCash.toLocaleString('es-ES')}€ (40%).`);
+    if (summary.raidTriggered) items.push(`🚨 ¡REDADA AUTOMÁTICA! Perdiste ${summary.raidTriggered.lostCash.toLocaleString('es-ES', { useGrouping: 'always' })}€ (40%).`);
     if (items.length === 0) return;
 
     document.getElementById('offline-duration-text').textContent = `Tiempo transcurrido: ${formatDuration(summary.elapsedSecs)}.`;
@@ -1785,7 +1785,7 @@
               <div class="bp-slot-name">${esc(x.name)}</div>
               <div class="bp-slot-weight-row">
                 <span class="bp-weight-pill">${IC.State.formatSlotAmount(sl).replace('pastillas', 'uds')}</span>
-                <span class="bp-val-mini">~${x.worth.toLocaleString('es-ES')}€</span>
+                <span class="bp-val-mini">~${x.worth.toLocaleString('es-ES', { useGrouping: 'always' })}€</span>
               </div>
             </div>
           </button>
@@ -1863,7 +1863,7 @@
             </div>
             <div class="bp-metric-box">
               <span class="mono-tag">VALOR EST.</span>
-              <strong style="color:#4ade80;font-size:1rem">${x.worth.toLocaleString('es-ES')}€</strong>
+              <strong style="color:#4ade80;font-size:1rem">${x.worth.toLocaleString('es-ES', { useGrouping: 'always' })}€</strong>
             </div>
           </div>
 
@@ -1888,7 +1888,7 @@
           ${bags.length ? `<p class="bp-ready">Aparte, ${bags.length === 1 ? 'la bolsa' : 'las bolsas'} de ${bags.map((m) => `${esc(IC.State.firstName(m.sender))} (${IC.Stash.nice(m.bag.grams)} g)`).join(', ')}.</p>` : ''}
           <div class="bp-tray-footer">
             <span class="mono-tag">Huecos: <strong>${used} de ${total}</strong></span>
-            <span class="mono-tag">En la calle vale: <strong style="color:#4ade80">${totalValue.toLocaleString('es-ES')}€</strong></span>
+            <span class="mono-tag">En la calle vale: <strong style="color:#4ade80">${totalValue.toLocaleString('es-ES', { useGrouping: 'always' })}€</strong></span>
           </div>
         </div>
         ${inspectorHtml}
@@ -1962,7 +1962,7 @@
 
     // Lo que no es hierba también te lo compra: lo de los encargos y, con laboratorio, lo que hagas en él
     const loads = IC.State.getContrabandSlots(state);
-    const cash = (n) => `+${n.toLocaleString('es-ES')} €`;
+    const cash = (n) => `+${n.toLocaleString('es-ES', { useGrouping: 'always' })} €`;
     const cartelDeliverHtml =
       loads.length === 0
         ? ''

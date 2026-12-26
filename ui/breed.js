@@ -25,7 +25,7 @@
   const B = () => IC.Breed;
   const T = () => IC.Genes.TRAITS;
   const esc = (s) => IC.View.util.esc(s);
-  const euros = (n) => `${Math.round(n).toLocaleString('es-ES')} €`;
+  const euros = (n) => `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
   const lasts = (v) => IC.GrowShop.lasts(v);
   const modal = () => document.getElementById('modal-breed');
   const root = () => document.getElementById('breed-modal-body');

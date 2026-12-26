@@ -105,7 +105,7 @@
       maxLevel: 6,
       unlockCost: 550,
       desc: 'Blanquea dinero (150€ × nivel/hora) y enfría Calor Policial (-5% × nivel/hora). Caja fuerte tope: 1.200€ × nivel.',
-      effectText: (lvl) => (lvl === 0 ? 'Sin construir — Cómpralo para generar ingresos pasivos' : `${(150 * lvl).toLocaleString('es-ES')}€/h · -${lvl * 5}% Calor/h · Caja ${(1200 * lvl).toLocaleString('es-ES')}€`),
+      effectText: (lvl) => (lvl === 0 ? 'Sin construir — Cómpralo para generar ingresos pasivos' : `${(150 * lvl).toLocaleString('es-ES', { useGrouping: 'always' })}€/h · -${lvl * 5}% Calor/h · Caja ${(1200 * lvl).toLocaleString('es-ES', { useGrouping: 'always' })}€`),
       upgradeCost: (lvl) => 750 * lvl * lvl,
       upgradeDuration: (lvl) => 55 * lvl * lvl,
     },

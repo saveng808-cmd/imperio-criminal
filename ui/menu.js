@@ -69,7 +69,7 @@
   // --- PANTALLAS ---
   function describe(s) {
     const era = IC.Catalog.ERAS[s.era];
-    return `${era ? era.name : ''} · Día ${s.day} · ${s.cash.toLocaleString('es-ES')}€ · ${s.respect} Respeto`;
+    return `${era ? era.name : ''} · Día ${s.day} · ${s.cash.toLocaleString('es-ES', { useGrouping: 'always' })}€ · ${s.respect} Respeto`;
   }
 
   // La primera app de Android no podía vibrar ni dejar la pantalla encendida. Se instala encima, con las partidas dentro

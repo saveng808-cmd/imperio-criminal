@@ -153,7 +153,7 @@
     }
     if (res.message) IC.View.showToast(res.message, res.ok ? 'success' : 'error');
     if (res.raid) {
-      IC.View.showToast(`¡REDADA! Pierdes ${res.raid.lostCash.toLocaleString('es-ES')}€ y quedas herido.`, 'error');
+      IC.View.showToast(`¡REDADA! Pierdes ${res.raid.lostCash.toLocaleString('es-ES', { useGrouping: 'always' })}€ y quedas herido.`, 'error');
     }
     // Para llegar a algún sitio tiene que pasar el tiempo
     if (state.timeScale === 0 && ((state.street && state.street.travelingTo) || res.needsTime)) togglePause();
@@ -190,12 +190,7 @@
   // La patrulla de la escena al día y, si te paran o estás en un encargo, su ventana delante
   function refreshPolice() {
     IC.PoliceUI.refresh(state, (res) => handleActionResult(res, 'click'));
-    IC.JobsUI.refresh(state, (res) => {
-      handleActionResult(res, 'click');
-      // La escena era de una misión y ha salido bien: seguís hablando
-      const end = res.opx && res.opx.end;
-      if (end && end.questUid) IC.QuestsUI.open(state, end.questUid);
-    });
+    refreshJobs();
     IC.QuestsUI.refresh(state);
     IC.TrainUI.refresh(state);
     IC.HomeUI.refresh(state);
@@ -206,6 +201,14 @@
     IC.BarrioUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
     IC.ClimbUI.refresh(state, () => handleActionResult(IC.Actions.closeClimb(state), 'click'));
+  }
+  function refreshJobs() {
+    IC.JobsUI.refresh(state, (res) => {
+      handleActionResult(res, 'click');
+      // La escena era de una misión y ha salido bien: seguís hablando
+      const end = res.opx && res.opx.end;
+      if (end && end.questUid) IC.QuestsUI.open(state, end.questUid);
+    });
   }
   const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
 
@@ -710,7 +713,7 @@
           break;
         case 'dealer-deliver-contra': {
           whenDone(IC.Actions.deliverContrabandToCartel(state, IC.View.getActiveDealerId(), Number(id), Number(btn.dataset.grams) || 0), (res) =>
-            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
+            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES', { useGrouping: 'always' })}€` : '', 'green')
           );
           break;
         }
@@ -1138,7 +1141,7 @@
           break;
         case 'collect-vault': {
           const amt = Math.floor(state.buildings.tapaderaVault);
-          handleActionResult(IC.Actions.collectTapaderaVault(state), 'cash', btn, `+${amt.toLocaleString('es-ES')}€`, 'green');
+          handleActionResult(IC.Actions.collectTapaderaVault(state), 'cash', btn, `+${amt.toLocaleString('es-ES', { useGrouping: 'always' })}€`, 'green');
           break;
         }
         case 'open-face':
@@ -1191,6 +1194,12 @@
             handleActionResult(res, 'click', btn);
           });
           break;
+        case 'ask-op': // Proponérselo a quien juega contigo
+          IC.DuoUI.ask(state, id);
+          break;
+        case 'join-op':
+          IC.DuoUI.join(state, id);
+          break;
         case 'goto-job':
         case 'open-jobs':
           if (IC.FX) IC.FX.playSfx('click');
@@ -1238,13 +1247,13 @@
         // Banda
         case 'collect-worker-cash': {
           whenDone(IC.Actions.collectHenchmanCash(state, id), (res) =>
-            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
+            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES', { useGrouping: 'always' })}€` : '', 'green')
           );
           break;
         }
         case 'collect-all-worker-cash': {
           whenDone(IC.Actions.collectAllHenchmenCash(state), (res) =>
-            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES')}€` : '', 'green')
+            handleActionResult(res, 'cash', btn, res.ok ? `+${res.netCash.toLocaleString('es-ES', { useGrouping: 'always' })}€` : '', 'green')
           );
           break;
         }
@@ -1317,7 +1326,7 @@
           break;
         case 'collect-tax': {
           const tax = Math.floor(state.pendingDistrictTax);
-          handleActionResult(IC.Actions.collectDistrictTax(state), 'cash', btn, `+${tax.toLocaleString('es-ES')}€`, 'green');
+          handleActionResult(IC.Actions.collectDistrictTax(state), 'cash', btn, `+${tax.toLocaleString('es-ES', { useGrouping: 'always' })}€`, 'green');
           break;
         }
 
@@ -1671,15 +1680,16 @@
       IC.MatesUI.reset();
       IC.TalkUI.start(state);
       IC.View.showToast(`Estás en la partida de ${state.coopView.hostName}.`, 'success');
-    } else if (Object.keys(parts).some((k) => k.startsWith('talk'))) refreshAll(); // Lo que te escriben, al momento
+    } else if (Object.keys(parts).some((k) => k.startsWith('talk')) || (parts.op || {}).duo) refreshAll(); // Lo que te escriben y lo que hacéis entre dos, al momento
     if (!hadPending && state.pendingEvent) IC.View.renderEventModal(state, now);
   }
 
   function refreshAll() {
     const now = IC.State.nowSec();
     IC.View.renderHeader(state, now);
+    IC.TalkUI.tick(state); // Antes de pintar: lo que acaba de decir alguien le sale encima
     renderIfChanged(now);
-    IC.TalkUI.tick(state);
+    if ((state.op || {}).duo) refreshJobs();
   }
 
   // --- ENTRAR Y SALIR DE UNA PARTIDA ---
@@ -1788,8 +1798,8 @@
         // El invitado solo dibuja: la partida avanza en el navegador del anfitrión
         IC.View.renderHeader(state, tickNow);
         IC.View.updateCountdownsInPlace(tickNow, state);
-        renderIfChanged(tickNow);
         IC.TalkUI.tick(state);
+        renderIfChanged(tickNow);
         refreshPolice();
         return;
       }
@@ -1815,11 +1825,11 @@
       announcePersonal(summary);
       if (summary.exportsCompleted > 0) {
         if (IC.FX) IC.FX.playSfx('cash');
-        IC.View.showToast(`✈ ¡Exportación entregada! +${summary.exportsCash.toLocaleString('es-ES')}€`, 'success');
+        IC.View.showToast(`✈ ¡Exportación entregada! +${summary.exportsCash.toLocaleString('es-ES', { useGrouping: 'always' })}€`, 'success');
       }
       if (summary.cityDeliveriesCompleted > 0) {
         if (IC.FX) IC.FX.playSfx('cash');
-        IC.View.showToast(`🎭 ¡Entrega camuflada completada! +${summary.cityDeliveriesCash.toLocaleString('es-ES')}€`, 'success');
+        IC.View.showToast(`🎭 ¡Entrega camuflada completada! +${summary.cityDeliveriesCash.toLocaleString('es-ES', { useGrouping: 'always' })}€`, 'success');
       }
       if (summary.buildingCompleted) {
         if (IC.FX) IC.FX.playSfx('upgrade');
@@ -1855,8 +1865,8 @@
       IC.View.renderHeader(state, tickNow);
       IC.View.updateCountdownsInPlace(tickNow, state);
 
-      renderIfChanged(tickNow);
       IC.TalkUI.tick(state);
+      renderIfChanged(tickNow);
       refreshPolice();
 
       if (!hadPending && state.pendingEvent) {

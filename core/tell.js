@@ -145,6 +145,7 @@
     c.said = (k, r, who) =>
       t.lines.some((m) => (!who || m.from === who) && m.k === k && (r ? m.r === r : c.v - m.v < STALE)) || t.wait.some((m) => m.k === k && (!r || m.r === r));
     c.dare = IC.Day.offered(state, t);
+    c.plan = IC.Duo.offered(state, t);
     c.orderOf = (m) => (m.r ? c.mates.find((o) => o.owner === m.from && o.msg.id === m.r) : null) || null;
     c.line = openLine(c);
     return c;
@@ -154,6 +155,7 @@
   function isWanted(c, m) {
     const o = c.orderOf(m);
     if (m.k === 'reto') return !!c.dare && c.dare.n === m.n;
+    if (m.k === 'junto') return !!c.plan && c.plan.n === m.n;
     if (m.k === 'pide-bolsa') return !!o && (o.how === 'casa' || o.how === 'nada') && !c.said('voy-bolsa', m.r);
     if (m.k === 'pide-compra') return !!o && o.short > 0 && !c.said('voy-compra', m.r);
     if (m.k === 'pide-genero') return !c.grams && !c.said('voy-compra');
@@ -187,6 +189,10 @@
         put(A.reto[0], 'acepto', m.r);
         return put(A.reto[1], 'otro-dia', m.r);
       }
+      if (m.k === 'junto') {
+        put(A.junto[0], 'voy-contigo', m.r);
+        return put(A.junto[1], 'no-voy', m.r);
+      }
       if (m.k === 'pide-bolsa' && o.how === 'nada') return all('sin-bolsa');
       put(A[m.k][0], { 'pide-bolsa': 'voy-bolsa', 'pide-riego': 'voy-riego' }[m.k] || 'voy-compra', m.r);
       return put(A[m.k][1]);
@@ -201,6 +207,11 @@
     }
     if (m.k === 'paso' && m.a) return some('paso', 2);
     if (m.k === 'acepto' || m.k === 'otro-dia') return some(m.k, 2);
+    if (m.k === 'voy-contigo' || m.k === 'no-voy') {
+      const plan = c.t.lines.filter((x) => x.k === 'junto' && x.r === m.r && x.from && x.from !== m.from && x.n < m.n).pop();
+      if (m.k === 'no-voy') return plan && plan.from === c.t.me ? some('otro-dia', 2) : undefined;
+      return some(plan && plan.from === c.t.me ? 'acepto' : 'suerte', 1);
+    }
     if (/^voy-/.test(m.k || '')) return all('thanks'); // Se ha ofrecido
     if (!m.a) return /\?\s*$/.test(m.text) ? all('ask') : some('talk', 3);
     const mood = Object.keys(D.MOOD).find((id) => D.MOOD[id].includes(m.k)) || 'care';

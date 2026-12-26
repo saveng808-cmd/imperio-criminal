@@ -53,7 +53,7 @@
   const TONE = { good: ['#5fcf92', 92], mid: ['#e9bd4e', 62], low: ['#ee9a4d', 36], bad: ['#ef6f60', 12], off: ['#a39888', 50] };
   const VERB = { venta: 'Le vendes', casa: 'Viene a comprarte', compra: 'Le compras', porte: 'Le llevas', vuelo: 'Le envías en avión' };
   const goods = (d) => (d.kind === 'porte' ? 'un paquete cerrado' : `${D.amount(d, d.grams)} de ${D.goodsText(d)}`);
-  const perUnit = (d, n, g) => `${(Math.round((n / g) * 10) / 10).toLocaleString('es-ES')} ${pills(d) ? '€ cada una' : '€/g'}`;
+  const perUnit = (d, n, g) => `${(Math.round((n / g) * 10) / 10).toLocaleString('es-ES', { useGrouping: 'always' })} ${pills(d) ? '€ cada una' : '€/g'}`;
   const have = (state, d) => D.goodsFor(state, d).reduce((n, l) => n + l.grams, 0);
 
   // =========================================================================

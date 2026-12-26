@@ -42,7 +42,7 @@
   const dayOf = (v) => Math.floor((v - 360) / DAY); // El día empieza a las 6:00
   const hm = (v) => IC.State.formatVirtualHM(v);
   const first = (name) => IC.State.firstName(name);
-  const money = (n) => Math.round(n).toLocaleString('es-ES');
+  const money = (n) => Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' });
   // Cobran un jornal: lo que piden o traen equivale a unos pocos días de sueldo
   const scaleOf = (state) => 0.25 + 0.2 * Math.max(1, state.buildings.garito || 1);
 
