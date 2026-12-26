@@ -550,6 +550,7 @@
   // where: si le paran fuera de la ciudad, { place, g, text } con el sitio y lo que llevaba
   function arrest(state, h, why, summary, where) {
     const zone = zoneOf(h, vNow(state));
+    const spot = where ? where.place : IC.Live.where(state, h); // Si vendía en la calle, donde estuviera
     const got = where || IC.Staff.seize(state, h); // Lo que llevaba encima se pierde
     const n = round10((480 + Math.min(900, got.g * 2.2)) * scaleOf(state));
     h.pendingCash = Math.floor((h.pendingCash || 0) * 0.5);
@@ -557,8 +558,8 @@
     jail(state, h, nextMorning(vNow(state), 4), 'dentro');
     h.life.off.open = true;
     h.life.riskV = 0;
-    const issue = open(state, 'detenido', h, { zona: zone, lugar: where ? where.place : '', g: got.text, variant: got.g ? '' : 'nada', n, m: round10(n * 0.35) }, summary);
-    IC.State.addLog(state, `Detienen a ${h.name}${got.g ? ` con ${got.text}` : ''}${why === 'raid' ? ' en la redada' : ` en ${where ? where.place : ZONES[zone]}`}. Quiroga espera instrucciones.`, 'danger');
+    const issue = open(state, 'detenido', h, { zona: zone, lugar: spot, g: got.text, variant: got.g ? '' : 'nada', n, m: round10(n * 0.35) }, summary);
+    IC.State.addLog(state, `Detienen a ${h.name}${got.g ? ` con ${got.text}` : ''}${why === 'raid' ? ' en la redada' : ` en ${spot || ZONES[zone]}`}. Quiroga espera instrucciones.`, 'danger');
     return issue;
   }
   function riskOf(state, h, base) {

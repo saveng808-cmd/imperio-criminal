@@ -81,6 +81,8 @@
     const v = vNow(state);
     return D.SLOTS.map((s) => slotOf(state, dayOf(v), s)).filter((o) => o && o.toV > v);
   }
+  // Lo de un sitio a una hora cualquiera. Sin lo que solo sabe un jugador: sirve para colocar a la gente de la banda
+  const crowdAt = (state, zone, v) => D.SLOTS.map((s) => slotOf(state, dayOf(v), s)).find((o) => o && o.zone === zone && o.fromV <= v && o.toV > v) || null;
   const occasion = (state, zone) => {
     const v = vNow(state);
     const c = state.barrio && state.barrio.crowd;
@@ -867,5 +869,5 @@
     return [ev ? `${ev.id}${ev.knock ? 'x' : ''}${ev.fromV}${ev.used.length}${ev.end ? 1 : 0}${ev.text.length}` : '', b.crowd ? b.crowd.toV : 0, JSON.stringify(b.rivals), b.watch ? b.watch.untilV : 0, today(state).filter((o) => o.fromV <= vNow(state)).length].join('|');
   }
 
-  IC.Barrio = { ZONES, ensure, tick, waitLimit, hang, answer, dismiss, face, view, occasion, today, idle, clearFor, watchMult, signature, start, placeName, _test: { MAKE, spawn } };
+  IC.Barrio = { ZONES, ensure, tick, waitLimit, hang, answer, dismiss, face, view, occasion, crowdAt, today, idle, clearFor, watchMult, signature, start, placeName, _test: { MAKE, spawn } };
 })(window);

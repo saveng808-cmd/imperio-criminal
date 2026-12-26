@@ -716,12 +716,16 @@
     const hour = hourOf(v);
     if (hour >= 4 && hour < 10) return;
     const w = h.work;
-    w.sell = Math.min(9, w.sell + (rateOf(h) * STEP) / 60);
+    // Según dónde se ponga vende más o menos. Con una patrulla delante o en mitad de otra cosa, nada (core/live.js)
+    const k = IC.Live.pace(state, h, v);
+    if (!k) return;
+    const hours = (STEP / 60) * cover(state) * IC.Live.danger(state, h, v);
+    w.sell = Math.min(9, w.sell + (k * rateOf(h) * STEP) / 60);
     // De noche, primero lo del laboratorio
     const spent = w.sell >= 1 ? IC.Lab.nightSale(state, h, v, ctx.summary) : 0;
     if (spent) {
       w.sell -= spent;
-      IC.Crew.onSales(state, h, (STEP / 60) * cover(state), ctx.summary);
+      IC.Crew.onSales(state, h, hours, ctx.summary);
       return;
     }
     const stock = lots(state);
@@ -753,7 +757,7 @@
         w.act = '';
       }
     }
-    IC.Crew.onSales(state, h, (STEP / 60) * cover(state), ctx.summary);
+    IC.Crew.onSales(state, h, hours, ctx.summary);
   }
 
   // Con un matón cerca, los sustos son menos. Cada uno cubre a tres
@@ -1265,6 +1269,10 @@
       return { text: d ? `${IC.Deals.progress(state, d).text}. Vuelve ${IC.Deals.when(state, d.trip.backV)}` : 'En la carretera', tone: 'ok' };
     }
     if (w.trip) return { text: `En ${IC.Crew.ZONES[w.trip.dest]}. Vuelve a las ${IC.State.formatVirtualHM(w.trip.endV)}`, tone: 'ok' };
+    if (h.role === 'chaval' && !(hour >= 4 && hour < 10) && !goods(state).length) return { text: 'No tiene nada que vender', tone: 'bad' };
+    const live = IC.Live.doing(state, h, v); // En qué sitio está o si te espera
+    if (live) return live;
+    if (h.role === 'chaval') return null;
     if (h.role === 'jardinero') {
       if (hour < 9 || hour >= 21) return null;
       const list = roomsOf(state, h);
@@ -1276,11 +1284,6 @@
       return { text: n ? `Pendiente de ${n === 1 ? 'una planta' : `${n} plantas`}` : 'Preparando la tierra', tone: 'ok' };
     }
     if (h.role === 'quimico') return IC.Lab.doing(state, h);
-    if (h.role === 'chaval') {
-      if (hour >= 4 && hour < 10) return null;
-      if (!goods(state).length) return { text: 'No tiene nada que vender', tone: 'bad' };
-      return { text: w.act && v - (w.actV || 0) < 45 ? w.act : `Vendiendo en ${IC.Crew.zoneName(h, v)}`, tone: 'ok' };
-    }
     if (night) return null;
     if (h.role === 'conductor') return hour >= 22 ? null : { text: 'Esperando una carga', tone: 'idle' };
     if (h.role === 'contable') return hour >= 21 ? null : { text: v < w.busyV && w.act ? w.act : 'Con las cuentas', tone: 'ok' };

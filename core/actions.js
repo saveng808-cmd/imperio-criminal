@@ -104,15 +104,16 @@
     const ts = now || IC.State.nowSec();
     const loc = IC.Catalog.STREET_LOCATIONS[locationId];
     if (!loc) return fail('Lugar desconocido.');
+    const destName = state.era > 0 && locationId === 'piso' ? IC.Rooms.hqName(state) : loc.name;
     const stuck = IC.Police.blocked(state);
     if (stuck) return fail(stuck);
     if (state.street.location === locationId && !state.street.travelingTo) {
-      return ok(`Ya estás en ${loc.name}.`);
+      return ok(`Ya estás en ${destName}.`);
     }
     const minsCost = getTravelCostMins(state);
     const energyCost = getTravelEnergyCost(state, locationId);
     if (energyCost > 0 && state.energy < energyCost) {
-      return fail(`Necesitas ${energyCost}⚡ de Energía para ir a ${loc.name}. Vuelve a Tu Piso (0⚡) para descansar.`);
+      return fail(`Necesitas ${energyCost}⚡ de Energía para ir a ${loc.name}. Vuelve ${state.era > 0 ? 'al local' : 'a Tu Piso'} (0⚡) para descansar.`);
     }
     if (energyCost > 0) {
       state.energy = IC.State.clamp(state.energy - energyCost, 0, 100);
@@ -127,7 +128,6 @@
       virtualMinutesCost: minsCost,
     };
     IC.State.saveState(state);
-    const destName = state.era > 0 && locationId === 'piso' ? IC.Rooms.hqName(state) : loc.name;
     return ok(`Yendo a ${destName} (+${minsCost} min${energyCost > 0 ? ` · -${energyCost}⚡` : ''})...`);
   }
 

@@ -247,7 +247,7 @@
   };
   const FAIL = {
     casa: ['{quien} ha venido, ha mirado las estanterías vacías y se ha ido. Yo no sabía dónde meterme.', 'Se ha presentado {quien} y no había nada que enseñar. Le he hecho un café. Se lo ha dejado entero.'],
-    viaje: ['Lo de {quien} se ha perdido. Nos ha estado esperando en {ciudad} como un{a} pasmarote.', 'Acaba de llamar {quien}. No hemos aparecido y no le ha hecho ninguna gracia.'],
+    viaje: ['Lo de {quien} se ha perdido. Nos ha estado esperando en {ciudad} como un pasmarote.', 'Acaba de llamar {quien}. No hemos aparecido y no le ha hecho ninguna gracia.'],
     anular: ['Se lo he dicho a {quien}. Ha estado un rato callad{o}. Mala señal.', 'Anulado. {quien} me ha preguntado si somos una banda o una comunidad de vecinos.'],
   };
 

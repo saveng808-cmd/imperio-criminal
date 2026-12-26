@@ -118,6 +118,7 @@
       ${tiles([['Vende al día', `${Math.round(S.perDay(h))} g`], ['Hoy lleva', `${Math.round(h.work.today)} g`], ['Se queda', `${S.cutOf(h)} %`]])}
       ${cash(h)}
       <div class="cw-foot"><span>${grams ? `Vende de tu almacén: quedan ${weight(grams)}` : 'No queda nada que vender en el almacén'}</span><button class="btn btn-secondary" data-action="open-backpack">Almacén</button></div>
+      ${IC.LiveUI.fileHtml(state, h)}
       <h5>Sus clientes <span>${list.length} de ${max}</span></h5>
       ${
         list.length

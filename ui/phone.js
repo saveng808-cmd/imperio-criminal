@@ -284,7 +284,7 @@
       .map((t) => {
         const m = t.last;
         const log = m.chatLog && m.chatLog.length ? m.chatLog : [{ from: 'client', text: m.text || '', vMin: m.vMin }];
-        const line = log[log.length - 1];
+        const line = log.filter((l) => l.from !== 'note').pop() || log[log.length - 1];
         const fresh = t.msgs.some((x) => (x.status === 'unread' && !x.promised && !isDraft(x)) || IC.Chat.options(state, x).length > 0);
         const held = t.msgs.find((x) => x.status === 'unread' && x.promised);
         const meet = t.msgs.find((x) => x.status === 'accepted' && x.kind === 'client_order');
@@ -334,6 +334,7 @@
         log.forEach((line) => {
           if (typeof line.vMin === 'number') v = line.vMin;
           if (line.text.startsWith('🚫')) return;
+          if (line.from === 'note') return void items.push({ note: line.text, v });
           items.push({ from: line.from, text: line.text, v, q: line.qualityId || (line.from === 'me' ? offered : ''), pic: line.pic });
           // Los proveedores no siempre dicen lo que piensan: debajo se aclara cómo les ha sentado
           const after = line.from === 'client' && (m.kind === 'boss_ask' || m.kind === 'boss_note') ? IC.RoadData.noteOf(line.text) : null;
@@ -712,6 +713,7 @@
       typing = '<div class="ph-msg them tail ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></div>';
     }
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
+    const live = msgs.find((m) => m.kind === 'live' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
     // Quien te ha pedido algo (core/quests.js): si espera respuesta, solo eso; si no, lo que toca y lo de siempre debajo
@@ -733,6 +735,8 @@
       ? '<p class="ph-closed">Mensaje enviado</p>'
       : ask
       ? crewReplies(state, ask)
+      : live && IC.LiveUI.replies(state, live)
+      ? IC.LiveUI.replies(state, live)
       : threat
       ? warReplies(state, threat)
       : boss
@@ -938,7 +942,7 @@
         const here = cur === loc.id;
         const mark = here ? 'Tú' : n > 0 ? n : loc.id === 'trastero' && (state.tutorialStep === 0 || debt > 0) ? (debt > 0 ? '€' : '!') : '';
         const name = state.era > 0 && loc.id === 'piso' ? IC.Rooms.hqName(state) : placeName(loc.id);
-        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}${IC.PoliceUI.pinBadge(state, loc.id)}${IC.BarrioUI.pinBadge(state, loc.id)}${IC.MatesUI.pinBadge(state, loc.id)}</span><small>${esc(name)}</small></button>`;
+        return `<button class="ph-pin ${here ? 'here' : n > 0 ? 'meet' : mark ? 'warn' : ''}" style="left:${x}%;top:${y}%" data-action="travel-loc" data-id="${loc.id}"><span>${loc.icon}${mark !== '' ? `<b>${mark}</b>` : ''}${IC.PoliceUI.pinBadge(state, loc.id)}${IC.BarrioUI.pinBadge(state, loc.id)}${IC.MatesUI.pinBadge(state, loc.id)}${IC.LiveUI.pinBadge(state, loc.id)}</span><small>${esc(name)}</small></button>`;
       })
       .join('');
     const v = vNow(state);
@@ -956,7 +960,7 @@
     return {
       cls: 'is-map',
       head: header('Mapa', { right: `<span class="ph-count">+${cost} min, -${energy} energía</span>` }),
-      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : '<p class="ph-empty small">Toca un sitio para ir. A Tu Piso siempre se vuelve gratis.</p>'}${IC.BarrioUI.mapNotes(state)}${IC.PoliceUI.mapNotes(state)}`,
+      body: `<div class="ph-map"><img src="assets/scene_mapa.jpg" alt="" />${pins}</div>${tutorial}${go ? `<div class="ph-list">${go}</div>` : tutorial ? '' : `<p class="ph-empty small">Toca un sitio para ir. ${state.era > 0 ? 'Al local' : 'A Tu Piso'} siempre se vuelve gratis.</p>`}${IC.BarrioUI.mapNotes(state)}${IC.PoliceUI.mapNotes(state)}`,
       dock: 'maps',
     };
   }
@@ -1126,6 +1130,7 @@
       });
     state.phone.activeApp = 'chats';
     render(state);
+    IC.LiveUI.again();
   }
 
   // Abre los encargos por el que te interesa
@@ -1153,6 +1158,7 @@
     openThread = null;
     openPerson = null;
     render(state);
+    IC.LiveUI.again();
   }
 
   function showPerson(state, id) {
@@ -1183,6 +1189,7 @@
       const chat = el.querySelector('.is-thread .ph-scroll');
       if (chat) chat.scrollTop = chat.scrollHeight;
     }
+    IC.LiveUI.again();
   }
 
   // how: 'soft' para lo que se avisa solo y 'loud' para lo que te escribe otro jugador. Sin nada, los mensajes del barrio

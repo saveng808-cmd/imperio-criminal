@@ -153,7 +153,7 @@
   function later(state) {
     const jail = state.street.jailUntilV;
     if (jail > Math.floor(state.worldMinutes || 0)) return { text: `Estás en el calabozo. Sales a las ${hm(jail)}` };
-    const now = IC.BarrioUI.urgent(state) || asked(state) || IC.QuestsUI.urgent(state) || IC.DealsUI.urgent(state);
+    const now = IC.BarrioUI.urgent(state) || asked(state) || IC.LiveUI.urgent(state) || IC.QuestsUI.urgent(state) || IC.DealsUI.urgent(state);
     if (now) return now;
     const goal = IC.Climb.active(state) ? IC.ClimbUI.line(state) : null;
     const work = goal && goal.gift ? goal : stuck(state) || goal;

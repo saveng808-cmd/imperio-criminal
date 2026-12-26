@@ -1,0 +1,105 @@
+/* Imperio Criminal — Tu gente, en directo: el aviso que se contesta de un toque y dónde vende cada uno (lo pinta ui/live.js).
+   En la calle usan las figuras de mates.css y la tarjeta de barrio.css */
+
+.lv-host { position: fixed; left: 16px; bottom: 16px; z-index: 125; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
+.lv-host > * { pointer-events: auto; }
+
+/* --- LO QUE PREGUNTA --- */
+.lv-card { position: relative; overflow: hidden; padding: 12px 14px 18px; border: 2px solid #000; border-radius: 14px; background: #17120f; color: #f4ecdf; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(242, 179, 61, 0.42); animation: lvIn 0.34s cubic-bezier(0.2, 0.95, 0.3, 1); }
+@keyframes lvIn { from { opacity: 0; transform: translateY(34px) scale(0.97); } }
+.lv-card header { display: flex; align-items: center; gap: 11px; }
+.lv-face { flex: none; line-height: 0; }
+.lv-face .npc-sprite-frame { border: 2px solid #000; border-radius: 11px; box-shadow: none; }
+.lv-who-name { flex: 1; min-width: 0; }
+.lv-who-name strong { display: block; overflow: hidden; font-family: var(--font-serif); font-size: 1.14rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.lv-who-name small { display: block; margin-top: 2px; color: #cdbfa9; font-size: 0.9rem; }
+.lv-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: -4px -6px 0 0; align-self: flex-start; padding: 0; border: 0; border-radius: 10px; background: none; color: #cdbfa9; cursor: pointer; touch-action: manipulation; }
+.lv-x:hover { background: #33291f; color: #fff0d8; }
+.lv-x svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.lv-x:focus-visible, .lv-dot:focus-visible, .lv-place:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+
+.lv-body { margin: 9px 0 11px; }
+.lv-say { margin: 0; font-size: 1.03rem; line-height: 1.42; text-wrap: pretty; }
+.lv-was { margin: 0 0 6px; padding-left: 9px; border-left: 3px solid #5b4a37; color: #b9aa95; font-size: 0.92rem; line-height: 1.36; }
+.lv-say.tell { color: #dccfbc; font-style: italic; }
+.lv-say.ph-typing { display: flex; gap: 6px; align-items: center; min-height: 28px; }
+.lv-say.ph-typing i { background: #a4937c; }
+.lv-mine { width: fit-content; max-width: 88%; margin: 0 0 8px auto; padding: 6px 12px 7px; border-radius: 13px 13px 4px 13px; background: #2b6b4f; color: #f0fff6; font-size: 0.96rem; line-height: 1.35; }
+.lv-card .br-got { margin: 9px 0 0; }
+.lv-card.done { padding-bottom: 5px; }
+.br-got li.flat { background: #3a3027; color: #ecdfcb; }
+
+/* Lo que sabes de quien compra */
+.lv-facts { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 9px 0 0; padding: 0; list-style: none; }
+.lv-facts li { padding: 3px 9px; border-radius: 7px; background: #26303c; color: #cfe0f6; font-size: 0.88rem; line-height: 1.3; }
+.ph-crew .lv-facts { margin: 0 0 2px; }
+
+.lv-opts { display: grid; gap: 6px; }
+.lv-opts.two { grid-template-columns: 1fr 1fr; }
+.lv-opts.two > :last-child:nth-child(odd), .lv-opts.two > .lv-go { grid-column: 1 / -1; }
+.lv-card .br-opt { gap: 9px; min-height: 46px; padding: 6px 12px; background: #372c23; font-size: 0.98rem; }
+.lv-card .br-opt:not(:disabled):hover { background: #57411f; }
+.lv-card .br-opt:disabled { background: none; }
+.lv-card .br-opt b { color: #f3c667; font-size: 1.02rem; }
+.lv-card .br-opt b.good { color: #8fdcaa; }
+.lv-card .br-opt b.low { color: #f3a598; }
+.lv-card .br-opt.lv-you { background: #57411f; }
+.lv-card .br-opt.lv-you:hover { background: #6a5027; }
+.lv-card .br-opt.lv-go { justify-content: center; border-style: solid; background: #223a30; color: #d9f7e6; text-align: center; }
+.lv-card .br-opt.lv-go:hover { background: #2b4d3e; }
+.lv-card .br-opt.lv-go small { color: #a9d3bd; }
+
+/* Lo que va a esperar */
+.lv-left { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: linear-gradient(var(--amber-bright), var(--amber-bright)) 0 0 / var(--left) 100% no-repeat, #3a312a; transition: background-size 0.9s linear; }
+.lv-left.low { background-image: linear-gradient(#e2553f, #e2553f); }
+
+/* --- PARA LUEGO: su cara y lo que le queda de paciencia alrededor --- */
+.lv-dot { position: relative; display: grid; place-items: center; width: 72px; height: 72px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(var(--amber-bright) var(--left), #3a312a 0); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7); cursor: pointer; touch-action: manipulation; animation: lvIn 0.3s cubic-bezier(0.2, 0.95, 0.3, 1); }
+.lv-dot.low { background: conic-gradient(#e2553f var(--left), #3a312a 0); }
+.lv-dot .npc-sprite-frame { width: 60px !important; height: 60px !important; border: 3px solid #17120f; border-radius: 50%; box-shadow: none; }
+.lv-dot b { position: absolute; right: -4px; top: -4px; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid #17120f; border-radius: 50%; background: var(--amber-bright); color: #1c1206; font-family: var(--font-serif); font-size: 1.05rem; line-height: 1; }
+.lv-dot:hover { transform: translateY(-2px); }
+
+/* Los avisos pequeños se apartan del grande */
+@media (min-width: 701px) {
+  body.lv-open .toast-container { left: 434px; }
+}
+
+/* --- EN LA CALLE --- */
+.lv-who .mt-name { font-size: 0.98rem; }
+.stage-wrap:has(.br-talk) .lv-who { z-index: 2; }
+
+/* --- EN SU FICHA: dónde vende --- */
+.lv-places { display: grid; gap: 6px; }
+.lv-place { display: flex; flex-direction: column; gap: 1px; min-height: 46px; justify-content: center; padding: 6px 12px; border: 2px solid #000; border-radius: 9px; background: #2a221c; color: #f4ecdf; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.lv-place:not(:disabled):hover { background: #3a2f26; }
+.lv-place.on { border-color: var(--amber); background: #3d2f1b; }
+.lv-place:disabled { cursor: default; }
+.lv-place strong { font-size: 0.98rem; }
+.lv-place small { color: #cdbfa9; font-size: 0.86rem; }
+
+/* --- EN EL MAPA DEL MÓVIL --- */
+.lv-pin { position: absolute; left: 72%; top: 50%; display: flex; transform: translateY(-50%); }
+.lv-pin .npc-sprite-frame { flex: none; border: 2px solid #14110f; border-radius: 50%; box-shadow: none; }
+.lv-pin .npc-sprite-frame + .npc-sprite-frame { margin-left: -9px; }
+.lv-pin.asks .npc-sprite-frame:first-child { border-color: var(--amber-bright); }
+
+@media (max-width: 700px) {
+  .lv-host { left: 8px; bottom: 8px; width: calc(100vw - 16px); }
+  .lv-host:has(.lv-dot) { left: 12px; bottom: 12px; width: auto; }
+  .lv-card { padding: 11px 12px 17px; }
+  .lv-dot { width: 64px; height: 64px; }
+  /* La calle se ve pequeña: en vez de la frase entera, una interrogación */
+  .lv-who .mt-say { padding: 0 11px 1px; border-radius: 12px; background: var(--amber-bright); font-size: 0; }
+  .lv-who .mt-say::before { content: '?'; font: 700 1.2rem/1.35 var(--font-serif); }
+  .lv-who .mt-say::after { border-top-color: var(--amber-bright); }
+  .lv-dot .npc-sprite-frame { width: 53px !important; height: 53px !important; }
+  body.lv-open .phone-fab { visibility: hidden; }
+  body.lv-open .toast-container { top: 118px; bottom: auto; }
+  body.lv-open .ph-banner-host { right: 12px; bottom: calc(var(--lv-h, 0px) + 18px); }
+}
+/* Con un minijuego, un encargo o una cámara delante, espera */
+body:has(.tn:not(.hidden)) .lv-host { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lv-card, .lv-dot { animation: none; }
+}

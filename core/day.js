@@ -25,6 +25,7 @@
     venta: sale,
     debe: sale,
     calle: sale,
+    ayudo: sale,
     llevo: sale,
     cobro: cash,
     coloco: cash,

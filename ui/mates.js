@@ -61,6 +61,12 @@
       .join('');
   }
 
+  // Los huecos que ocupáis, para que nadie más se ponga ahí: { wide, phone }
+  function taken(state) {
+    const n = here(state).length;
+    return { wide: (SPOTS[state.street.location] || STREET).slice(0, n), phone: PHONE.slice(0, n) };
+  }
+
   // Desde la Era II, junto al local: quién anda por casa
   function pins(state) {
     const all = here(state);
@@ -150,6 +156,7 @@
   // =========================================================================
   const ACTS = {
     open(id) {
+      IC.LiveUI.leave();
       open = id;
       app.refresh();
       const card = document.querySelector('.mt-card');
@@ -187,5 +194,5 @@
     });
   }
 
-  IC.MatesUI = { init, layer, pins, pinBadge, panel, portrait, here, sees, signature: () => open, reset: () => (open = '') };
+  IC.MatesUI = { init, layer, taken, pins, pinBadge, panel, portrait, here, sees, signature: () => open, reset: () => (open = '') };
 })(window);

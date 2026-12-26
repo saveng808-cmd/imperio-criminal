@@ -964,13 +964,13 @@
     }
     if (locId === 'piso' || waitingHere.length < 2) pinsHtml += IC.SkillsUI.spots(state, locId) + IC.BarrioUI.spots(state, locId) + IC.JobsUI.spots(state, locId) + IC.QuestsUI.spots(state, locId); // Con dos clientes delante no queda sitio
     const strangerHtml = IC.BarrioUI.panel(state);
-    const talkHtml = strangerHtml || IC.MatesUI.panel(state);
+    const talkHtml = strangerHtml || IC.MatesUI.panel(state) || IC.LiveUI.panel(state);
     if (talkHtml) pinsHtml = talkHtml; // Con alguien delante, lo demás espera
     if (st.travelingTo) pinsHtml = '';
 
     const travelHtml = st.travelingTo
       ? `<div class="travel-overlay">
-           <span>🚶 Yendo a ${esc(IC.Catalog.STREET_LOCATIONS[st.travelingTo.locationId].name)}...</span>
+           <span>🚶 Yendo a ${esc(state.era > 0 && st.travelingTo.locationId === 'piso' ? IC.Rooms.hqName(state) : IC.Catalog.STREET_LOCATIONS[st.travelingTo.locationId].name)}...</span>
            <span class="tag">+${st.travelingTo.virtualMinutesCost || 5} min en la ciudad</span>
          </div>`
       : '';
@@ -992,7 +992,7 @@
             ${state.era > 0 ? '<button class="btn btn-amber btn-sm" data-action="travel-loc" data-id="piso">Volver al barrio</button>' : ''}
           </div>
         </div>
-        ${IC.MatesUI.layer(state, !!strangerHtml)}
+        ${IC.MatesUI.layer(state, !!strangerHtml)}${IC.LiveUI.layer(state, !!strangerHtml)}
         ${hotspotsHtml}
         ${travelHtml}
       </div>

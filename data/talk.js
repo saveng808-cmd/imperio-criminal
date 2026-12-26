@@ -116,6 +116,11 @@
     prima: ['Le he dado una prima a {who}: {money}.'],
     cobros: ['He cobrado lo de {who}: {money}.'],
     recojo: ['He recogido lo de toda la banda: {money}.'],
+    consulta: ['Le he contestado a {who}: «{item}».', '{who} tenía una duda. Le he dicho: «{item}».', 'A {who} le he dicho «{item}».'],
+    'consulta-voy': ['He ido a {place} a echarle una mano a {who}. Arreglado.', 'Lo de {who} en {place} está arreglado. He ido yo.'],
+    'consulta-mal': ['He ido a {place} a ayudar a {who} y no ha salido muy bien.'],
+    ayudo: ['He estado vendiendo con {who} en {place}: {g} de {strain}, {money}.', '{who} y yo hemos vendido {g} de {strain} en {place}. Son {money}.'],
+    mando: ['He mandado a {who} a {place}.', '{who} se va a vender a {place}.'],
     barrios: ['He cobrado lo de nuestros barrios: {money}.'],
     soborno: ['El {item} ya está de nuestra parte. Han sido {money}.'],
     terreno: ['Ganamos terreno en {place}: ya tenemos un {n} %.[ Y {money} de su caja.]'],
@@ -174,9 +179,9 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'mision', 'pista', 'quienfue'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'mision', 'pista', 'quienfue'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
-    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber'],
+    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal'],
     sleep: ['duermo'],
   };
 

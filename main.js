@@ -60,6 +60,7 @@
       phoneApp: s.phone.activeApp,
       face: s.face,
       mate: IC.MatesUI.signature(),
+      live: [IC.Live.signature(s), IC.LiveUI.signature()],
       police: IC.PoliceUI.signature(s),
       tons: s.exports.tonsStock,
       ships: s.exports.activeShipments.map((x) => x.id),
@@ -199,6 +200,7 @@
     IC.HaggleUI.refresh(state);
     IC.DealsUI.refresh(state);
     IC.BarrioUI.refresh(state);
+    IC.LiveUI.refresh(state);
     IC.RoadUI.refresh(state, (name) => handleActionResult(IC.Actions.nameCartel(state, name), 'stamp'));
     IC.ClimbUI.refresh(state, () => handleActionResult(IC.Actions.closeClimb(state), 'click'));
   }
@@ -211,6 +213,26 @@
     });
   }
   const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
+
+  // Ir a un sitio de la ciudad, estés donde estés. btn: lo que has pulsado
+  function travelTo(id, btn) {
+    const there = state.street.location === id && !state.street.travelingTo;
+    bagTrip = null;
+    IC.Bags.close();
+    IC.View.closeBackpackModal();
+    IC.View.leaveHq(state);
+    IC.SkillsUI.close();
+    if (there || !btn || btn.closest('.sk')) window.scrollTo({ top: 0, behavior: 'smooth' });
+    IC.View.setTab('sede', state);
+    IC.Phone.toggle(false); // Guarda el móvil al desplazarte para ver la escena entera
+    if (btn && btn.classList.contains('ph-banner')) btn.remove();
+    // Si ya estás allí no hay viaje: basta con enseñarte la escena
+    if (there) {
+      if (IC.FX) IC.FX.playSfx('click');
+      return;
+    }
+    handleActionResult(IC.Actions.travelToLocation(state, id, IC.State.nowSec()), 'click', btn);
+  }
 
   // La mesa de embolsar solo está en el piso: si estás en la calle, vas y se abre al llegar
   let bagTrip = null; // Para qué cita y con qué hierba: [id, variedad|calidad]
@@ -316,6 +338,7 @@
     IC.TalkUI.init({ state: () => state, toast: IC.View.showToast, refresh: refreshAll });
     IC.FaceUI.init({ state: () => state, act: (res) => handleActionResult(res) });
     IC.MatesUI.init({ state: () => state, act: (res, btn) => handleActionResult(res, 'stamp', btn), refresh: refreshAll });
+    IC.LiveUI.init({ state: () => state, whenDone, act: (res, sfx) => handleActionResult(res, sfx || 'click'), travel: (id) => travelTo(id), refresh: refreshAll });
     IC.DealsUI.init({
       state: () => state,
       whenDone,
@@ -573,23 +596,16 @@
           IC.View.renderActiveTab(state, now);
           IC.CrewUI.reveal();
           break;
-        case 'travel-loc': {
-          const there = state.street.location === id && !state.street.travelingTo;
-          bagTrip = null;
-          IC.Bags.close();
-          IC.View.closeBackpackModal();
-          IC.View.leaveHq(state);
-          IC.SkillsUI.close();
-          if (there || btn.closest('.sk')) window.scrollTo({ top: 0, behavior: 'smooth' });
-          IC.View.setTab('sede', state);
-          IC.Phone.toggle(false); // Guarda el móvil al desplazarte para ver la escena entera
-          if (btn.classList.contains('ph-banner')) btn.remove();
-          // Si ya estás allí no hay viaje: basta con enseñarte la escena
-          if (there) {
-            if (IC.FX) IC.FX.playSfx('click');
-            break;
-          }
-          handleActionResult(IC.Actions.travelToLocation(state, id, now), 'click', btn);
+        case 'travel-loc':
+          travelTo(id, btn);
+          break;
+        case 'live-open':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.LiveUI.open();
+          break;
+        case 'live-answer': {
+          const msg = state.phone.messages.find((m) => m.liveId === id);
+          if (msg) replyLater(msg.id, IC.Actions.answerLive, [id, btn.dataset.choice], 'click');
           break;
         }
         case 'stash-mattress':
@@ -1632,7 +1648,7 @@
     if (summary.newPhoneMsg) {
       if (IC.FX) IC.FX.playSfx('buzz');
       IC.Phone.buzz();
-      IC.Phone.notifyMessage(summary.newPhoneMsg);
+      if (!IC.LiveUI.shows(summary.newPhoneMsg)) IC.Phone.notifyMessage(summary.newPhoneMsg);
     }
     if (summary.plantAlert) {
       if (IC.FX) IC.FX.playSfx('buzz');
@@ -1680,6 +1696,7 @@
       IC.Menu.hide();
       IC.CoopUI.updateButton();
       IC.MatesUI.reset();
+      IC.LiveUI.reset();
       IC.TalkUI.start(state);
       IC.View.showToast(`Estás en la partida de ${state.coopView.hostName}.`, 'success');
     } else if (Object.keys(parts).some((k) => k.startsWith('talk')) || (parts.op || {}).duo) refreshAll(); // Lo que te escriben y lo que hacéis entre dos, al momento
@@ -1719,6 +1736,7 @@
     if (IC.Face.clean(state.face)) IC.FaceUI.keep(IC.FaceUI.saved() || state.face);
     else state.face = IC.FaceUI.saved();
     IC.MatesUI.reset();
+    IC.LiveUI.reset();
     IC.State.startClock(state);
     const now = IC.State.nowSec();
     playing = true;
@@ -1742,6 +1760,7 @@
     IC.State.saveState(state);
     playing = false;
     IC.Coop.setMode('menu');
+    IC.LiveUI.reset();
     closeAllModals();
     IC.Menu.showRoom();
   }
