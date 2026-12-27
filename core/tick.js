@@ -334,7 +334,7 @@
           const wasMeetup = m.status === 'accepted';
           const letDown = !wasMeetup && m.promised && !m.rounds;
           // Con el juego cerrado no podías ir: eso no te lo tiene en cuenta
-          const noShow = wasMeetup && !isOffline && !m.isTrap && state.era === 0 && (state.tutorialStep || 0) >= 3;
+          const noShow = wasMeetup && !isOffline && !m.isTrap && (state.tutorialStep || 0) >= 3;
           m.status = 'expired';
           m.ask = null;
           if (m.kind === 'client_order') {
@@ -374,6 +374,7 @@
         }
       });
 
+      IC.Petty.tick(state, isOffline, summary); // Los clientes que te quedas y los apaños que te proponen
       IC.Stash.sweep(state); // Las bolsas de las citas que se han caído
 
       // Resolución de deudas de clientes (3-6 horas virtuales después)
@@ -384,8 +385,8 @@
           const owed = c.owedToYou;
           c.debtDueAtV = 0;
           IC.People.onDebtPaid(c, owed, vCurr);
-          // Con banda ya no te escriben a ti: el dinero llega a la caja
-          if (state.era > 0) {
+          // A los que lleva tu gente ya no te escriben a ti: el dinero llega a la caja
+          if (!IC.Petty.isOwn(state, c)) {
             c.owedToYou = 0;
             IC.Books.move(state, 'contactos', owed);
             IC.State.addLog(state, `${c.name} paga los ${IC.State.dots(owed)} € que te debía.`, 'success', now);
@@ -437,7 +438,7 @@
         if (!c.ghosted && !c.blockedByPlayer && c.pendingFeedback && vCurr >= (c.pendingFeedback.dueAtV || 0) && !talkingTo(state, c)) {
           const fb = c.pendingFeedback;
           c.pendingFeedback = null;
-          if (state.era > 0) {
+          if (!IC.Petty.isOwn(state, c)) {
             c.trust = IC.State.clamp((c.trust || 40) + (fb.type === 'praise' ? 4 : fb.type === 'real_scam' ? -10 : 0) + (fb.extra ? fb.weightTrust : 0) + (fb.later ? fb.later.trust : 0), 0, 100);
             return;
           }
@@ -726,8 +727,9 @@
         } else {
           // Los clientes escriben cuando les hace falta (core/people.js), dejando siempre un respiro entre uno y otro.
           // Recados, trampas y recomendados llevan su propio ritmo: cada 1.5–2.5 horas virtuales.
-          // Desde la Era II a los clientes los atiende tu gente: a ti solo te llegan los recados y los socios
+          // Desde la Era II te escriben los clientes que te has quedado (core/petty.js). Los demás son cosa de tu gente
           const ownClients = !(state.era > 0);
+          const kept = !ownClients && IC.Petty.own(state).length > 0;
           const phase = IC.State.getDayPhase(vCurr);
           state.phone.nextMsgAtV = vCurr + Math.round((40 + Math.random() * 35) * IC.Fest.mod(state, 'mensajes'));
           const specialTurn = vCurr >= (state.phone.nextSpecialAtV || 0) && !state.phone.callFirst;
@@ -746,7 +748,8 @@
           const canSendWhileDry = !hasGrams && activeClientMsgs === 0 && Math.random() < 0.42;
           // En la Era IV la mitad de los avisos son de brokers internacionales
           const brokerTurn = specialTurn && state.era === 3 && !state.phone.flashExportBonus && Math.random() < 0.5;
-          if (!brokerTurn && (ownClients ? (hasGrams && activeClientMsgs < maxTalks) || canSendWhileDry : specialTurn)) {
+          const canWrite = (ownClients || kept) && ((hasGrams && activeClientMsgs < maxTalks) || canSendWhileDry);
+          if (!brokerTurn && (canWrite || (!ownClients && specialTurn))) {
             // Quien tiene algo a medias contigo, o espera que le contestes a una queja, no pide otra vez
             const activeIds = new Set(
               state.phone.messages
@@ -762,7 +765,7 @@
             }
             // Solo te recomienda quien está contento con lo que le pasaste y se fía de ti
             const referrers = state.phone.contacts.filter(
-              (c) => !c.ghosted && !c.blockedByPlayer && c.liked && (c.trust || 0) >= 55
+              (c) => !c.ghosted && !c.blockedByPlayer && c.liked && (c.trust || 0) >= 55 && IC.Petty.isOwn(state, c)
             );
 
             // Quedadas realistas dentro de 30m, 45m o 60m virtuales
@@ -819,9 +822,9 @@
                 vMin: vCurr,
                 expiresAtV: vCurr + 240,
               };
-            } else if (!ownClients) {
+            } else if (!canWrite) {
               newMsg = null;
-            } else if (state.street.dealsDone >= 3 && roll < 0.12 && referrers.length > 0 && !state.phone.messages.some((m) => m.isTrap && m.status === 'unread')) {
+            } else if (ownClients && state.street.dealsDone >= 3 && roll < 0.12 && referrers.length > 0 && !state.phone.messages.some((m) => m.isTrap && m.status === 'unread')) {
               const trapTpl = IC.Voice.pick('trampa', IC.Catalog.TRAP_TEMPLATES);
               // La trampa siempre cita a alguien de tu agenda: si no, cantaría demasiado
               const fakeRef = referrers[Math.floor(Math.random() * referrers.length)];
@@ -910,7 +913,7 @@
               };
             } else {
               // Escribe quien lo necesita: se le acaba, tiene dinero y es su hora
-              const cli = IC.People.pickBuyer(state, vCurr, (x) => !activeIds.has(x.id));
+              const cli = IC.People.pickBuyer(state, vCurr, (x) => !activeIds.has(x.id) && IC.Petty.isOwn(state, x));
               if (cli) {
                 const cliK = (IC.Catalog.WEED_KNOWLEDGE_META && IC.Catalog.WEED_KNOWLEDGE_META[cli.weedKnowledge]) || { anyChance: 0.45 };
                 // Si quedó contento, casi siempre vuelve a por lo mismo

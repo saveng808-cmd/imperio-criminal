@@ -572,7 +572,21 @@
       if (!by[key]) by[key] = { key, strainId: l.strainId, qualityId: l.qualityId, grams: 0, held: !!hold[key] };
       by[key].grams += l.grams;
     });
-    return Object.values(by).sort((a, b) => b.grams - a.grams);
+    // Lo que has prometido tú para una cita tampoco
+    if (!all) promised(state).forEach((a) => {
+      const l = by[`${a.strainId}|${a.qualityId}`];
+      if (l) l.grams = Math.max(0, l.grams - Math.ceil(a.grams));
+    });
+    return Object.values(by).filter((l) => l.grams > 0).sort((a, b) => b.grams - a.grams);
+  }
+  // Las citas cerradas de todos los jugadores que aún no tienen la bolsa hecha
+  function promised(state) {
+    const phones = [IC.Coop ? IC.Coop.hostPhoneOf(state) : state.phone].concat(Object.values((state.coop && state.coop.profiles) || {}).map((p) => p.phone));
+    const seen = new Set();
+    return phones
+      .flatMap((p) => (p && p.messages) || [])
+      .filter((m) => m.kind === 'client_order' && m.status === 'accepted' && m.agreed && !m.bag && !m.bagHome && !seen.has(m.id) && seen.add(m.id))
+      .map((m) => m.agreed);
   }
   const street = (l) => IC.Catalog.getStreetPricePerGram(l.strainId, l.qualityId);
 
@@ -608,8 +622,10 @@
     return mine.concat(...theirs).filter((c) => !seen.has(c.id) && seen.add(c.id));
   }
   const alive = (c) => !c.ghosted && !c.blockedByPlayer;
+  // A los que llevas tú en persona (c.mine, core/petty.js) no les vende nadie más
+  const shared = (state) => contacts(state).filter((c) => alive(c) && !c.mine);
   function sellerOf(state, contact) {
-    const h = contact && contact.by ? byId(state, contact.by) : null;
+    const h = contact && contact.by && !contact.mine ? byId(state, contact.by) : null;
     return h && h.role === 'chaval' ? h : null;
   }
   const clientsOf = (state, h) => contacts(state).filter((c) => c.by === h.id && alive(c));
@@ -619,7 +635,7 @@
     const kids = crewOf(state, 'chaval');
     const load = {};
     kids.forEach((h) => (load[h.id] = 0));
-    const list = contacts(state).filter(alive);
+    const list = shared(state);
     list.forEach((c) => {
       if (sellerOf(state, c)) load[c.by] += 1;
       else if (c.by) c.by = '';
@@ -634,6 +650,7 @@
 
   function setSeller(state, contactId, henchId) {
     ensure(state);
+    if (henchId === 'yo') return IC.Petty.keep(state, contactId);
     const c = contacts(state).find((x) => x.id === contactId);
     const h = byId(state, henchId);
     if (!c) return fail('Ese contacto ya no está.');
@@ -641,6 +658,7 @@
     if (c.by === h.id) return ok('');
     if (clientsOf(state, h).length >= maxContacts(h)) return fail(`${first(h)} no puede llevar a más gente.`);
     c.by = h.id;
+    delete c.mine;
     return ok(`${c.name} es cosa de ${first(h)}.`);
   }
 
@@ -1036,7 +1054,7 @@
   // Los chavales conocen a gente: cuando están a gusto te traen clientes
   function bringFriends(state, v) {
     const kids = onDuty(state, 'chaval').filter((h) => h.loyalty >= 55 && v - h.work.since > DAY);
-    const room = crewOf(state, 'chaval').reduce((n, h) => n + maxContacts(h), 0) - contacts(state).filter(alive).length;
+    const room = crewOf(state, 'chaval').reduce((n, h) => n + maxContacts(h), 0) - shared(state).length;
     if (!kids.length || room < 1 || Math.random() > Math.min(0.75, 0.25 * kids.length)) return;
     const h = pick(kids);
     const c = IC.Road.addFriend(state, `Lo conoce ${first(h)}`);

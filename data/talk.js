@@ -71,6 +71,7 @@
     pago: ['Le he pagado a {dealer} los {money} que le debíamos. Estamos en paz.', 'Deuda con {dealer} pagada: {money}.'],
     acuenta: ['Le he dado {money} a {dealer}. Todavía le debemos {owe}.'],
     roto: ['{dealer} se ha hartado de regatear conmigo. Hoy no hay trato.', 'He apretado demasiado a {dealer} y nos quedamos sin trato.'],
+    apano: ['Un apaño con {who}: {item}.[ Entran {money}.]', 'Cosas con {who}: {item}.[ {money} para la caja.]'],
     coloco: ['Le he vendido {item} a {dealer} por {money}.'],
     // Correr la voz en El Patio de que algo va a faltar
     voz: ['He corrido la voz de que va a faltar {strain} y ha colado: mañana se paga mejor. Hoy no la vendamos.', 'Mañana la {strain} se paga mejor. El rumor es mío, así que guardemos la que tengamos.'],
@@ -193,7 +194,7 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
     bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja'],
     sleep: ['duermo'],

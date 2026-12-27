@@ -400,7 +400,7 @@
     if (kind === 'stood') {
       const c = contactOf(state, msg);
       const sore = IC.People.grudge(c, v);
-      if (state.era > 0 || !sore || !sore.open || !['unread', 'expired'].includes(msg.status)) return [];
+      if (!IC.Petty.isOwn(state, c) || !sore || !sore.open || !['unread', 'expired'].includes(msg.status)) return [];
       const p = peace(state, c);
       return [
         { id: 'gift', label: 'Te lo compenso', hint: 'Un gramo de regalo en la próxima', tone: 'go' },

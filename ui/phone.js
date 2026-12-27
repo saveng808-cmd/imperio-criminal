@@ -230,7 +230,8 @@
       .filter((m) => m.kind === 'client_order' && m.status === 'accepted')
       .sort((a, b) => (a.meetAtV || 0) - (b.meetAtV || 0));
     const debt = Object.values(state.street.employers || {}).reduce((s, r) => s + (r.debt || 0), 0);
-    const low = (state.era > 0 ? [] : state.phone.contacts || [])
+    const low = (state.phone.contacts || [])
+      .filter((c) => IC.Petty.isOwn(state, c))
       .filter((c) => (c.deals || 0) >= 1 && !c.ghosted && !c.blockedByPlayer)
       .filter((c) => (IC.People.describe(state, c).now || {}).tone === 'hot')
       .filter((c) => !state.phone.messages.some((m) => m.contactId === c.id && m.kind === 'client_order' && isOpen(m)))
@@ -351,12 +352,14 @@
         });
         const a = m.agreed;
         const note =
-          m.kind === 'client_order'
+          m.kind === 'petty'
+            ? m.status === 'expired' ? 'No le contestaste a tiempo' : ''
+            : m.kind === 'client_order'
             ? {
                 done: a ? `Entregado: ${a.grams}g de ${strainName(a.strainId)} por ${IC.State.dots(a.price)}€` : 'Entregado',
                 expired: a ? 'No llegaste a la cita' : m.isOutgoing ? (log.length ? 'No le contestaste' : '') : 'Se le acabó la paciencia',
                 declined: 'No hubo trato',
-              }[m.status]
+              }[m.status] || ''
             : { debt_repay: { done: `Te pagó ${IC.State.dots(m.payout || 0)}€` }, client_dispute: { expired: 'No le contestaste a tiempo' }, side_errand: { done: 'Golpe terminado', declined: 'Pasaste del golpe' } }[m.kind]?.[m.status];
         if (note) items.push({ note, good: m.status === 'done', v });
         if (m.status === 'blocked') items.push({ note: 'Lo bloqueaste', v });
@@ -461,6 +464,22 @@
     return `<div class="ph-replies ${m.ask.kind === 'stood' ? 'two' : ''}">${list
       .map((o) => `<button class="${o.tone || ''}" data-action="phone-answer" data-id="${m.id}" data-choice="${o.id}">${esc(o.label)}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`)
       .join('')}</div>`;
+  }
+
+  // Un apaño pequeño (core/petty.js): lo que puedes contestar, con lo que cuesta o lo probable que es
+  function pettyReplies(state, msg) {
+    const left = msg.expiresAtV - vNow(state);
+    return `
+      <div class="ph-replies ph-crew">
+        ${IC.Petty.options(state, msg)
+          .map((o) => {
+            const side = o.why ? '' : o.chance ? `<b>${Math.round(o.chance * 100)}%</b>` : o.cost ? `<b>-${IC.State.dots(o.cost)} €</b>` : '';
+            const sub = o.why || o.hint || '';
+            return `<button data-action="petty-answer" data-id="${msg.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
+          })
+          .join('')}
+        ${left < 90 ? `<p>Espera tu respuesta hasta las ${IC.State.formatVirtualHM(msg.expiresAtV)}</p>` : ''}
+      </div>`;
   }
 
   // Tu gente y el abogado: lo que puedes contestar, con lo que cuesta o lo probable que es
@@ -641,10 +660,10 @@
     const go =
       bag && bag.how === 'casa'
         ? IC.Stash.atHome(state)
-          ? main('open-bags', m.id, 'Preparar la bolsa', bag.short ? `Te faltan ${bag.short} g` : 'Estás en el piso')
-          : main('go-bag', m.id, 'Ir al piso a prepararla', bag.short ? `${trip}. Te faltan ${bag.short} g` : trip)
+          ? main('open-bags', m.id, 'Preparar la bolsa', bag.short ? `Te faltan ${bag.short} g` : `Estás en ${state.era > 0 ? 'el local' : 'el piso'}`)
+          : main('go-bag', m.id, `Ir ${state.era > 0 ? 'al local' : 'al piso'} a prepararla`, bag.short ? `${trip}. Te faltan ${bag.short} g` : trip)
         : bag && bag.how === 'espera'
-        ? main('travel-loc', 'piso', 'Pasar por el piso', `Tu bolsa ya está hecha. ${trip}`)
+        ? main('travel-loc', 'piso', `Pasar por ${state.era > 0 ? 'el local' : 'el piso'}`, `Tu bolsa ya está hecha. ${trip}`)
         : bag && bag.how === 'nada' && state.street.location !== 'trastero'
         ? main('travel-loc', 'trastero', 'Ir a Proveedores', `No te queda ${esc(strainName(a.strainId))}`)
         : here
@@ -663,14 +682,18 @@
       </div>`;
   }
 
-  // Desde la Era II a los clientes les venden los chavales: aquí se elige quién lleva a cada uno
+  // Desde la Era II se elige quién lleva a cada cliente: tú, hasta cinco, o uno de los chavales
   function sellerBar(state, c) {
     const kids = state.henchmen.filter((h) => h.role === 'chaval');
     const now = IC.Staff.sellerOf(state, c);
-    if (!kids.length) return '<div class="ph-comp slim"><p class="ph-warn">Nadie le vende. Te hace falta un chaval del barrio.</p><button class="ph-main" data-action="crew-view" data-id="contratar" data-role="chaval">Buscar a alguien</button></div>';
+    const mine = IC.Petty.own(state).length;
+    const own = IC.Petty.isOwn(state, c);
+    const other = IC.Petty.other(state, c);
+    const full = !own && IC.Petty.room(state) < 1;
     return `
       <div class="ph-comp slim"><label class="ph-seller">Quién le vende<select data-action="contact-seller" data-id="${esc(c.id)}">
-        ${now ? '' : '<option value="">Nadie</option>'}
+        ${now || own ? '' : `<option value="">${esc(other || 'Nadie')}</option>`}
+        <option value="yo" ${own ? 'selected' : ''} ${full ? 'disabled' : ''}>Tú (${mine} de ${IC.Petty.MOST})</option>
         ${kids
           .map((h) => {
             const n = IC.Staff.clientsOf(state, h).length;
@@ -678,17 +701,17 @@
             return `<option value="${h.id}" ${h === now ? 'selected' : ''} ${h !== now && n >= max ? 'disabled' : ''}>${esc(h.name)} (${n} de ${max})</option>`;
           })
           .join('')}
-      </select></label></div>`;
+      </select></label>${kids.length ? '' : '<button class="ph-main" data-action="crew-view" data-id="contratar" data-role="chaval">Buscar a alguien que venda</button>'}</div>`;
   }
 
   function writeBar(state, c) {
     if (c.blockedByPlayer) return '<p class="ph-closed">Bloqueaste este contacto.</p>';
     if (c.ghosted) return `<p class="ph-closed">Ya no contesta a ${state.era > 0 ? 'nadie de tu banda' : 'tus mensajes'}.</p>`;
-    if (state.era > 0) return sellerBar(state, c);
+    if (!IC.Petty.isOwn(state, c)) return sellerBar(state, c);
     const wait = Math.max(0, (c.cooldownUntilV || 0) - vNow(state));
     const empty = IC.State.getTotalGrams(state) <= 0;
     const why = empty ? 'No te queda hierba' : wait > 0 ? `Acabáis de hablar. Dale ${wait >= 60 ? `${Math.ceil(wait / 60)}h` : `${wait} min`}` : '';
-    return `<div class="ph-comp slim"><button class="ph-main" data-action="start-outgoing-pitch" data-id="${esc(c.id)}" ${why ? 'disabled' : ''}>${why || `Ofrecerle algo a ${esc(firstName(c.name))}`}</button></div>`;
+    return `<div class="ph-comp slim"><button class="ph-main" data-action="start-outgoing-pitch" data-id="${esc(c.id)}" ${why ? 'disabled' : ''}>${why || `Ofrecerle algo a ${esc(firstName(c.name))}`}</button></div>${state.era > 0 && openPerson ? sellerBar(state, c) : ''}`;
   }
 
   // Al pie del chat con un proveedor: ir a verle a él o a quien te acaba de presentar
@@ -727,6 +750,7 @@
       typing = '<div class="ph-msg them tail ph-typing" aria-label="Escribiendo"><i></i><i></i><i></i></div>';
     }
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
+    const petty = msgs.find((m) => m.kind === 'petty' && m.status === 'unread');
     const live = msgs.find((m) => m.kind === 'live' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
@@ -749,6 +773,8 @@
       ? '<p class="ph-closed">Mensaje enviado</p>'
       : ask
       ? crewReplies(state, ask)
+      : petty && !order
+      ? pettyReplies(state, petty)
       : live && IC.LiveUI.replies(state, live)
       ? IC.LiveUI.replies(state, live)
       : threat
@@ -792,7 +818,7 @@
     const facts = info.facts
       .concat([
         { icon: 'eye', text: know.id === 'entendido' ? 'Entiende mucho: ve la calidad a simple vista' : 'A simple vista no distingue la buena de la mala' },
-        { icon: 'pin', text: `${state.era > 0 ? 'Suele estar' : 'Queda contigo'} en ${placeName(c.locationId)}` },
+        { icon: 'pin', text: `${IC.Petty.isOwn(state, c) ? 'Queda contigo' : 'Suele estar'} en ${placeName(c.locationId)}` },
         c.liked && IC.Catalog.WEED_STRAINS[c.liked.strainId] ? { icon: 'heart', text: `Le gustó tu ${strainName(c.liked.strainId)}${paysFor(c, c.liked.strainId)}` } : null,
         c.owesMore ? { icon: 'scale', text: 'Le dijiste que en la próxima bolsa le echarías de más' } : c.weight > 0 ? { icon: 'scale', text: 'Sabe que le echas de más: se fía de tus bolsas y regatea menos' } : c.weight < 0 ? { icon: 'scale', text: 'Le diste alguna bolsa corta: ahora se fija más en el peso' } : null,
       ])
@@ -832,26 +858,31 @@
     const boss = state.era > 0;
     const seller = (c) => {
       const h = IC.Staff.sellerOf(state, c);
+      const other = IC.Petty.other(state, c);
+      if (other) return { text: `Lo atiende ${other}`, tone: 'ok' };
       return h ? { text: `Le vende ${firstName(h.name)}`, tone: 'ok' } : { text: 'Nadie le vende', tone: 'hot' };
     };
-    if (boss) list.forEach((x) => x.now.tone !== 'dead' && (x.now = seller(x.c)));
-    return {
-      head: header('Contactos', { right: `<span class="ph-count">${list.length}</span>` }),
-      body: `
-        ${boss ? `${pirriRow(state)}${crewList(state)}${list.length ? '<h3 class="ph-group">Clientes</h3>' : ''}` : ''}
-        <div class="ph-list">
-          ${list
-            .map(
-              ({ c, now }) => `
+    if (boss) list.forEach((x) => x.now.tone !== 'dead' && !IC.Petty.isOwn(state, x.c) && (x.now = seller(x.c)));
+    const row = ({ c, now }) => `
             <button class="ph-row ${now.tone === 'dead' ? 'dead' : ''}" data-action="ph-person" data-id="${esc(c.id)}">
               ${avatar(c.id, c.name, 46)}
               <span class="ph-row-main">
                 <span class="ph-row-top"><strong>${esc(c.name)}</strong><time style="color:${trustTone(c.trust || 0).color}">${Math.round(c.trust || 0)}</time></span>
                 <span class="ph-row-sub"><span>${esc(c.relation)}</span><em class="tone-${now.tone}">${esc(c.owedToYou > 0 ? `Te debe ${IC.State.dots(c.owedToYou)}€` : now.text)}</em></span>
               </span>
-            </button>`
-            )
-            .join('')}
+            </button>`;
+    // Los tuyos van aparte y los primeros: son los que te escriben a ti
+    const mine = boss ? list.filter((x) => IC.Petty.isOwn(state, x.c) && x.now.tone !== 'dead') : [];
+    const rest = list.filter((x) => !mine.includes(x));
+    const own = !boss || !list.length ? '' : `
+        <h3 class="ph-group">Los atiendes tú<b>${mine.length} de ${IC.Petty.MOST}</b></h3>
+        ${mine.length ? `<div class="ph-list" data-key="own">${mine.map(row).join('')}</div>` : '<p class="ph-empty small">Toca a un cliente y elige «Tú» en quién le vende. Te escribirá a ti, como siempre.</p>'}`;
+    return {
+      head: header('Contactos', { right: `<span class="ph-count">${list.length}</span>` }),
+      body: `
+        ${boss ? `${pirriRow(state)}${own}${crewList(state)}${rest.length ? '<h3 class="ph-group">Los demás</h3>' : ''}` : ''}
+        <div class="ph-list">
+          ${rest.map(row).join('')}
         </div>
         ${rivalList(state)}
         <h3 class="ph-group">Submundo</h3>

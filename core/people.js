@@ -138,6 +138,7 @@
     const v = Math.floor(state.worldMinutes || 570);
     (state.phone.contacts || []).forEach((c) => {
       if (!c.life) c.life = birth(c, v);
+      if (c.relation === 'Colega del instituto') c.relation = 'Amigo de toda la vida'; // Partidas de antes
     });
     if (state.phone.priced) return;
     // Todos vuelven a precios normales, pero solo te lo cuentan los que más pagaron: si no, sería lo mismo veinte veces

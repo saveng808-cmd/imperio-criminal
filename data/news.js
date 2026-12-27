@@ -9,6 +9,15 @@
 
   IC.News = [
     {
+      id: 'tuyos', day: '2026-12-27', era: 1, title: 'Tus clientes de siempre siguen contigo',
+      lines: [
+        'Con la banda montada puedes atender tú en persona hasta a cinco clientes. Te escriben, regatean y quedan contigo como al principio.',
+        'De entrada se quedan contigo los que mejor se llevan contigo. En el móvil, en Contactos, eliges a quién llevas tú y a quién tu gente.',
+        'También te llegan apaños: un préstamo, una caja que guardar, género que sobra, una fiesta. Poco dinero y una decisión.',
+        'Lo que prometes para una cita queda apartado en el almacén: tu gente ya no lo vende.',
+      ],
+    },
+    {
       id: 'banda', day: '2026-12-27', era: 1, title: 'Tu banda, de un vistazo',
       lines: [
         'Cada oficio tiene su dibujo: regadera, bolsita, volante, matraz, calculadora, puño y portátil. Con la cara de cada uno ves qué está haciendo.',

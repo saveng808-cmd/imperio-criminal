@@ -1131,6 +1131,7 @@
     if (contact.ghosted || contact.blockedByPlayer) {
       return fail(`${contact.name} ya no quiere tratos contigo.`);
     }
+    if (!IC.Petty.isOwn(state, contact)) return fail(`A ${contact.name} le vende tu gente.`);
     if ((contact.cooldownUntilV || 0) > vCurr) {
       const remMins = Math.max(1, contact.cooldownUntilV - vCurr);
       return fail(`Acabas de hablar con ${contact.name}. Dale un rato (~${Math.ceil(remMins / 60)}h).`);
@@ -2328,6 +2329,7 @@
           life: msg.life || null,
         };
         if (!contact.life) contact.life = IC.People.birth(contact, state.worldMinutes);
+        if (state.era > 0 && IC.Petty.room(state) > 0) IC.Petty.take(state, contact);
         state.phone.contacts.push(contact);
         addedNewContact = true;
       }
@@ -2401,6 +2403,7 @@
     msg.status = 'done';
     IC.Road.check(state);
     IC.Quests.on(state, 'sale', { g: grams });
+    IC.Climb.count(state, 'sold', grams);
     IC.Market.sold(state, agreed.strainId, grams);
 
     if (state.tutorialStep === 1) {

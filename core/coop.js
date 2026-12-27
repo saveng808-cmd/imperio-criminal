@@ -264,9 +264,11 @@
     const moved = p.phone.contacts.filter((c) => !known.has(c.id));
     moved.forEach((c) => {
       c.relation = `${c.relation} · vía ${p.name}`;
+      delete c.mine; // Los que llevaba en persona pasan a ser uno más
       state.phone.contacts.push(c);
     });
     p.phone.contacts = [];
+    state.phone.contacts.forEach((c) => c.mine === IC.Talk.idOf(pid) && delete c.mine);
     return moved.length;
   }
 
@@ -407,7 +409,7 @@
   const SHARED_ACTIONS = [
     'travelToLocation', 'waitUntilMeetup', 'sleepUntilMorning', 'stashMattressCash', 'withdrawMattressCash', 'restInApartment',
     'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
-    'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
+    'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'answerPetty', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'askDealerRumour', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
     'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'questAnswer', 'questDo', 'questLater', 'questResume', 'questClaim', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'setFace', 'passBag', 'passFor', 'prepareBag', 'prepareFor', 'undoBag', 'makeBags', 'openBags', 'packUp',

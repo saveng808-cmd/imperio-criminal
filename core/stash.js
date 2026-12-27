@@ -525,7 +525,7 @@
   // Lo que le contestas al cerrar un trato
   function promise(state, msgId) {
     const msg = state.phone.messages.find((m) => m.id === msgId);
-    if (state.era > 0 || !msg || !openOrder(msg) || msg.promisedBag) return false;
+    if (!msg || !openOrder(msg) || msg.promisedBag) return false;
     msg.promisedBag = true;
     const s = statusOf(state, msg);
     msg.chatLog = msg.chatLog || [{ from: 'client', text: msg.text, vMin: msg.vMin || Math.floor(state.worldMinutes) }];

@@ -148,7 +148,7 @@
   const plants = (state) => Object.values(IC.Catalog.GROW_PLOTS).flat().map((id) => ({ id, b: (state.grow || {})[id] })).filter((x) => x.b && x.b.strainId && (x.b.status === 'growing' || x.b.status === 'ready_harvest'));
   const grown = (b) => (b.status === 'ready_harvest' ? 1 : IC.Actions.getGrowPct(b) / 100);
   const birthday = (state, c) => 4 + Math.floor(hash01(`${(state.world && state.world.seed) || ''}:cumple:${c.id}`) * 70);
-  const talks = (state) => state.era === 0; // Desde la Era II a los clientes les escribe tu gente
+  const talks = (state, c) => IC.Petty.isOwn(state, c); // Desde la Era II, a los que no llevas tú les escribe tu gente
   const team = (state) => (state.era > 0 ? state.henchmen.filter((h) => h.life && IC.Crew.isFree(h)) : []);
   const strangers = (state) => {
     const known = new Set((state.phone.contacts || []).map((c) => c.id).concat(IC.Coop.getTakenContactIds(state)));
@@ -240,8 +240,7 @@
     acaba: {
       w: 9, every: 190,
       make(state, P, v) {
-        if (!talks(state)) return null;
-        const list = free(state).filter((c) => (c.deals || 0) >= 1 && isLow(c, v) && awake(c, v) && !busy(state, c) && !IC.People.isAway(state, c, v) && (c.cooldownUntilV || 0) <= v && !((IC.People.grudge(c, v) || {}).open) && v - (P.told[`ac:${c.id}`] || LONG_AGO) > 0.8 * DAY);
+        const list = free(state).filter((c) => talks(state, c) && (c.deals || 0) >= 1 && isLow(c, v) && awake(c, v) && !busy(state, c) && !IC.People.isAway(state, c, v) && (c.cooldownUntilV || 0) <= v && !((IC.People.grudge(c, v) || {}).open) && v - (P.told[`ac:${c.id}`] || LONG_AGO) > 0.8 * DAY);
         if (!list.length) return null;
         const c = pick(list);
         P.told[`ac:${c.id}`] = v;
@@ -253,16 +252,15 @@
       make(state, P, v) {
         const at = Math.floor((v - 480) / DAY) * DAY + 480; // Se cobra a las 8:00
         const c = pick(free(state).filter((x) => (x.deals || 0) >= 1 && IC.People.peek(x, v).p.payEvery > 1 && IC.People.peek(x, at - 1).next.atV === at && !busy(state, x)));
-        return c ? Object.assign(by(state, c, D.CLIENTS.cobro, P), { act: talks(state) ? { t: 'chat', id: c.id } : null, com: 2 }) : null;
+        return c ? Object.assign(by(state, c, D.CLIENTS.cobro, P), { act: talks(state, c) ? { t: 'chat', id: c.id } : null, com: 2 }) : null;
       },
     },
     contento: {
       w: 9, every: 0.9 * DAY,
       make(state, P, v) {
-        if (!talks(state)) return null;
-        const c = pick(free(state).filter((x) => x.lastBuy && v - x.lastBuy.v > 45 && v - x.lastBuy.v < 900 && x.liked && (x.trust || 0) >= 45 && !(x.stood && x.stood.open)));
+        const c = pick(free(state).filter((x) => talks(state, x) && x.lastBuy && v - x.lastBuy.v > 45 && v - x.lastBuy.v < 900 && x.liked && (x.trust || 0) >= 45 && !(x.stood && x.stood.open)));
         if (!c) return null;
-        const fan = v - (P.seen.fan || LONG_AGO) > FAN_EVERY ? pick(strangers(state)) : null;
+        const fan = state.era === 0 && v - (P.seen.fan || LONG_AGO) > FAN_EVERY ? pick(strangers(state)) : null;
         if (fan) P.seen.fan = v;
         return Object.assign(by(state, c, D.CLIENTS.contento, P), { ask: fan ? 'contento' : '', fan: fan ? fan.id : '', com: 1, l: rnd(14, 40) });
       },

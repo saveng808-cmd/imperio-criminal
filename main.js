@@ -55,7 +55,7 @@
         shop: s.grow && s.grow.shop ? [s.grow.shop.seeds, s.grow.shop.supplies, s.grow.shop.nextV] : 0,
       }),
       phoneSig: s.phone.messages.map((m) => `${m.id}:${m.status}:${m.vetResult || ''}:${(m.chatLog || []).length}:${m.counterOffer ? m.counterOffer.price : 0}`).join(','),
-      phoneContacts: (s.phone.contacts || []).map((c) => `${c.id}:${c.trust}:${c.ghosted ? 1 : 0}:${c.cooldownUntilV || 0}`).join(','),
+      phoneContacts: (s.phone.contacts || []).map((c) => `${c.id}:${c.trust}:${c.ghosted ? 1 : 0}:${c.cooldownUntilV || 0}:${c.mine || c.by || ''}`).join(','),
       uwCount: (s.phone.underworldContacts || []).length,
       phoneApp: s.phone.activeApp,
       face: s.face,
@@ -554,6 +554,9 @@
           break;
         case 'phone-answer':
           replyLater(id, IC.Actions.answerClient, [id, btn.dataset.choice, now], (res) => (res.accepted ? 'cash' : 'click'));
+          break;
+        case 'petty-answer':
+          replyLater(id, IC.Actions.answerPetty, [id, btn.dataset.choice], (res) => (res.gained > 0 ? 'cash' : 'click'));
           break;
         // Tu gente: se contesta desde el móvil o desde su ficha
         case 'crew-answer': {

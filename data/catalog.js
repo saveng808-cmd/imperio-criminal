@@ -1319,7 +1319,7 @@
     {
       id: 'javi_bmx',
       name: 'Javi "BMX"',
-      relation: 'Colega del instituto',
+      relation: 'Amigo de toda la vida',
       weedKnowledge: 'habitual',
       locationId: 'parque',
       preferredPhases: ['manana', 'tarde', 'noche'],
