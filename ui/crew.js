@@ -386,6 +386,7 @@
     if (!list.length) return `<div class="cw-empty"><p>Todavía no tienes a nadie. Un chaval que venda y un jardinero que cuide las plantas son un buen principio.</p><button class="btn btn-amber" data-action="crew-view" data-id="contratar">Buscar gente</button></div>`;
     const free = IC.Staff.capacity(state) - list.length;
     return `
+      ${IC.TeamUI.card(state)}
       ${filter(state)}
       <div class="cw-grid">
         ${only ? '' : players(state).map((p) => playerRow(state, p)).join('')}

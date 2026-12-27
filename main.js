@@ -79,6 +79,7 @@
       trade: IC.Trade.signature(s),
       own: IC.Own.signature(s),
       brew: IC.Brew.signature(s),
+      team: IC.Team.signature(s),
       pirri: IC.Pirri.signature(s),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
@@ -215,6 +216,7 @@
     IC.MapUI.refresh(state);
     IC.HaggleUI.refresh(state);
     IC.DealsUI.refresh(state);
+    IC.TeamUI.refresh(state);
     IC.BarrioUI.refresh(state);
     IC.LiveUI.refresh(state);
     IC.BoardUI.refresh(state);
@@ -226,10 +228,11 @@
       handleActionResult(res, 'click');
       // La escena era de una misión y ha salido bien: seguís hablando
       const end = res.opx && res.opx.end;
+      if (end && end.team) IC.TeamUI.open(state);
       if (end && end.questUid) IC.QuestsUI.open(state, end.questUid);
     });
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.OwnUI.isOpen() || IC.BrewUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.OwnUI.isOpen() || IC.BrewUI.isOpen() || IC.TeamUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
 
   // El mapa de viajar. id: el sitio que quieres mirar, si ya lo sabes
   function openMap(id) {
@@ -605,6 +608,46 @@
           break;
         case 'own-books':
           IC.OwnUI.open({ state: () => state, send: (...args) => IC.Actions.ownBooks(state, ...args), whenDone, done: (res) => handleActionResult(res, 'cash') });
+          break;
+        // Los golpes en equipo (core/team.js)
+        case 'team-answer':
+          if (btn.dataset.choice === 'paso') {
+            handleActionResult(IC.Actions.teamPass(state, (IC.Team.jobOf(state) || {}).uid), 'click');
+            break;
+          }
+          // Lo demás se elige en su ventana
+        case 'team-open':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false);
+          IC.TeamUI.open(state);
+          break;
+        case 'team-close':
+          IC.TeamUI.close();
+          break;
+        case 'team-post':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.TeamUI.pick(state, id);
+          break;
+        case 'team-take':
+        case 'team-send':
+        case 'team-clear': {
+          const run = { 'team-take': IC.Actions.teamTake, 'team-send': IC.Actions.teamSend, 'team-clear': IC.Actions.teamClear }[action];
+          whenDone(run(state, IC.TeamUI.uid(), IC.TeamUI.post(), id || ''), (res) => {
+            handleActionResult(res, 'click');
+            IC.TeamUI.placed(state);
+          });
+          break;
+        }
+        case 'team-pass':
+        case 'team-swap':
+        case 'team-go':
+          whenDone({ 'team-pass': IC.Actions.teamPass, 'team-swap': IC.Actions.teamSwap, 'team-go': IC.Actions.teamGo }[action](state, IC.TeamUI.uid()), (res) => {
+            handleActionResult(res, action === 'team-go' ? 'stamp' : 'click');
+            IC.TeamUI.refresh(state);
+          });
+          break;
+        case 'team-play':
+          ownDone(IC.Actions.teamPlay(state, IC.TeamUI.uid()));
           break;
         // Tu mesa del laboratorio y las clases (core/brew.js)
         case 'brew-desk':
@@ -1919,6 +1962,7 @@
     IC.CamsUI.close();
     IC.OwnUI.close();
     IC.BrewUI.close();
+    IC.TeamUI.close();
     IC.HaggleUI.reset();
     IC.CrewUI.close();
     IC.MapUI.close();

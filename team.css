@@ -1,0 +1,83 @@
+/* Imperio Criminal — los golpes en equipo (ui/team.js). La ventana es la de own.css y los fondos pintados, de jobs.css */
+
+.tm-box header .npc-sprite-frame { flex: none; border-radius: 10px; }
+.tm-body { flex: 1; min-height: 0; padding: 15px; overflow: auto; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; }
+
+/* Los tres puestos, unidos por una cuerda */
+.tm-posts { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tm-posts::before { content: ''; position: absolute; inset: 62px 12% auto; height: 6px; border: 2px solid var(--tinta); border-radius: 4px; background: #b98a2c; }
+.tm-post { position: relative; display: block; min-width: 0; padding: 0; overflow: hidden; border: 3px solid var(--tinta); border-radius: 15px 11px 16px 10px / 11px 16px 10px 15px; background: #fffaf0; color: inherit; font: inherit; text-align: center; }
+button.tm-post { cursor: pointer; }
+button.tm-post:focus-visible, .tm-who:focus-visible, .tm-card:focus-visible { outline: 3px solid #1c6130; outline-offset: 2px; }
+.tm-post.sel, .tm-post.now { box-shadow: 0 0 0 4px #d98a1c; }
+.tm-pic { position: relative; display: grid; place-items: end center; height: 112px; border-bottom: 3px solid var(--tinta); }
+.tm-pic .npc-sprite-frame, .tm-pic .boss-avatar { width: 92px; height: 92px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.tm-box .boss-avatar { position: relative; inset: auto; display: block; overflow: hidden; }
+.tm-box .boss-avatar img, .tm-box .boss-avatar .npc-sprite-frame { width: 100%; height: 100%; object-fit: cover; }
+.tm-pic > .cw-i { --s: 40px; position: absolute; top: 5px; left: 6px; }
+.tm-gap { width: 62px; height: 62px; margin-bottom: 17px; border: 3px dashed #ffe6b4; border-radius: 50%; background: rgba(20, 16, 13, 0.6); }
+.tm-text { display: block; padding: 7px 8px 10px; }
+.tm-text strong { display: block; font: 700 1.14rem/1.2 var(--font-serif); }
+.tm-text > span { display: block; overflow: hidden; color: #5f4524; font-size: 0.98rem; text-overflow: ellipsis; white-space: nowrap; }
+.tm-text em { display: inline-block; margin-top: 5px; padding: 1px 10px 2px; border: 2px solid var(--tinta); border-radius: 9px 7px 10px 6px; background: #f0b440; font-size: 0.92rem; font-style: normal; font-weight: 700; white-space: nowrap; }
+.tm-post.mine em { background: #c8402b; color: #fff; }
+.tm-post.bien em { background: #8fd29a; }
+.tm-post.medio em { background: #f3dc9a; }
+.tm-post.mal em { background: #e7a48f; }
+
+/* Quién va */
+.tm-pick { margin-top: 16px; }
+.tm-pick h3 { margin: 0 0 9px; font: 700 1.16rem/1.25 var(--font-serif); }
+.tm-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 9px; }
+.tm-who { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 60px; padding: 4px 10px 4px 5px; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: #fffaf0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tm-who .npc-sprite-frame, .tm-who .boss-avatar { flex: none; width: 52px; height: 52px; border-radius: 9px; }
+.tm-who > span:last-child { min-width: 0; }
+.tm-who strong { display: block; overflow: hidden; font-size: 1.04rem; text-overflow: ellipsis; white-space: nowrap; }
+.tm-who small { color: #5f4524; font-size: 0.92rem; }
+.tm-who.bien small { color: #1c6130; font-weight: 700; }
+.tm-who.mal small { color: #9a3318; }
+.tm-who[aria-pressed='true'] { background: linear-gradient(#ffcf6b, #f0b440); }
+.tm-who[aria-pressed='true'] small { color: #2a1a0e; }
+.tm-say { margin: 0; font-size: 1.04rem; line-height: 1.4; }
+
+.tm-box footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; padding: 12px 15px; border-top: 3px solid var(--tinta); }
+.tm-box footer .btn { justify-content: center; min-height: 48px; }
+.tm-box footer .btn-amber { flex: 1 1 210px; max-width: 340px; }
+.tm-box footer .btn-ghost { color: #ffe6b4; border-color: #a98d66; }
+.tm-box footer .tm-say { flex: 1 1 260px; color: #fff1d4; }
+.tm-end { flex: 1 1 220px; }
+.tm-end strong { color: #ffcf6b; font: 700 1.7rem/1.1 var(--font-serif); }
+.tm-end.pillado strong { color: #ffb39c; }
+.tm-end p { margin: 2px 0 0; color: #fff1d4; font-size: 1rem; }
+
+/* En Tu gente */
+.tm-card { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 13px; padding: 7px 14px 7px 8px; border: 3px solid var(--tinta); border-radius: 15px 11px 16px 10px / 11px 16px 10px 15px; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; font: inherit; text-align: left; cursor: pointer; }
+.tm-card .npc-sprite-frame { flex: none; border-radius: 10px; }
+.tm-card > span:nth-of-type(1) { flex: 1; min-width: 0; }
+.tm-card strong { display: block; font: 700 1.12rem/1.2 var(--font-serif); }
+.tm-card small { color: #5f4524; font-size: 0.96rem; }
+.tm-dots { display: flex; flex: none; gap: 5px; }
+.tm-dots i { width: 17px; height: 17px; border: 2.5px solid var(--tinta); border-radius: 50%; background: #fffaf0; }
+.tm-dots .on { background: #f0b440; }
+.tm-dots .bien { background: #4fa463; }
+.tm-dots .medio { background: #e3c25b; }
+.tm-dots .mal { background: #c8553d; }
+
+@media (max-width: 700px) {
+  #modal-team { padding: 8px; }
+  .tm-box { height: auto; border: 3px solid var(--tinta); border-radius: 16px 12px 17px 11px / 12px 17px 11px 16px; }
+  .tm-body { padding: 12px; }
+  .tm-posts { gap: 9px; }
+  .tm-post { border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; }
+  .tm-pic { height: 96px; }
+  .tm-pic .npc-sprite-frame, .tm-pic .boss-avatar { width: 80px; height: 80px; }
+  .tm-pic > .cw-i { --s: 32px; top: 3px; left: 3px; }
+  .tm-gap { width: 52px; height: 52px; margin-bottom: 14px; }
+  .tm-text { padding: 6px 4px 8px; }
+  .tm-text strong { font-size: 1rem; }
+  .tm-text > span { font-size: 0.92rem; }
+  .tm-text em { padding-inline: 7px; font-size: 0.86rem; }
+  .tm-people { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tm-who { gap: 7px; padding-right: 5px; }
+  .tm-who small { display: block; line-height: 1.2; }
+}

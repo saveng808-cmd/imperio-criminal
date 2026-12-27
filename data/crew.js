@@ -361,7 +361,7 @@
   const SAY = {
     hola: ['Ya tengo tu número. Cuando quieras empezamos.', 'Aquí {nombre}. Guárdate este número. Lo que haga falta.', 'Soy {nombre}. Gracias por la oportunidad, no te vas a arrepentir.'],
     ask: ['¿Qué tal vas?', '¿Cómo lo llevas?', '¿Todo bien por ahí?'],
-    askOff: { jail: 'Aquí no me dejan el móvil más de un minuto. Sácame.', hurt: 'En cama. Me duele hasta escribir.', libre: 'De descanso. Mañana te cuento.', casa: 'Encerrad{o} en casa. Ya he visto la tele entera.', viaje: 'Conduciendo. Luego hablamos.' },
+    askOff: { jail: 'Aquí no me dejan el móvil más de un minuto. Sácame.', hurt: 'En cama. Me duele hasta escribir.', libre: 'De descanso. Mañana te cuento.', casa: 'Encerrad{o} en casa. Ya he visto la tele entera.', viaje: 'Conduciendo. Luego hablamos.', golpe: 'En pleno golpe. Ahora no, que me desconcentro.' },
     face: { calma: 'Tú y yo tenemos que hablar. ¿Qué te pasa?', apretar: 'Dime ahora mismo en qué andas metid{o}.', trampa: 'Mañana dejo la caja sola en el local. Solo lo sabes tú.' },
     clean: { apretar: ['¿Me estás llamando traidor{a}? ¿A mí?', 'Después de todo lo que he hecho. Increíble.'], trampa: ['Vale. ¿Quieres que me quede a vigilarla?', '¿Y por qué me lo cuentas a mí? Bueno, me la apunto.'] },
     deny: ['No sé de qué me hablas.', '¿De dónde sacas eso? Estoy perfectamente.', 'Estás viendo cosas raras.'],

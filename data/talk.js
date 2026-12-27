@@ -134,6 +134,12 @@
     'clase-repaso': ['He ido a clase con El Profesor. Hoy tocaba repasar.'],
     'lote-voy': ['He dejado un lote de {item} reposando en mi mesa.', 'Me pongo con un lote de {item}. Ahora toca esperar.'],
     lote: ['Sale un lote de mi mesa: {item}.', 'Lote acabado: {item}. Ya está en el almacén.'],
+    // Los golpes en equipo (core/team.js)
+    'equipo-voy': ['Yo me encargo de {item}.', 'Lo de {item} me lo pido yo.'],
+    'equipo-va': ['Empezamos el golpe: {item}.', 'Equipo completo. Empieza lo de {item}.'],
+    'equipo-hecho': ['Lo mío ya está: {item}.[ Te toca, {mate}.]', 'He acabado de {item}.[ {mate}, ahora tú.]'],
+    equipo: ['Golpe en equipo acabado: {item}.[ Son {money}.]', 'Ya está el golpe: {item}.[ Entran {money}.]'],
+    'equipo-mal': ['El golpe se ha ido al traste: {item}. Ha aparecido la policía.'],
     oficio: ['Desde hoy me encargo de {item}.', 'Lo mío va a ser {item}.'],
     'oficio-pide': ['{mate}, ¿te encargas tú de {item}?', '{mate}, ¿qué te parece encargarte de {item}?'],
     ficho: ['{who} entra en la banda. Me ha pedido {money}.', 'He fichado a {who} por {money}.'],
@@ -211,9 +217,9 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'lote', 'clase', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'lote', 'clase', 'equipo-hecho', 'equipo', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
-    bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja'],
+    bad: ['trampa', 'pillan', 'pillan-dos', 'equipo-mal', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja'],
     sleep: ['duermo'],
   };
 

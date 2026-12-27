@@ -2215,7 +2215,7 @@
   // =========================================================================
   // LAS NORMAS DE LA CASA: lo que está en el corcho no te lo preguntan. Tampoco miran los detalles
   // =========================================================================
-  const ASKS = ['client_order', 'petty', 'trade', 'debt', 'quest', 'boss_ask', 'client_dispute', 'side_errand'];
+  const ASKS = ['client_order', 'petty', 'trade', 'debt', 'team', 'quest', 'boss_ask', 'client_dispute', 'side_errand'];
   const ASKING = { mucho: 0.65, normal: 1, poco: 2.2 }; // Lo que pasa entre una consulta y la siguiente
   const ruleRoom = (state) => 1 + 3 * Math.max(1, state.buildings.garito || 1);
   // Lo que se puede dejar de norma: las respuestas de siempre, no las que dependen de lo que haya

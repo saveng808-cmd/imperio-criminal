@@ -486,7 +486,7 @@
   // También las de quien debe dinero (core/own.js)
   const tradeReplies = (state, msg) => `
       <div class="ph-replies ph-crew">
-        ${(msg.kind === 'debt' ? IC.Own : IC.Trade).options(state, msg)
+        ${(msg.kind === 'debt' ? IC.Own : msg.kind === 'team' ? IC.Team : IC.Trade).options(state, msg)
           .map((o) => `<button data-action="${msg.kind}-answer" data-id="${msg.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${o.why || o.hint ? `<small>${esc(o.why || o.hint)}</small>` : ''}</span></button>`)
           .join('')}
       </div>`;
@@ -511,10 +511,15 @@
       </div>`;
   }
 
+  // «Que se haga siempre así», justo después de contestarle
+  const ruleRow = (state) => {
+    const rule = IC.LiveUI.after(state, openThread);
+    return rule ? `<div class="ph-replies ph-crew ph-rule">${rule}</div>` : '';
+  };
   function crewBar(state, h) {
     const can = IC.Crew.canTalk(state, h);
-    const rule = IC.LiveUI.after(state, openThread);
-    return `${rule ? `<div class="ph-replies ph-crew ph-rule">${rule}</div>` : ''}<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button><button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
+    const rule = ruleRow(state);
+    return `${rule}<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button><button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
   }
 
   // Un jefe rival: lo que puedes contestarle, y lo que puedes proponerle tú
@@ -760,7 +765,7 @@
     }
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
     const petty = msgs.find((m) => m.kind === 'petty' && m.status === 'unread');
-    const trade = msgs.find((m) => (m.kind === 'trade' || (m.kind === 'debt' && IC.Own.options(state, m).length)) && m.status === 'unread');
+    const trade = msgs.find((m) => (m.kind === 'trade' || (m.kind === 'debt' && IC.Own.options(state, m).length) || (m.kind === 'team' && IC.Team.options(state, m).length)) && m.status === 'unread');
     const live = msgs.find((m) => m.kind === 'live' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
@@ -792,7 +797,7 @@
       : boss
       ? IC.RoadUI.replies(state, boss)
       : trade
-      ? tradeReplies(state, trade)
+      ? `${who.mate ? ruleRow(state) : ''}${tradeReplies(state, trade)}`
       : task && (quest.wait || !(who.dealer || who.client))
       ? task
       : who.rival

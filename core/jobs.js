@@ -9,6 +9,7 @@
 //     war   = si es un golpe, un trato o una defensa en un barrio (core/war.js): { mode, d, f }
 //     boss  = si es el encuentro con quien manda en el barrio (core/road.js): { mode, ally, who }
 //     own   = si es algo que haces tú en vez de mandarlo (core/own.js): { kind, ... }
+//     team  = si es tu puesto en un golpe en equipo (core/team.js): { uid, i, ... }
 //     duo   = si lo hacéis entre dos jugadores (core/duo.js), y over = ya ha acabado y falta que lo veáis
 
 (function (global) {
@@ -275,7 +276,7 @@
     return Object.assign({ title: msg ? msg.title : 'Un golpe', heat: msg ? msg.heatGain || 12 : 12, giver: msg ? msg.contactId : '', giverName: msg ? msg.sender : '' }, f);
   }
   // Los que no son encargos llevan sus propias cuentas
-  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : op.quest ? IC.Quests : op.own ? IC.Own : null);
+  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : op.quest ? IC.Quests : op.own ? IC.Own : op.team ? IC.Team : null);
   const momentOf = (op) => (op.chase ? D.CHASE : D.MOMENTS[op.path[op.step]] || D.TWISTS[op.path[op.step]]);
 
   function chanceOf(state, op, opt) {

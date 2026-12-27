@@ -33,6 +33,7 @@
     viaje: job,
     deuda: job,
     lote: job,
+    equipo: job,
     hecho: job,
     juntos: (d) => ({ cash: d.cash / 2, jobs: 1 }), // Entre dos: la mitad para cada uno
     terreno: job,

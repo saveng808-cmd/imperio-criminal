@@ -9,6 +9,16 @@
 
   IC.News = [
     {
+      id: 'equipo', day: '2026-12-28', era: 1, title: 'Golpes en equipo',
+      lines: [
+        'Cada pocos días alguien del barrio busca a tres personas: una prepara, otra conduce y otra da la cara.',
+        'Coge el puesto que quieras y pon a tu gente en los demás. Si jugáis varios, cada cual se pide el suyo.',
+        'Van por turnos: si haces bien lo tuyo, a quien va después se le pone más fácil. Y si lo haces mal, al revés.',
+        'Cuantos más jugadores os apuntéis, más se paga. Si alguien se desconecta, le cubre tu banda.',
+        'En el chat de tu gente ya no se tapa el botón de «Que se haga siempre así» cuando hay otra cosa pendiente.',
+      ],
+    },
+    {
       id: 'ritmo', day: '2026-12-27', era: 1, title: 'Un barrio con mejor ritmo',
       lines: [
         'Tu gente te pregunta menos y, si te acaba de llegar otra cosa, se espera un poco. En la calle también te paran menos.',

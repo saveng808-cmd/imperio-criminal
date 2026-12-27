@@ -123,6 +123,7 @@
       const till = when(state, off.untilV);
       if (off.why === 'jail') return { text: off.open ? 'En el calabozo, esperando tu decisión' : `En el calabozo hasta ${till}`, tone: 'bad' };
       if (off.why === 'hurt') return { text: `De baja hasta ${till}`, tone: 'bad' };
+      if (off.why === 'golpe') return { text: 'En un golpe en equipo', tone: 'ok' };
       if (off.why === 'viaje') return { text: `En la carretera, vuelve ${till.startsWith('las') ? 'a ' : ''}${till}`, tone: 'ok' };
       return { text: off.why === 'casa' ? `Escondid${f} en casa hasta ${till}` : `Día libre hasta ${till}`, tone: 'off' };
     }
@@ -831,7 +832,7 @@
   function back(state, h, summary) {
     const off = h.life.off;
     h.life.off = null;
-    if (off.why === 'viaje') return; // Lo cuenta su propio aviso
+    if (off.why === 'viaje' || off.why === 'golpe') return; // Lo cuenta su propio aviso
     if (off.why === 'libre' && Math.random() < 0.5) return;
     note(state, h, say(state, h, {}, D.SAY.back[off.mode] || D.SAY.back[off.why]), summary);
   }
