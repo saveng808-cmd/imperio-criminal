@@ -61,22 +61,18 @@
 
 /* --- SALTAR DE UN SITIO A OTRO --- */
 .hq-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
-.hq-tabs button { min-width: 0; min-height: 50px; padding: 6px 10px 7px; border: 2px solid #000; border-radius: 8px; background: #211c18; color: #e7dccb; font: inherit; line-height: 1.25; text-align: left; cursor: pointer; touch-action: manipulation; }
-.hq-tabs button:hover { background: #2d2620; }
-.hq-tabs button.on { background: #3d3020; box-shadow: 0 0 0 2px #f0b440; }
+.hq-tabs button { min-width: 0; min-height: 52px; padding: 4px 10px 7px; border: 3px solid var(--tinta); border-radius: 12px 9px 13px 8px / 9px 13px 8px 12px; background: linear-gradient(#4e3e31, #2a2019); box-shadow: inset 0 2px 0 rgba(255, 225, 180, 0.22), 0 0 0 1.5px rgba(255, 220, 160, 0.24), 0 3px 0 1px rgba(0, 0, 0, 0.4); color: #fff0d3; font: inherit; line-height: 1.25; text-align: left; cursor: pointer; touch-action: manipulation; }
+.hq-tabs button:hover { background: linear-gradient(#614d3d, #382b21); }
+.hq-tabs button.on { background: linear-gradient(#f9ecce, #e3cd9d); color: #2a1a0e; }
 .hq-tabs button:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
-.hq-tabs strong { display: block; font-size: 0.96rem; }
-.hq-tabs small { display: block; overflow: hidden; color: var(--t); font-size: 0.86rem; text-overflow: ellipsis; white-space: nowrap; }
+.hq-tabs strong { display: block; font: 700 1.04rem/1.2 var(--font-serif); }
+.hq-tabs small { display: block; overflow: hidden; color: var(--t); font-size: 0.9rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.hq-tabs .on small { color: #5c401f; }
 
 /* --- EL EQUIPO --- */
-.hq-gear-ico { display: block; width: 46px; height: 46px; }
+.hq-gear-ico { display: block; flex: none; width: 46px; height: 46px; background: url(assets/hud/equipo.webp) calc(var(--x) * 20%) calc(var(--y) * 33.3333%) / 600% 400% no-repeat; }
 .hq-gear-ico.none { filter: grayscale(1) brightness(0.75); opacity: 0.6; }
-.hq-gear { display: flex; flex-wrap: wrap; gap: 7px 18px; margin: 10px 2px 0; padding: 0; color: #d3c9ba; font-size: 0.9rem; list-style: none; }
-.hq-gear li { display: flex; align-items: center; gap: 7px; }
-.hq-gear .hq-gear-ico { width: 30px; height: 30px; }
-.hq-equip { grid-column: 1 / -1; padding: 14px 18px 6px; border: 1px solid var(--border-subtle); border-radius: 10px; background: rgba(16, 15, 14, 0.85); }
-.hq-equip button { font: inherit; touch-action: manipulation; }
-.gs-tile .hq-gear-ico { width: 42px; height: 42px; }
+.gs-tile .hq-gear-ico, .gs-tile .pt-i { width: 86%; height: 86%; }
 .gs-gear strong { margin-right: 9px; }
 .gs-pips { display: inline-flex; gap: 4px; vertical-align: 1px; }
 .gs-pips i { width: 9px; height: 9px; border: 1px solid #000; border-radius: 50%; background: #4a4036; }
@@ -87,10 +83,6 @@
 .gs-rooms button:hover { background: #362e27; }
 .gs-rooms button.on { background: #3d3020; box-shadow: 0 0 0 2px #f0b440; }
 .gs-rooms small { display: block; color: #b8ab99; font-size: 0.84rem; font-weight: 400; }
-.gs-fitout ul { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
-.gs-fitout li { display: flex; align-items: center; gap: 12px; color: #f1e6d5; line-height: 1.25; }
-.gs-fitout li small { display: block; color: #b8ab99; font-size: 0.92rem; }
-.gs-fitout li.have { opacity: 0.6; }
 
 /* Un cuarto sin montar, visto desde dentro */
 .grow-chamber.bare .grow-chamber-svg { filter: grayscale(0.85) brightness(0.45); }
@@ -118,10 +110,6 @@
 .ico-store, .store .ico-bag { display: none; }
 .store .ico-store { display: inline; }
 
-@media (min-width: 1000px) {
-  .hq-equip .gs-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; }
-  .hq-equip .gs-list .gs-row:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
-}
 @media (max-width: 700px) {
   .hq-top { gap: 8px; }
   .hq-top .btn { padding: 0 11px; }
@@ -137,8 +125,6 @@
   .hq-faces { top: 6px; left: 6px; }
   .hq-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .hq-tabs button { padding: 5px 8px 6px; }
-  .hq-equip { padding: 13px 13px 4px; }
-  .hq-gear { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ga-fan { animation: none; }
@@ -146,12 +132,12 @@
 }
 
 /* --- QUIÉN LLEVA CADA PLANTA --- */
-.hq-keeper { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 10px 14px; border: 2px solid #000; border-radius: 10px; background: #1d1a17; box-shadow: 0 0 0 1px #3f372e; color: #d3c9ba; font-size: 0.98rem; }
-.hq-keeper .npc-sprite-frame { flex: none; border-radius: 9px; }
-.hq-keeper label { display: flex; align-items: center; gap: 10px; }
-.hq-keeper select { min-width: 230px; min-height: 42px; padding: 0 10px; border: 1px solid #54483a; border-radius: 8px; background: #12100e; color: var(--text-main); color-scheme: dark; font: inherit; }
-.hq-keeper > span { flex: 1; min-width: 160px; line-height: 1.35; }
-.hq-keeper .btn { min-height: 42px; }
+.hq-keeper { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; padding: 7px 12px 9px 9px; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: linear-gradient(#4e3e31, #2a2019); box-shadow: inset 0 2px 0 rgba(255, 225, 180, 0.22), 0 0 0 1.5px rgba(255, 220, 160, 0.24), 0 3px 0 1px rgba(0, 0, 0, 0.4); color: #f3e2c2; font-size: 1rem; }
+.hq-keeper .npc-sprite-frame { flex: none; border: 2.5px solid var(--tinta); border-radius: 10px 8px 11px 7px; }
+.hq-keeper label { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.hq-keeper select { min-width: 230px; min-height: 42px; padding: 0 10px; border: 2.5px solid var(--tinta); border-radius: 9px 7px 10px 6px; background: #f3e3bf; color: #2a1a0e; color-scheme: light; font: inherit; font-weight: 600; }
+.hq-keeper > span { flex: 1; min-width: 100px; padding-left: 4px; line-height: 1.35; }
+.hq-keeper .btn { min-height: 42px; font-size: 0.98rem; }
 @media (max-width: 760px) {
   .hq-keeper label { flex: 1; min-width: 200px; }
   .hq-keeper select { flex: 1; min-width: 0; }

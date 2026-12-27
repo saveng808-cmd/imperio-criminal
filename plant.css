@@ -1,0 +1,455 @@
+/* Imperio Criminal — Una planta de cerca (lo pinta ui/plant.js): la foto, lo que pide, su hoja de pergamino y la balda */
+
+/* --- LOS DIBUJOS: una lámina de 6 × 4 casillas --- */
+.pt-i {
+  --s: 34px;
+  display: block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  background: url(assets/hud/planta.webp) calc(var(--x) * 20%) calc(var(--y) * 33.3333%) / 600% 400% no-repeat;
+}
+.p-semilla { --x: 0; --y: 0; }
+.p-brote { --x: 1; --y: 0; }
+.p-mata { --x: 2; --y: 0; }
+.p-flor { --x: 3; --y: 0; }
+.p-guante { --x: 4; --y: 0; }
+.p-medalla { --x: 5; --y: 0; }
+.p-gota_0 { --x: 0; --y: 1; }
+.p-gota_1 { --x: 1; --y: 1; }
+.p-cora_0 { --x: 2; --y: 1; }
+.p-cora_1 { --x: 3; --y: 1; }
+.p-tijeras { --x: 4; --y: 1; }
+.p-cuerda { --x: 5; --y: 1; }
+.p-bicho { --x: 0; --y: 2; }
+.p-moho { --x: 1; --y: 2; }
+.p-amarilla { --x: 2; --y: 2; }
+.p-seca { --x: 3; --y: 2; }
+.p-pinza { --x: 4; --y: 2; }
+.p-flecha { --x: 5; --y: 2; }
+.p-resina_0 { --x: 0; --y: 3; }
+.p-resina_1 { --x: 1; --y: 3; }
+.p-resina_2 { --x: 2; --y: 3; }
+.p-semillero_0 { --x: 3; --y: 3; }
+.p-semillero_1 { --x: 4; --y: 3; }
+
+/* La pantalla: la foto a la izquierda con la balda debajo, y la hoja a la derecha. En el móvil, foto, hoja y balda */
+.pt { display: flex; flex-direction: column; gap: 14px; }
+.pt button { touch-action: manipulation; }
+.pt button:focus-visible { outline: 3px solid #ffd873; outline-offset: 2px; }
+.grow-room-grid { display: grid; grid-template: 'view side' auto 'rest side' 1fr / minmax(0, 1.16fr) minmax(0, 1fr); gap: 16px 18px; align-items: start; }
+.pt-view { grid-area: view; }
+.pt-side { display: grid; grid-area: side; gap: 11px; }
+.pt-rest { display: grid; grid-area: rest; gap: 14px; }
+
+/* =========================================================================
+   LA FOTO
+   ========================================================================= */
+.grow-chamber {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 380 / 310;
+  overflow: hidden;
+  border: 4px solid var(--tinta);
+  border-radius: 17px 13px 19px 12px / 13px 18px 12px 17px;
+  background: #100f13;
+  box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28), 0 9px 20px rgba(0, 0, 0, 0.5);
+  user-select: none;
+}
+.grow-chamber-svg { display: block; width: 100%; height: 100%; }
+.grow-plant-dropzone { position: absolute; left: 24%; top: 16%; width: 52%; height: 76%; pointer-events: none; }
+
+/* Vaivén de las plantas vivas y de las ramas colgadas */
+.plant-sway, .hang-sway { transform-box: fill-box; animation: plantSway 5.5s ease-in-out infinite; }
+.plant-sway { transform-origin: 50% 100%; }
+.hang-sway { transform-origin: 50% 0; }
+@keyframes plantSway {
+  0%, 100% { transform: rotate(-0.8deg); }
+  50% { transform: rotate(0.8deg); }
+}
+
+/* Las esquinas: volver y la tienda de Nico */
+.pt-key {
+  position: absolute;
+  z-index: 8;
+  top: 11px;
+  left: 11px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 54px;
+  height: 54px;
+  padding: 0 4px 3px;
+  border: 3px solid var(--tinta);
+  border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px;
+  background: linear-gradient(#5d4a3a, #2c211a);
+  box-shadow: inset 0 2px 0 rgba(255, 225, 180, 0.3), inset 0 -4px 0 rgba(0, 0, 0, 0.35), 0 0 0 1.5px rgba(255, 220, 160, 0.3), 0 4px 0 1px rgba(0, 0, 0, 0.45);
+  color: #fff0d3;
+  font: 800 1.02rem/1.12 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.pt-key .pt-i { --s: 42px; }
+.pt-key .hd-i { --s: 40px; }
+.pt-key.shop { left: auto; right: 11px; padding-right: 13px; }
+.pt-key small { display: block; color: #e9d3aa; font-size: 0.88rem; font-weight: 600; }
+.pt-key:hover { background: linear-gradient(#705a47, #3a2c22); }
+.pt-key:active { transform: translateY(2px); }
+
+/* El corazón de los cuidados y la gota de agua, llenos hasta donde van */
+.pt-gauges { position: absolute; z-index: 5; left: 1.6%; bottom: 2.6%; display: grid; gap: 4px; }
+.pt-g { display: grid; justify-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.pt-g > span { position: relative; display: block; filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.6)); transition: transform 0.15s ease; }
+.pt-g:hover > span { transform: scale(1.08); }
+.pt-g .pt-i { --s: 74px; }
+.pt-g .pt-i + .pt-i { position: absolute; inset: 0; clip-path: inset(calc((94 - var(--p) * 88) * 1%) 0 0); }
+.pt-g .p-gota_0 + .pt-i { transition: clip-path 0.5s ease-out; }
+.pt-g .p-cora_0 + .pt-i { clip-path: inset(calc((91.5 - var(--p) * 80.5) * 1%) 0 0); }
+.pt-g .hd-n { margin-top: -15px; font-size: 27px; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.6)); }
+.pt-g.low > span { animation: ptBeat 1.1s ease-in-out infinite; }
+@keyframes ptBeat { 50% { transform: scale(1.13); } }
+
+/* La regadera, suelta. Se arrastra encima de la planta (main.js) */
+.grow-watering-can { position: absolute; z-index: 6; right: 2.4%; bottom: 3%; display: grid; justify-items: center; cursor: grab; touch-action: none; filter: drop-shadow(0 6px 3px rgba(0, 0, 0, 0.55)); }
+.grow-watering-can svg { display: block; width: 116px; height: 83px; transition: transform 0.15s ease; }
+.grow-watering-can.ready:hover svg { transform: rotate(-7deg) scale(1.05); }
+.grow-watering-can.now svg { animation: ptCall 1.7s ease-in-out infinite; }
+@keyframes ptCall {
+  0%, 55%, 100% { transform: rotate(0); }
+  65%, 85% { transform: rotate(-13deg) translateY(-4px); }
+  75% { transform: rotate(5deg) translateY(-4px); }
+}
+.grow-watering-can.full { cursor: default; opacity: 0.6; }
+.grow-watering-can.dragging { z-index: 12; cursor: grabbing; }
+.grow-watering-can.dragging .grow-can-hint { display: none; }
+.grow-watering-can.pouring svg { transform: rotate(-32deg); }
+.grow-can-hint { margin-top: -7px; padding: 0 8px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#faedcf, #e3cd9d); color: #2a1a0e; font: 800 0.92rem/1.36 var(--font-sans); white-space: nowrap; transform: rotate(-1.6deg); }
+.grow-can-hint:empty { display: none; }
+.grow-water-stream { position: absolute; z-index: 9; display: flex; margin-top: 8px; pointer-events: none; }
+.grow-water-stream .pt-i { --s: 21px; margin-right: -4px; animation: ptDrop 0.42s linear infinite; }
+.grow-water-stream .pt-i:nth-child(2) { animation-delay: -0.15s; }
+.grow-water-stream .pt-i:nth-child(3) { animation-delay: -0.28s; }
+@keyframes ptDrop {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(40px); opacity: 0.1; }
+}
+.grow-pour-ring { position: absolute; z-index: 8; left: 32%; bottom: 13px; width: 36%; height: 17px; overflow: hidden; border: 3px solid var(--tinta); border-radius: 10px; background: linear-gradient(#120d0a, #2c221b); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.3); }
+.grow-pour-fill { height: 100%; background: linear-gradient(#a5e2fb, #2b8fcf); transition: width 0.1s linear; }
+
+/* Los cogollos que faltan por cortar y las hojas secas */
+.snip-bud-btn, .dead-leaf-btn { position: absolute; z-index: 7; padding: 0; border-radius: 50%; background: transparent; transform: translate(-50%, -50%); }
+.snip-bud-btn { min-width: 38px; aspect-ratio: 1; border: 3px dashed #ffe9a8; box-shadow: 0 0 0 2px rgba(20, 16, 13, 0.55), inset 0 0 0 2px rgba(20, 16, 13, 0.4); cursor: crosshair; animation: ptRing 1.6s ease-in-out infinite; }
+.snip-bud-btn:hover { border-style: solid; background: rgba(255, 233, 168, 0.25); }
+.dead-leaf-btn { width: 46px; height: 46px; border: 3px dashed #ffc757; box-shadow: 0 0 0 2px rgba(20, 16, 13, 0.55); cursor: pointer; animation: ptRing 1.6s ease-in-out infinite; }
+.dead-leaf-btn:hover { background: rgba(255, 199, 87, 0.3); }
+@keyframes ptRing { 50% { transform: translate(-50%, -50%) scale(1.09); } }
+
+/* =========================================================================
+   LO QUE PIDE AHORA MISMO
+   ========================================================================= */
+.pt-say {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 66px;
+  padding: 6px 12px 8px 8px;
+  border: 3px solid var(--tinta);
+  border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px;
+  background: linear-gradient(#fbe7b4, #ecc673);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 0 0 1.5px rgba(255, 220, 160, 0.28), 0 4px 0 1px rgba(0, 0, 0, 0.4);
+  color: #2a1a0e;
+}
+.pt-say.t-bad { background: linear-gradient(#fbcdb8, #ec9c83); }
+.pt-say.t-thirst { background: linear-gradient(#dcf1f8, #a3d2e6); }
+.pt-say > .pt-i { --s: 54px; margin: -5px 0; }
+.pt-say p { flex: 1; min-width: 0; margin: 0; }
+.pt-say p b { display: block; font: 700 1.14rem/1.2 var(--font-serif); }
+.pt-say p small { display: block; margin-top: 1px; font-size: 0.95rem; line-height: 1.28; color: #4b3219; }
+.pt-say .btn { flex: none; gap: 7px; min-height: 50px; padding: 3px 13px 5px 9px; font-size: 1.02rem; font-weight: 800; }
+.pt-say .btn .gs-bottle { width: 28px; height: 36px; }
+.pt-count { flex: none; font-size: 27px; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.4)); }
+.pt-count em { margin: 0 3px 0 2px; color: var(--tinta); font: 900 1em/1 var(--font-sans); }
+
+/* =========================================================================
+   SU HOJA, DE PERGAMINO
+   ========================================================================= */
+.pt-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px 17px 18px;
+  border: 3px solid var(--tinta);
+  border-radius: 14px 17px 12px 16px / 17px 12px 16px 13px;
+  background: radial-gradient(120% 60% at 50% 0, rgba(255, 253, 240, 0.65), transparent), linear-gradient(#f9ecce, #e5cf9f);
+  box-shadow: inset 0 0 26px rgba(150, 104, 44, 0.28), 0 0 0 1.5px rgba(255, 220, 160, 0.28), 0 9px 20px rgba(0, 0, 0, 0.45);
+  color: #2a1a0e;
+}
+.pt-card h3, .pt-card h4 { margin: 0; color: inherit; font-family: var(--font-serif); font-weight: 700; }
+.pt-card h3 { font-size: 1.36rem; line-height: 1.1; }
+.pt-card h4 { font-size: 1.08rem; line-height: 1.2; }
+.pt-card p { margin: 0; }
+
+.pt-name { display: flex; align-items: center; gap: 9px; }
+.pt-name > div { flex: 1; min-width: 0; }
+.pt-name h3 { overflow-wrap: anywhere; }
+.pt-name p { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; margin-top: 2px; color: #6b4b26; font: 600 0.94rem/1.2 var(--font-sans); }
+.pt-lin { flex: none; width: 50px; height: 50px; margin: -3px 0 -3px -4px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pt-lin img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 1px rgba(60, 35, 10, 0.5)); }
+.pt-stamp { position: relative; flex: none; padding: 0 8px 1px; border: 2.5px solid currentColor; border-radius: 7px 5px 8px 6px; background: none; color: #6b4b26; font: 800 0.92rem/1.3 var(--font-sans); cursor: pointer; transform: rotate(-3deg); }
+.pt-stamp::after { content: ''; position: absolute; inset: -11px -6px; }
+.pt-stamp.strong { color: #1f6b34; }
+.pt-stamp.weak { color: #a3371b; }
+.pt-time { display: flex; flex: none; align-items: center; gap: 5px; font-size: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pt-time .hd-i { --s: 38px; margin: -4px 0; }
+.pt-time b { font-size: 1.36rem; font-weight: 800; }
+
+/* De semilla a cogollo: los dibujos van donde empieza cada fase */
+.pt-way { position: relative; display: block; width: calc(100% - 46px); height: 68px; margin: 0 23px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pt-way.still { cursor: default; }
+.pt-rail { position: absolute; inset: auto -5px 0; height: 19px; overflow: hidden; border: 3px solid var(--tinta); border-radius: 11px; background: linear-gradient(#120d0a, #33271e); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
+.pt-rail i { position: relative; display: block; height: 100%; border-right: 2px solid #1b3a14; background: linear-gradient(#b4e574, #5da63f 60%, #3f7f2e); transition: width 0.6s ease; }
+.pt-rail i::after { content: ''; position: absolute; inset: 2px 3px auto; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.45); }
+.pt-rail.dry i { border-right-color: #5a2f0a; background: linear-gradient(#ffd76d, #e39527 60%, #b9691a); }
+.pt-way .step { --s: 39px; position: absolute; bottom: 14px; transform: translateX(-50%); }
+.pt-way span.step svg { display: block; width: 45px; height: 45px; margin-bottom: -4px; }
+.pt-way span.step .hd-i { --s: 43px; margin-bottom: -2px; }
+.pt-way .step.now { --s: 58px; z-index: 1; bottom: 12px; filter: drop-shadow(0 3px 2px rgba(60, 35, 10, 0.55)); }
+.pt-way .step.off { opacity: 0.45; filter: grayscale(0.75); }
+.pt-now { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-top: -9px !important; font-size: 1.04rem; font-variant-numeric: tabular-nums; }
+.pt-now > span { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.pt-now .hd-i { --s: 30px; margin: -3px 0; }
+.pt-now .hq-gear-ico { width: 40px; height: 40px; margin: -6px 0; }
+
+/* Darle forma: cómo quedaría */
+.pt-shapes h4 small { margin-left: 4px; color: #6b4b26; font: 600 0.92rem/1.2 var(--font-sans); }
+.pt-shapes > div { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 8px; }
+.pt-shape { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 7px 9px; overflow: hidden; border: 3px solid var(--tinta); border-radius: 12px 10px 13px 9px / 10px 13px 9px 12px; background: linear-gradient(#fffaf0, #f0dcb1); box-shadow: 0 3px 0 rgba(70, 42, 12, 0.55); color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.pt-shape:hover { background: linear-gradient(#fff, #fbe9c2); }
+.pt-shape:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(70, 42, 12, 0.55); }
+.pt-shape > svg { display: block; align-self: stretch; margin: 0 -7px 5px; border-bottom: 3px solid var(--tinta); background: radial-gradient(circle at 50% 35%, #75814f, #2f3a26 78%); }
+.pt-shape strong { display: flex; align-items: center; gap: 4px; font-size: 1.04rem; line-height: 1.12; }
+.pt-shape strong .pt-i { --s: 32px; margin: -4px 0 -4px -5px; }
+.pt-shape small { display: grid; margin-top: 4px; font-size: 0.94rem; line-height: 1.32; }
+.pt-shape i { font-style: normal; font-weight: 600; }
+.pt-shape i::before { content: ''; display: inline-block; margin-right: 5px; border: 5px solid transparent; vertical-align: 1px; }
+.pt-shape .up { color: #1c6130; }
+.pt-shape .up::before { border-top-width: 0; border-bottom: 8px solid currentColor; }
+.pt-shape .down { color: #9a3318; }
+.pt-shape .down::before { border-bottom-width: 0; border-top: 8px solid currentColor; }
+
+/* La lupa y la resina */
+.pt-lens { display: flex; align-items: center; gap: 13px; }
+.pt-glass { position: relative; flex: none; width: 129px; height: 146px; margin: -4px 0 -12px -6px; }
+.pt-glass::before { content: ''; position: absolute; left: 17px; top: 19px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle at 42% 34%, #7d8b5a, #283022 76%); }
+.pt-glass svg { position: absolute; left: 5px; top: 7px; width: 104px; height: 104px; clip-path: circle(40px); }
+.pt-glass i { position: absolute; inset: 0; background: url(assets/hud/tarros.webp) 100% 0 / 200% 100% no-repeat; }
+.pt-lens > div { min-width: 0; }
+.pt-lens h4 { margin-top: 5px; font-size: 1.2rem; }
+.pt-lens p { font-size: 1rem; line-height: 1.32; color: #4b3219; }
+.pt-resin { display: flex; gap: 3px; margin-left: -5px; }
+.pt-resin .pt-i { --s: 40px; opacity: 0.38; filter: grayscale(0.6); }
+.pt-resin .pt-i.on { opacity: 1; filter: drop-shadow(0 2px 2px rgba(60, 35, 10, 0.6)); transform: scale(1.16); }
+
+/* Qué puede salir: cuatro tarros, más llenos cuanto más probable */
+.pt-odds { display: grid; gap: 9px; }
+.pt-jars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; text-align: center; }
+.pt-jars li { display: grid; justify-items: center; align-content: start; min-width: 0; }
+.pt-jar { display: block; width: 100%; max-width: 108px; height: auto; filter: drop-shadow(0 3px 2px rgba(60, 35, 10, 0.45)); }
+.pt-jars b { position: relative; margin-top: -12px; padding: 0 7px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#fffaf0, #ecd9ae); font: 800 1rem/1.34 var(--font-sans); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pt-jars li span { margin-top: 3px; color: #5c401f; font-size: 0.96rem; font-weight: 600; }
+.pt-jars .on b { background: linear-gradient(#ffd566, #f0a225); }
+.pt-jars .on span { color: #2a1a0e; font-weight: 800; }
+.pt-jars .none .pt-jar { opacity: 0.62; }
+.pt-jars .none b, .pt-jars .none span { opacity: 0.72; }
+.pt-sure { display: flex; align-items: center; gap: 14px; }
+.pt-sure .pt-jar { width: 104px; }
+.pt-sure b { font: 700 1.6rem/1.1 var(--font-serif); }
+
+/* Lo que lleva y lo que la frena */
+.pt-row { display: flex; flex-wrap: wrap; gap: 13px 26px; margin-top: 4px; }
+.pt-bits > p { display: flex; flex-wrap: wrap; gap: 8px 6px; margin-top: 7px; }
+.pt-bit { display: grid; justify-items: center; align-content: start; gap: 3px; width: 80px; padding: 0; border: 0; background: none; color: inherit; font: 600 0.94rem/1.14 var(--font-sans); text-align: center; cursor: pointer; }
+.pt-bit > span { position: relative; display: grid; place-items: center; width: 58px; height: 58px; border: 3px solid var(--tinta); border-radius: 50%; background: radial-gradient(circle at 45% 32%, #6b543f, #2b1f17 82%); box-shadow: inset 0 2px 0 rgba(255, 228, 185, 0.35), 0 2px 0 rgba(70, 42, 12, 0.6); transition: transform 0.14s ease; }
+.pt-bit:hover > span { transform: translateY(-2px) scale(1.05); }
+.pt-bit .pt-i, .pt-bit .hd-i { --s: 45px; }
+.pt-bit .gs-bottle { width: 33px; height: 42px; }
+.pt-bit .hq-gear-ico { width: 46px; height: 46px; filter: none; opacity: 1; }
+.pt-bit > span > b { position: absolute; top: -5px; right: -7px; min-width: 25px; padding: 0 5px; border: 2.5px solid var(--tinta); border-radius: 13px; background: linear-gradient(#ffd566, #f0a225); font: 800 0.92rem/19px var(--font-sans); }
+.pt-bit.add > span { background: radial-gradient(circle at 45% 32%, #fffaf0, #dcc391 85%); }
+
+/* --- LOS BOTONES GRANDES --- */
+.pt-go { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-width: 0; min-height: 60px; padding: 0 15px 5px 11px; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: linear-gradient(#ffd566, #f0a225); box-shadow: inset 0 2px 0 #fff3c9, inset 0 -6px 0 #b0670f, 0 4px 0 rgba(70, 42, 12, 0.6); color: #2a1706; font: 800 1.2rem/1.1 var(--font-sans); text-align: left; cursor: pointer; }
+.pt-go small { display: block; margin-top: 1px; color: #5f3a08; font-size: 0.94rem; font-weight: 700; }
+.pt-go .hd-i, .pt-go .pt-i { --s: 43px; margin: -4px 0; }
+.pt-go:hover:not(:disabled) { filter: brightness(1.06); }
+.pt-go:active:not(:disabled) { padding: 4px 15px 1px 11px; box-shadow: inset 0 4px 6px rgba(90, 40, 0, 0.6); }
+.pt-go:disabled { border-color: #6b5a42; background: #cdb98f; box-shadow: none; color: #6a5434; cursor: default; }
+.pt-go.calm { background: linear-gradient(#fffaf0, #dcc796); box-shadow: inset 0 2px 0 #fff, inset 0 -6px 0 #a58a55, 0 4px 0 rgba(70, 42, 12, 0.6); }
+.pt-go.calm small { color: #664a24; }
+.pt-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+
+/* La cosecha, ya curada */
+.pt-prize { display: flex; align-items: center; gap: 16px; }
+.pt-prize .pt-jar { flex: none; width: 128px; max-width: none; }
+.pt-prize h4 { margin: 5px 0 6px; font-size: 1.4rem; }
+.pt-prize div > p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 1.12rem; }
+.pt-prize .hd-i, .pt-prize .pt-i { --s: 34px; }
+.pt-prize b + .pt-i { margin-left: 9px; }
+.pt-stars svg { width: 31px; height: 31px; margin-right: -3px; fill: #c9b083; stroke: var(--tinta); stroke-width: 2.2; stroke-linejoin: round; }
+.pt-stars .on { fill: #ffbe2e; filter: drop-shadow(0 2px 0 rgba(120, 70, 0, 0.5)); }
+
+/* =========================================================================
+   LA BALDA DEL EQUIPO
+   ========================================================================= */
+.pt-shelf { overflow: hidden; border: 3px solid var(--tinta); border-radius: 14px 11px 15px 10px / 11px 15px 10px 14px; background: linear-gradient(#1c130e, #3e2d21); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28), 0 6px 14px rgba(0, 0, 0, 0.4); }
+.pt-shelf > div:first-child { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 12px 10px 0; background: url(assets/hud/balda.webp) 0 100% / auto 32px repeat-x; }
+.pt-tool { position: relative; display: grid; justify-items: center; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.pt-tool .hq-gear-ico { width: 76px; height: 76px; margin-bottom: -4px; filter: drop-shadow(0 5px 3px rgba(0, 0, 0, 0.65)); transform-origin: 50% 100%; transition: transform 0.16s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.pt-tool .hq-gear-ico.none { filter: grayscale(1) brightness(0.55); }
+.pt-tool:hover .hq-gear-ico { transform: scale(1.07) rotate(-2deg); }
+.pt-tool.on .hq-gear-ico { transform: translateY(-5px) scale(1.1); filter: drop-shadow(0 0 8px rgba(255, 206, 104, 0.9)); }
+.pt-pips { display: flex; align-items: center; gap: 5px; height: 32px; }
+.pt-pips i { width: 13px; height: 13px; border: 2.5px solid var(--tinta); border-radius: 50%; background: #5a3d25; box-shadow: inset 0 2px 2px rgba(0, 0, 0, 0.5); }
+.pt-pips .on { background: radial-gradient(circle at 40% 35%, #ffe9a6, #f0a225 75%); box-shadow: none; }
+.pt-tool em { position: absolute; top: -3px; right: calc(50% - 44px); width: 27px; height: 27px; border: 3px solid var(--tinta); border-radius: 50%; background: linear-gradient(#6bd08b, #2a8349); animation: ptUp 1.8s ease-in-out infinite; }
+.pt-tool em::before { content: ''; position: absolute; left: 4px; top: 4px; border: 6.5px solid transparent; border-top-width: 0; border-bottom: 10px solid #f3fff6; }
+@keyframes ptUp { 50% { transform: translateY(-3px); } }
+.pt-detail { margin: 0; padding: 12px 16px 14px; border-top: 3px solid var(--tinta); background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; }
+.pt-detail > strong { font: 700 1.14rem/1.2 var(--font-serif); }
+.pt-detail > p { margin: 4px 0 0; font-size: 0.98rem; line-height: 1.38; color: #4b3219; }
+.pt-detail .gs-row { padding: 0; }
+.pt-detail .gs-row > .gs-tile { width: 76px; height: 76px; border: 0; background: none; box-shadow: none; }
+.pt-detail .gs-row strong { font: 700 1.14rem/1.2 var(--font-serif); }
+.pt-detail .gs-row p { color: #4b3219; }
+.pt-detail .gs-row p b { color: #2a1a0e; }
+.pt-detail .gs-row small { color: #6b4b26; font-weight: 600; }
+.pt-detail .gs-row small .own, .pt-detail .gs-done { color: #1c6130; }
+.pt-detail .gs-pips i { border-color: var(--tinta); background: #bda679; }
+.pt-detail .gs-pips i.on { background: #e98f1b; }
+.pt-detail .gs-main:disabled { background: #cdb98f; color: #6a5434; }
+
+/* --- TU JARDINERÍA Y EL SEMILLERO --- */
+.pt-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+.pt-tile { display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; min-height: 72px; padding: 4px 13px 7px 6px; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: linear-gradient(#5d4a3a, #2c211a); box-shadow: inset 0 2px 0 rgba(255, 225, 180, 0.3), inset 0 -4px 0 rgba(0, 0, 0, 0.32), 0 0 0 1.5px rgba(255, 220, 160, 0.28), 0 4px 0 1px rgba(0, 0, 0, 0.4); color: #fff0d3; font: inherit; text-align: left; cursor: pointer; }
+.pt-tile:hover { background: linear-gradient(#705a47, #3a2c22); }
+.pt-tile:active { transform: translateY(2px); }
+.pt-tile:focus-visible { outline: 3px solid #ffd873; outline-offset: 2px; }
+.pt-tile > span:last-child { flex: 1; min-width: 0; }
+.pt-tile strong { display: block; font: 700 1.1rem/1.16 var(--font-serif); }
+.pt-tile small { display: block; margin-top: 2px; color: #ecd7ae; font-size: 0.96rem; line-height: 1.2; }
+.pt-tile.ready { background: linear-gradient(#4aa86c, #1d5c37); }
+.pt-tile.ready small { color: #e6ffee; font-weight: 700; }
+.pt-medal, .pt-pic { position: relative; flex: none; }
+.pt-medal .pt-i, .pt-pic .pt-i { --s: 62px; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.5)); }
+.pt-medal .hd-n { position: absolute; inset: 0; align-items: center; justify-content: center; height: auto; padding: 0 0 4px 1px; font-size: 27px; }
+.pt-pic .hd-i { --s: 35px; position: absolute; right: -7px; bottom: -4px; }
+.pt-tube { display: block; height: 14px; margin: 4px 0 3px; overflow: hidden; border: 2.5px solid var(--tinta); border-radius: 8px; background: linear-gradient(#120d0a, #2c221b); }
+.pt-tube i { display: block; height: 100%; background: linear-gradient(#b4e574, #4c9436); transition: width 0.6s ease; }
+
+/* =========================================================================
+   PLANTAR Y MONTAR (la hoja la pinta ui/growshop.js)
+   ========================================================================= */
+.gs-plant .gs-packet { font: inherit; }
+.gs-plant .gs-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 13px 11px; }
+.gs-plant .gs-envelope { border-color: var(--tinta); box-shadow: 0 4px 0 -1px rgba(70, 42, 12, 0.6); }
+.gs-plant .gs-packet.on .gs-envelope { box-shadow: 0 0 0 4px #f0a225, 0 0 0 6px var(--tinta), 0 9px 12px rgba(60, 35, 10, 0.55); }
+.gs-plant .gs-flap { height: 24px; font-size: 0.86rem; }
+.gs-plant .gs-window { margin: 7px 7px 0; }
+.gs-plant .gs-window svg { width: 60px; height: 60px; }
+.gs-plant .gs-envelope strong { padding-inline: 2px; font-size: 0.88rem; }
+.gs-plant .gs-envelope em { border-color: var(--tinta); font-size: 0.86rem; }
+.gs-plant .gs-packet small { margin-top: 8px; color: #5c401f; font-weight: 600; }
+.gs-link { justify-self: center; min-height: 42px; margin: -6px 0; padding: 0 16px; border: 0; background: none; color: #7a3d08; font: 800 1rem/1.2 var(--font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gs-fit { margin-top: -4px !important; font-size: 1rem; font-weight: 600; line-height: 1.32; }
+.gs-fit.good { color: #1c6130; }
+.gs-fit.warn { color: #84500a; }
+.gs-fit.bad { color: #9a3318; }
+.gs-ferts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: -6px; }
+.gs-ferts button { display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: 600 0.98rem/1.15 var(--font-sans); cursor: pointer; }
+.gs-ferts button > span { position: relative; display: grid; place-items: center; width: 62px; height: 62px; border: 3px solid var(--tinta); border-radius: 50%; background: radial-gradient(circle at 45% 32%, #fffaf0, #d9bf8b 85%); box-shadow: 0 3px 0 rgba(70, 42, 12, 0.55); }
+.gs-ferts button.on { font-weight: 800; }
+.gs-ferts button.on > span { background: radial-gradient(circle at 45% 32%, #ffeeb4, #f0a225 88%); box-shadow: 0 0 0 3px #ffe08a, 0 0 0 5.5px var(--tinta); }
+.gs-ferts button:disabled { color: #8a7350; cursor: default; }
+.gs-ferts button:disabled > span { border-color: #8a7350; background: #d3bf94; box-shadow: none; }
+.gs-ferts button:disabled .gs-bottle { filter: grayscale(0.9); opacity: 0.45; }
+.gs-ferts .gs-bottle { width: 36px; height: 46px; }
+.gs-ferts span > b { position: absolute; top: -5px; right: -6px; min-width: 25px; padding: 0 5px; border: 2.5px solid var(--tinta); border-radius: 13px; background: linear-gradient(#ffd566, #f0a225); font: 800 0.92rem/19px var(--font-sans); }
+.gs-none { width: 33px; height: 33px; border: 4px solid #6b4b26; border-radius: 50%; background: linear-gradient(135deg, transparent 43%, #6b4b26 43% 57%, transparent 57%); }
+.gs-plant > p:not(.gs-fit) { margin-top: -5px; color: #4b3219; font-size: 1rem; line-height: 1.32; }
+.pt-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: 0; padding: 7px 0; border: solid rgba(90, 58, 20, 0.35); border-width: 2px 0; list-style: none; }
+.pt-facts li { display: flex; align-items: center; gap: 5px; font-size: 1.04rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pt-facts .hd-i { --s: 34px; margin: -3px 0; }
+
+.gs-fitout ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.gs-fitout li { display: flex; align-items: center; gap: 11px; font-size: 1.02rem; line-height: 1.2; }
+.gs-fitout li > span { flex: 1; min-width: 0; }
+.gs-fitout li b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gs-fitout li.have { opacity: 0.6; }
+.gs-fitout .hq-gear-ico { flex: none; width: 56px; height: 56px; filter: drop-shadow(0 2px 1px rgba(60, 35, 10, 0.5)); }
+
+/* =========================================================================
+   QUÉ SIGNIFICA CADA DIBUJO
+   ========================================================================= */
+.pt-tip { position: fixed; z-index: 85; display: flex; align-items: flex-start; gap: 12px; width: max-content; max-width: min(350px, calc(100vw - 16px)); padding: 12px 16px 14px 11px; border: 3px solid var(--tinta); border-radius: 12px 10px 14px 9px / 10px 14px 9px 12px; background: linear-gradient(#fdf4dd, #ecd9ae); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.3), 0 14px 30px rgba(0, 0, 0, 0.7); color: #2a1a0e; animation: ptTip 0.16s ease-out; }
+.pt-tip::before { content: ''; position: absolute; left: calc(var(--at) - 10px); top: -12px; width: 17px; height: 17px; border: solid var(--tinta); border-width: 3px 0 0 3px; border-radius: 4px 0 0; background: #fdf4dd; transform: rotate(45deg); }
+.pt-tip.up::before { top: auto; bottom: -12px; border-width: 0 3px 3px 0; border-radius: 0 0 4px; background: #ecd9ae; }
+.pt-tip > .pt-i, .pt-tip > .hd-i { --s: 50px; }
+.pt-tip > .gs-bottle, .pt-tip > .hq-gear-ico, .pt-tip > img { flex: none; width: 52px; height: 52px; object-fit: contain; filter: none; opacity: 1; }
+.pt-tip strong { display: block; font: 700 1.14rem/1.22 var(--font-serif); }
+.pt-tip p { margin: 3px 0 0; font-size: 0.98rem; line-height: 1.38; }
+@keyframes ptTip { from { opacity: 0; transform: scale(0.94); } }
+
+/* =========================================================================
+   EN EL MÓVIL
+   ========================================================================= */
+@media (max-width: 860px) {
+  .grow-room-grid { grid-template: 'view' 'side' 'rest' / minmax(0, 1fr); gap: 12px; }
+}
+@media (max-width: 700px) {
+  .pt { gap: 11px; }
+  .pt-key { top: 8px; left: 8px; min-width: 46px; height: 46px; font-size: 0.96rem; }
+  .pt-key .pt-i { --s: 36px; }
+  .pt-key .hd-i { --s: 34px; }
+  .pt-key.shop { right: 8px; padding-right: 10px; }
+  .pt-g .pt-i { --s: 56px; }
+  .pt-g .hd-n { margin-top: -12px; font-size: 21px; }
+  .pt-gauges { gap: 1px; }
+  .grow-watering-can svg { width: 84px; height: 60px; }
+  .grow-can-hint { font-size: 0.88rem; }
+  .pt-card { padding: 13px 13px 16px; }
+  .pt-name { gap: 7px; }
+  .pt-card h3 { font-size: 1.26rem; }
+  .pt-time b { font-size: 1.24rem; }
+  .pt-time .hd-i { --s: 33px; }
+  .pt-way { width: calc(100% - 40px); height: 60px; margin: 0 20px; }
+  .pt-way .step { --s: 34px; }
+  .pt-way .step.now { --s: 50px; }
+  .pt-way span.step svg { width: 39px; height: 39px; }
+  .pt-row { gap: 13px 18px; }
+  .pt-tool .hq-gear-ico { width: 66px; height: 66px; }
+  .pt-shelf > div:first-child { padding-inline: 5px; }
+  .pt-detail .gs-row { flex-wrap: wrap; }
+  .pt-detail .gs-row > div { flex-basis: 56%; }
+  .pt-detail .gs-row > .gs-main { flex: 1 0 100%; min-height: 48px; }
+  .pt-detail .gs-main b { display: inline; margin-left: 8px; }
+  .pt-detail .gs-done { flex: 1 0 100%; }
+  .pt-tiles { gap: 10px; }
+  .pt-tile { gap: 6px; padding-right: 9px; }
+  .pt-medal .pt-i, .pt-pic .pt-i { --s: 54px; }
+  .pt-medal .hd-n { font-size: 24px; }
+  .pt-tile strong { font-size: 1.02rem; }
+  .pt-tile small { font-size: 0.92rem; }
+  .gs-plant .gs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 385px) {
+  .pt-bit { width: 72px; font-size: 0.9rem; }
+  .gs-plant .gs-grid { gap: 12px 7px; }
+  .gs-plant .gs-envelope strong { letter-spacing: -0.02em; }
+  .pt-row { gap: 12px 12px; }
+  .pt-key.shop small { font-size: 0.86rem; }
+  .pt-go { font-size: 1.08rem; padding-inline: 8px 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plant-sway, .hang-sway, .pt-g.low > span, .grow-watering-can.now svg, .snip-bud-btn, .dead-leaf-btn, .pt-tool em, .pt-tip { animation: none; }
+}

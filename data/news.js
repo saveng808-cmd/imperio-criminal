@@ -9,6 +9,15 @@
 
   IC.News = [
     {
+      id: 'plantas', day: '2026-12-27', title: 'Tus plantas, de cerca',
+      lines: [
+        'La pantalla de la planta es nueva: menos letras y más dibujos. El agua, los cuidados y el camino de semilla a cogollo, de un vistazo.',
+        'Lo que puede salir va en cuatro tarros. Cuanto más lleno, más probable.',
+        'Toca cualquier dibujo y te cuenta qué es. Y antes de podarla ves cómo quedaría.',
+        'El equipo estrena dibujos, uno por nivel, también en el Grow Shop.',
+      ],
+    },
+    {
       id: 'marcador', day: '2026-12-26', title: 'Marcador nuevo y mapa para moverte',
       lines: [
         'La hora, el dinero, la energía, el calor y el respeto, dibujados. Toca cualquiera y te cuenta qué es y cómo va.',

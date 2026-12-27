@@ -1,6 +1,6 @@
 // Imperio Criminal — ui/garden.js
 // Lo que se ve de la jardinería: qué puede salir de una planta, qué la frena, cuánto mejora una compra y tu nivel.
-// Las reglas están en core/garden.js y los estilos en garden.css.
+// Las reglas están en core/garden.js y los estilos en garden.css y plant.css.
 
 (function (global) {
   'use strict';
@@ -11,32 +11,37 @@
   const LEAF = '<svg class="gd-leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7"/><path d="M12 14c-1.700-3-1.700-7.500 0-11 1.700 3.500 1.700 8 0 11z"/><path d="M12 14c-3.300-.4-6.200-2.600-7.600-6 3.700.4 6.500 2.600 7.600 6zM12 14c3.300-.4 6.200-2.600 7.600-6-3.700.4-6.500 2.600-7.600 6z"/><path d="M12 14.500c-2.600 1.500-5.300 1.500-7.500.2 2.400-1.300 5.200-1.300 7.500-.2zM12 14.500c2.600 1.500 5.300 1.500 7.500.2-2.400-1.300-5.200-1.300-7.500-.2z"/></svg>';
 
   const nameOf = (id) => IC.Catalog.WEED_QUALITIES[id].name.replace('+', '');
-  const paint = (id) => IC.Catalog.WEED_QUALITIES[id].color;
 
+  // Lo que la frena: el dibujo, el nombre y qué se puede hacer
+  const gear = (kind, lvl, env) => IC.GrowArt.gear(kind, lvl, env);
   const BRAKES = {
-    care: () => 'los cuidados',
-    know: () => 'tu falta de práctica',
-    site: () => 'el sitio, que no es el suyo',
-    train: () => 'las ramas sin guiar',
-    ripe: () => 'el momento del corte',
-    room: (indoor) => (indoor ? 'la luz' : 'la tierra'),
-    pots: () => 'la maceta',
-    air: () => 'el aire cargado',
-    cover: () => 'estar al descubierto',
-    dry: () => 'el secado',
-    sick: () => 'la plaga',
-    red: () => 'el abono rojo',
+    care: () => [IC.PlantUI.pic('cora_1'), 'Cuidados', 'Riégala cuando le toque y quítale las hojas secas en cuanto salgan.'],
+    know: () => [IC.PlantUI.pic('guante'), 'Tu mano', 'Te falta práctica. Se coge cosecha a cosecha: con más jardinería, la misma planta sale mejor.'],
+    site: (env) =>
+      env === 'indoor'
+        ? [IC.HudUI.icon('sol'), 'Quiere sol', 'Es de las que van en un patio. En el armario se queda sin altura y sale peor.']
+        : [gear('lights', 1), 'Quiere armario', 'Es de las que van dentro, con su foco. Al aire libre sale peor.'],
+    train: () => [IC.PlantUI.pic('cuerda'), 'Sin guiar', `Entre el ${IC.Catalog.GROW_TRAINING_WINDOW.minPct} y el ${IC.Catalog.GROW_TRAINING_WINDOW.maxPct} % de su vida se le pueden guiar las ramas, y sale mejor.`],
+    ripe: () => [IC.HudUI.icon('reloj'), 'El corte', 'Hay que cortarla en su punto: ni verde ni pasada.'],
+    room: (env) => (env === 'indoor' ? [gear('lights', 1), 'La luz', 'Con mejores focos crece antes y sale mejor.'] : [gear('soil', 1), 'La tierra', 'Con mejor tierra da más y sale mejor.']),
+    pots: () => [gear('pots', 1), 'La maceta', 'En una mejor, la raíz respira y se nota.'],
+    air: () => [gear('fan', 1), 'El aire', 'Está cargado. Con mejor ventilación hay menos plagas y sale mejor.'],
+    cover: () => [gear('cover', 1), 'Sin cubrir', 'Tapada del sol fuerte y de las miradas sale mejor.'],
+    dry: (env) => [gear('dryer', 1, env), 'El secado', 'Secándola de cualquier manera se pierde calidad por el camino.'],
+    sick: () => [IC.PlantUI.pic('bicho'), 'La plaga', 'Cuanto antes la cures, menos se notará.'],
+    red: () => [IC.GrowShop.bottle('fert_red'), 'Abono rojo', 'Engorda mucho, pero estropea la calidad.'],
   };
   const VIGOUR = {
-    strong: 'Esta ha salido fuerte. Merece que la mimes.',
-    weak: 'Esta ha salido floja. No le gastes el abono bueno.',
-    plain: 'Esta ha salido normal, ni fuerte ni floja.',
+    strong: 'Ha salido fuerte. Merece que la mimes.',
+    weak: 'Ha salido floja. No le gastes el abono bueno.',
+    plain: 'Ni fuerte ni floja: una planta normal.',
   };
 
-  function brakesText(fc, envId) {
-    if (!fc.brakes.length) return 'No se le puede pedir más: lo que salga ya es cosa suya.';
-    return `Lo que más la frena: ${fc.brakes.map((id) => BRAKES[id](envId === 'indoor')).join(' y ')}.`;
-  }
+  const brakeTip = (state, id, env) => (BRAKES[id] ? BRAKES[id](env) : null);
+  const brakes = (fc, env, title) =>
+    fc.brakes.length
+      ? `<div class="pt-bits"><h4>${title}</h4><p>${fc.brakes.map((id) => IC.PlantUI.bit(`brake-${id}`, ...BRAKES[id](env))).join('')}</p></div>`
+      : '';
 
   // Cómo está un sitio, en dos palabras. rank: cuanto más alto, antes hay que ir. Los colores (t-…) están en hq.css
   function status(state, plotId) {
@@ -56,25 +61,28 @@
   // El sitio que pide atención antes
   const urgent = (state) => IC.Rooms.seen(state).reduce((best, id) => (status(state, id).rank > status(state, best).rank ? id : best));
 
-  // Qué puede salir. title: la frase de encima. b: la planta, si ya existe
-  function odds(state, fc, envId, title, b) {
-    const seen = ORDER.filter((id) => fc.odds[id] > 0);
-    const vig = b && b.status === 'growing' ? IC.Garden.vigour(state, b) : '';
-    const body = fc.sure
-      ? `<p class="gd-sure" style="--q:${paint(fc.qualityId)}">${IC.Catalog.WEED_QUALITIES[fc.qualityId].stars} <b>${esc(nameOf(fc.qualityId))}</b></p>`
-      : `<div class="gd-bar" role="img" aria-label="${seen.map((id) => `${nameOf(id)} ${fc.odds[id]} %`).join(', ')}">${seen.map((id) => `<i style="flex:${fc.odds[id]};background:${paint(id)}"></i>`).join('')}</div>
-         <ul class="gd-legend">${seen.map((id) => `<li class="${id === fc.qualityId ? 'on' : ''}" style="--q:${paint(id)}">${esc(nameOf(id))} <b>${fc.odds[id]} %</b></li>`).join('')}</ul>`;
-    return `
-      <div class="gd-odds">
-        <h4>${esc(title)}</h4>
-        ${body}
-        ${vig ? `<p class="gd-vig ${vig}">${VIGOUR[vig]}</p>` : ''}
-        ${b && b.status === 'ready_bag' ? '' : `<p>${brakesText(fc, envId)}</p>`}
-      </div>`;
+  // Un tarro, con más cogollos cuanto más probable. Los de abajo van delante
+  const HEAP = [[96, 270, -84], [204, 270, 80], [150, 258, 10], [88, 220, -28], [212, 220, 30], [150, 210, -6], [106, 170, 22], [196, 170, -20], [150, 156, 4]];
+  const GLASS = 'M74 88C42 102 32 118 32 148V290C32 312 44 324 66 324H234C256 324 268 312 268 290V148C268 118 258 102 226 88Z';
+  function jar(strainId, q, pct) {
+    const bud = IC.Plants.renderBudIcon(strainId, q, 132, { dry: 0.3, detail: 1 });
+    const n = pct > 0 ? Math.max(1, Math.round((pct / 100) * HEAP.length)) : 0;
+    return `<svg class="pt-jar" viewBox="0 0 300 340" aria-hidden="true"><path d="${GLASS}" fill="#fffdf2" fill-opacity="0.6"/>${n ? '<ellipse cx="150" cy="311" rx="100" ry="12" fill="#2a1a0e" opacity="0.28"/>' : ''}${HEAP.slice(0, n)
+      .map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a}) translate(-66 -66)">${bud}</g>`)
+      .reverse()
+      .join('')}<image href="assets/hud/tarros.webp" width="600" height="340"/></svg>`;
   }
 
-  // Ya recogida o a punto: por qué no ha salido mejor
-  const why = (fc, envId) => (fc.brakes.length ? `<p class="card-desc gd-why">${brakesText(fc, envId).replace('la frena', 'la ha frenado')}</p>` : '');
+  // Qué puede salir, en cuatro tarros: cuanto más lleno, más probable. wears: lo que ya lleva la planta, para ponerlo al lado
+  function odds(state, fc, env, title, strainId, wears) {
+    const one = (id) => `<li class="q-${id} ${id === fc.qualityId ? 'on' : ''} ${fc.odds[id] > 0 ? '' : 'none'}">${jar(strainId, id, fc.odds[id])}<b>${fc.odds[id]} %</b><span>${esc(nameOf(id))}</span></li>`;
+    return `
+      <section class="pt-odds">
+        <h4>${esc(title)}</h4>
+        ${fc.sure ? `<p class="pt-sure q-${fc.qualityId}">${jar(strainId, fc.qualityId, 100)}<b>${esc(nameOf(fc.qualityId))}</b></p>` : `<ul class="pt-jars">${ORDER.map(one).join('')}</ul>`}
+        <div class="pt-row">${wears || ''}${brakes(fc, env, 'La frena') || '<div class="pt-bits"><h4>No se le puede pedir más</h4></div>'}</div>
+      </section>`;
+  }
 
   // Lo que ganas con una compra del Grow Shop, en la habitación que sea
   const BOOST = { bad: 'Salen malas', good: 'Salen buenas o mejor', top: 'Salen excelentes' };
@@ -94,13 +102,13 @@
 
   const bar = (d) => `<div class="sk-bar" role="progressbar" aria-label="Jardinería" aria-valuenow="${d.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${d.pct}%"></i></div>`;
 
-  // En la sala de cultivo, debajo de la planta
+  // Tu nivel, en una medalla. Lo que falta para el siguiente está en la ficha de habilidades
   function panel(state) {
     const d = IC.Garden.view(state);
     return `
-      <button class="gd-panel" data-action="open-skills" aria-label="Jardinería, nivel ${d.lvl}. Ver tus habilidades">
-        ${LEAF}
-        <span><strong>Jardinería ${d.lvl}</strong> <em>${esc(d.title)}</em>${bar(d)}<small>${nextText(d)}</small></span>
+      <button class="pt-tile" data-action="open-skills" aria-label="Jardinería, nivel ${d.lvl}, ${esc(d.title)}. Ver tus habilidades">
+        <span class="pt-medal">${IC.PlantUI.pic('medalla')}<b class="hd-n">${IC.HudUI.drawn(String(d.lvl))}</b></span>
+        <span><strong>Jardinería</strong><em class="pt-tube"><i style="width:${d.pct}%"></i></em><small>${esc(d.title)}</small></span>
       </button>`;
   }
 
@@ -118,5 +126,5 @@
       </article>`;
   }
 
-  IC.GardenUI = { LEAF, status, urgent, odds, why, boost, panel, card, nameOf };
+  IC.GardenUI = { LEAF, status, urgent, odds, jar, brakes, brakeTip, vigourText: (v) => VIGOUR[v] || '', boost, panel, card, nameOf };
 })(window);

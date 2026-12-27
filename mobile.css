@@ -68,7 +68,6 @@
   .event-opt-head { flex-direction: column; align-items: flex-start; gap: 6px; }
 
   /* --- PARA EL DEDO --- */
-  .gta-pill-btn { min-height: 36px; padding: 6px 11px; font-size: 0.76rem; }
   .btn-sm { min-height: 36px; padding: 6px 11px; }
   .ph-mini button { min-height: 38px; }
   .ph-homebar { height: 28px; }

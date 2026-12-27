@@ -1,8 +1,8 @@
 /* Imperio Criminal — Grow Shop y elección de semillas (lo pinta ui/growshop.js) */
 
 .gs { display: flex; flex-direction: column; width: min(860px, 100%); max-height: min(760px, 92vh); overflow: hidden; border: 3px solid #000; border-radius: 14px; background: #1a1714; box-shadow: 0 0 0 1px #4a3f34, 0 24px 60px rgba(0, 0, 0, 0.8); }
-.gs button, .gs-plant button { font: inherit; touch-action: manipulation; }
-.gs button:focus-visible, .gs-plant button:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.gs button { font: inherit; touch-action: manipulation; }
+.gs button:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
 
 /* --- MOSTRADOR --- */
 .gs-head { flex: none; display: flex; align-items: flex-end; gap: 14px; min-height: 124px; padding: 16px 16px 0 18px; border-bottom: 3px solid #000; background: linear-gradient(180deg, rgba(10, 8, 7, 0.1), rgba(10, 8, 7, 0.86) 88%), url('assets/scene_growshop.jpg') 50% 46% / cover; }
@@ -81,32 +81,8 @@
 .gs-row .gs-main { flex: none; }
 .gs-bottle { flex: none; width: 50px; height: 64px; }
 .gs-row.off .gs-bottle { filter: grayscale(0.9) brightness(0.55); }
-.gs-tile { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border: 2px solid #000; border-radius: 10px; background: #2f2822; font-size: 1.5rem; }
+.gs-tile { flex: none; display: grid; place-items: center; width: 70px; height: 70px; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: radial-gradient(circle at 50% 40%, #7d6550, #33281f 78%); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28); }
 .gs-done { flex: none; min-width: 92px; color: #8fd3a4; font-size: 0.95rem; font-weight: 600; text-align: center; }
-
-/* --- AL PLANTAR --- */
-.gs-plant { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
-.gs-plant h3 { margin: 0; font-family: var(--font-serif); font-size: 1.2rem; }
-.gs-plant > p { margin: 0; color: #c9bdac; font-size: 0.96rem; line-height: 1.4; }
-.gs-plant .gs-grid { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 14px 11px; }
-.gs-plant .gs-flap { height: 23px; font-size: 0.8rem; }
-.gs-plant .gs-window { margin: 7px 7px 0; }
-.gs-plant .gs-window svg { width: 54px; height: 54px; }
-.gs-plant .gs-envelope strong { font-size: 0.9rem; }
-.gs-plant .gs-packet small { margin-top: 7px; font-size: 0.88rem; }
-.gs-link { align-self: center; min-height: 40px; padding: 0 16px; border: 0; background: none; color: #f0b440; font-weight: 600 !important; cursor: pointer; }
-.gs-ferts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.gs-ferts button { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 10px; border: 2px solid #000; border-radius: 9px; background: #2a241f; color: #f1e6d5; font-size: 0.96rem; line-height: 1.2; text-align: left; cursor: pointer; }
-.gs-ferts button:hover:not(:disabled) { background: #362e27; }
-.gs-ferts button.on { background: #3d3020; box-shadow: 0 0 0 2px #f0b440; }
-.gs-ferts button:disabled { color: #8d8274; cursor: default; }
-.gs-ferts button:disabled .gs-bottle { filter: grayscale(0.9) brightness(0.55); }
-.gs-ferts small { display: block; margin-top: 1px; color: #a99c8b; font-size: 0.86rem; }
-.gs-ferts .gs-bottle { width: 28px; height: 36px; }
-.gs-none { flex: none; width: 28px; height: 28px; border: 3px solid #776b5d; border-radius: 50%; background: linear-gradient(135deg, transparent 44%, #776b5d 44% 56%, transparent 56%); }
-.gs-fit.good { color: #93dba9 !important; }
-.gs-fit.warn { color: #f3b562 !important; }
-.gs-fit.bad { color: #f0988a !important; }
 
 @media (max-width: 700px) {
   .gs { max-height: 94vh; max-height: 94dvh; }
@@ -118,7 +94,6 @@
   .gs-main-area { flex-direction: column; }
   .gs-scroll { padding: 14px 14px 16px; }
   .gs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px 11px; }
-  .gs-plant .gs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gs-window svg { width: 58px; height: 58px; }
   .gs-envelope strong { font-size: 0.92rem; }
   /* La ficha se queda abajo, siempre a mano */
@@ -127,6 +102,7 @@
   .gs-desc { display: none; }
   .gs-facts { padding: 8px 0; }
   .gs-row { gap: 12px; }
+  .gs-tile { width: 60px; height: 60px; }
   .gs-row .gs-main { min-width: 84px; padding: 6px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

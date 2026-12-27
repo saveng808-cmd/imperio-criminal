@@ -233,7 +233,7 @@
   function keeper(state, plotId) {
     if (!(state.era > 0) || !IC.Rooms.isOpen(state, plotId)) return '';
     const crew = state.henchmen.filter((h) => h.role === 'jardinero');
-    if (!crew.length) return `<p class="hq-keeper"><span>Lo llevas tú. Un jardinero puede plantar, regar y cortar por ti.</span><button class="btn btn-secondary" data-action="crew-view" data-id="contratar" data-role="jardinero">Buscar un jardinero</button></p>`;
+    if (!crew.length) return `<p class="hq-keeper"><span>Lo llevas tú.</span><button class="btn btn-secondary" data-action="crew-view" data-id="contratar" data-role="jardinero">Buscar un jardinero</button></p>`;
     const now = IC.Staff.keeperOf(state, plotId);
     const off = now && now.life.off;
     return `

@@ -179,27 +179,22 @@
   // =========================================================================
   // EL EQUIPO, DIBUJADO: para la tienda y para las habitaciones
   // =========================================================================
-  const ink = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+  // La lámina es assets/hud/equipo.webp, de 6 × 4 casillas (sale de tools/marcador). Casilla de cada pieza según su nivel.
+  // Sin comprar se ve la primera, apagada; menos al secar, que siempre se seca de alguna manera
   const GEAR = {
-    lights: (l) => `<path d="M14 5v9M34 5v9" ${ink} fill="none"/><path d="M6 24l5 -11h26l5 11z" fill="${['#4a4a50', '#5a5a61', '#6b6b74', '#7c7c88'][l]}" ${ink}/><path d="M8 24h32v4H8z" fill="${LAMPS[l] || '#6b6157'}" ${ink}/>${l ? `<path d="M11 31L5 44M20 31L17 44M28 31L31 44M37 31L43 44" stroke="${LAMPS[l]}" stroke-width="2.600" stroke-linecap="round" opacity="0.85"/>` : ''}`,
-    fan: (l) => `<path d="M24 40v5M15 45h18" ${ink} fill="none"/><circle cx="24" cy="22" r="17" fill="#202329" ${ink}/><g fill="${l >= 2 ? '#9fb0bb' : '#77828b'}" ${ink} stroke-width="2"><path d="M24 22C20 12 27 7 32 10C34 15 30 20 24 22Z"/><path d="M24 22C20 12 27 7 32 10C34 15 30 20 24 22Z" transform="rotate(120 24 22)"/><path d="M24 22C20 12 27 7 32 10C34 15 30 20 24 22Z" transform="rotate(240 24 22)"/></g><circle cx="24" cy="22" r="3.600" fill="#dfe5e8" ${ink} stroke-width="2"/>${l >= 3 ? `<rect x="30" y="31" width="16" height="12" rx="2" fill="#0d2a1b" ${ink} stroke-width="2.400"/><path d="M34 37h8" stroke="#7ff0a8" stroke-width="2.600" stroke-linecap="round"/>` : ''}`,
-    soil: (l) => `<path d="M4 38C10 24 18 21 24 21S38 24 44 38C38 43 10 43 4 38Z" fill="${['#4b3a2b', '#5b4028', '#3f2a1a', '#2e1e13'][l]}" ${ink}/><path d="M12 35l5 -3M22 31l6 1M31 36l5 -2" stroke="#c79a66" stroke-width="2" stroke-linecap="round" opacity="0.75"/><path d="M33 3l6 6M36 6L24 20" ${ink} fill="none"/><path d="M36 6L24 20" stroke="#b98b5a" stroke-width="2"/><path d="M27 15l5 5 -4 7 -9 2 2 -9z" fill="#aab3b9" ${ink} stroke-width="2.400"/>${l >= 3 ? '<path d="M13 21c0 -5 -4 -7 -8 -7 0 5 3 8 8 7z" fill="#7fc36a" stroke="#0b0806" stroke-width="2"/>' : ''}`,
-    cover: (l) => (l >= 2
-      ? `<path d="M5 43V22L24 6 43 22V43Z" fill="#a9d3da" fill-opacity="0.35" ${ink}/><path d="M5 22H43M24 6V43M14.500 14V43M33.500 14V43M5 33H43" stroke="#cfe3e6" stroke-width="1.800" fill="none"/>`
-      : `<path d="M4 12Q24 22 44 12V30Q24 41 4 30Z" fill="${l ? '#4b5e3a' : '#544c43'}" ${ink}/><path d="M9 15v17M15 17v18M21 18v19M27 18v19M33 17v18M39 15v17M4 18Q24 29 44 18M4 24Q24 35 44 24" stroke="#0b0806" stroke-opacity="0.6" stroke-width="1.500" fill="none"/><path d="M4 12V44M44 12V44" ${ink}/>`),
-    ropes: (l) => `<path d="M7 5V45M41 5V45" stroke="#0b0806" stroke-width="6" stroke-linecap="round"/><path d="M7 5V45M41 5V45" stroke="#8a6238" stroke-width="2.800" stroke-linecap="round"/><path d="M7 12Q24 19 41 12" stroke="#0b0806" stroke-width="4" fill="none"/><path d="M7 12Q24 19 41 12" stroke="${l ? '#d8b074' : '#7a6b58'}" stroke-width="2" fill="none"/>${l ? '<path d="M17 16c-5 5 -4 13 0 17 4 -4 5 -12 0 -17zM30 16c-5 5 -4 13 0 17 4 -4 5 -12 0 -17z" fill="#7fae52" stroke="#0b0806" stroke-width="2.200" stroke-linejoin="round"/>' : ''}${l >= 2 ? '<path d="M2 9L24 1 46 9" stroke="#0b0806" stroke-width="5" fill="none" stroke-linejoin="round"/><path d="M2 9L24 1 46 9" stroke="#9aa3a8" stroke-width="2.200" fill="none" stroke-linejoin="round"/>' : ''}`,
+    lights: [0, 0, 1, 2],
+    fan: [3, 3, 4, 5],
+    soil: [6, 6, 7, 8],
+    cover: [9, 9, 10],
+    dryer: [11, 12, 13],
+    ropes: [14, 15, 16],
+    wateringCan: [17, 17, 18, 19],
+    pots: [20, 20, 21, 22],
   };
-  const photo = (src, w, h) => `<image href="${src}" x="${24 - w / 2}" y="${24 - h / 2}" width="${w}" height="${h}"/>`;
-
   function gear(kind, lvl, env) {
-    const l = Math.min(3, Math.max(0, lvl));
-    const one = Math.max(1, l);
-    const art =
-      kind === 'wateringCan' ? photo(CANS[one], 46, 33)
-      : kind === 'pots' ? photo(POTS[one].src, 42, 40)
-      : kind === 'dryer' ? (env === 'outdoor' ? GEAR.ropes(l) : photo('assets/cultivo/deshumidificador.png', 30, 42))
-      : GEAR[kind](l);
-    return `<svg class="hq-gear-ico ${l ? '' : 'none'}" viewBox="0 0 48 48" aria-hidden="true">${art}</svg>`;
+    const row = GEAR[kind === 'dryer' && env === 'outdoor' ? 'ropes' : kind];
+    const n = row[Math.min(row.length - 1, Math.max(0, lvl))];
+    return `<i class="hq-gear-ico${lvl > 0 || kind === 'dryer' ? '' : ' none'}" style="--x:${n % 6};--y:${Math.floor(n / 6)}" aria-hidden="true"></i>`;
   }
 
   function preload() {

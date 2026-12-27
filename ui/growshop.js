@@ -13,6 +13,7 @@
     ['equip', 'Equipo'],
   ];
   const HOME = { indica: 'Su sitio es el armario', sativa: 'Su sitio es un patio, al sol', hibrida: 'Se da bien dentro y fuera' };
+  const homeOf = (lineage) => HOME[lineage] || HOME.hibrida;
   const CURES = { neem: 'Acaba con la araña roja.', fungicida: 'Quita el moho blanco de los cogollos.', calmag: 'Para cuando las hojas se ponen amarillas.' };
   // Cómo le sienta el sitio a cada semilla
   const FIT = {
@@ -185,7 +186,7 @@
     const title = dryer ? 'Secado' : i.def.category;
     return `
       <li class="gs-row gs-gear" data-key="${kind}|${plotId}">
-        <span class="gs-tile">${IC.GrowArt.gear(kind, i.lvl, env)}</span>
+        <span class="gs-tile">${IC.GrowArt.gear(kind, next ? i.lvl + 1 : i.lvl, env)}</span>
         <div>
           <strong>${esc(title)}</strong>
           <span class="gs-pips" role="img" aria-label="Nivel ${i.lvl} de ${top}">${Array.from({ length: top }, (_, n) => `<i class="${n < i.lvl ? 'on' : ''}"></i>`).join('')}</span>
@@ -213,16 +214,15 @@
       .map((kind) => {
         const lack = missing.find((m) => m.id === kind);
         const i = IC.Actions.getGrowEquipTier(state, kind, plotId);
-        return `<li class="${lack ? '' : 'have'}"><span class="gs-tile">${IC.GrowArt.gear(kind, Math.max(1, i.lvl), env)}</span><span>${esc(lack ? lack.name : i.current.name)}<small>${lack ? euros(lack.cost) : 'Ya la tienes'}</small></span></li>`;
+        return `<li class="${lack ? '' : 'have'}">${IC.GrowArt.gear(kind, Math.max(1, i.lvl), env)}<span>${esc(lack ? lack.name : i.current.name)}</span><b>${lack ? euros(lack.cost) : 'La tienes'}</b></li>`;
       })
       .join('');
     return `
-      <div class="grow-ctrl-block gs-plant gs-fitout">
+      <article class="pt-card gs-plant gs-fitout">
         <h3>${state.era === 0 ? 'Monta tu armario' : `${esc(name)}, por montar`}</h3>
-        <p>${env === 'indoor' ? 'Para plantar aquí hace falta esto. Es lo básico: luego mejoras cada pieza cuando quieras.' : 'Esto ahora es un rincón con escombros. Con la tierra preparada ya se puede plantar.'}</p>
         <ul>${items}</ul>
-        ${away || `<button class="gs-main wide" data-action="fit-out" data-id="${plotId}" ${state.cash < cost ? 'disabled' : ''}>${state.cash < cost ? `Te faltan ${euros(cost - Math.floor(state.cash))}` : `Montarlo por ${euros(cost)}`}</button>`}
-      </div>`;
+        ${away || `<button class="pt-go" data-action="fit-out" data-id="${plotId}" ${state.cash < cost ? 'disabled' : ''}><span>${state.cash < cost ? `Te faltan ${euros(cost - Math.floor(state.cash))}` : `Montarlo por ${euros(cost)}`}</span></button>`}
+      </article>`;
   }
 
   function equipTab(state) {
@@ -283,7 +283,7 @@
   // =========================================================================
   // PLANTAR
   // =========================================================================
-  // o: { plotId, env, strainId, fertId, getSeeds }. getSeeds: el botón para ir a por semillas
+  // En la hoja de pergamino de ui/plant.js. o: { plotId, env, strainId, fertId, getSeeds }. getSeeds: el botón para ir a por semillas
   function planter(state, o) {
     const mine = state.grow.seeds;
     const rank = { optimal: 0, good: 1, ok: 2, bad: 3 };
@@ -291,7 +291,7 @@
       .filter((id) => mine[id] > 0 && strains()[id])
       .map((id) => ({ st: strains()[id], fit: IC.Catalog.evaluateGrowMatch(id, o.env).rating }))
       .sort((a, b) => rank[a.fit] - rank[b.fit] || b.st.prices.excelente - a.st.prices.excelente);
-    if (!list.length) return `<div class="grow-ctrl-block gs-plant"><h3>No te quedan semillas</h3><p>Nico no tiene siempre las mismas: cambia de género cada 2 o 3 días.</p>${o.getSeeds}</div>`;
+    if (!list.length) return `<article class="pt-card gs-plant"><h3>No te quedan semillas</h3><p>Nico cambia de género cada 2 o 3 días.</p>${o.getSeeds}</article>`;
 
     const cur = list.find((x) => x.st.id === o.strainId) || list[0];
     const at = list.indexOf(cur);
@@ -310,30 +310,27 @@
 
     const sup = state.grow.supplies;
     const fert = IC.Catalog.GROW_FERTILIZERS[o.fertId] && sup[o.fertId] > 0 ? IC.Catalog.GROW_FERTILIZERS[o.fertId] : null;
-    const chip = (id, art, label, note, off) =>
-      `<button class="${(fert ? fert.id : '') === id ? 'on' : ''}" data-action="gs-fert" data-id="${id}" data-plot="${o.plotId}" aria-pressed="${(fert ? fert.id : '') === id}" ${off ? 'disabled' : ''}>${art}<span>${label}<small>${note}</small></span></button>`;
+    const chip = (id, art, name, aria, n) =>
+      `<button class="${(fert ? fert.id : '') === id ? 'on' : ''}" data-action="gs-fert" data-id="${id}" data-plot="${o.plotId}" aria-pressed="${(fert ? fert.id : '') === id}" aria-label="${aria}" ${n === 0 ? 'disabled' : ''}><span>${art}${n ? `<b>${n}</b>` : ''}</span>${name}</button>`;
     const ferts = Object.values(IC.Catalog.GROW_FERTILIZERS)
-      .map((f) => chip(f.id, bottle(f.id), `Abono ${colorOf(f)}`, sup[f.id] > 0 ? `Tienes ${sup[f.id]}` : 'No tienes', !(sup[f.id] > 0)))
+      .map((f) => chip(f.id, bottle(f.id), colorOf(f).replace(/^./, (c) => c.toUpperCase()), `Abono ${colorOf(f)}: ${sup[f.id] > 0 ? `tienes ${sup[f.id]}` : 'no tienes'}`, sup[f.id] || 0))
       .join('');
 
     const prev = IC.Actions.computeGrowPreview(state, o.plotId, cur.st.id, fert ? fert.id : '');
+    const fact = (ico, what, text) => `<li title="${what}">${IC.HudUI.icon(ico)}<b>${text}</b></li>`;
     return `
-      <div class="grow-ctrl-block gs-plant">
+      <article class="pt-card gs-plant">
         <h3>¿Qué plantas?</h3>
         <div class="gs-grid">${cards}</div>
         ${list.length > FEW && at < FEW ? `<button class="gs-link" data-action="gs-all">${showAll ? 'Ver menos' : `Ver las ${list.length}`}</button>` : ''}
-        <h3>¿Con abono?</h3>
-        <div class="gs-ferts">${chip('', '<i class="gs-none" aria-hidden="true"></i>', 'Sin abono', 'Lo normal')}${ferts}</div>
-        ${fert ? `<p>${effect(fert)}</p>` : ''}
-        ${facts([
-          ['Dará unos', `${prev.grams} g`],
-          ['Tarda', lasts(prev.durationVMins)],
-          ['Calor', `+${prev.heatGain} %`],
-        ])}
         <p class="gs-fit ${FIT[cur.fit].tone}">${FIT[cur.fit][o.env]}</p>
-        ${IC.GardenUI.odds(state, prev.quality, o.env, 'Si la cuidas bien, puede salir')}
-        <button class="gs-main wide" data-action="start-grow" data-id="${o.plotId}" data-strain="${cur.st.id}" data-fert="${fert ? fert.id : ''}">Plantar ${esc(cur.st.name)}</button>
-      </div>`;
+        <h3>¿Con abono?</h3>
+        <div class="gs-ferts">${chip('', '<i class="gs-none" aria-hidden="true"></i>', 'Sin nada', 'Sin abono')}${ferts}</div>
+        ${fert ? `<p>${effect(fert)}</p>` : ''}
+        <ul class="pt-facts">${fact('chivato', 'Lo que dará', `unos ${prev.grams} g`)}${fact('reloj', 'Lo que tarda', IC.PlantUI.spell(prev.durationVMins))}${fact('sirena', 'Lo que llama la atención', `+${prev.heatGain} % calor`)}</ul>
+        ${IC.GardenUI.odds(state, prev.quality, o.env, 'Bien cuidada, puede salir', cur.st.id)}
+        <button class="pt-go" data-action="start-grow" data-id="${o.plotId}" data-strain="${cur.st.id}" data-fert="${fert ? fert.id : ''}">${IC.PlantUI.pic('semilla')}<span>Plantar ${esc(cur.st.name)}</span></button>
+      </article>`;
   }
 
   IC.GrowShop = {
@@ -342,6 +339,10 @@
     close,
     isOpen,
     planter,
+    bottle,
+    effect,
+    colorOf,
+    homeOf,
     gearList,
     gearRow,
     fitOut,

@@ -125,11 +125,6 @@
 .gn-start .gn-no { padding: 11px 14px; border-radius: 9px; background: #3a2a17; color: #ffd591; }
 .gn-start .gs-main { margin-top: 6px; }
 
-/* --- FUERA DE LA VENTANA --- */
-.gn-panel .gn-tray-art { width: 58px; height: 35px; }
-.gn-panel.ready { border-color: #8fd07c; background: #233420; }
-.gn-tile .gn-tray-art { width: 42px; height: 25px; }
-
 @media (max-width: 760px) {
   .gn { height: 94vh; height: 94dvh; max-height: none; }
   .gn-head { padding: 10px 10px 10px 14px; }

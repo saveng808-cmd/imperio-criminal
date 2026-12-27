@@ -530,22 +530,15 @@
   // =========================================================================
   // Debajo de la planta, junto a tu jardinería
   function panel(state) {
-    const g = B().ensure(state);
-    const gear = B().gear(state);
+    const trays = B().ensure(state).trays;
     const ready = B().readyCount(state);
-    const first = g.trays[0];
-    const left = first && g.trays.reduce((m, t) => Math.min(m, t.endV), Infinity) - Math.floor(state.worldMinutes);
-    const text = !gear.trays
-      ? B().lock(state) || `Cruza dos semillas y saca una variedad tuya. El semillero cuesta ${euros(B().nextGear(state).cost)}.`
-      : ready
-      ? ready === 1 && g.trays.length === 1 && first.kind === 'cross' ? `Ha brotado el cruce de ${esc(pair(first).replace(' × ', ' con '))}.` : 'Hay algo listo en las bandejas.'
-      : first
-      ? `${g.trays.length === 1 ? esc(pair(first)) : `${g.trays.length} bandejas en marcha`}. Queda ${lasts(left)}.`
-      : 'Bandeja libre. Junta dos variedades y ponle nombre a lo que salga.';
+    const none = !B().gear(state).trays;
+    const lock = none && B().lock(state);
+    const text = lock ? `Con jardinería ${B().FROM_LVL}` : none ? euros(B().nextGear(state).cost) : ready ? 'Listo' : trays.length ? IC.PlantUI.spell(Math.min(...trays.map((t) => t.endV)) - Math.floor(state.worldMinutes)) : 'Libre';
     return `
-      <button class="gd-panel gn-panel ${ready ? 'ready' : ''}" data-action="gn-open">
-        ${trayArt(gear.trays ? (ready ? 1 : first ? 0.5 : undefined) : undefined)}
-        <span><strong>Semillero</strong> ${Object.keys(g.made).length ? `<em>${Object.keys(g.made).length === 1 ? '1 variedad tuya' : `${Object.keys(g.made).length} variedades tuyas`}</em>` : ''}<small>${text}</small></span>
+      <button class="pt-tile ${ready ? 'ready' : ''}" data-action="gn-open" aria-label="Semillero, para cruzar variedades. ${lock || (none ? `Cuesta ${text}` : text)}">
+        <span class="pt-pic">${IC.PlantUI.pic(trays.length ? 'semillero_1' : 'semillero_0')}${lock ? IC.HudUI.icon('candado') : ''}</span>
+        <span><strong>Semillero</strong><small>${text}</small></span>
       </button>`;
   }
 
@@ -558,7 +551,7 @@
     const poor = next && state.cash < next.cost;
     return `
       <li class="gs-row gs-gear" data-key="semillero">
-        <span class="gs-tile gn-tile">${trayArt(now.level ? 1 : undefined)}</span>
+        <span class="gs-tile">${IC.PlantUI.pic(now.level ? 'semillero_1' : 'semillero_0')}</span>
         <div>
           <strong>Semillero</strong>
           <span class="gs-pips" role="img" aria-label="Nivel ${now.level} de ${top}">${Array.from({ length: top }, (_, n) => `<i class="${n < now.level ? 'on' : ''}"></i>`).join('')}</span>

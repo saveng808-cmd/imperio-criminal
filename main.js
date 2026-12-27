@@ -431,7 +431,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (IC.PoliceUI.stay(state)) return; // Primero, el aviso de la patrulla
-        if (IC.HudUI.closeTip() || IC.MapUI.close()) return;
+        if (IC.HudUI.closeTip() || IC.PlantUI.closeTip() || IC.MapUI.close()) return;
         IC.Phone.toggle(false);
         IC.Deal.close();
         IC.QuestsUI.hide();
@@ -680,6 +680,15 @@
         case 'hud-tip':
           if (IC.FX) IC.FX.playSfx('click');
           IC.HudUI.tip(state, id, btn);
+          break;
+        case 'pt-tip':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.PlantUI.tip(state, id, btn);
+          break;
+        case 'pt-gear':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.PlantUI.pickGear(btn.dataset.plot, id);
+          IC.View.renderActiveTab(state, now);
           break;
         case 'open-map':
           openMap(id);
@@ -1495,8 +1504,8 @@
       const y = Math.max(24, Math.min(cRect.height - 24, e.clientY - cRect.top));
       draggingCan.style.right = 'auto';
       draggingCan.style.bottom = 'auto';
-      draggingCan.style.left = `${x - 36}px`;
-      draggingCan.style.top = `${y - 26}px`;
+      draggingCan.style.left = `${x - draggingCan.offsetWidth / 2}px`;
+      draggingCan.style.top = `${y - draggingCan.offsetHeight / 2}px`;
 
       const dRect = drop.getBoundingClientRect();
       const overPlant =
