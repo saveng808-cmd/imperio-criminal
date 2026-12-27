@@ -108,7 +108,7 @@
   function button(state) {
     if (!state.live) return '';
     const n = IC.Live.rulesOf(state).length;
-    return `<button class="btn btn-secondary cw-cams ck-btn" data-board="open"><i class="ck-pin"></i><span>El corcho<small>${n === 1 ? '1 norma' : `${n} normas`}</small></span></button>`;
+    return `<button class="cw-tool cw-cams ck-btn" data-board="open"><i class="cw-i b-chincheta" aria-hidden="true"></i><span>El corcho<small>${n === 1 ? '1 norma' : `${n} normas`}</small></span></button>`;
   }
 
   // En el dibujo del despacho, un papel amarillo por norma (ui/hq.js). Sitios medidos sobre el corcho pintado

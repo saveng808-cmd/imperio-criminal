@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'banda', day: '2026-12-27', era: 1, title: 'Tu banda, de un vistazo',
+      lines: [
+        'Cada oficio tiene su dibujo: regadera, bolsita, volante, matraz, calculadora, puño y portátil. Con la cara de cada uno ves qué está haciendo.',
+        'Toca a alguien y se abre su ventana: su trabajo, cómo está y su vida. Con las flechas pasas al siguiente sin volver atrás.',
+        'Un aviso rojo marca a quien está quemado, descontento o hace lo que quiere. Y puedes ver solo a los de un oficio.',
+      ],
+    },
+    {
       id: 'mesa', day: '2026-12-27', title: 'La mesa de El Tuerto, con lo que tiene encima',
       lines: [
         'Los proveedores ponen sus bolsas en la mesa. Toca una, elige la pesa y llévatela, o que te la fíen.',

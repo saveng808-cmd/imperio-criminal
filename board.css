@@ -115,7 +115,6 @@
 .ck-act:disabled { border-style: dashed; border-color: #5d5043; background: none; color: #b8ab98; cursor: default; }
 .ck-act:disabled small, .ck-act:disabled b { color: #b8ab98; }
 
-/* El botón de la pestaña Banda */
 .ck-pin { flex: none; display: inline-block; margin-right: 9px; }
 
 @media (max-width: 640px) {
@@ -123,8 +122,6 @@
   .ck-head { padding: 11px 8px 4px 17px; }
   .ck-head h2 { font-size: 1.42rem; }
   .ck-tabs { max-width: none; margin: 2px 15px 12px; }
-  .cw-top .ck-btn { padding-inline: 8px; }
-  .ck-btn span { white-space: nowrap; }
   .ck-body { padding: 0 15px 18px; }
   .ck-cork { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 21px 13px 18px; border-width: 8px; }
 }

@@ -161,7 +161,7 @@
 .ng-ready h3 { justify-content: flex-start; align-items: center; color: #9be0b2; font-size: 1.3rem; }
 .ng-ready h3 .ng-ico { width: 26px; height: 26px; stroke-width: 2.6; }
 .ng-ready .cw-facts { font-size: 1rem; }
-.cw-views button[data-n]::after { content: attr(data-n); display: inline-grid; place-items: center; min-width: 19px; height: 19px; margin-left: 6px; padding: 0 5px; border-radius: 10px; background: #b9372c; color: #fff; font-size: 0.8rem; font-weight: 700; line-height: 1; }
+.cw-views button[data-n]::after { content: attr(data-n); display: inline-grid; place-items: center; min-width: 19px; height: 19px; position: absolute; top: -8px; right: 4px; padding: 0 5px; border-radius: 10px; background: #b9372c; color: #fff; font-size: 0.8rem; font-weight: 700; line-height: 1; }
 
 @media (max-width: 740px) {
   .ng-head { padding: 13px 54px 12px 14px; }
@@ -172,9 +172,7 @@
   .ng-foot-bar .btn { padding-inline: 18px; }
   .ng-deal { padding: 12px; }
   .ng-share div { flex: 1 1 200px; }
-  /* Con cinco secciones, el aviso va pegado a la esquina para que quepan */
-  .cw-views button[data-n] { position: relative; }
-  .cw-views button[data-n]::after { position: absolute; top: 3px; right: 0; margin: 0; }
+  .cw-views button[data-n]::after { right: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ng-road .ng-car, .ng-bar i { transition: none; }

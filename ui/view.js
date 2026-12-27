@@ -1062,6 +1062,7 @@
     else if (!quiet || html !== paintedHtml) IC.Paint.into(container, html, quiet);
     paintedView = view;
     paintedHtml = html;
+    IC.CrewUI.draw(state, quiet); // La ventana de quien estés mirando
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === activeTab);

@@ -401,6 +401,9 @@
     document.getElementById('modal-dealer').addEventListener('click', (e) => {
       if (e.target.id === 'modal-dealer') IC.View.closeDealerModal();
     });
+    document.getElementById('modal-crew').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-crew') IC.CrewUI.close();
+    });
     document.getElementById('modal-stash').addEventListener('click', (e) => {
       if (e.target.id === 'modal-stash') IC.HomeUI.closeStash();
     });
@@ -428,10 +431,14 @@
     document.addEventListener('pointerdown', () => (pressedAt = Date.now()), true);
     ['pointerup', 'pointercancel'].forEach((n) => document.addEventListener(n, () => setTimeout(() => (pressedAt = 0), 60), true)); // El clic llega justo después de soltar
 
+    // Si al pulsar Escape hay otra ventana encima de la ficha de alguien, se cierra solo esa
+    let overCrew = false;
+    document.addEventListener('keydown', () => (overCrew = !!document.querySelector('.modal-backdrop:not(.hidden):not(#modal-crew), .cm:not(.hidden), .ms-modal:not(.hidden)')), true);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (IC.PoliceUI.stay(state)) return; // Primero, el aviso de la patrulla
         if (IC.HudUI.closeTip() || IC.PlantUI.closeTip() || IC.MapUI.close()) return;
+        if (!overCrew) IC.CrewUI.close();
         IC.Phone.toggle(false);
         IC.Deal.close();
         IC.QuestsUI.hide();
@@ -632,7 +639,19 @@
             IC.View.setTab('banda', state);
           }
           IC.View.renderActiveTab(state, now);
-          IC.CrewUI.reveal();
+          break;
+        case 'crew-step':
+        case 'crew-tab':
+        case 'crew-only':
+          if (IC.FX) IC.FX.playSfx('click');
+          if (action === 'crew-step') IC.CrewUI.select(id, true);
+          else if (action === 'crew-tab') IC.CrewUI.setPane(id);
+          else IC.CrewUI.setOnly(id);
+          IC.View.renderActiveTab(state, now);
+          break;
+        case 'crew-close':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.CrewUI.close();
           break;
         case 'travel-loc':
           travelTo(id, btn);
@@ -1793,6 +1812,7 @@
     IC.TrainUI.close();
     IC.CamsUI.close();
     IC.HaggleUI.reset();
+    IC.CrewUI.close();
     IC.MapUI.close();
     IC.Phone.toggle(false);
   }
