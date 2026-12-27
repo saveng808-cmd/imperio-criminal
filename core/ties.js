@@ -337,7 +337,7 @@
     IC.Skills.practice(state, 'labia', win ? 0.3 : 0.15);
     move(state, a, b, win ? Math.max(30, -10 - nOf(state, a, b)) : -7);
     [a, b].forEach((h) => IC.Crew.shift(h, win ? 2 : -1));
-    state.worldMinutes = v + SIT.mins; // Con más gente jugando, el reloj no se mueve (core/coop.js)
+    IC.State.spend(state, SIT.mins);
     const text = fill(pick(D.SIT[win ? 'bien' : 'mal']), { a: first(a), b: first(b) });
     IC.State.addLog(state, `Sientas a hablar a ${both(a, b)}: ${win ? 'han hecho las paces' : 'siguen igual'}.`, win ? 'success' : 'warning');
     IC.Tell.say(state, win ? 'sienta' : 'sientamal', { item: both(a, b) });

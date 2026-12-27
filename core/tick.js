@@ -233,8 +233,6 @@
       // En saltos de tiempo o ausencias avanzamos los minutos virtuales equivalentes
       state.worldMinutes = (state.worldMinutes || 570) + Math.floor(elapsedTotal / 60);
     }
-    // En cooperativo el reloj es de todos: solo avanza en tiempo real, no por los viajes de cada uno
-    const lockedV = IC.Coop && IC.Coop.isClockShared() ? state.worldMinutes : null;
 
     // 0a. Llegada de desplazamiento entre localizaciones (2s reales = +15 minutos virtuales!)
     if (state.street && state.street.travelingTo && now >= state.street.travelingTo.endsAt) {
@@ -242,7 +240,7 @@
       const vCost = state.street.travelingTo.virtualMinutesCost || 15;
       state.street.location = destId;
       state.street.travelingTo = null;
-      state.worldMinutes += vCost;
+      IC.State.spend(state, vCost);
       summary.arrivedLocation = destId;
     }
 
@@ -1255,7 +1253,6 @@
     if (raid) summary.raidTriggered = raid;
 
     IC.Books.sweep(state);
-    if (lockedV !== null) state.worldMinutes = lockedV;
     state.lastTickTs = now;
     return summary;
   }

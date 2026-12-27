@@ -326,6 +326,18 @@
     return Math.floor(Math.floor(totalMinutes) / 1440) + 1;
   }
 
+  // --- EL RATO QUE CUESTA CADA COSA ---
+  // Con más gente jugando el reloj es de todos: no se adelanta por lo que haga uno
+  const sharedClock = () => !!IC.Coop && (IC.Coop.isClockShared() || IC.Coop.isGuest());
+
+  // Pasa el rato y dice cuántos minutos han pasado de verdad. El reloj no se mueve «para luego devolverlo»:
+  // lo que se escribiera mientras tanto se quedaría con una hora que aún no ha llegado, y saldría desordenado
+  function spend(state, mins) {
+    const spent = sharedClock() ? 0 : mins;
+    state.worldMinutes += spent;
+    return spent;
+  }
+
   function getDayPhase(totalMinutes) {
     const minsInDay = ((Math.floor(totalMinutes) % 1440) + 1440) % 1440;
     const h = Math.floor(minsInDay / 60);
@@ -1159,6 +1171,8 @@
     normalizeState,
     matchRequest,
     formatVirtualHM,
+    sharedClock,
+    spend,
     getVirtualDay,
     getDayPhase,
     generateCandidates,

@@ -323,7 +323,8 @@
         </li>`;
     };
     const low = l.loose >= 100 || l.loose + (l.packs[100] || 0) * 100 >= 1000;
-    const sum = p.n ? `Usas ${weight(p.need)} de ${weight(p.have)}. ${p.why && p.why !== 'Elige cuántas' ? `<em>${p.why}.</em>` : `Tardas ${p.mins} min y ${p.free < 1 ? 'no te queda ningún hueco libre' : p.free === 1 ? 'te queda 1 hueco libre' : `te quedan ${p.free} huecos libres`}.`}` : b.note || 'Elige cuántas quieres de cada tamaño. A la calle sales con las de 1 a 50 g; el resto se queda en casa.';
+    const room = p.free < 1 ? 'no te queda ningún hueco libre' : p.free === 1 ? 'te queda 1 hueco libre' : `te quedan ${p.free} huecos libres`;
+    const sum = p.n ? `Usas ${weight(p.need)} de ${weight(p.have)}. ${p.why && p.why !== 'Elige cuántas' ? `<em>${p.why}.</em>` : `${IC.State.sharedClock() ? room[0].toUpperCase() + room.slice(1) : `Tardas ${p.mins} min y ${room}`}.`}` : b.note || 'Elige cuántas quieres de cada tamaño. A la calle sales con las de 1 a 50 g; el resto se queda en casa.';
     return `
       <section class="zb-stock" data-key="stock">
         <div class="zb-lots">${lots.map(pick).join('')}</div>

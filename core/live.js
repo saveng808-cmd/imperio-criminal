@@ -2453,7 +2453,7 @@
     IC.Skills.practice(state, 'labia', 0.3);
     h.work.helpV = v;
     h.work.helped = { v, text: fill(state, h, { g: weight(g) }, newText(state, D.HELP, 'mano')), back: newText(state, D.HELPED, 'gracias'), chips: x.chips };
-    state.worldMinutes = v + HELP.mins; // Con más gente jugando, el reloj no se mueve (core/coop.js)
+    IC.State.spend(state, HELP.mins);
     IC.State.addLog(state, `Vendes un rato con ${first(h)} en ${placeName(place)}: ${weight(g)}.`, 'success');
     IC.Tell.say(state, 'ayudo', { who: h.name, grams: g, strain: lot.strainId, cash: Math.round(g * priceOf(lot) * 1.1), place });
     return ok('', { helped: h.id });

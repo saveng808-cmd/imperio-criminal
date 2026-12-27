@@ -438,7 +438,7 @@
 
   const atHome = (state) => state.street.location === 'piso' && !state.street.travelingTo;
   const homeName = (state) => (state.era > 0 ? 'el local' : 'tu piso');
-  const wait = (state, mins) => (state.worldMinutes += Math.max(1, Math.round(mins)));
+  const wait = (state, mins) => IC.State.spend(state, Math.max(1, Math.round(mins)));
 
   // Devuelve a su sitio lo que había en la bolsa de una cita
   function giveBack(state, msg, how, opt) {

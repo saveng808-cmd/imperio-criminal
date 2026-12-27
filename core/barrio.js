@@ -571,7 +571,6 @@
   const salePrice = (o) => o.win.sell || o.win.show || (o.win.sting ? 'p' : '');
   const asks = (o) => !!((o.lose && o.lose.stay) || o.test);
   const TEST = { good: (ev) => qualityOf(ev.d.q).tier >= 2 };
-  const sharedClock = (state) => !!IC.Coop && (IC.Coop.isClockShared() || IC.Coop.isGuest());
 
   function chanceOf(state, o) {
     const lvl = IC.State.getEffectiveStats(state)[o.stat];
@@ -608,7 +607,7 @@
         : optsOf(ev).map((o) => ({
             id: o.id, label: fill(state, ev, o.label), why: whyNot(state, ev, o), stat: o.stat || '', lvl: o.stat ? IC.State.getEffectiveStats(state)[o.stat] : 0,
             // Preguntar no es vender: si se viera el precio, se sabría quién va de paisano
-            chance: o.stat ? chanceOf(state, o) : 0, pays: asks(o) ? 0 : num(ev, salePrice(o)), cost: num(ev, o.cost), energy: o.energy || 0, mins: sharedClock(state) ? 0 : o.mins || 0,
+            chance: o.stat ? chanceOf(state, o) : 0, pays: asks(o) ? 0 : num(ev, salePrice(o)), cost: num(ev, o.cost), energy: o.energy || 0, mins: IC.State.sharedClock() ? 0 : o.mins || 0,
             note: o.note ? fill(state, ev, o.note) : '',
             lot: salePrice(o) && !asks(o) ? `${ev.d.g} g de ${strainName(ev.d.strain)}` : '',
           })),
@@ -810,7 +809,7 @@
     if (o.giveAll) takeWorst(state, ev.d.g);
     const win = o.test ? TEST[o.test](ev) : !o.stat || Math.random() < chanceOf(state, o);
     if (o.stat) IC.Skills.practice(state, o.stat, win ? 0.12 : 0.07);
-    if (o.mins && !sharedClock(state)) state.worldMinutes += o.mins;
+    if (o.mins) IC.State.spend(state, o.mins);
     const v = vNow(state);
     const r = win ? o.win : o.lose;
     if (r.sting) {

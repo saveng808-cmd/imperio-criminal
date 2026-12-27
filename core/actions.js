@@ -84,7 +84,10 @@
     }
   }
 
+  const TRAVEL_SECS = 2; // Lo que dura el camino en pantalla
+
   function getTravelCostMins(state) {
+    if (IC.State.sharedClock()) return TRAVEL_SECS; // El reloj no da saltos: se tarda lo que se ve, a minuto por segundo
     // Salir desde Tu Piso cuesta 15m (prepararte y bajar); si ya estás en la calle, moverte a otro punto son solo 5m
     const mins = IC.Skills.travelMins(state.stats.conduccion, !!state.street && state.street.location === 'piso') + IC.Fest.mod(state, 'viaje');
     return IC.Quests.perk(state, 'azoteas') ? Math.max(1, Math.round(mins / 2)) : mins; // Por arriba se llega antes
@@ -124,7 +127,7 @@
     state.street.travelingTo = {
       locationId,
       startedAt: ts,
-      endsAt: ts + 2, // 2s reales en pantalla -> +15m desde Tu Piso, +5m desde la calle
+      endsAt: ts + TRAVEL_SECS, // Y al llegar, +15m desde Tu Piso o +5m desde la calle (core/tick.js)
       virtualMinutesCost: minsCost,
     };
     IC.State.saveState(state);
@@ -222,11 +225,12 @@
     IC.Skills.leave(state);
     const gain = IC.Skills.restGain(state.stats.fuerza);
     state.energy = IC.State.clamp(state.energy + gain, 0, 100);
-    state.worldMinutes += 45; // Descansar gasta 45 min virtuales
+    const mins = IC.State.spend(state, 45);
+    const text = `Descansas ${mins ? `${mins} min` : 'un rato'}`;
     state.street.lastRestAt = ts;
-    IC.State.addLog(state, `Descansas 45 min en ${home(state)} (+${gain} Energía · ahora son las ${IC.State.formatVirtualHM(state.worldMinutes)}).`, 'success', ts);
+    IC.State.addLog(state, `${text} en ${home(state)} (+${gain} Energía${mins ? ` · ahora son las ${IC.State.formatVirtualHM(state.worldMinutes)}` : ''}).`, 'success', ts);
     IC.State.saveState(state);
-    return ok(`Descansas 45 min (+${gain} Energía).`);
+    return ok(`${text} (+${gain} Energía).`);
   }
 
   function acceptPhoneMessage(state, msgId, now) {
@@ -2292,7 +2296,7 @@
     state.cash += paidNow;
     state.respect += Math.max(1, Math.floor(grams / 2) + respectExtra);
     state.heat = IC.State.clamp(state.heat + finalHeat, 0, 100);
-    state.worldMinutes += 10;
+    IC.State.spend(state, 10);
     state.street.dealsDone += 1;
 
     const { rel } = getActiveEmployer(state);

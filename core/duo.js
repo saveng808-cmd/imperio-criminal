@@ -161,13 +161,11 @@
     if (stuck[who]) return `${nameOf(state, [lead, mate][who])} no puede ahora: ${stuck[who]}.`;
     if (info[0].why) return `${info[0].why}.`;
 
-    const v = state.worldMinutes; // El reloj es de todos: ir hasta allí no lo adelanta
     [lead, mate].forEach(IC.Coop.wake);
     const op = IC.Coop.as(state, lead, (s) => (IC.Jobs.begin(s, uid, null, true).ok ? s.op : null));
     if (!op) return 'Ese encargo ya no está disponible.';
     IC.Coop.as(state, mate, (s) => IC.Jobs.arrive(s, info[1].def, info[1].energy));
-    state.worldMinutes = v;
-    op.duo = { id: `${uid}_${v}`, who: [lead, mate], i: 0, n: 0, look: null, looked: false, hurt: [], last: null, lost: 0 };
+    op.duo = { id: `${uid}_${state.worldMinutes}`, who: [lead, mate], i: 0, n: 0, look: null, looked: false, hurt: [], last: null, lost: 0 };
     ready(state, op);
     share(state, op);
     return '';

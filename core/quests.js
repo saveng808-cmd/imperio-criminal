@@ -725,7 +725,7 @@
       if (lock.why) return fail(`${lock.why}.`);
       if (w.cost) cashIn(state, -w.cost);
       c.got.push(i);
-      state.worldMinutes += 5;
+      IC.State.spend(state, 5);
       IC.State.addLog(state, `${w.name}, sobre quien buscas: ${w.short}.`, 'info');
       // «con el camarero», pero «con El Pipas»
       IC.Tell.say(state, 'pista', { item: w.name.replace(/^(?:El|La) (?=[a-zñáéíóú])/, (t) => t.toLowerCase()), room: w.short });
@@ -740,7 +740,7 @@
       rec.data.quien = c.n[i];
       IC.Tell.say(state, 'quienfue', { item: c.n[i] });
       passStep(state, rec, null);
-      state.worldMinutes += 10;
+      IC.State.spend(state, 10);
       IC.State.saveState(state);
       return ok('', talk);
     }
@@ -785,12 +785,12 @@
         IC.Tell.say(state, 'llevo', { who: rec.who.name, grams: needOf(rec, step), cash: g.pay });
       }
       passStep(state, rec, null);
-      state.worldMinutes += 5;
+      IC.State.spend(state, 5);
       IC.State.saveState(state);
       return ok('', { gained: g.pay, quest: { mode: 'talk', uid } });
     }
     passStep(state, rec, null);
-    state.worldMinutes += 15;
+    IC.State.spend(state, 15);
     IC.State.saveState(state);
     return ok('', { quest: { mode: 'talk', uid } });
   }

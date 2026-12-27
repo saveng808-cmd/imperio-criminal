@@ -265,7 +265,7 @@
     IC.Paint.into(document.getElementById('bed-body'), `
       ${look ? `<img class="bed-art" src="${IC.Painted.src(look)}" alt="">` : ''}
       <p>Un catre, una manta y la puerta cerrada. ${full ? 'Ahora tienes toda la energía.' : `Tienes ${state.energy} de energía.`}</p>
-      <button class="gs-main wide" data-action="rest-piso" ${full ? 'disabled' : ''}>Descansar 45 min<b>+${gain} de energía</b></button>
+      <button class="gs-main wide" data-action="rest-piso" ${full ? 'disabled' : ''}>Descansar${IC.State.sharedClock() ? '' : ' 45 min'}<b>+${gain} de energía</b></button>
       <button class="gs-more wide" data-action="sleep-morning">Dormir hasta las 09:00<b>Toda la energía y menos calor</b></button>`);
   }
   function openBed(state) {

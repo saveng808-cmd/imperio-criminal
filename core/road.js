@@ -529,7 +529,7 @@
       const mins = IC.Actions.getTravelCostMins(state);
       IC.Police.onLeave(state);
       st.location = 'callejon';
-      state.worldMinutes += mins;
+      IC.State.spend(state, mins);
     }
     st.watch = null;
     st.hidden = null;

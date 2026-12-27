@@ -480,9 +480,7 @@
     }
     const v = state.worldMinutes;
     const res = original(state, ...args);
-    state.worldMinutes = v;
-    // El viaje no adelanta el reloj común, así que el aviso tampoco lo dice
-    if (name === 'travelToLocation' && res.message) res.message = res.message.replace(/\+\d+ min( · )?/, '').replace(' ()', '');
+    state.worldMinutes = v; // Lo que cuesta un rato usa IC.State.spend y aquí no mueve nada. Esto es por si alguna se lo salta
     return res;
   }
 

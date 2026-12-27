@@ -188,11 +188,12 @@
     const gain = IC.Skills.restGain(state.stats.fuerza);
     const todo = IC.Stash.board(state).filter((x) => x.how === 'casa').length;
     const theirs = todo ? null : IC.Coop.mates(state).find((x) => x.how === 'casa');
+    const shared = IC.State.sharedClock(); // Con el reloj de todos no pasa el rato
     // En los primeros pasos solo sale lo que ya sirve de algo
     const now = (useful, html) => ((state.tutorialStep || 0) >= 3 || useful ? html : '');
     return (
       now(IC.State.getTotalGrams(state) > 0, spot(71, 75, 'open-bags', 'bag', 'Embolsar', todo ? `${todo === 1 ? '1 bolsa' : `${todo} bolsas`} por hacer` : theirs ? `${esc(theirs.name)} necesita una bolsa` : 'chivatos de 1 g a 1 kg', 'Preparar los encargos y hacer chivatos')) +
-      now(state.energy < 75, spot(19, 64, 'rest-piso', 'bed', 'Descansar', `45 min, +${gain} de energía`, `Pasan 45 minutos y recuperas ${gain} de energía`)) +
+      now(state.energy < 75, spot(19, 64, 'rest-piso', 'bed', 'Descansar', `${shared ? '' : '45 min, '}+${gain} de energía`, `${shared ? 'Recuperas' : 'Pasan 45 minutos y recuperas'} ${gain} de energía`)) +
       now(state.energy < 75 || IC.State.getDayPhase(state.worldMinutes).id === 'noche', spot(19, 77, 'sleep-morning', 'moon', 'Dormir', 'hasta las 09:00', 'Hasta las 09:00: toda la energía y 10 % menos de calor')) +
       now(state.cash >= 50 || state.street.mattressCash > 0, spot(45, 72, 'open-stash', 'cash', 'Escondite', `${money(state.street.mattressCash)} a salvo`, 'Esconder dinero o sacarlo'))
     );

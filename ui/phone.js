@@ -363,6 +363,12 @@
         if (m.status === 'unread' && EXTRA[m.kind]) items.push({ card: m, v });
         if (m.kind === 'side_errand' && m.status === 'accepted') items.push({ card: m, v });
         if (m.kind === 'client_order' && (m.status === 'unread' || m.status === 'accepted')) items.slice(from).forEach((it) => (it.live = 1));
+        // En una conversación manda el orden en que se habló: nada puede ser más tarde que su respuesta.
+        // was: la hora que llevaba, para que lo que era un audio lo siga siendo
+        for (let i = items.length - 2; i >= from; i--) {
+          const it = items[i];
+          if (it.v > items[i + 1].v) [it.was, it.v] = [it.v, items[i + 1].v];
+        }
       });
     // Una respuesta de ahora va al final aunque su conversación empezara antes que otras (en el mismo minuto, gana la que sigue abierta)
     let last = 0;
@@ -408,7 +414,7 @@
     },
   };
 
-  const isVoice = (state, it) => it.from === 'client' && !it.pic && !it.place && (state.tutorialStep || 0) >= 3 && (state.phone.contacts || []).some((c) => c.id === openThread) && IC.Media.isVoice(openThread, it.text, it.v);
+  const isVoice = (state, it) => it.from === 'client' && !it.pic && !it.place && (state.tutorialStep || 0) >= 3 && (state.phone.contacts || []).some((c) => c.id === openThread) && IC.Media.isVoice(openThread, it.text, it.was || it.v);
 
   function renderItems(state, items, now) {
     const vCurr = vNow(state);

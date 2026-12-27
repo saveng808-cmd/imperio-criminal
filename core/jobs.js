@@ -220,7 +220,7 @@
     });
     if (def.stake) state.cash -= def.stake;
     arrive(state, def, i.energy);
-    state.worldMinutes += i.travel;
+    IC.State.spend(state, i.travel);
 
     const twists = twistsFor(state, def.kinds);
     const path = [def.start];
@@ -437,7 +437,7 @@
     }
     const v = vNow(state);
     const mins = (wasChase ? 6 : stepMins(state, def)) + (e.mins || 0);
-    state.worldMinutes += mins;
+    IC.State.spend(state, mins);
 
     const out = Object.assign({}, about, { text: e.text, fx, patrol: null, chase: false, end: null });
     if (e.end) return { out, how: e.end };
