@@ -68,6 +68,12 @@
   const recOf = (state, uid) => ensure(state).list.find((r) => r.uid === uid);
   const perk = (state, id) => !!(state.quests && state.quests.perks && state.quests.perks[id]);
   const current = (state) => ensure(state).list.find((r) => !r.fav && r.st !== 'later');
+  // Una historia que lleva días parada no tapa a las demás: puede llegar otra, pero nunca más de dos a la vez
+  const STUCK = 2160;
+  function waiting(state, v) {
+    const live = ensure(state).list.filter((r) => !r.fav && r.st !== 'later');
+    return live.length > 1 || live.some((r) => r.st !== 'on' || v - r.v < STUCK);
+  }
   const favor = (state) => ensure(state).list.find((r) => r.fav);
   const isDone = (state, id) => ensure(state).done.some((d) => d.id === id);
 
@@ -537,7 +543,7 @@
       return;
     }
     if (busyDay(state, summary)) return;
-    if (v >= q.nextV && !current(state)) {
+    if (v >= q.nextV && !waiting(state, v)) {
       const def = nextStory(state);
       if (def) {
         open(state, def, false, null, summary);

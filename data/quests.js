@@ -1052,7 +1052,7 @@
       },
     },
     {
-      id: 'copa', era: [1, 2, 3], respect: 0, who: 'ms_elvira', title: 'La Copa del Barrio',
+      id: 'copa', era: [1, 2, 3], respect: 0, when: (state, q) => IC.Breed.list(state).length > 0 || q.done.some((x) => x.id === 'doble'), who: 'ms_elvira', title: 'La Copa del Barrio',
       hola: ['Soy Elvira. Organizo la Copa del Barrio: un concurso que no existe, en un sitio que no digo, con un jurado que nunca ha venido.', 'Me dicen que en tu local se hacen cosas finas. ¿Te apuntas?'],
       opts: [
         yes('Me apunto'),

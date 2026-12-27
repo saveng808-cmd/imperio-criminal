@@ -119,7 +119,7 @@
       name: 'El laboratorio',
       icon: '✚',
       maxLevel: 6,
-      unlockCost: 1500,
+      unlockCost: 1000,
       desc: 'Por delante, una clínica de barrio. Por detrás, mesas para tus químicos. Con cada nivel cabe una mesa más, hasta cuatro, y tu gente y tú os curáis antes.',
       effectText: (lvl) => `${lvl < 2 ? 'Una mesa' : `${Math.min(4, lvl)} mesas`} · Las heridas duran un ${Math.min(60, Math.max(1, lvl) * 10)} % menos`,
       upgradeCost: (lvl) => 1200 * lvl * lvl,

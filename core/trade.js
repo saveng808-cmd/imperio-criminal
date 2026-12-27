@@ -79,7 +79,7 @@
   // =========================================================================
   const GIVES = {
     jefe: { warm: (l) => (l >= 4 ? 3 : l >= 2 ? 2 : 1), every: (l) => 1 - 0.1 * l },
-    jardinero: { crop: (l) => 0.02 + 0.02 * l },
+    jardinero: { crop: (l) => 0.08 + 0.04 * l },
     chaval: { more: (l) => Math.ceil(l / 2), trust: (l) => (l >= 3 ? 2 : 1) },
     conductor: { fast: (l) => 1 - 0.04 * l, luck: (l) => 0.03 + 0.02 * l },
     maton: { luck: (l) => 0.03 + 0.02 * l },

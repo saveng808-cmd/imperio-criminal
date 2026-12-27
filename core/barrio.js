@@ -98,7 +98,8 @@
   function gap(state, zone, v) {
     const h = ((v % DAY) + DAY) % DAY / 60;
     const tired = 1 + ensure(state).n * 0.1; // Según avanza el día, la calle se calma
-    return Math.round((18 + Math.random() * 26) * tired * (occasion(state, zone) ? 0.6 : 1) * IC.Fest.mod(state, 'gente', zone, v) * (h >= 3 && h < 8 ? 2.5 : 1));
+    // Con banda ya te llegan cosas por todos lados: la calle molesta menos
+    return Math.round((18 + Math.random() * 26) * (state.era > 0 ? 2.2 : 1) * tired * (occasion(state, zone) ? 0.6 : 1) * IC.Fest.mod(state, 'gente', zone, v) * (h >= 3 && h < 8 ? 2.5 : 1));
   }
 
   const meetsHere = (state) => state.phone.messages.filter((m) => m.kind === 'client_order' && m.status === 'accepted' && m.locationId === state.street.location);

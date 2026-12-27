@@ -25,7 +25,8 @@
   const DAY = 1440;
   const LONG_AGO = -99999;
   const PLACES = ['esquina', 'callejon', 'parque'];
-  const GAP = [60, 125]; // Minutos entre una consulta y la siguiente
+  const GAP = [130, 220]; // Minutos entre una consulta y la siguiente
+  const BREATH = 14; // Lo que se espera si te acaba de llegar otra cosa que pide respuesta
   const STAY = [75, 120]; // Lo que espera tu respuesta
   const WAIT = 90; // Lo que te espera si dices que vas
   const CROWD = 1.3; // Donde hay ambiente se vende más
@@ -2214,6 +2215,7 @@
   // =========================================================================
   // LAS NORMAS DE LA CASA: lo que está en el corcho no te lo preguntan. Tampoco miran los detalles
   // =========================================================================
+  const ASKS = ['client_order', 'petty', 'trade', 'debt', 'quest', 'boss_ask', 'client_dispute', 'side_errand'];
   const ASKING = { mucho: 0.65, normal: 1, poco: 2.2 }; // Lo que pasa entre una consulta y la siguiente
   const ruleRoom = (state) => 1 + 3 * Math.max(1, state.buildings.garito || 1);
   // Lo que se puede dejar de norma: las respuestas de siempre, no las que dependen de lo que haya
@@ -2413,6 +2415,7 @@
     if (L.cur || v < L.nextV || summary.newPhoneMsg || (hour < 10.5 && hour >= 1.5)) return;
     // Con la policía delante, en un encargo o con otro asunto recién llegado, que espere
     if (IC.Police.blocked(state) || state.pendingEvent || state.street.travelingTo || (state.crew && state.crew.issues.some((i) => v - i.v < 20))) return;
+    if ((state.barrio && state.barrio.ev) || (state.phone.messages || []).some((m) => m.status === 'unread' && ASKS.includes(m.kind) && v - (m.vMin || 0) < BREATH)) return;
     const n = state.henchmen.filter((h) => atWork(state, h, v)).length;
     L.nextV = v + Math.round(rnd(GAP[0], GAP[1]) * (n < 2 ? 1.5 : 1) * (state.era > 1 ? 1.5 : 1) * (ASKING[L.often] || 1));
     if (n) spawn(state, v, summary);

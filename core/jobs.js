@@ -36,7 +36,7 @@
   const scaleOf = (state) => (state.era > 0 ? 5 : 1);
   const needOf = (state) => (state.era > 0 ? 5 : 3);
   // Lo que pagan los encargos grandes en cada era: al montar la banda ganan más tus plantas y tu gente
-  const ERA_PAY = { 1: 0.42, 2: 0.8, 3: 1.4 };
+  const ERA_PAY = { 1: 0.25, 2: 0.8, 3: 1.4 };
 
   // --- LOS ENCARGOS DEL DÍA ---
   function rollBoard(state, day, last) {

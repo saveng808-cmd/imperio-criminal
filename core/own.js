@@ -75,7 +75,7 @@
   // =========================================================================
   // Como quien reparte, pero sin comisión. Lo usa previewTrip de core/staff.js
   const me = (state) => ({ id: YO, name: 'Tú', role: 'conductor', trait: '', iq: 95, loyalty: 100, life: { cut: 0 }, work: { lvl: lvl(state, 'conductor'), press: 47, firm: 82 } });
-  const faster = (state) => 0.7 * IC.Trade.faster(state);
+  const faster = (state) => 0.6 * IC.Trade.faster(state);
 
   function tripWhy(state) {
     const wait = mine(state).tripV - vNow(state);

@@ -9,6 +9,16 @@
 
   IC.News = [
     {
+      id: 'ritmo', day: '2026-12-27', era: 1, title: 'Un barrio con mejor ritmo',
+      lines: [
+        'Tu gente te pregunta menos y, si te acaba de llegar otra cosa, se espera un poco. En la calle también te paran menos.',
+        'Una misión que no puedas acabar todavía ya no tapa a las demás: si lleva un día y medio parada, te puede llegar otra.',
+        'La Copa del Barrio te espera a que tengas una variedad tuya, o a que lleves ya unas cuantas historias.',
+        'Tus viajes a otros barrios duran menos, y si te dedicas a las plantas, lo que recoges pesa bastante más.',
+        'Los encargos grandes del principio pagan algo menos: ganaban por mucho a todo lo demás. El laboratorio cuesta 1.000 € en vez de 1.500.',
+      ],
+    },
+    {
       id: 'domingos', day: '2026-12-27', era: 1, title: 'Los domingos, clase',
       lines: [
         'Si tienes laboratorio, te va a escribir El Profesor. Cuarenta y un años dando clase, y se aburre los domingos.',
