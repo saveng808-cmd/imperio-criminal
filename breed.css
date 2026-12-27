@@ -141,6 +141,7 @@ button.gn-tray { cursor: pointer; }
   .gn-tray.free .gn-pot, .gn-tray.up .gn-pot { height: 53px; }
   .gn-tray.up em { bottom: 68px; }
   .gn-pair { grid-template-columns: minmax(0, 96px) minmax(0, 1fr) minmax(0, 96px); gap: 9px; padding: 13px 10px 4px; }
+  .gn-pair .gs-flap, .gs-main-area.wide .gs-flap, .gn-pair .gs-envelope strong:not(.long), .gs-main-area.wide .gs-packet strong:not(.long) { font-size: 0.92rem; }
   .gn-split b { font-size: 1.2rem; }
   .gn-traits { gap: 6px; }
   .gs-info .gn-traits button { padding-right: 8px; font-size: 0.92rem; }
