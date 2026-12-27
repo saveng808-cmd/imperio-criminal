@@ -89,7 +89,7 @@
   function boost(state, kind, plotId) {
     const b = IC.Garden.boost(state, kind, plotId);
     if (!b) return '';
-    return `<span class="own">${BOOST[b.kind]}: ${b.now} % → ${b.next} %</span>`;
+    return `<p class="gs-odds"><span>${BOOST[b.kind]}</span><b>${b.now} %</b><i aria-hidden="true"></i><b>${b.next} %</b></p>`;
   }
 
   function nextText(d) {

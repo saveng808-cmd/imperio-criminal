@@ -1,4 +1,4 @@
-/* Imperio Criminal — jardinería: tu nivel en la ficha de habilidades y los consejos de Nico (lo pinta ui/garden.js) */
+/* Imperio Criminal — jardinería: tu nivel en la ficha de habilidades (lo pinta ui/garden.js) */
 
 /* --- TU NIVEL --- */
 .gd-leaf { flex: none; width: 40px; height: 40px; padding: 7px; border-radius: 10px; background: #24301f; fill: none; stroke: #9bd68a; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -10,10 +10,4 @@
 @container (min-width: 720px) {
   .gd-item dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
 }
-
-/* --- EL CONSEJO DE NICO --- */
-.gs-ask { min-height: 38px; margin-top: 8px; padding: 5px 14px; border: 2px solid #000; border-radius: 9px; background: #46603a; color: #f4f7e9; font-size: 0.94rem !important; font-weight: 600 !important; cursor: pointer; }
-.gs-ask:hover { background: #557546; }
-.gs-head p.gs-tip::before { content: '«'; }
-.gs-head p.gs-tip::after { content: '»'; }
 

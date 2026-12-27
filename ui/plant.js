@@ -43,7 +43,11 @@
     const h = Math.floor((m % 1440) / 60);
     return d ? [[d, 'd'], [h, 'h']] : h ? [[h, 'h'], [m % 60, 'min']] : [[m, 'min']];
   }
-  const spell = (vMins) => parts(vMins).map(([n, u]) => `${n} ${u}`).join(' ');
+  // Lo que da cero no se dice: 8 h, y no 8 h 0 min
+  function spell(vMins) {
+    const p = parts(vMins).filter(([n], i) => n || !i);
+    return p.length === 1 && p[0][1] === 'd' ? `${p[0][0]} ${p[0][0] === 1 ? 'día' : 'días'}` : p.map(([n, u]) => `${n} ${u}`).join(' ');
+  }
   const clock = (vMins, what) => `<span class="pt-time" title="${what}">${hud('reloj')}<span><span class="hd-sr">${what}: </span>${parts(vMins).map(([n, u]) => `<b>${n}</b> ${u}`).join(' ')}</span></span>`;
 
   // =========================================================================
@@ -348,7 +352,7 @@
         </button>`;
     });
     let detail = '';
-    if (open && local) detail = `<ul class="gs-list pt-detail">${IC.GrowShop.gearRow(state, open, plotId)}</ul>`;
+    if (open && local) detail = IC.GrowShop.gearSheet(state, open, plotId);
     else if (open) {
       const i = open === 'dryer' ? IC.Actions.getGrowDryingUpgrade(state, plotId) : IC.Actions.getGrowEquipTier(state, open, plotId);
       detail = `<div class="pt-detail"><strong>${esc(i.current.name)}</strong><p>${esc(i.current.desc)}${i.next ? ' Nico tiene algo mejor en el Grow Shop.' : ' No lo hay mejor.'}</p></div>`;

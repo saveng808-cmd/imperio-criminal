@@ -5,7 +5,6 @@
 .mk-tag.up { color: #7fc79a; }
 .mk-tag.down { color: #e58a7b; }
 .hg-lot .what .mk-tag { vertical-align: 1px; }
-.gs-facts .mk-tag { margin-left: 6px; }
 
 /* La marca del icono en la pantalla de inicio */
 .ph-tile i.mk-dot { position: absolute; top: -5px; right: -5px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; border: 2px solid #100e0d; font-style: normal; font-size: 10px; line-height: 1; }

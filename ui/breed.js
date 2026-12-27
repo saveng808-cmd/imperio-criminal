@@ -1,13 +1,13 @@
 // Imperio Criminal — ui/breed.js
 // El semillero: elegir dos variedades y cruzarlas, ver lo que ha salido, ponerle nombre y la ficha de cada una con su ADN.
-// Las reglas están en core/breed.js y los estilos en breed.css. La ventana y los sobres son los del Grow Shop.
+// Lo que hay que explicar lo piensas tú, en el bocadillo de arriba. La ventana, los sobres, las baldas y la ficha son los
+// del Grow Shop (ui/growshop.js). Las reglas están en core/breed.js y los estilos en breed.css.
 
 (function (global) {
   'use strict';
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
-  const INK = '#0b0806';
-  const HOME = { indica: 'Su sitio es el armario', sativa: 'Su sitio es un patio, al sol', hibrida: 'Se da bien dentro y fuera' };
+  const INK = '#14100d';
 
   let view = 'cross'; // 'cross' | 'mine' | 'born'
   let a = '';
@@ -18,22 +18,26 @@
   let mine = ''; // La variedad tuya que miras
   let tray = ''; // La bandeja que has abierto
   let ideas = [];
+  let typed = ''; // El nombre que le estás poniendo
+  let told = ''; // El rasgo que has tocado para saber qué hace
+  let note = ''; // Lo que acaba de pasar
+  let better = false; // Miras el semillero siguiente
   let editing = false;
   let sure = false; // Has pulsado «Tirarla» una vez
   let painted = '';
 
   const B = () => IC.Breed;
   const T = () => IC.Genes.TRAITS;
+  const S = () => IC.GrowShop;
   const esc = (s) => IC.View.util.esc(s);
-  const euros = (n) => `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
-  const lasts = (v) => IC.GrowShop.lasts(v);
+  const euros = (n) => `${IC.State.dots(Math.round(n))} €`;
   const modal = () => document.getElementById('modal-breed');
   const root = () => document.getElementById('breed-modal-body');
   const isOpen = () => !modal().classList.contains('hidden');
-  // En el móvil baja todo junto; en el ordenador, solo la parte de la izquierda
-  const toTop = () => root().querySelectorAll('.gs-main-area, .gs-scroll').forEach((e) => (e.scrollTop = 0));
+  const toTop = () => root().querySelectorAll('.gs-main-area, .gs-scroll, .gs-side').forEach((e) => (e.scrollTop = 0));
   const strain = (id) => IC.Catalog.WEED_STRAINS[id];
   const canBuy = (state) => state.era > 0 || state.street.location === 'growshop';
+  const bare = (s) => s.replace(/\.$/, '');
 
   // =========================================================================
   // DIBUJOS
@@ -58,9 +62,10 @@
     return out;
   }
 
-  // La hélice: cada peldaño es del color de la variedad de la que viene, en la proporción que tiene de ella
+  // La hélice: cada peldaño es del color de la variedad de la que viene, en la proporción que tiene de ella.
+  // Sin dna, la que está por hacer
   function helix(dna, cls) {
-    const ids = Object.keys(dna);
+    const ids = Object.keys(dna || {});
     const color = paints(ids);
     const W = 360;
     const mid = 42;
@@ -76,7 +81,7 @@
       const s = Math.sin(at(t)) * amp;
       const own = stops.find((x) => t * 100 <= x.to + 0.01) || stops[stops.length - 1];
       const x = f(10 + t * (W - 20));
-      return Math.abs(s) < 4 ? '' : `<path style="--i:${i}" d="M${x} ${f(mid - s)}V${f(mid + s)}" stroke="${color[own.id]}"/>`;
+      return Math.abs(s) < 4 ? '' : `<path style="--i:${i}" d="M${x} ${f(mid - s)}V${f(mid + s)}" stroke="${own ? color[own.id] : '#6f5d4a'}"/>`;
     }).join('');
     // Cada hebra va a ratos por delante y a ratos por detrás
     const strand = (sign, front) => {
@@ -93,150 +98,127 @@
     };
     const line = (front) => {
       const d = strand(1, front) + strand(-1, front);
-      return `<path d="${d}" stroke="${INK}" stroke-width="9"/><path d="${d}" stroke="${front ? '#efe2c6' : '#8d8069'}" stroke-width="4.6"/>`;
+      return `<path d="${d}" stroke="${INK}" stroke-width="10"/><path d="${d}" stroke="${front ? '#f3e3c0' : '#94856c'}" stroke-width="4.8"/>`;
     };
-    return `<svg class="gn-helix ${cls || ''}" viewBox="0 0 ${W} 84" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${line(false)}<g class="gn-rungs" stroke-width="5.4">${rungs}</g>${line(true)}</svg>`;
+    return `<svg class="gn-helix ${cls || ''}${dna ? '' : ' blank'}" viewBox="0 0 ${W} 84" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${line(false)}<g class="gn-rungs" stroke-width="5.6">${rungs}</g>${line(true)}</svg>`;
   }
 
-  // Lo que lleva dentro, con sus porcentajes
-  function legend(dna) {
+  // Lo que lleva dentro: la hélice y sus porcentajes
+  function genes(dna, cls) {
     const color = paints(Object.keys(dna));
     const list = B().shares(dna);
     const small = list.filter((x) => x.pct < 1);
     const row = (c, name, pct) => `<li style="--c:${c}"><span>${esc(name)}</span><b>${pct}</b></li>`;
-    return `<ul class="gn-dna">${list.filter((x) => x.pct >= 1).map((x) => row(color[x.id], x.name, `${x.pct} %`)).join('')}${small.length ? row('#776b5d', `Trazas de ${small.length === 1 ? small[0].name : `${small.length} más`}`, '') : ''}</ul>`;
+    return `
+      <div class="gn-genes" role="group" aria-label="Su ADN">${helix(dna, cls)}
+        <ul class="gn-dna">${list.filter((x) => x.pct >= 1).map((x) => row(color[x.id], x.name, `${x.pct} %`)).join('')}${small.length ? row('#776b5d', `Trazas de ${small.length === 1 ? small[0].name : `${small.length} más`}`, '') : ''}</ul>
+      </div>`;
   }
 
-  const ICONS = {
-    golosa: '<path d="M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM8.300 8.700 4 6v6l4 0M15.700 15.300 20 18v-6l-4 0"/>',
-    potente: '<path d="M13.500 3 6 13.500h5L10.500 21 18 10.500h-5z"/>',
-    cargada: '<path d="M5 20h14M7 20l1.500-9h7L17 20M9 11c-2-2-1.500-5 1-6 .5-1.500 3.500-1.500 4 0 2.500 1 3 4 1 6"/>',
-    rapida: '<path d="M12 5.500a7.500 7.500 0 1 1 0 15 7.500 7.500 0 0 1 0-15zM12 9v4.200l3 1.800M9.500 2.500h5"/>',
-    resinosa: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.800 12 7l2.500-2.200M9.500 19.200 12 17l2.500 2.200"/>',
-    dura: '<path d="M12 3l7.500 2.800v5.700c0 4.500-3 7.900-7.500 9.500-4.500-1.600-7.500-5-7.500-9.500V5.800z"/>',
-    discreta: '<path d="M3 12s3.300-6 9-6 9 6 9 6-3.300 6-9 6-9-6-9-6zM4.500 4.500l15 15"/>',
-  };
-  const icon = (t) => `<svg class="gn-ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[t]}</svg>`;
+  // Cada rasgo tiene su dibujo, de la lámina que toque
+  const TRAIT_ART = { potente: ['HudUI', 'icon', 'rayo'], rapida: ['HudUI', 'icon', 'reloj'], resinosa: ['PlantUI', 'pic', 'resina_1'] };
+  const traitArt = (id) => (TRAIT_ART[id] ? IC[TRAIT_ART[id][0]][TRAIT_ART[id][1]](TRAIT_ART[id][2]) : S().art(id));
+  // Los rasgos, para tocarlos y saber qué hacen. list: [{ id, p }]. Con el mejor semillero se busca el que quieras
+  function traits(list, hunting) {
+    return `<p class="gn-traits">${list
+      .map((o) => `<button class="${(hunting ? aim : told) === o.id ? 'on' : ''}" data-action="${hunting ? 'gn-aim' : 'gn-trait'}" data-id="${o.id}" aria-pressed="${(hunting ? aim : told) === o.id}">${traitArt(o.id)}<span>${T()[o.id].name}${o.p ? `<b>${Math.round(o.p * 100)} %</b>` : ''}</span></button>`)
+      .join('')}</p>`;
+  }
 
   // Una bandeja con sus brotes, más altos cuanto menos falta. pct: 0 a 1; vacía si no se dice
-  const SPROUTS = [[0.68, 9], [1.117, 11], [0.932, 19], [1.033, 27]];
+  const SPROUTS = [[0.68, 17], [1.117, 25], [0.932, 35], [1.033, 46]];
   function trayArt(pct) {
     const k = pct >= 1 ? 3 : pct >= 0.66 ? 2 : pct >= 0.33 ? 1 : 0;
     const [w, h] = SPROUTS[k];
-    const sprout = (x, m) => `<image href="assets/cultivo/brote_${k + 1}.png" x="${(x - (w * h * m) / 2).toFixed(1)}" y="${(32 - h * m).toFixed(1)}" width="${(w * h * m).toFixed(1)}" height="${(h * m).toFixed(1)}"/>`;
-    return `<svg class="gn-tray-art" viewBox="0 ${pct === undefined ? 13 : 0} 84 50" aria-hidden="true">
-      <path d="M8 29h68l-3 4H11z" fill="#2c1f14" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
-      ${pct === undefined ? '' : sprout(23, 0.94) + sprout(42, 1.06) + sprout(61, 0.9)}
-      <path d="M5 32h74l-5 14H10z" fill="#5b4128" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M8 36h68M28 33l1 12M55 33l-1 12" stroke="${INK}" stroke-opacity="0.5" stroke-width="1.6"/><path d="M8.500 34h67" stroke="#a37c50" stroke-width="1.4"/></svg>`;
+    const sprout = (x, m) => `<img src="assets/cultivo/brote_${k + 1}.png" alt="" style="left:${x}%;width:${(w * h * m).toFixed(1)}%;height:${(h * m).toFixed(1)}%">`;
+    return `<span class="gn-pot">${pct === undefined ? '' : sprout(23, 0.94) + sprout(50, 1.08) + sprout(77, 0.9)}${IC.PlantUI.pic('semillero_0')}</span>`;
   }
 
   // =========================================================================
-  // PIEZAS
+  // LAS BANDEJAS, en su balda. Al final, el semillero siguiente
   // =========================================================================
   const pair = (t) => (t.kind === 'seeds' ? `Semillas de ${B().nameOf(t.strain)}` : `${B().nameOf(t.a)} × ${B().nameOf(t.b)}`);
 
   function trays(state) {
     const g = state.genes;
-    if (view === 'mine' && !g.trays.length) return '';
     const v = Math.floor(state.worldMinutes);
     const list = g.trays.map((t) => {
       const ready = B().isReady(state, t);
       const pct = ready ? 1 : (v - t.atV) / Math.max(1, t.endV - t.atV);
-      const text = ready ? (t.kind === 'seeds' ? `Recoger ${t.n}` : 'Ver qué ha salido') : `Queda ${lasts(t.endV - v)}`;
-      return `<li data-key="${t.id}" class="${ready ? 'ready' : ''}">
-        ${ready ? `<button data-action="gn-tray" data-id="${t.id}" aria-label="${text}: ${esc(pair(t))}">` : '<div>'}
-        ${trayArt(pct)}<span><strong>${esc(pair(t))}</strong><small>${text}</small>${ready ? '' : `<i class="gn-prog"><b style="width:${Math.round(pct * 100)}%"></b></i>`}</span>
-        ${ready ? '</button>' : '</div>'}</li>`;
+      const left = IC.PlantUI.spell(t.endV - v);
+      const inner = `<strong>${esc(pair(t))}</strong>${trayArt(pct)}`;
+      return ready
+        ? `<button class="gn-tray ready" data-key="${t.id}" data-action="gn-tray" data-id="${t.id}" aria-label="${esc(pair(t))}. ${t.kind === 'seeds' ? `Recoger ${t.n}` : 'Ver qué ha salido'}">${inner}<span class="gs-tag top">${t.kind === 'seeds' ? `Recoger ${t.n}` : '¡Ábrela!'}</span></button>`
+        : `<div class="gn-tray" data-key="${t.id}">${inner}<span class="gs-tag"><span class="hd-sr">Le quedan </span>${left}</span></div>`;
     });
-    const free = B().gear(state).trays - g.trays.length;
-    if (free > 0) list.push(`<li data-key="free" class="free"><div>${trayArt()}<span><strong>${free === 1 ? 'Bandeja libre' : `${free} bandejas libres`}</strong><small>${free === 1 ? 'Aquí cabe un cruce' : 'Un cruce en cada una'}</small></span></div></li>`);
-    return `<ul class="gn-trays">${list.join('')}</ul>`;
-  }
-
-  // Lo que se espera de una variedad: precio, tiempo y cosecha en el sitio donde mejor se da
-  function numbers(state, st) {
-    const plot = st.lineage === 'sativa' && IC.Rooms.isOpen(state, 'outdoor') ? 'outdoor' : 'indoor';
-    const p = IC.Actions.computeGrowPreview(state, plot, st.id, '');
-    return IC.GrowShop.facts([
-      ['Suele pagarse a', `${st.prices.neutra}–${IC.State.dots(st.prices.excelente)} €/g`],
-      ['Tarda', lasts(p.durationVMins)],
-      ['Da unos', `${p.grams} g`],
-    ]);
+    for (let n = g.trays.length; n < B().gear(state).trays; n++) list.push(`<div class="gn-tray free" data-key="free${n}">${trayArt()}<span class="gs-tag">Libre</span></div>`);
+    const next = B().nextGear(state);
+    if (next && canBuy(state) && !B().lock(state)) {
+      list.push(`<button class="gn-tray up" data-key="up" data-action="gn-better" aria-pressed="${better}" aria-label="${esc(next.name)}, ${euros(next.cost)}">${trayArt()}<em aria-hidden="true"></em><span class="gs-tag${state.cash < next.cost ? ' poor' : ''}">${euros(next.cost)}</span></button>`);
+    }
+    return S().shelf(list, '', list.length);
   }
 
   // =========================================================================
   // CRUZAR
   // =========================================================================
+  // Las semillas que tienes: primero las tuyas y luego las que mejor se pagan
+  const owned = (state) => {
+    const seeds = state.grow.seeds;
+    return Object.keys(seeds)
+      .filter((id) => seeds[id] > 0 && strain(id))
+      .sort((x, y) => (strain(y).made ? 1 : 0) - (strain(x).made ? 1 : 0) || strain(y).prices.excelente - strain(x).prices.excelente);
+  };
+
   function crossView(state) {
     const seeds = state.grow.seeds;
-    const have = Object.keys(seeds).filter((id) => seeds[id] > 0 && strain(id)).sort((x, y) => (strain(y).made ? 1 : 0) - (strain(x).made ? 1 : 0) || strain(y).prices.excelente - strain(x).prices.excelente);
+    const have = owned(state);
     if (!have.includes(a)) a = '';
     if (!have.includes(b) || b === a) b = '';
     if (a && !b) slot = 'b';
     if (!a) slot = 'a';
-    if (have.length < 2) {
-      return { body: `<p class="gs-empty">${have.length ? `Solo te quedan semillas de ${esc(B().nameOf(have[0]))}.` : 'No te quedan semillas.'} Para cruzar hacen falta dos variedades distintas. Nico cambia de género cada 2 o 3 días.</p>` };
-    }
-
     const both = a && b;
     const pv = both ? B().preview(state, a, b, share, aim) : null;
+
     const seat = (key, id, label) => `
-      <button class="gn-seat ${slot === key ? 'on' : ''} ${id ? `lin-${strain(id).lineage}` : 'empty'}" data-action="gn-slot" data-id="${key}" aria-pressed="${slot === key}" aria-label="${label}: ${id ? esc(B().nameOf(id)) : 'sin elegir'}">
-        ${id ? `<span class="gs-window">${IC.Plants.renderBudIcon(id, 'buena', 64)}</span><strong>${esc(B().nameOf(id))}</strong>` : `<i aria-hidden="true">+</i><strong>${label}</strong>`}
-      </button>`;
-    const middle = both
-      ? `${helix(pv.dna)}
-         <div class="gn-share">
-           <input type="range" id="gn-share" aria-label="Cuánto se parece a cada una" min="${B().EDGE[0]}" max="${B().EDGE[1]}" step="5" value="${share}" aria-valuetext="${share} % ${esc(B().nameOf(a))}, ${100 - share} % ${esc(B().nameOf(b))}" /></div>
-         <p class="gn-split"><b>${share} %</b><span>Mueve la barra para que salga más a una o a la otra</span><b>${100 - share} %</b></p>`
-      : `<p class="gn-hint">${a ? 'Ahora la otra. Cuanto más distintas, más sorpresas.' : 'Elige dos variedades de las que tienes.'}</p>`;
-    const cards = have
-      .map((id) =>
-        IC.GrowShop.packet(strain(id), {
-          attrs: `data-action="gn-pick" data-id="${id}"`,
-          on: id === a || id === b,
-          note: seeds[id] === 1 ? 'Tienes 1' : `Tienes ${seeds[id]}`,
-          tag: strain(id).made ? 'Tuya' : '',
-        })
-      )
-      .join('');
+      <button class="gn-seat${slot === key && !id ? ' on' : ''}" data-key="${key}${id}" data-action="gn-slot" data-id="${key}" aria-label="${label}: ${id ? `${esc(B().nameOf(id))}. Quitarla` : 'sin elegir'}">${id ? S().envelope(strain(id)) : '<span class="gn-hole" aria-hidden="true">+</span>'}</button>`;
+    const bar = both
+      ? `<p class="gn-split"><b>${share} %</b><b>${100 - share} %</b></p>
+         <input type="range" id="gn-share" aria-label="Cuánto se parece a cada una" min="${B().EDGE[0]}" max="${B().EDGE[1]}" step="5" value="${share}" aria-valuetext="${share} % ${esc(B().nameOf(a))}, ${100 - share} % ${esc(B().nameOf(b))}" />`
+      : '';
+    const cards = have.map((id) =>
+      S().packet(strain(id), {
+        attrs: `data-action="gn-pick" data-id="${id}" aria-label="${esc(B().nameOf(id))}. ${seeds[id] === 1 ? 'Tienes 1' : `Tienes ${seeds[id]}`}"`,
+        on: id === a || id === b,
+        count: seeds[id],
+        tag: strain(id).made ? 'Tuya' : '',
+      })
+    );
     const body = `
-      <div class="gn-pair">${seat('a', a, 'La primera')}<div class="gn-mid">${middle}</div>${seat('b', b, 'La segunda')}</div>
-      <h3 class="gs-h">Tus semillas</h3><div class="gs-grid">${cards}</div>`;
-    if (!both) return { body };
+      ${trays(state)}
+      <div class="gn-pair">${seat('a', a, 'La primera')}<div class="gn-mid">${helix(pv && pv.dna)}${bar}</div>${seat('b', b, 'La segunda')}</div>
+      ${cards.length ? S().shelf(cards, 'Tus semillas') : '<p class="gs-empty">No te quedan semillas.</p>'}`;
+    if (better && B().nextGear(state)) return { body, side: S().gearSheet(state, 'semillero', 'indoor') };
+    if (!both) return { body, side: '' };
 
     const gear = B().gear(state);
     const no = B().full(state);
-    const odds = pv.odds
-      .map((o) => {
-        const inner = `${icon(o.id)}<span><b>${T()[o.id].name}</b>${T()[o.id].does}</span><em>${Math.round(o.p * 100)} %</em>`;
-        return `<li>${gear.aim ? `<button data-action="gn-aim" data-id="${o.id}" class="${aim === o.id ? 'on' : ''}" aria-pressed="${aim === o.id}">${inner}</button>` : `<div>${inner}</div>`}</li>`;
-      })
-      .join('');
-    const lin = IC.Catalog.WEED_LINEAGES[pv.st.lineage];
     return {
       body,
-      side: `
-        <section class="gs-detail gn-side" aria-live="polite">
-          <div><h3>Lo que saldrá</h3><p class="gs-where">${esc(lin.short)}. ${HOME[pv.st.lineage]}.</p></div>
-          ${numbers(state, pv.st)}
-          <div class="gn-may"><h4>${gear.aim ? 'Puede heredar. Toca el que buscas' : 'Puede heredar'}</h4><ul class="gn-odds">${odds}</ul></div>
-          <p class="gn-drift">Nunca sale clavado: se puede ir unos ${pv.drift} puntos. Con más jardinería, menos.</p>
-          <button class="gs-main wide" data-action="gn-go" ${no ? 'disabled' : ''}>Cruzarlas</button>
-          <p class="gs-why">${no || `Gastas una semilla de cada una. Sale en ${gear.hours} h, con ${gear.seeds} semillas.`}</p>
-        </section>`,
+      side: S().sheet({
+        key: 'cross',
+        pic: `<span class="gs-window">${IC.Plants.renderBudIcon(pv.id, 'buena', 120, { tint: pv.st.leafColor })}</span>`,
+        title: 'Lo que saldrá',
+        sub: `${esc(IC.Catalog.WEED_LINEAGES[pv.st.lineage].short)}${S().places(pv.st)}`,
+        info: `${S().numbers(state, pv.st)}<h4>${gear.aim ? '¿Cuál buscas?' : 'Puede heredar'}</h4>${traits(pv.odds, gear.aim)}`,
+        buy: S().buyBtn({ attrs: 'data-action="gn-go"', text: 'Cruzarlas', small: no ? bare(no) : `En ${gear.hours} h, ${gear.seeds} semillas`, off: no }),
+      }),
     };
   }
 
   // =========================================================================
   // LO QUE HA SALIDO
   // =========================================================================
-  function traitList(ids) {
-    if (!ids.length) return '<p class="gn-plain">No ha heredado ningún rasgo. Aun así sirve para volver a cruzarla.</p>';
-    return `<ul class="gn-traits">${ids.map((t) => `<li>${icon(t)}<span><b>${T()[t].name}</b>${T()[t].does}</span></li>`).join('')}</ul>`;
-  }
-
   function bornView(state) {
     const t = state.genes.trays.find((x) => x.id === tray);
     if (!t) {
@@ -244,25 +226,28 @@
       return crossView(state);
     }
     const st = B().newborn(t);
-    const lin = IC.Catalog.WEED_LINEAGES[st.lineage];
+    const got = t.child.traits;
     return {
       body: `
-        <div class="gn-born" data-key="${t.id}">
-          <div class="gn-face lin-${st.lineage}"><span class="gs-window">${IC.Plants.renderBudIcon(st.id, 'excelente', 120)}</span></div>
+        <article class="pt-card gn-born" data-key="${t.id}">
+          <div class="gn-face">${S().envelope(Object.assign({}, st, { name: typed || '¿…?' }), '', 'excelente')}</div>
           <div class="gn-about">
-            <h3>Ha salido esto</h3>
-            <p class="gs-where">Hija de ${esc(B().nameOf(t.a))} y ${esc(B().nameOf(t.b))}. ${esc(lin.short)}: ${HOME[st.lineage].toLowerCase()}.</p>
-            ${numbers(state, st)}
+            <h3>¡Ha salido!</h3>
+            <p class="gn-sub">Hija de ${esc(B().nameOf(t.a))} y ${esc(B().nameOf(t.b))}</p>
+            <p class="gn-sub">${esc(IC.Catalog.WEED_LINEAGES[st.lineage].short)}${S().places(st)}</p>
           </div>
-          <div class="gn-genes"><h4>Su ADN</h4>${helix(t.child.dna, 'fresh')}${legend(t.child.dna)}</div>
-          <div class="gn-got"><h4>Lo que ha heredado</h4>${traitList(t.child.traits)}</div>
-          <div class="gn-naming">
-            <label for="gn-name">¿Cómo se llama?</label>
-            <div><input type="text" id="gn-name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Ponle nombre" value="" /><button class="gs-main" data-action="gn-keep" data-id="${t.id}">Me la quedo</button></div>
-            ${ideas.length ? `<p class="gn-ideas"><span>Por ejemplo</span>${ideas.map((n) => `<button data-action="gn-idea" data-id="${esc(n)}">${esc(n)}</button>`).join('')}</p>` : ''}
-            <button class="gn-toss ${sure ? 'sure' : ''}" data-action="gn-toss" data-id="${t.id}">${sure ? 'Se pierde para siempre. Tirarla' : 'No me convence'}</button>
-          </div>
-        </div>`,
+          ${S().numbers(state, st)}
+          ${genes(t.child.dna, 'fresh')}
+          ${got.length ? `<ul class="gn-got">${got.map((x) => `<li>${traitArt(x)}<span><b>${T()[x].name}</b>${T()[x].does}</span></li>`).join('')}</ul>` : '<p class="gn-sub">No ha heredado ningún rasgo, pero vale para volver a cruzarla.</p>'}
+        </article>`,
+      side: `
+        <section class="pt-card gn-naming" data-key="${t.id}">
+          <label for="gn-name">¿Cómo se llama?</label>
+          <input type="text" id="gn-name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Ponle nombre" value="${esc(typed)}" />
+          ${ideas.length ? `<p class="gn-ideas">${ideas.map((n) => `<button data-action="gn-idea" data-id="${esc(n)}">${esc(n)}</button>`).join('')}</p>` : ''}
+          <div>${S().buyBtn({ attrs: `data-action="gn-keep" data-id="${t.id}"`, text: 'Me la quedo' })}
+          <button class="gs-link${sure ? ' sure' : ''}" data-action="gn-toss" data-id="${t.id}">${sure ? 'Sí, tirarla' : 'No me convence'}</button></div>
+        </section>`,
     };
   }
 
@@ -272,91 +257,110 @@
   function fameHtml(r) {
     const F = IC.Genes.FAME;
     const lvl = B().fameLevel(r.fame);
-    const next = F[lvl + 1];
     const up = Math.round((F[lvl].price - 1) * 100);
     return `
       <div class="gn-fame">
-        <h4>Su fama</h4>
         <p><b>${F[lvl].name}</b>${up ? `<em>+${up} % de precio</em>` : ''}</p>
         <div class="gn-meter" role="progressbar" aria-label="Fama" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.fame)}"><i style="width:${Math.max(1, r.fame)}%"></i>${F.slice(1, -1).map((f) => `<u style="left:${f.from}%"></u>`).join('')}</div>
-        <small>${next ? 'Sube cada vez que a alguien le gusta, y más si es la primera vez que la prueba.' : 'No se puede ser más famosa.'}${r.sold ? ` Llevas vendidos ${IC.State.formatWeight(Math.round(r.sold))}.` : ''}</small>
       </div>`;
   }
 
-  function mother(state, id, pct) {
+  // Las dos de las que viene. A las tuyas se puede ir
+  function mother(state, id) {
     const st = strain(id);
-    if (!st) return '<li><div><strong>Se ha perdido</strong></div></li>';
-    const inner = `${IC.Plants.renderBudIcon(id, 'buena', 40)}<span><strong>${esc(st.name)}</strong><small>${st.made ? `Generación ${B().genOf(state, id)}` : esc(IC.Catalog.WEED_LINEAGES[st.lineage].short)}</small></span>`;
+    if (!st) return '<li><div>Se ha perdido</div></li>';
+    const inner = `${IC.Plants.renderBudIcon(id, 'buena', 46)}<strong>${esc(st.name)}</strong>`;
     return `<li data-key="${id}">${st.made ? `<button data-action="gn-mine" data-id="${id}">${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }
 
   function mineView(state) {
     const list = B().list(state);
-    if (!list.length) return { body: '<p class="gs-empty">Todavía no has creado ninguna. Cruza dos variedades y ponle nombre a lo que salga.</p>' };
+    if (!list.length) return { cls: 'whole', body: '<div class="gn-none"><span class="gn-hole">?</span><p class="gs-empty">Todavía no has creado ninguna. Cruza dos variedades y ponle nombre a lo que salga.</p></div>', side: '' };
     if (!list.some((r) => r.id === mine)) mine = list[0].id;
     const r = state.genes.made[mine];
     const st = strain(mine);
     const own = B().seedsOf(state, mine);
     const lot = B().batch(state, mine);
     const no = B().full(state);
-    const cards = list
-      .map((x) => IC.GrowShop.packet(strain(x.id), { attrs: `data-action="gn-mine" data-id="${x.id}"`, on: x.id === mine, note: B().seedsOf(state, x.id) ? `Tienes ${B().seedsOf(state, x.id)}` : 'Sin semillas', tone: B().seedsOf(state, x.id) ? '' : 'warn' }))
-      .join('');
+    const cards = list.map((x) => {
+      const n = B().seedsOf(state, x.id);
+      return S().packet(strain(x.id), { attrs: `data-action="gn-mine" data-id="${x.id}" aria-label="${esc(x.name)}. ${n ? `Tienes ${n}` : 'Sin semillas'}"`, on: x.id === mine, count: n, off: !n });
+    });
     const title = editing
-      ? `<div class="gn-rename"><input type="text" id="gn-rename" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Nombre nuevo" value="${esc(r.name)}" /><button class="gs-main" data-action="gn-save" data-id="${mine}">Guardar</button></div>`
-      : `<h3>${esc(r.name)}<button class="gn-edit" data-action="gn-edit" aria-label="Cambiarle el nombre">Cambiar nombre</button></h3>`;
+      ? `<div class="gn-rename"><input type="text" id="gn-rename" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Nombre nuevo" value="${esc(r.name)}" /><button class="pt-go" data-action="gn-save" data-id="${mine}">Guardar</button></div>`
+      : `<h3>${esc(r.name)}<button class="gs-link" data-action="gn-edit" aria-label="Cambiarle el nombre">Cambiar</button></h3>`;
     const coop = state.coop && Object.keys(state.coop.profiles || {}).length;
-    const guest = IC.Coop.isGuest();
+    const poor = state.cash < lot.cost ? `Te faltan ${euros(lot.cost - Math.floor(state.cash))}` : '';
     return {
-      body: `
-        <div class="gn-mine">
-          <div class="gn-strip">${cards}</div>
-          <article class="gn-sheet" data-key="${mine}">
-            <header>${title}<p class="gs-where">${esc(IC.Catalog.WEED_LINEAGES[st.lineage].short)}, ${st.indica} % índica. ${HOME[st.lineage]}.</p><p class="gn-when">Generación ${r.gen}, creada el día ${r.day}${r.by && (coop || guest) ? ` por ${esc(r.by)}` : ''}.</p></header>
-            ${numbers(state, st)}
-            <div class="gn-genes"><h4>Su ADN</h4>${helix(r.dna)}${legend(r.dna)}</div>
-            <div class="gn-got"><h4>Lo que ha heredado</h4>${traitList(r.traits)}</div>
-            <div class="gn-from"><h4>Sus madres</h4><ul class="gn-mothers">${mother(state, r.a)}${mother(state, r.b)}</ul></div>
-            ${fameHtml(r)}
-            <footer>
-              <button class="gs-main" data-action="gn-more" data-id="${mine}" ${no || state.cash < lot.cost ? 'disabled' : ''}>Sacar ${lot.n} semillas<b>${euros(lot.cost)}</b></button>
-              <button class="gs-more" data-action="gn-use" data-id="${mine}" ${own ? '' : 'disabled'}>Cruzarla con otra</button>
-              <p class="gs-why">${no || (state.cash < lot.cost ? `Te faltan ${euros(lot.cost - Math.floor(state.cash))} para las semillas.` : `${own ? `Tienes ${own}. ` : 'No te queda ninguna. '}Tardan ${lot.hours} h en salir.`)}</p>
-            </footer>
-          </article>
-        </div>`,
+      cls: 'wide',
+      body: S().shelf(cards),
+      side: `
+        <article class="pt-card gn-sheet" data-key="${mine}">
+          <header>${title}
+            <p class="gn-sub">${esc(IC.Catalog.WEED_LINEAGES[st.lineage].short)}, ${st.indica} % índica${S().places(st)}</p>
+            ${own && !editing ? `<span class="pt-stamp strong">Tienes ${own}</span>` : ''}
+          </header>
+          ${S().numbers(state, st)}
+          ${genes(r.dna)}
+          ${r.traits.length ? traits(r.traits.map((id) => ({ id }))) : '<p class="gn-sub">No heredó ningún rasgo.</p>'}
+          <div class="gn-from"><h4>Sus madres</h4><ul>${mother(state, r.a)}${mother(state, r.b)}</ul></div>
+          <div class="gn-life"><h4>Su fama</h4>${fameHtml(r)}
+            <p class="gn-when">Generación ${r.gen}, del día ${r.day}${r.by && (coop || IC.Coop.isGuest()) ? `, de ${esc(r.by)}` : ''}.${r.sold ? ` Vendidos ${IC.State.formatWeight(Math.round(r.sold))}.` : ''}</p></div>
+          <footer>
+            ${S().buyBtn({ attrs: `data-action="gn-more" data-id="${mine}"`, text: `Sacar ${lot.n} semillas`, small: no ? bare(no) : poor || `${euros(lot.cost)}, en ${lot.hours} h`, off: no || poor })}
+            ${S().buyBtn({ attrs: `data-action="gn-use" data-id="${mine}"`, text: 'Cruzarla', small: own ? 'con otra' : 'No te quedan semillas', off: !own, calm: true })}
+          </footer>
+        </article>`,
     };
   }
 
   // Todavía sin semillero
   function lockedView(state) {
     const next = B().nextGear(state);
-    const no = B().lock(state);
-    const poor = state.cash < next.cost;
-    const go = canBuy(state)
-      ? `<button class="gs-main wide" data-action="gn-buy" ${no || poor ? 'disabled' : ''}>Comprar el semillero<b>${euros(next.cost)}</b></button>`
-      : `<p class="gs-why">Lo vende Nico por ${euros(next.cost)}. Pásate por el Grow Shop.</p>`;
+    const lock = piece(state).lock;
+    const poor = state.cash < next.cost ? `Te faltan ${euros(next.cost - Math.floor(state.cash))}` : '';
+    const go = lock
+      ? S().buyBtn({ text: lock[0], small: lock[1], off: true, ico: IC.HudUI.icon('candado') })
+      : canBuy(state)
+      ? S().buyBtn({ attrs: 'data-action="gn-buy"', text: 'Comprar el semillero', small: poor || euros(next.cost), off: poor })
+      : S().buyBtn({ attrs: 'data-action="gn-shop"', text: 'Ir al Grow Shop', small: `Nico lo vende por ${euros(next.cost)}`, ico: IC.HudUI.icon('mapa') });
     return {
+      cls: 'whole',
       body: `
-        <div class="gn-start">
-          ${helix({ og_kush: 34, blueberry: 33, acapulco_gold: 33 })}
+        <article class="pt-card gn-start">
+          <div class="gn-genes">${helix({ og_kush: 34, blueberry: 33, acapulco_gold: 33 })}</div>
           <h3>Crea tu propia variedad</h3>
-          <p>Junta dos semillas distintas y sale una nueva, con parte de cada una. Le pones nombre, la plantas, la vendes, y la puedes volver a cruzar las veces que quieras.</p>
-          <p>Cada variedad guarda un rasgo que no se le nota, pero que pueden heredar sus hijas: dar más cosecha, crecer antes, pagarse mejor…</p>
-          ${no ? `<p class="gn-no">${no}</p>` : ''}${go}${!no && poor && canBuy(state) ? `<p class="gs-why">Te faltan ${euros(next.cost - Math.floor(state.cash))}.</p>` : ''}
-        </div>`,
+          <p>Juntas dos semillas distintas y sale una nueva, con parte de cada una. Le pones nombre, la plantas, la vendes y la vuelves a cruzar.</p>
+          ${go}
+        </article>`,
+      side: '',
     };
   }
 
   // =========================================================================
   // LA VENTANA
   // =========================================================================
-  function headline(state) {
+  const FAME_SAYS = ['A esta no la conoce nadie todavía. Sube cada vez que a alguien le gusta.', 'Ya se empieza a hablar de ella. Que la pruebe gente nueva.', 'La piden por su nombre. Esto marcha.', 'No se habla de otra en toda la ciudad.'];
+
+  // Lo que piensas: de lo que acabas de tocar o, si no, de lo que toca hacer
+  function line(state) {
     const gear = B().gear(state);
-    if (!gear.trays) return 'De dos semillas, una que solo tienes tú.';
-    const n = B().readyCount(state);
-    if (n) return n === 1 ? 'Hay una bandeja lista.' : `Hay ${n} bandejas listas.`;
-    return `${gear.name}.`;
+    if (!gear.trays) return B().lock(state) || 'De dos semillas, una que solo tenga yo.';
+    if (told && T()[told]) return `${T()[told].name}. ${T()[told].does}`;
+    if (note) return note;
+    if (view === 'born') return sure ? 'Si la tiro, se pierde para siempre.' : 'En cuanto le ponga nombre, es mía.';
+    if (view === 'mine') {
+      const r = state.genes.made[mine] || B().list(state)[0];
+      return !r ? 'Aquí irán las que vaya creando.' : editing ? 'A ver cómo la llamo ahora.' : FAME_SAYS[B().fameLevel(r.fame)];
+    }
+    const next = B().nextGear(state);
+    if (better && next) return next.desc;
+    const done = state.genes.trays.filter((t) => B().isReady(state, t));
+    if (done.length && !(a && b)) return done.some((t) => t.kind === 'cross') ? 'Ya ha brotado. A ver qué ha salido.' : 'Ya tengo las semillas. A recogerlas.';
+    if (owned(state).length < 2) return 'Me faltan semillas distintas. Nico cambia de género cada 2 o 3 días.';
+    if (!a) return 'Dos que no se parezcan: así hay más que heredar.';
+    if (!b) return 'Ahora la otra. Cuanto más distintas, más hay que heredar.';
+    return `Gasto una semilla de cada. Puede irse unos ${B().preview(state, a, b, share, aim).drift} puntos arriba o abajo; con más mano, menos.`;
   }
 
   function render(state) {
@@ -365,22 +369,13 @@
     const has = B().gear(state).trays > 0;
     const v = !has ? lockedView(state) : view === 'born' ? bornView(state) : view === 'mine' ? mineView(state) : crossView(state);
     const count = Object.keys(state.genes.made).length;
-    const next = B().nextGear(state);
-    const up = has && next && canBuy(state) && !B().lock(state) ? `<button class="gs-ask" data-action="gn-buy" ${state.cash < next.cost ? 'disabled' : ''} title="${esc(next.desc)}">${esc(next.name)}, ${euros(next.cost)}</button>` : '';
+    const done = view === 'cross' ? 0 : state.genes.trays.filter((t) => t.id !== (view === 'born' && tray) && B().isReady(state, t)).length;
     const html = `
-      <header class="gs-head gn-head">
-        <div><h2 id="gn-title">Semillero</h2><p>${headline(state)}</p></div>
-        ${up}
-        <button class="gs-close" data-action="gn-close" aria-label="Cerrar el semillero">✕</button>
-      </header>
-      ${
-        has
-          ? `<nav class="gs-tabs">${[['cross', 'Cruzar'], ['mine', `Tus variedades${count ? ` (${count})` : ''}`]].map(([id, label]) => `<button class="${view === id ? 'on' : ''}" data-action="gn-tab" data-id="${id}" ${view === id ? 'aria-current="page"' : ''}>${label}</button>`).join('')}<span>${euros(Math.floor(state.cash))}</span></nav>`
-          : ''
-      }
-      <div class="gs-main-area ${v.side ? 'split' : ''}">
-        <div class="gs-scroll">${has && view !== 'born' ? trays(state) : ''}${v.body}</div>
-        ${v.side || ''}
+      ${S().head(state, { id: 'gn-title', title: 'Semillero', cls: 'mind', face: `<span class="boss-avatar">${IC.FaceUI.mine(state, 100)}</span>`, say: line(state), close: 'gn-close' })}
+      ${has ? S().tabs([['cross', 'Cruzar', `${IC.PlantUI.pic('semillero_1')}${done ? `<b class="hd-badge">${done}</b>` : ''}`], ['mine', `Las tuyas${count ? ` (${count})` : ''}`, IC.PlantUI.pic('medalla')]], view, 'gn-tab') : ''}
+      <div class="gs-main-area ${v.cls || ''}">
+        <div class="gs-scroll">${v.body}</div>
+        <div class="gs-side">${v.side}</div>
       </div>`;
     if (html === painted && isOpen()) return;
     if (root().dataset.view === view && isOpen()) IC.Paint.into(root(), html);
@@ -391,9 +386,10 @@
   }
 
   function open(state, toView, id) {
-    editing = sure = false;
+    editing = sure = better = false;
+    told = note = '';
     if (toView) view = toView;
-    else if (view === 'born') view = 'cross';
+    else if (view === 'born' || B().readyCount(state)) view = 'cross';
     if (view === 'mine' && id) mine = id;
     render(state);
   }
@@ -402,10 +398,13 @@
   function show(state, id) {
     tray = id;
     ideas = B().suggest(state, id);
+    typed = told = note = '';
     sure = false;
     view = 'born';
     render(state);
   }
+
+  const cleaned = (v) => v.replace(/[<>&`]/g, '');
 
   // Los botones de la ventana. run(resultado, sonido, después): manda la acción y, cuando llega la respuesta, sigue
   function click(state, action, btn, run) {
@@ -414,6 +413,9 @@
       render(state);
       return true;
     };
+    if (action !== 'gn-aim' && action !== 'gn-trait') told = '';
+    note = '';
+    if (action !== 'gn-better' && action !== 'gn-buy') better = false;
     switch (action) {
       case 'gn-open':
         IC.GrowShop.close();
@@ -443,11 +445,20 @@
           toTop();
         }
         return again();
+      // Qué hace un rasgo y, con el mejor semillero, buscarlo
+      case 'gn-trait':
+        told = told === id ? '' : id;
+        return again();
       case 'gn-aim':
         aim = aim === id ? '' : id;
+        told = aim;
+        return again();
+      case 'gn-better':
+        better = !better;
         return again();
       case 'gn-go':
         run(IC.Actions.crossSeeds(state, a, b, share, aim), 'upgrade', () => {
+          note = `En la bandeja está. En ${B().gear(state).hours} h sabré qué ha salido.`;
           a = b = aim = '';
           share = 50;
           toTop();
@@ -458,15 +469,19 @@
         if (t && t.kind === 'cross') {
           show(state, id);
           if (IC.FX) IC.FX.playSfx('upgrade');
-        } else run(IC.Actions.collectCross(state, id, ''), 'upgrade');
+        } else {
+          const more = t ? `Ya tengo ${t.n} semillas más de ${B().nameOf(t.strain)}.` : '';
+          run(IC.Actions.collectCross(state, id, ''), 'upgrade', () => (note = more));
+        }
         return false;
       }
       case 'gn-idea':
+        typed = id;
         document.getElementById('gn-name').value = id;
-        return true;
+        return again();
       case 'gn-keep': {
         const child = (state.genes.trays.find((x) => x.id === id) || {}).child;
-        run(IC.Actions.collectCross(state, id, document.getElementById('gn-name').value.replace(/[<>&`]/g, '')), 'upgrade', () => {
+        run(IC.Actions.collectCross(state, id, cleaned(document.getElementById('gn-name').value)), 'upgrade', () => {
           view = 'mine';
           if (child) mine = child.id;
         });
@@ -477,7 +492,10 @@
           sure = true;
           return again();
         }
-        run(IC.Actions.tossCross(state, id), 'click', () => (view = 'cross'));
+        run(IC.Actions.tossCross(state, id), 'click', () => {
+          view = 'cross';
+          note = 'A la basura. La próxima saldrá mejor.';
+        });
         return false;
       case 'gn-mine':
         mine = id;
@@ -489,11 +507,18 @@
         document.getElementById('gn-rename').select();
         return true;
       case 'gn-save':
-        run(IC.Actions.renameStrain(state, id, document.getElementById('gn-rename').value.replace(/[<>&`]/g, '')), 'click', () => (editing = false));
+        run(IC.Actions.renameStrain(state, id, cleaned(document.getElementById('gn-rename').value)), 'click', () => (editing = false));
         return false;
-      case 'gn-more':
-        run(IC.Actions.multiplySeeds(state, id), 'cash');
+      // Te lleva a ver la bandeja nueva
+      case 'gn-more': {
+        const lot = B().batch(state, id);
+        run(IC.Actions.multiplySeeds(state, id), 'cash', () => {
+          view = 'cross';
+          note = `En ${lot.hours} h tendré ${lot.n} semillas más de ${B().nameOf(id)}.`;
+          toTop();
+        });
         return false;
+      }
       case 'gn-use':
         toTop();
         a = id;
@@ -502,18 +527,19 @@
         view = 'cross';
         return again();
       case 'gn-buy':
-        run(IC.Actions.buyBreeder(state), 'upgrade');
+        run(IC.Actions.buyBreeder(state), 'upgrade', () => (better = false));
         return false;
       default:
         return false;
     }
   }
 
-  // Mover la barra y darle a Intro al escribir el nombre
+  // Mover la barra, escribir el nombre y darle a Intro
   function bind(getState) {
     root().addEventListener('input', (e) => {
-      if (e.target.id !== 'gn-share') return;
-      share = Number(e.target.value);
+      if (e.target.id === 'gn-share') share = Number(e.target.value);
+      else if (e.target.id === 'gn-name') typed = cleaned(e.target.value);
+      else return;
       render(getState());
     });
     root().addEventListener('keydown', (e) => {
@@ -542,25 +568,30 @@
       </button>`;
   }
 
-  // En el mostrador de Nico
-  function gearRow(state) {
+  // En la estantería de Nico: una pieza de equipo más (lo que lleva cada campo está en ui/growshop.js)
+  function piece(state) {
     const now = B().gear(state);
     const next = B().nextGear(state);
-    const top = IC.Genes.GEAR.length - 1;
     const no = next ? B().lock(state) : '';
-    const poor = next && state.cash < next.cost;
-    return `
-      <li class="gs-row gs-gear" data-key="semillero">
-        <span class="gs-tile">${IC.PlantUI.pic(now.level ? 'semillero_1' : 'semillero_0')}</span>
-        <div>
-          <strong>Semillero</strong>
-          <span class="gs-pips" role="img" aria-label="Nivel ${now.level} de ${top}">${Array.from({ length: top }, (_, n) => `<i class="${n < now.level ? 'on' : ''}"></i>`).join('')}</span>
-          <p>${next ? `<b>${esc(next.name)}.</b> ${esc(next.desc)}` : esc(now.desc)}</p>
-          <small><span>${no || (now.level ? `Ahora: ${esc(now.name)}` : 'Para cruzar semillas y crear las tuyas')}</span>${poor && !no ? '<span>No te llega</span>' : ''}</small>
-        </div>
-        ${next ? `<button class="gs-main" data-action="gn-buy" ${no || poor ? 'disabled' : ''} aria-label="Comprar ${esc(next.name)} por ${next.cost} euros">${now.level ? 'Mejorar' : 'Comprar'}<b>${euros(next.cost)}</b></button>` : '<span class="gs-done">Lo mejor</span>'}
-      </li>`;
+    const fx = next && [
+      ['up', now.level ? `${next.trays} cruces a la vez` : 'Cruzas dos y sale una nueva'],
+      ['up', `Tarda ${next.hours} h`],
+      ['up', `Salen ${next.seeds} semillas`],
+      next.aim && ['up', 'Buscas el rasgo que quieras'],
+    ];
+    return {
+      lvl: now.level,
+      top: IC.Genes.GEAR.length - 1,
+      now,
+      next,
+      art: IC.PlantUI.pic('semillero_1'),
+      fx: (fx || []).filter(Boolean),
+      odds: '',
+      says: IC.Nico.GEAR.semillero,
+      attrs: 'data-action="gn-buy"',
+      lock: !no ? null : now.level ? ['No cabe en un piso', 'Cuando tengas local', IC.Nico.NO_ROOM] : [`Con jardinería ${B().FROM_LVL}`, `Vas por la ${IC.Garden.ensure(state).lvl}`, IC.Nico.WAIT],
+    };
   }
 
-  IC.BreedUI = { open, close, isOpen, click, bind, panel, gearRow, helix, refresh: (state) => isOpen() && render(state) };
+  IC.BreedUI = { open, close, isOpen, click, bind, panel, piece, refresh: (state) => isOpen() && render(state) };
 })(window);

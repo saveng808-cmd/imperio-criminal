@@ -863,7 +863,15 @@
           handleActionResult(IC.Actions.buyGrowSupply(state, id, now), 'cash', btn, '+1', 'amber');
           break;
         case 'ask-nico':
-          handleActionResult(IC.Actions.askNico(state), 'upgrade', btn);
+          whenDone(IC.Actions.askNico(state), (res) => {
+            handleActionResult(res, 'upgrade', btn);
+            if (res.ok) IC.GrowShop.listen(state);
+          });
+          break;
+        // Sin semillero y lejos de la tienda: al mapa, que allí lo venden
+        case 'gn-shop':
+          IC.BreedUI.close();
+          openMap('growshop');
           break;
         case 'buy-grow-equip':
           handleActionResult(IC.Actions.upgradeGrowEquipment(state, id, btn.dataset.plot || '', now), 'upgrade', btn, '🛠 EQUIPO', 'amber');

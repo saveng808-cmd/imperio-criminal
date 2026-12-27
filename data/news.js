@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'tienda', day: '2026-12-27', title: 'La tienda de Nico, con su género en las baldas',
+      lines: [
+        'Sobres de semillas, botes y equipo, cada uno con su precio. Toca lo que quieras y Nico te dice lo que piensa de ello.',
+        'Si tu planta está mala, el remedio que necesita sale señalado.',
+        'El semillero va a juego: las bandejas a la vista, el ADN de la mezcla y, cuando nace una variedad, el nombre que le pongas escrito en su sobre.',
+      ],
+    },
+    {
       id: 'plantas', day: '2026-12-27', title: 'Tus plantas, de cerca',
       lines: [
         'La pantalla de la planta es nueva: menos letras y más dibujos. El agua, los cuidados y el camino de semilla a cogollo, de un vistazo.',

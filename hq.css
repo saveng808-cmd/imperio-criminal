@@ -72,17 +72,6 @@
 /* --- EL EQUIPO --- */
 .hq-gear-ico { display: block; flex: none; width: 46px; height: 46px; background: url(assets/hud/equipo.webp) calc(var(--x) * 20%) calc(var(--y) * 33.3333%) / 600% 400% no-repeat; }
 .hq-gear-ico.none { filter: grayscale(1) brightness(0.75); opacity: 0.6; }
-.gs-tile .hq-gear-ico, .gs-tile .pt-i { width: 86%; height: 86%; }
-.gs-gear strong { margin-right: 9px; }
-.gs-pips { display: inline-flex; gap: 4px; vertical-align: 1px; }
-.gs-pips i { width: 9px; height: 9px; border: 1px solid #000; border-radius: 50%; background: #4a4036; }
-.gs-pips i.on { background: #f0b440; }
-.gs-far { color: #f3b562; font-size: 0.95rem; line-height: 1.45; }
-.gs-rooms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
-.gs-rooms button { min-height: 46px; padding: 5px 8px; border: 2px solid #000; border-radius: 8px; background: #2a241f; color: #f1e6d5; font-weight: 600; line-height: 1.2; cursor: pointer; }
-.gs-rooms button:hover { background: #362e27; }
-.gs-rooms button.on { background: #3d3020; box-shadow: 0 0 0 2px #f0b440; }
-.gs-rooms small { display: block; color: #b8ab99; font-size: 0.84rem; font-weight: 400; }
 
 /* Un cuarto sin montar, visto desde dentro */
 .grow-chamber.bare .grow-chamber-svg { filter: grayscale(0.85) brightness(0.45); }

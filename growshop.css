@@ -1,62 +1,190 @@
-/* Imperio Criminal — Grow Shop y elección de semillas (lo pinta ui/growshop.js) */
+/* Imperio Criminal — El Grow Shop de Nico y la elección de semillas (lo pinta ui/growshop.js) */
 
-.gs { display: flex; flex-direction: column; width: min(860px, 100%); max-height: min(760px, 92vh); overflow: hidden; border: 3px solid #000; border-radius: 14px; background: #1a1714; box-shadow: 0 0 0 1px #4a3f34, 0 24px 60px rgba(0, 0, 0, 0.8); }
-.gs button { font: inherit; touch-action: manipulation; }
-.gs button:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+/* --- LOS DIBUJOS: una lámina de 6 × 3 casillas --- */
+.gs-i {
+  --s: 34px;
+  display: block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  background: url(assets/hud/tienda.webp) calc(var(--x) * 20%) calc(var(--y) * 50%) / 600% 300% no-repeat;
+}
+.g-rojo { --x: 0; --y: 0; }
+.g-azul { --x: 1; --y: 0; }
+.g-verde { --x: 2; --y: 0; }
+.g-neem { --x: 3; --y: 0; }
+.g-fungicida { --x: 4; --y: 0; }
+.g-calmag { --x: 5; --y: 0; }
+.g-bombilla { --x: 0; --y: 1; }
+.g-sobre { --x: 1; --y: 1; }
+.g-armario { --x: 2; --y: 1; }
+.g-golosa { --x: 3; --y: 1; }
+.g-cargada { --x: 4; --y: 1; }
+.g-dura { --x: 5; --y: 1; }
+.g-discreta { --x: 0; --y: 2; }
 
-/* --- MOSTRADOR --- */
-.gs-head { flex: none; display: flex; align-items: flex-end; gap: 14px; min-height: 124px; padding: 16px 16px 0 18px; border-bottom: 3px solid #000; background: linear-gradient(180deg, rgba(10, 8, 7, 0.1), rgba(10, 8, 7, 0.86) 88%), url('assets/scene_growshop.jpg') 50% 46% / cover; }
-.gs-head .npc-sprite-frame { flex: none; border-bottom: 0; border-radius: 10px 10px 0 0; }
-.gs-head > div:nth-child(2) { flex: 1; min-width: 0; padding-bottom: 12px; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
-.gs-head h2 { margin: 0; font-family: var(--font-serif); font-size: 1.6rem; line-height: 1.1; }
-.gs-head p { margin: 4px 0 0; color: #efe4d2; font-size: 1rem; line-height: 1.35; text-wrap: pretty; }
-.gs-close { flex: none; align-self: flex-start; width: 42px; height: 42px; border: 2px solid #000; border-radius: 9px; background: rgba(20, 17, 14, 0.88); color: #efe4d2; font-size: 1.05rem; cursor: pointer; }
-.gs-close:hover { background: #3a3028; }
+/* =========================================================================
+   LA VENTANA (también la del semillero)
+   ========================================================================= */
+.gs { display: flex; flex-direction: column; width: min(980px, 100%); height: min(760px, 92vh); overflow: hidden; border: 3px solid var(--tinta); border-radius: 17px 14px 18px 13px / 14px 18px 13px 17px; background: #1c130e; box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.35), 0 24px 60px rgba(0, 0, 0, 0.8); }
+.gs button { font-family: inherit; touch-action: manipulation; }
+.gs button:focus-visible { outline: 3px solid #ffd873; outline-offset: 2px; }
 
-.gs-tabs { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 16px; border-bottom: 1px solid #39312a; background: #141110; }
-.gs-tabs button { min-height: 48px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: #b8ab99; font-size: 1rem; font-weight: 600; cursor: pointer; }
-.gs-tabs button:hover { color: #f1eadf; }
-.gs-tabs button.on { border-color: #f0b440; color: #fff4dd; }
-.gs-tabs span { margin-left: auto; color: #8fd3a4; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* --- EL MOSTRADOR: Nico y lo que te dice --- */
+.gs-head {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template: 'face title cash close' auto 'face say say say' 1fr / auto minmax(0, 1fr) auto auto;
+  gap: 7px 12px;
+  padding: 11px 12px 0 14px;
+  background: linear-gradient(rgba(20, 13, 9, 0.35), rgba(20, 13, 9, 0.25) 40%, rgba(20, 13, 9, 0.8)), url(assets/scene_growshop.jpg) 50% 46% / cover;
+}
+.gs-face { grid-area: face; align-self: end; width: 112px; height: 112px; }
+.gs-face .npc-sprite-frame { width: 100% !important; height: 100% !important; border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 1.5px var(--tinta)) drop-shadow(0 0 1.5px var(--tinta)) drop-shadow(0 4px 9px rgba(0, 0, 0, 0.7)); }
+.gs-face .npc-sprite-frame::after { display: none; }
+.gs-head h2 { grid-area: title; align-self: center; margin: 0; overflow: hidden; color: #ffd98a; font: 700 1.62rem/1.15 var(--font-serif); text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 0 var(--tinta), 1.5px 0 0 var(--tinta), -1.5px 0 0 var(--tinta), 0 -1.5px 0 var(--tinta), 0 3px 9px rgba(0, 0, 0, 0.8); }
+.gs-cash { grid-area: cash; display: flex; align-items: center; align-self: center; gap: 5px; height: 38px; padding: 0 11px 0 5px; border: 3px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; background: repeating-linear-gradient(60deg, rgba(120, 220, 140, 0.09) 0 2px, transparent 2px 7px), linear-gradient(#0c1a10, #1d3a25); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28); }
+.gs-cash .hd-i { --s: 38px; margin: -6px 0; }
+.gs-cash .hd-n { font-size: 21px; }
+.gs-close { grid-area: close; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 3px solid var(--tinta); border-radius: 12px 10px 13px 9px / 10px 13px 9px 12px; background: linear-gradient(#5d4a3a, #2c211a); box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.28), 0 0 0 1.5px rgba(255, 220, 160, 0.28); color: #fff0d3; cursor: pointer; }
+.gs-close:hover { background: linear-gradient(#705a47, #3a2c22); }
+.gs-close svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; }
+.gs-say { grid-area: say; position: relative; align-self: start; justify-self: start; max-width: 46rem; margin: 0 0 13px; padding: 8px 15px 10px; border: 3px solid var(--tinta); border-radius: 14px 11px 15px 10px / 11px 15px 10px 14px; background: linear-gradient(#fdf4dd, #ecd9ae); box-shadow: 0 3px 0 1px rgba(0, 0, 0, 0.35); color: #2a1a0e; font-size: 1.04rem; font-weight: 600; line-height: 1.34; text-wrap: pretty; }
+.gs-say::before { content: ''; position: absolute; left: -10px; top: 17px; width: 15px; height: 15px; border: solid var(--tinta); border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; background: #f8ecce; transform: rotate(45deg) skew(-8deg, -8deg); }
+/* La bombilla del consejo, encima de Nico */
+.gs-ask { position: absolute; left: 7px; top: 7px; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 90, 0.5), transparent 68%); cursor: pointer; }
+.gs-ask .gs-i { --s: 44px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); animation: gsIdea 2.6s ease-in-out infinite; }
+.gs-ask:hover .gs-i { transform: scale(1.12) rotate(-6deg); }
+@keyframes gsIdea { 0%, 72%, 100% { transform: none; } 80% { transform: rotate(-11deg) scale(1.1); } 90% { transform: rotate(8deg) scale(1.06); } }
 
-.gs-main-area { flex: 1; display: flex; min-height: 0; }
-.gs-scroll { flex: 1; min-width: 0; overflow-y: auto; padding: 18px; scrollbar-width: thin; scrollbar-color: #52493e transparent; }
-.gs-empty { margin: 40px auto; color: #b8ab99; text-align: center; }
+/* --- LAS PESTAÑAS --- */
+.gs-tabs { flex: none; display: flex; gap: 8px; padding: 8px 12px 10px; border: solid var(--tinta); border-width: 3px 0; background: linear-gradient(#4b3425, #2d1f16); box-shadow: inset 0 2px 0 rgba(255, 220, 160, 0.22); }
+.gs-tabs button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 146px; min-height: 48px; padding: 0 15px 3px 9px; border: 3px solid var(--tinta); border-radius: 12px 9px 13px 8px / 9px 13px 8px 12px; background: linear-gradient(#3a2f27, #211813); box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.2), 0 0 0 1.5px rgba(255, 220, 160, 0.18); color: #e6d6bb; font: 700 1.08rem/1.1 var(--font-serif); cursor: pointer; }
+.gs-tabs button:hover { background: linear-gradient(#54443a, #33271f); color: #fff3dc; }
+.gs-tabs button.on { background: linear-gradient(#ffcf6b, #d98a1c); box-shadow: inset 0 2px 0 rgba(255, 250, 225, 0.75), 0 0 0 1.5px rgba(255, 220, 160, 0.45); color: #2a1706; }
+.gs-tabs .gs-i, .gs-tabs .pt-i, .gs-tabs .hd-i { --s: 40px; margin: -4px 0; }
 
-/* --- LOS SOBRES --- */
+.gs-main-area { flex: 1; display: flex; min-height: 0; background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 30px), linear-gradient(#251810, #35251a); }
+.gs-scroll { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b5442 transparent; }
+.gs-side { flex: none; width: 346px; padding: 15px 15px 15px 3px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b5442 transparent; }
+.gs-side:empty { display: none; }
+.gs-empty { margin: 46px auto; padding: 0 20px; color: #ecd7ae; font-size: 1.05rem; line-height: 1.45; text-align: center; text-wrap: balance; }
+
+/* =========================================================================
+   LAS BALDAS
+   ========================================================================= */
+/* Cada cosa pinta un tablón larguísimo y la estantería lo recorta: así la balda es de una pieza, quepan las que quepan */
+.gs-packet { min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.gs-shelf { display: grid; grid-template-columns: repeat(var(--n, auto-fill), minmax(var(--w, 132px), 1fr)); isolation: isolate; overflow: hidden; padding-inline: 8px; }
+.gs-shelf[style] { --w: 0; }
+.gs-shelf > * { position: relative; display: grid; align-content: end; justify-items: center; min-width: 0; padding: 17px 6px 3px; border: 0; background: none; color: inherit; cursor: pointer; }
+/* Sin cartelito, que se apoye igual en la balda */
+.gs-shelf > :not(:has(.gs-tag)) { padding-bottom: 29px; }
+.gs-shelf > *::before { content: ''; position: absolute; z-index: -1; right: -1200px; bottom: 0; left: -1200px; height: 32px; background: url(assets/hud/balda.webp) 0 0 / auto 32px repeat-x; box-shadow: 0 9px 12px rgba(0, 0, 0, 0.5); }
+.gs-art { position: relative; display: block; }
+.gs-art > .gs-i, .gs-art > .pt-i, .gs-art > .hq-gear-ico { --s: 118px; width: var(--s); height: var(--s); margin-bottom: -5px; filter: drop-shadow(0 5px 3px rgba(0, 0, 0, 0.6)); transform-origin: 50% 100%; transition: transform 0.16s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.gs-item:hover .gs-art > i:first-child { transform: scale(1.05) rotate(-1.5deg); }
+.gs-item.on .gs-art > i:first-child { transform: translateY(-4px) scale(1.09); filter: drop-shadow(0 0 1px #ffe08a) drop-shadow(0 0 9px rgba(255, 206, 104, 0.95)); }
+.gs-item.off .gs-art > i:first-child { filter: grayscale(0.9) brightness(0.5); }
+.gs-art > .hd-i { --s: 46px; position: absolute; right: calc(50% - 50px); bottom: 2px; }
+
+/* El cartelito del precio, pegado al canto de la balda */
+.gs-tag { position: relative; justify-self: center; min-width: 52px; margin-top: 2px; padding: 0 10px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#faedcf, #e3cd9d); color: #2a1a0e; font: 800 1.02rem/1.36 var(--font-sans); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; transform: rotate(-1.4deg); }
+.gs-shelf > :nth-child(2n) .gs-tag { transform: rotate(1.2deg); }
+.gs-tag.poor { color: #a5301a; }
+.gs-tag.top { background: linear-gradient(#8fdca6, #4aa86c); color: #06230f; }
+.gs-shelf .off .gs-tag { opacity: 0.55; }
+/* Cuántos quedan, o cuántos tienes */
+.gs-count { position: absolute; z-index: 2; top: -7px; right: -7px; min-width: 32px; padding: 0 6px; border: 2.5px solid var(--tinta); border-radius: 13px; background: linear-gradient(#ffd566, #f0a225); color: #2a1706; font: 800 0.96rem/21px var(--font-sans); text-align: center; font-variant-numeric: tabular-nums; }
+.gs-art > .gs-count { top: 0; right: 4px; }
+/* Una etiqueta colgada encima de la balda */
+.gs-sign { position: relative; z-index: 1; width: fit-content; margin: 11px 0 -13px 14px; padding: 2px 13px 4px; border: 3px solid var(--tinta); border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px; background: linear-gradient(#5d4a3a, #2c211a); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28); color: #ffe2ab; font: 700 1.06rem/1.25 var(--font-serif); }
+.gs-shelf + .gs-sign { margin-top: 17px; }
+/* Baldas vacías, con su telaraña */
+.gs-shelf > .gs-gap { align-content: center; height: min(176px, 25vh); cursor: default; color: #ecd7ae; font-size: 1.08rem; }
+.gs-web { position: absolute; top: 0; left: -8px; width: 104px; fill: none; stroke: rgba(245, 230, 200, 0.32); stroke-width: 1.5; stroke-linecap: round; }
+.gs-gap.far .gs-web { right: -8px; left: auto; width: 78px; transform: scaleX(-1); }
+.gs-rooms { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; padding: 13px 13px 4px; }
+
+/* Agotado, y el que te hace falta */
+.gone { position: absolute; z-index: 2; left: 50%; top: 46%; padding: 1px 9px 2px; border: 3px solid #e0452e; border-radius: 7px 5px 8px 6px; background: rgba(28, 12, 8, 0.86); color: #ff8b74; font: 800 0.98rem/1.25 var(--font-sans); white-space: nowrap; transform: translate(-50%, -50%) rotate(-9deg); }
+.need { position: absolute; z-index: 2; top: -4px; left: 2px; width: 32px; border: 3px solid var(--tinta); border-radius: 50%; background: linear-gradient(#ff7659, #cc231a); color: #fff6e8; font: 900 1.15rem/26px var(--font-sans); text-align: center; animation: gsNeed 1.2s ease-in-out infinite; }
+@keyframes gsNeed { 50% { transform: scale(1.18); } }
+
+/* =========================================================================
+   LOS SOBRES: tres dibujos en una lámina, con la ventana recortada para ver el cogollo
+   ========================================================================= */
+.lin-indica { --gs-c: #69489a; --l: 0; }
+.lin-hibrida { --gs-c: #2f7346; --l: 2; }
+.lin-sativa { --gs-c: #a8660c; --l: 1; }
 .gs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 16px 14px; }
-.gs-packet { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: center; cursor: pointer; }
-.gs-envelope { position: relative; display: flex; flex: 1; flex-direction: column; overflow: hidden; border: 3px solid #000; border-radius: 5px; background: #e8dabd; box-shadow: 0 5px 0 -1px rgba(0, 0, 0, 0.55); transition: transform 0.14s ease-out, box-shadow 0.14s ease-out; }
-.gs-packet:hover .gs-envelope { transform: translateY(-3px); }
-.gs-packet.on .gs-envelope { transform: translateY(-3px); box-shadow: 0 0 0 3px #f0b440, 0 9px 16px rgba(0, 0, 0, 0.6); }
-.gs-flap { display: flex; align-items: center; justify-content: center; gap: 7px; height: 27px; border-bottom: 2px dashed rgba(0, 0, 0, 0.5); background: var(--gs-c); color: #fff; font-size: 0.86rem; font-weight: 700; }
-.gs-flap::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #14110f; } /* El agujero para colgarlo */
-.lin-indica { --gs-c: #69489a; }
-.lin-sativa { --gs-c: #a8660c; }
-.lin-hibrida { --gs-c: #2f7346; }
-.gs-window { display: grid; place-items: center; margin: 9px 9px 0; padding: 5px 0; border: 2px solid #000; border-radius: 8px; background: radial-gradient(circle at 50% 38%, #46503a, #1a1f17 72%); }
-.gs-window svg { display: block; width: 66px; height: 66px; }
-.gs-envelope strong { display: grid; flex: 1; place-items: center; min-height: 2.7em; padding: 5px 6px 6px; color: #1d150e; font-family: var(--font-serif); font-size: 0.98rem; line-height: 1.12; text-wrap: balance; }
-.gs-envelope em { position: absolute; right: 5px; bottom: calc(2.7em + 6px); left: 5px; width: fit-content; margin: 0 auto; padding: 2px 8px 3px; border: 2px solid #000; border-radius: 5px; background: #f0b440; color: #1b1207; font-size: 0.78rem; font-style: normal; font-weight: 700; line-height: 1.2; }
-.gs-envelope em.good { background: #8fe0a8; }
-.gs-envelope em.bad { background: #e88a76; }
-.gs-packet small { margin-top: 9px; color: #c9bdac; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
-.gs-packet small.warn, .gs-row small .warn { color: #f3b562; font-weight: 600; }
-.gs-packet.off .gs-envelope { filter: grayscale(0.85) brightness(0.5); }
-.gs-packet.off small { color: #968a7c; }
+.gs-envelope { position: relative; display: block; width: 100%; max-width: 142px; margin: 0 auto -4px; aspect-ratio: 300 / 392; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.55)); transform-origin: 50% 100%; transition: transform 0.16s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.gs-envelope > i { position: absolute; inset: 0; background: url(assets/hud/sobres.webp) calc(var(--l) * 50%) 0 / 300% 100% no-repeat; }
+.gs-window { display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 48% 36%, #6c7a4d, #222a1b 78%); }
+.gs-window svg { display: block; }
+.gs-envelope .gs-window { position: absolute; top: 28%; right: 11%; left: 11%; height: 42%; border-radius: 9% / 13%; }
+.gs-envelope .gs-window svg { width: auto; height: 116%; }
+.gs-flap { position: absolute; top: 11.5%; right: 4%; left: 4%; color: #fffaf0; font: 700 1rem/1 var(--font-serif); text-align: center; text-shadow: 0 1.5px 0 var(--tinta), 1.2px 0 0 var(--tinta), -1.2px 0 0 var(--tinta), 0 -1.2px 0 var(--tinta), 1px 1px 0 var(--tinta), -1px -1px 0 var(--tinta), 1px -1px 0 var(--tinta), -1px 1px 0 var(--tinta); }
+.gs-envelope strong { position: absolute; inset: 71% 6.5% 4.5%; display: grid; place-items: center; color: #1d150e; font: 700 1.02rem/1.08 var(--font-serif); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.gs-envelope strong.long { font-size: 0.88rem; letter-spacing: -0.03em; }
+.gs-envelope em { position: absolute; z-index: 1; font-style: normal; }
+.gs-envelope em:not(.gone) { bottom: 32%; left: 50%; width: max-content; padding: 0 8px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#ffd566, #f0a225); color: #2a1706; font: 800 0.9rem/1.3 var(--font-sans); transform: translateX(-50%) rotate(-2deg); }
+.gs-envelope em.good { background: linear-gradient(#a6e8ba, #5dbb7d); color: #06230f; }
+.gs-envelope em.bad { background: linear-gradient(#f4a08c, #d65a40); color: #240603; }
+.gs-envelope em.new { bottom: 27%; left: 0; transform: translateX(-9%) rotate(-9deg); }
+.gs-packet:hover .gs-envelope { transform: translateY(-3px) rotate(-1deg); }
+.gs-packet.on .gs-envelope { transform: translateY(-3px) scale(1.03); filter: drop-shadow(0 0 1px #ffe08a) drop-shadow(0 0 9px rgba(255, 206, 104, 0.95)); }
+.gs-packet.off .gs-envelope > :not(em) { filter: grayscale(0.9) brightness(0.55); }
 
-/* --- LA FICHA DEL SOBRE --- */
-.gs-detail { flex: none; display: flex; flex-direction: column; gap: 12px; width: 290px; padding: 20px 20px 18px; border-left: 1px solid #39312a; background: #221d19; }
-.gs-detail h3 { margin: 0; font-family: var(--font-serif); font-size: 1.45rem; line-height: 1.12; }
-.gs-detail p { margin: 0; }
-.gs-where { margin-top: -6px !important; color: #e3d6c3; font-size: 1rem; }
-.gs-desc { color: #b8ab99; font-size: 0.95rem; line-height: 1.45; }
-.gs-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 4px 12px; margin: 0; padding: 10px 0; border-top: 1px solid #40372f; border-bottom: 1px solid #40372f; }
-.gs-facts dt { color: #a99c8b; font-size: 0.84rem; }
-.gs-facts dd { margin: 1px 0 0; color: #f7eddc; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.gs-buy { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: auto; }
-.gs-why { min-height: 1.35em; color: #c9bdac; font-size: 0.92rem; text-align: center; }
+/* =========================================================================
+   LA FICHA DE LO QUE TOCAS (de pergamino: .pt-card, en plant.css)
+   ========================================================================= */
+.pt-card.gs-detail { position: relative; grid-template: 'pic name' auto 'info info' auto 'buy buy' auto / 70px minmax(0, 1fr); align-items: center; gap: 9px 12px; padding: 10px 12px 14px; animation: gsSheet 0.2s ease-out; }
+@keyframes gsSheet { from { opacity: 0; transform: translateY(7px); } }
+.gs-pic { --s: 62px; grid-area: pic; display: grid; place-items: center; width: 70px; height: 70px; overflow: hidden; border: 3px solid var(--tinta); border-radius: 12px 10px 13px 9px / 10px 13px 9px 12px; background: radial-gradient(circle at 50% 34%, #7d6550, #2f231a 80%); }
+.gs-pic > .gs-window { width: 100%; height: 100%; }
+.gs-pic > .gs-window svg { width: calc(var(--s) * 1.08); height: calc(var(--s) * 1.08); }
+.gs-pic > .gs-i, .gs-pic > .pt-i, .gs-pic > .hq-gear-ico { --s: inherit; width: var(--s); height: var(--s); filter: none; opacity: 1; }
+.gs-name { grid-area: name; min-width: 0; }
+.gs-name h3 { overflow-wrap: anywhere; }
+.gs-name p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; margin-top: 4px; color: #6b4b26; font: 600 1.02rem/1.2 var(--font-sans); }
+.gs-detail > .pt-stamp { position: absolute; z-index: 1; top: 10px; right: 10px; border-color: #1c6130; background: #f4e4bd; cursor: default; font-size: 1rem; }
+.gs-detail:has(> .pt-stamp) h3 { padding-right: 84px; }
+.gs-home { display: flex; align-items: center; }
+.gs-home .gs-i { --s: 31px; }
+.gs-home .hd-i { --s: 33px; margin: -3px 0; }
+.gs-info { grid-area: info; display: grid; gap: 8px; min-width: 0; }
+.gs-info .pt-facts { gap: 4px 8px; padding: 5px 0; }
+.gs-info .gs-fx { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.gs-buy { grid-area: buy; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 11px; }
+.gs-buy .pt-go { position: relative; min-height: 58px; text-align: center; }
+.gs-buy .pt-go em { position: absolute; top: -15px; right: -8px; padding: 0 7px; border: 2.5px solid var(--tinta); border-radius: 13px; background: linear-gradient(#a6e8ba, #5dbb7d); color: #06230f; font: 800 0.88rem/1.36 var(--font-sans); white-space: nowrap; transform: rotate(5deg); }
+.gs-buy .pt-go:disabled .hd-i { filter: grayscale(0.6); }
 
+/* Lo que hace, en flechas */
+.gs-fx { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; font-size: 1.04rem; font-weight: 700; line-height: 1.2; }
+.gs-fx li { display: flex; align-items: center; gap: 9px; }
+.gs-fx .up, .gs-fx .cure { color: #1c6130; }
+.gs-fx .down, .gs-fx .must { color: #9a3318; }
+.gs-fx .up::before, .gs-fx .down::before { content: ''; flex: none; width: 21px; height: 21px; background: currentColor; clip-path: polygon(50% 0, 100% 52%, 70% 52%, 70% 100%, 30% 100%, 30% 52%, 0 52%); }
+.gs-fx .down::before { transform: rotate(180deg); }
+.gs-fx .must::before { content: '!'; flex: none; width: 23px; border-radius: 50%; background: currentColor; font: 900 1rem/23px var(--font-sans); text-align: center; text-shadow: none; }
+.gs-fx .must::before { color: #fff3dc; background: #9a3318; }
+.gs-fx .pt-i { --s: 40px; margin: -6px 0 -6px -4px; }
+/* Lo que cambia lo que te sale: antes → después */
+.gs-odds { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; padding-top: 8px; border-top: 2px solid rgba(90, 58, 20, 0.35); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.gs-odds span { flex: 1 1 auto; color: #4b3219; font-weight: 600; }
+.gs-odds b { font-size: 1.1rem; }
+.gs-odds b:last-child { padding: 0 9px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#a6e8ba, #5dbb7d); color: #06230f; }
+.gs-odds i { width: 17px; height: 13px; background: #6b4b26; clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%); }
+.gs-top { display: flex; align-items: center; gap: 9px; color: #1c6130; font-size: 1.1rem; font-weight: 700; }
+.gs-top .pt-i { --s: 46px; margin: -5px 0; }
+.gs-detail .pt-pips { height: auto; }
+.gs-detail .pt-pips i { width: 16px; height: 16px; background: #c7ad7a; }
+.gs-detail .pt-pips .on { background: radial-gradient(circle at 40% 35%, #ffe9a6, #f0a225 75%); }
+
+/* --- LOS BOTONES DE LOS EDIFICIOS (ui/hq.js y ui/lab.js) --- */
 .gs-main, .gs-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 92px; min-height: 54px; padding: 6px 12px; border: 1px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; box-shadow: inset 0 2px 0 var(--shine, transparent), inset 0 -3px 0 var(--shade, transparent), 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); cursor: pointer; font-size: 0.94rem !important; line-height: 1.2; }
 .gs-main b, .gs-more b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
 .gs-main { --shine: #fff0bd; --shade: #a9630e; background: linear-gradient(#ffd265, #ec9c22); color: #241304; font-weight: 600 !important; }
@@ -66,45 +194,89 @@
 .gs-main:disabled, .gs-more:disabled { --shine: transparent; --shade: transparent; background: #2b2622; color: #8d8274; cursor: default; }
 .gs-main.wide { width: 100%; font-size: 1.08rem !important; }
 
-/* --- ABONOS Y EQUIPO --- */
-.gs-h { margin: 22px 0 4px; font-family: var(--font-serif); font-size: 1.15rem; }
-.gs-h:first-child { margin-top: 0; }
-.gs-list { margin: 0; padding: 0; list-style: none; }
-.gs-row { display: flex; align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1px solid #332c26; }
-.gs-row:last-child { border-bottom: 0; }
-.gs-row > div { flex: 1; min-width: 0; }
-.gs-row strong { font-size: 1.05rem; }
-.gs-row p { max-width: 62ch; margin: 2px 0 4px; color: #c9bdac; font-size: 0.96rem; line-height: 1.4; }
-.gs-row p b { color: #f1e6d5; }
-.gs-row small { display: flex; flex-wrap: wrap; gap: 2px 14px; color: #a99c8b; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.gs-row small .own { color: #8fd3a4; }
-.gs-row .gs-main { flex: none; }
-.gs-bottle { flex: none; width: 50px; height: 64px; }
-.gs-row.off .gs-bottle { filter: grayscale(0.9) brightness(0.55); }
-.gs-tile { flex: none; display: grid; place-items: center; width: 70px; height: 70px; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: radial-gradient(circle at 50% 40%, #7d6550, #33281f 78%); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.28); }
-.gs-done { flex: none; min-width: 92px; color: #8fd3a4; font-size: 0.95rem; font-weight: 600; text-align: center; }
+/* En el ordenador la ficha va a un lado, con el dibujo en grande */
+@media (min-width: 861px) {
+  .gs-side .pt-card.gs-detail { grid-template: 'pic' 'name' 'info' 'buy' / minmax(0, 1fr); gap: 13px; padding: 14px 17px 18px; }
+  .gs-side .gs-pic { --s: 146px; width: auto; height: 168px; margin: -14px -17px 0; border-width: 0 0 3px; border-radius: 11px 14px 0 0; }
+  .gs-side .gs-pic > i { filter: drop-shadow(0 6px 4px rgba(0, 0, 0, 0.6)); }
+  .gs-side .gs-detail > .pt-stamp { top: 142px; right: 13px; }
+  .gs-side .gs-detail:has(> .pt-stamp) h3 { padding-right: 0; }
+  .gs-side .gs-info { gap: 11px; }
+  .gs-side .gs-info .pt-facts { flex-direction: column; align-items: flex-start; gap: 7px; padding: 10px 0; }
+  .gs-side .gs-info .gs-fx { flex-direction: column; gap: 7px; }
+  .gs-side .gs-odds span { flex-basis: 100%; }
+}
 
-@media (max-width: 700px) {
-  .gs { max-height: 94vh; max-height: 94dvh; }
-  .gs-head { min-height: 104px; padding: 12px 10px 0 14px; }
-  .gs-head h2 { font-size: 1.4rem; }
-  .gs-tabs { padding: 0 8px; }
-  .gs-tabs button { padding: 0 11px; }
-  .gs-tabs span { padding-right: 6px; }
+/* Portátiles: el dibujo encoge para que el botón de comprar quede a la vista */
+@media (min-width: 861px) and (max-height: 900px) {
+  .gs-side .gs-pic { --s: 110px; height: 124px; }
+  .gs-side .gs-detail > .pt-stamp { top: 98px; }
+}
+
+/* =========================================================================
+   MÁS ESTRECHO. En el móvil la ficha va abajo, siempre a mano
+   ========================================================================= */
+@media (max-width: 860px) {
+  .gs { height: 94vh; height: 94dvh; }
   .gs-main-area { flex-direction: column; }
-  .gs-scroll { padding: 14px 14px 16px; }
+  .gs-side { width: auto; padding: 0 8px 8px; overflow: visible; box-shadow: 0 -9px 16px rgba(0, 0, 0, 0.5); }
+}
+@media (max-width: 700px) {
+  .gs-head { gap: 5px 9px; padding: 8px 8px 0 6px; }
+  .gs-face { width: 92px; height: 92px; }
+  /* Con mucho dinero no queda sitio: el letrero se quita entero, no a medias */
+  .gs-head h2 { display: flex; flex-wrap: wrap; align-items: center; height: 38px; font-size: 1.14rem; line-height: 1; white-space: normal; }
+  .gs-head h2::before { content: ''; width: 1px; height: 100%; }
+  .gs-head h2 span { width: min-content; }
+  .gs-cash { height: 34px; padding: 0 8px 0 3px; }
+  .gs-cash .hd-i { --s: 33px; }
+  .gs-cash .hd-n { font-size: 18px; }
+  .gs-close { width: 40px; height: 40px; }
+  .gs-say { display: grid; align-content: center; justify-self: stretch; min-height: 4.8em; margin-bottom: 9px; padding: 5px 11px 7px; font-size: 0.96rem; line-height: 1.3; }
+  .gs-ask { left: 1px; top: 1px; }
+  .gs-tabs { gap: 6px; padding: 6px 7px 8px; }
+  .gs-tabs button { flex: 1; gap: 3px; min-width: 0; padding: 0 6px 2px 2px; font-size: 1rem; }
+  .gs-tabs .gs-i, .gs-tabs .pt-i, .gs-tabs .hd-i { --s: 33px; }
+  .gs-shelf { --w: 104px; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); padding-inline: 4px; }
+  .gs-shelf > * { padding: 16px 5px 3px; }
+  .gs-art > .gs-i, .gs-art > .pt-i, .gs-art > .hq-gear-ico { --s: min(94px, 22vw); }
+  .gs-shelf[style*='4'] .gs-art > .hq-gear-ico, .gs-shelf[style*='4'] .gs-art > .pt-i { --s: min(84px, 20vw); }
   .gs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px 11px; }
-  .gs-window svg { width: 58px; height: 58px; }
+  .gs-flap { font-size: 0.92rem; }
   .gs-envelope strong { font-size: 0.92rem; }
-  /* La ficha se queda abajo, siempre a mano */
-  .gs-detail { gap: 9px; width: auto; padding: 12px 16px 12px; border-top: 3px solid #000; border-left: 0; box-shadow: 0 -10px 20px rgba(0, 0, 0, 0.45); }
-  .gs-detail h3 { font-size: 1.25rem; }
-  .gs-desc { display: none; }
-  .gs-facts { padding: 8px 0; }
-  .gs-row { gap: 12px; }
-  .gs-tile { width: 60px; height: 60px; }
-  .gs-row .gs-main { min-width: 84px; padding: 6px 8px; }
+  .gs-sign { font-size: 1rem; }
+  .gs-rooms { padding: 9px 9px 0; }
+}
+@media (max-width: 385px) {
+  .gs-envelope strong { letter-spacing: -0.02em; }
+  .gs-envelope strong.long { font-size: 0.86rem; letter-spacing: -0.055em; }
+  .gs-tabs button { gap: 1px; padding-right: 3px; font-size: 0.92rem; }
+  .gs-tabs .gs-i, .gs-tabs .pt-i, .gs-tabs .hd-i { --s: 29px; }
+  .gs-face { width: 80px; height: 80px; }
+  .gs-head { column-gap: 6px; }
+  .gs-head h2 { font-size: 0.94rem; }
+  .gs-cash .hd-i { --s: 28px; }
+  .gs-cash .hd-n { font-size: 16px; }
+  .gs-rooms strong { font-size: 0.94rem; letter-spacing: -0.02em; white-space: nowrap; }
+  .gs-info .pt-facts li { gap: 2px; font-size: 0.95rem; }
+  .gs-info .pt-facts .hd-i, .gs-info .pt-facts .pt-i { --s: 29px; }
+  .gs-odds { flex-wrap: nowrap; }
+  .gs-odds span { flex: 1 1 0; line-height: 1.15; }
+}
+/* Pantallas bajitas: la ficha, más apretada, para que se vea la balda */
+@media (max-width: 860px) and (max-height: 690px) {
+  .gs-face { width: 74px; height: 74px; }
+  .gs-say { min-height: 3.5em; }
+  .gs-side .pt-card.gs-detail { grid-template-columns: 50px minmax(0, 1fr); gap: 6px 10px; padding: 8px 10px 12px; }
+  .gs-side .gs-pic { --s: 46px; width: 50px; height: 50px; }
+  .gs-name h3 { font-size: 1.16rem; }
+  .gs-name p { margin-top: 1px; }
+  .gs-info { gap: 5px; }
+  .gs-info .pt-facts { padding: 2px 0; }
+  .gs-buy .pt-go { min-height: 50px; font-size: 1.04rem; }
+  .gs-buy .pt-go small { margin-top: 0; font-size: 0.88rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gs-envelope { transition: none; }
+  .gs-envelope, .gs-art > i { transition: none !important; }
+  .gs-ask .gs-i, .need, .gs-detail { animation: none; }
 }
