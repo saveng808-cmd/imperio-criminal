@@ -701,6 +701,7 @@
       const a = w.attack && w.attack.id === op.war.attack ? w.attack : { id: op.war.attack, f, d, power: 6, hired: 0, issueId: '' };
       const share = caught ? 0 : clamp(op.loot, 0, 1) * ({ left: 0.6, escaped: 0.7 }[how] || 1);
       const r = finishAttack(state, a, share, null, true);
+      IC.Trade.did(state, 'maton', r.win ? 8 : 5);
       end.money = 0;
       end.heading = r.win ? 'Aguantáis' : caught ? 'Os pillan a todos' : 'Os han ganado';
       end.bad = !r.win;
@@ -713,6 +714,7 @@
       end.quote = say(f, r.win ? 'pierde' : 'gana', { d });
       return;
     }
+    if (!caught) IC.Trade.did(state, 'maton', 6);
     const before = ctrlOf(state, d);
     const pct = caught ? 0 : Math.round(secured(state, op).pct * (how === 'escaped' ? 0.6 : 1));
     state.districtControl[d] = clamp(before + pct, 0, 100);

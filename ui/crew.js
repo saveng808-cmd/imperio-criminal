@@ -341,13 +341,14 @@
     const why = p.you ? IC.Trade.whyNot(state) : '';
     const now = T[p.trade.id];
     return `
-      <article class="cw-file cw-player" id="crew-file" data-key="${YOU}${p.id}">
+      <article class="cw-file cw-player" id="crew-file" data-key="${YOU}${p.id}" data-pane="job">
         <header class="op-art" data-art="${{ jardinero: 'trastero', chaval: 'esquina' }[p.trade.id] || 'mesa'}">
           <span class="boss-avatar">${pic(state, p, 120)}</span>
           <nav><button class="gs-close" data-action="crew-close" aria-label="Cerrar">${X}</button></nav>
           <div><h3 id="crew-name">${esc(p.name)}</h3><p>${tradeArt(p.trade.id)}<span>${esc(now.name)}</span>${lvlStars(p.trade.l)}</p></div>
         </header>
-        <div class="cw-body"><div class="cw-cols">
+        <div class="cw-body">${p.you ? IC.OwnUI.tabs(state, tradeArt(p.trade.id)) : ''}<div class="cw-cols">
+          ${p.you && IC.OwnUI.tab() !== 'oficio' ? IC.OwnUI.panel(state) : `
           ${p.you ? `<p class="cw-perk">${esc(IC.Trade.perk(p.trade.id, p.trade.l))}.</p>` : `<p class="cw-perk">Pídele que se encargue de algo. Decide ${esc(p.name)}.</p>`}
           <div class="cw-jobs">${IC.Trade.IDS.map((id) => {
             const on = id === p.trade.id;
@@ -355,7 +356,7 @@
             return `<button class="r-${id} ${on ? 'on' : ''}" data-key="${id}" data-action="trade-set" data-id="${p.id}" data-choice="${id}" ${on || why ? 'disabled' : ''}>
               ${tradeArt(id)}<span><strong>${esc(T[id].short)}</strong>${p.you ? `<small>${esc(on ? T[id].how : `${IC.Trade.perk(id, l)}.`)}</small><i class="cw-xp" style="--p:${Math.round(IC.Trade.progress(state, id) * 100)}%" title="${esc(IC.TradeData.LEVELS[l])}"></i>` : ''}</span>${on ? '<b>Ahora</b>' : ''}</button>`;
           }).join('')}</div>
-          ${p.you ? `<p class="cw-small">${why && why.startsWith('Hoy') ? why : 'Puedes hacer de todo igual. Lo que ya sabes no se pierde al cambiar.'}</p>` : ''}
+          ${p.you ? `<p class="cw-small">${why && why.startsWith('Hoy') ? why : 'Puedes hacer de todo igual. Lo que ya sabes no se pierde al cambiar.'}</p>` : ''}`}
         </div></div>
       </article>`;
   }
@@ -487,6 +488,7 @@
     kindOf, shape, answers, // Los usa también el laboratorio (ui/lab.js)
     draw, close, badge,
     // Al abrir a alguien se empieza por su trabajo; al pasar de uno a otro se sigue en lo que estabas mirando
+    art,
     select: (id, stay) => {
       if (!stay) pane = 'job';
       select(id);

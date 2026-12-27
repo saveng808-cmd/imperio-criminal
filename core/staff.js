@@ -784,7 +784,7 @@
   // Con un matón cerca, los sustos son menos. Cada uno cubre a tres
   function cover(state) {
     const kids = Math.max(1, onDuty(state, 'chaval').length);
-    return 1 - 0.45 * Math.min(1, (onDuty(state, 'maton').length * 3) / kids);
+    return 1 - 0.45 * Math.min(1, ((onDuty(state, 'maton').length + IC.Own.guards(state)) * 3) / kids);
   }
 
   // =========================================================================
@@ -818,7 +818,8 @@
   const roomOf = (state, destId, lab) => DESTS[destId].room * (0.7 + 0.3 * (state.buildings.garito || 1)) * (lab ? LAB_ROOM : 1);
 
   function previewTrip(state, id, key, grams, destId, methodId) {
-    const h = byId(state, id);
+    const you = id === IC.Own.YO; // El viaje lo haces tú (core/own.js)
+    const h = you ? IC.Own.me(state) : byId(state, id);
     const dest = DESTS[destId];
     const m = methodOf(methodId);
     const lot = goods(state, true).find((l) => l.key === key);
@@ -841,10 +842,17 @@
     if (state.police.sargentoUntil > now) risk -= 0.03;
     if (lab) risk += 0.02;
     risk = clamp(risk, 0.02, 0.6);
-    const hours = (dest.hours * (1 - 0.05 * (state.buildings.garaje || 0))) / (pace(h) * (0.75 + 0.25 * care(h)));
+    const hours = ((dest.hours * (1 - 0.05 * (state.buildings.garaje || 0))) / (pace(h) * (0.75 + 0.25 * care(h)))) * (you ? IC.Own.faster(state) : 1);
     return { h, lot, dest, m, grams: g, unit, gross, cut, cost: m.cost, net: gross - cut - m.cost, risk, hours: Math.max(1.5, hours), ideal, drop, taste, max, full: Math.round(g * price) };
   }
 
+  // Sale la carga del almacén y ese barrio ya va servido por unos días
+  function takeLoad(state, p) {
+    const lab = !!p.lot.itemId;
+    const dest = Object.keys(DESTS).find((id) => DESTS[id] === p.dest);
+    removeLot(state, p.lot, p.grams);
+    ensure(state).sat[satKey(dest, lab)] = { g: satOf(state, dest, lab) + (lab ? p.full : p.grams), v: vNow(state) };
+  }
   function sendTrip(state, id, key, grams, destId, methodId, again) {
     const st = ensure(state);
     const h = byId(state, id);
@@ -1399,7 +1407,7 @@
     inspectLeft, watchable,
     maxRooms, roomsOf, keeperOf, isKept, planOf, seedFor, lackIn, setKeeper,
     lots, labLots, goods, worth, lotKey, lotName, lotAmount, contacts, clientsOf, sellerOf, maxContacts, shareContacts,
-    previewTrip, satOf, roomOf, methodOf, methodLock, maxLoad,
+    previewTrip, takeLoad, gather, lotName, satOf, roomOf, methodOf, methodLock, maxLoad,
     canBribe, onDuty, crewOf,
     _test: { step, morning, payday, tend, sell, drive, account, serve, chores, gain, bad, good, burnOut, join, candidate, as },
   };

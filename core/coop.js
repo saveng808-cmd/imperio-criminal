@@ -12,7 +12,7 @@
 
   const HOST = 'host';
   const STREET_KEYS = ['location', 'travelingTo', 'lastRestAt', 'light', 'carry', 'hidden', 'watch', 'handoff', 'quietUntilV', 'jailUntilV'];
-  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op', 'barrio', 'face', 'trade'];
+  const ROOT_KEYS = ['energy', 'lastEnergyTs', 'injuredUntil', 'pendingEvent', 'stats', 'skills', 'garden', 'policeStop', 'op', 'barrio', 'face', 'trade', 'own'];
   const REST_COOLDOWN_SECS = 45;
 
   const online = new Set(); // ids de invitados conectados
@@ -411,7 +411,7 @@
   const SHARED_ACTIONS = [
     'travelToLocation', 'waitUntilMeetup', 'sleepUntilMorning', 'stashMattressCash', 'withdrawMattressCash', 'restInApartment',
     'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
-    'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'answerPetty', 'setTrade', 'askTrade', 'answerTrade', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
+    'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'answerPetty', 'setTrade', 'askTrade', 'answerTrade', 'ownTrip', 'visitDebt', 'sendDebt', 'forgiveDebt', 'answerDebt', 'ownRound', 'ownBooks', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'askDealerRumour', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
     'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'questAnswer', 'questDo', 'questLater', 'questResume', 'questClaim', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'setFace', 'passBag', 'passFor', 'prepareBag', 'prepareFor', 'undoBag', 'makeBags', 'openBags', 'packUp',

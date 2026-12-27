@@ -8,6 +8,7 @@
 //     path  = momentos que tocan, step = por cuál vas      chase = ahora mismo estás huyendo
 //     war   = si es un golpe, un trato o una defensa en un barrio (core/war.js): { mode, d, f }
 //     boss  = si es el encuentro con quien manda en el barrio (core/road.js): { mode, ally, who }
+//     own   = si es algo que haces tú en vez de mandarlo (core/own.js): { kind, ... }
 //     duo   = si lo hacéis entre dos jugadores (core/duo.js), y over = ya ha acabado y falta que lo veáis
 
 (function (global) {
@@ -274,7 +275,7 @@
     return Object.assign({ title: msg ? msg.title : 'Un golpe', heat: msg ? msg.heatGain || 12 : 12, giver: msg ? msg.contactId : '', giverName: msg ? msg.sender : '' }, f);
   }
   // Los que no son encargos llevan sus propias cuentas
-  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : op.quest ? IC.Quests : null);
+  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : op.quest ? IC.Quests : op.own ? IC.Own : null);
   const momentOf = (op) => (op.chase ? D.CHASE : D.MOMENTS[op.path[op.step]] || D.TWISTS[op.path[op.step]]);
 
   function chanceOf(state, op, opt) {
@@ -341,7 +342,7 @@
     const k = scaleOf(state);
     const have = secured(state, op);
     const carry = def.zone ? IC.Police.carriedGrams(state) : 0;
-    const boss = op.war && m.who ? IC.War.personOf(op, m.who) : null;
+    const boss = op.war && m.who ? IC.War.personOf(op, m.who) : op.own && m.who === IC.Own.YO ? IC.Own.personOf(op) : null;
     const tale = (t) => (op.war ? IC.War.fill(t, op.war.f, { d: op.war.d }) : t);
     const opts = m.opts.map((x, i) => {
       if (x.sure) {

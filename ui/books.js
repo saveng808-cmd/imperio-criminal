@@ -83,8 +83,9 @@
   }
 
   function tab(state) {
-    if (!IC.Staff.count(state, 'contable')) {
-      return `<div class="cw-empty"><p>Sin contable nadie apunta nada, y no hay forma de saber en qué se va el dinero. Contrata a uno y verás también lo de estos últimos días.</p><button class="btn btn-amber" data-action="crew-view" data-id="contratar" data-role="contable">Buscar contable</button></div>`;
+    const alone = !IC.Staff.count(state, 'contable');
+    if (alone && !IC.Own.kept(state)) {
+      return `<div class="cw-empty"><p>Sin contable nadie apunta nada, y no hay forma de saber en qué se va el dinero. Contrata a uno o cuadra tú la caja, y verás también lo de estos últimos días.</p><button class="btn btn-green" data-action="own-tab" data-id="caja" data-choice="jug:">Cuadrarla yo</button><button class="btn btn-amber" data-action="crew-view" data-id="contratar" data-role="contable">Buscar contable</button></div>`;
     }
     const s = IC.Books.sum(state, days);
     const list = days > 1 ? IC.Books.perDay(state, days) : [];
@@ -109,7 +110,7 @@
           ${bars(s.in, 'in', 'De dónde viene', 'Todavía no ha entrado nada.')}
           ${bars(s.out, 'out', 'En qué se va', 'Todavía no has gastado nada.')}
         </div>
-        <section class="bk-police"><h3>Pagos a la policía</h3><p>Marca a quién quieres tener siempre pagado y tu contable se encarga.</p>${IC.TradesUI.bribes(state)}</section>
+        <section class="bk-police"><h3>Pagos a la policía</h3><p>${alone ? 'Si contratas a un contable, esto se paga solo.' : 'Marca a quién quieres tener siempre pagado y tu contable se encarga.'}</p>${IC.TradesUI.bribes(state)}</section>
       </div>`;
   }
 

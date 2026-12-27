@@ -30,6 +30,8 @@
     cobro: cash,
     coloco: cash,
     apano: cash,
+    viaje: job,
+    deuda: job,
     hecho: job,
     juntos: (d) => ({ cash: d.cash / 2, jobs: 1 }), // Entre dos: la mitad para cada uno
     terreno: job,

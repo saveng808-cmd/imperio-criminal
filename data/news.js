@@ -9,6 +9,16 @@
 
   IC.News = [
     {
+      id: 'mismo', day: '2026-12-27', era: 1, title: 'Hazlo tú',
+      lines: [
+        'En Banda, toca tu ficha: ahora puedes llevar tú la carga a otros barrios, sin pagar comisión. Pasan cosas por el camino, y tú decides.',
+        'Si alguien se lleva algo sin pagar, te avisan. Ve tú a cobrar, manda a un matón o perdona la deuda.',
+        'Haz la ronda con los chavales y tendrán menos sustos durante unas horas.',
+        'Cuadra la caja: encuentra los sobres que no suman y aparece el dinero que falta. También sirve si no tienes contable.',
+        'Hay tres oficios nuevos para ti: llevar la carga, dar la cara y llevar las cuentas.',
+      ],
+    },
+    {
       id: 'oficios', day: '2026-12-27', era: 1, title: 'Tú también tienes oficio',
       lines: [
         'En Banda sales tú con los demás, y también quien juega contigo. Tócate para elegir: llevar a la gente, cuidar las plantas o vender en persona.',

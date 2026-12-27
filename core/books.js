@@ -23,6 +23,7 @@
     negocios: 'Negocios grandes',
     guerra: 'Cobros en los barrios',
     gente: 'Lo que devuelve tu gente',
+    cobros: 'Deudas cobradas',
     otros: 'Otros ingresos',
   };
   const OUT = {

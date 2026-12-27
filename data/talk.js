@@ -119,6 +119,12 @@
     compro: ['He comprado {item}. Han sido {money}.'],
     obra: ['Empieza la obra: {item} pasa a nivel {n}. Cuesta {money}.'],
     caja: ['He vaciado la caja de la tapadera: {money}.'],
+    // Lo que haces tú en vez de mandarlo (core/own.js)
+    'viaje-voy': ['Me llevo yo la carga: {item}.', 'Salgo de viaje con {item}. Luego os cuento.'],
+    viaje: ['He vuelto del viaje. Entran {money}.', 'Carga entregada. {money} para la caja.'],
+    deuda: ['{who} ya no nos debe nada: {money} cobrados.', 'He ido a ver a {who} y he cobrado {money}.'],
+    ronda: ['He hecho la ronda con los chavales. Hoy no se les acerca nadie.', 'Acabo de dar una vuelta con los chavales, que se note que estamos.'],
+    cuadro: ['He cuadrado la caja: {money}.', 'Caja cuadrada. Había {money}.'],
     oficio: ['Desde hoy me encargo de {item}.', 'Lo mío va a ser {item}.'],
     'oficio-pide': ['{mate}, ¿te encargas tú de {item}?', '{mate}, ¿qué te parece encargarte de {item}?'],
     ficho: ['{who} entra en la banda. Me ha pedido {money}.', 'He fichado a {who} por {money}.'],
@@ -196,7 +202,7 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
     bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja'],
     sleep: ['duermo'],

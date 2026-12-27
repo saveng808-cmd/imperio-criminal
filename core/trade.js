@@ -81,6 +81,9 @@
     jefe: { warm: (l) => (l >= 4 ? 3 : l >= 2 ? 2 : 1), every: (l) => 1 - 0.1 * l },
     jardinero: { crop: (l) => 0.02 + 0.02 * l },
     chaval: { more: (l) => Math.ceil(l / 2), trust: (l) => (l >= 3 ? 2 : 1) },
+    conductor: { fast: (l) => 1 - 0.04 * l, luck: (l) => 0.03 + 0.02 * l },
+    maton: { luck: (l) => 0.03 + 0.02 * l },
+    contable: { finds: (l) => 1.1 + 0.15 * l },
   };
   const give = (state, id, what, none) => (is(state, id) ? GIVES[id][what](level(state, id)) : none);
   const warmth = (state) => give(state, 'jefe', 'warm', 0); // Trato de más cuando le dices algo bueno a tu gente
@@ -88,10 +91,16 @@
   const crop = (state) => (IC.Staff.isWorking() ? 1 : 1 + give(state, 'jardinero', 'crop', 0)); // Lo que recoges tú pesa más
   const moreClients = (state) => give(state, 'chaval', 'more', 0);
   const trust = (state) => give(state, 'chaval', 'trust', 0);
+  const faster = (state) => give(state, 'conductor', 'fast', 1); // Lo que tardan tus viajes
+  const luck = (state, id) => give(state, id, 'luck', 0); // En la carretera o cobrando
+  const finds = (state) => give(state, 'contable', 'finds', 1); // Lo que aparece al cuadrar la caja
 
   function perk(id, l) {
     if (id === 'jefe') return `Una palabra tuya sube ${GIVES.jefe.warm(l)} más el trato y pasas revista ${10 * l} % más a menudo`;
     if (id === 'jardinero') return `Lo que recoges tú pesa un ${Math.round(GIVES.jardinero.crop(l) * 100)} % más`;
+    if (id === 'conductor') return `Tus viajes duran un ${4 * l} % menos y todo te sale un ${Math.round(GIVES.conductor.luck(l) * 100)} % mejor`;
+    if (id === 'maton') return `Cobrando deudas todo te sale un ${Math.round(GIVES.maton.luck(l) * 100)} % mejor${l >= 3 ? ' y en la ronda cuentas por dos' : ''}`;
+    if (id === 'contable') return `Encuentras un ${Math.round((GIVES.contable.finds(l) - 1) * 100)} % más al cuadrar la caja`;
     return `Atiendes a ${IC.Petty.MOST + GIVES.chaval.more(l)} clientes y cogen más confianza contigo`;
   }
 
@@ -219,7 +228,7 @@
     if (msg.kind !== 'trade' || msg.status !== 'unread') return [];
     const T = D.TRADES[msg.ask];
     const hint = `${T.name}. ${perk(msg.ask, level(state, msg.ask))}`;
-    if (msg.why !== 'falta') return [{ id: 'si', label: `Sí, me dedico a ${msg.ask === 'jardinero' ? 'las plantas' : T.item}`, hint }, { id: 'no', label: 'Sigo como estoy' }];
+    if (msg.why !== 'falta') return [{ id: 'si', label: `Sí, me dedico a ${{ jardinero: 'las plantas', contable: 'las cuentas' }[msg.ask] || T.item}`, hint }, { id: 'no', label: 'Sigo como estoy' }];
     return [
       { id: 'ayudo', label: 'Echar una mano yo', hint },
       { id: 'busco', label: 'Contratar a alguien', hint: IC.Staff.capacity(state) > state.henchmen.length ? 'Vas a ver quién hay' : 'Antes hay que ampliar el local', why: IC.Staff.capacity(state) > state.henchmen.length ? '' : 'No te cabe nadie más' },
@@ -260,5 +269,5 @@
   };
   Object.assign(IC.Actions, { setTrade: action(set), askTrade: action(ask), answerTrade: action(answer) });
 
-  IC.Trade = { IDS, TOP, ensure, level, progress, did, is, perk, warmth, watchEvery, crop, moreClients, trust, whyNot, strain, tick, options, card, signature };
+  IC.Trade = { IDS, TOP, ensure, level, progress, did, is, perk, warmth, watchEvery, crop, moreClients, trust, faster, luck, finds, whyNot, strain, tick, options, card, signature };
 })(window);

@@ -77,6 +77,7 @@
       hench: s.henchmen.map((h) => [h.id, h.activeRoute ? h.activeRoute.endsAt : 0, Math.floor(h.pendingCash || 0)]),
       staff: IC.Staff.signature(s),
       trade: IC.Trade.signature(s),
+      own: IC.Own.signature(s),
       pirri: IC.Pirri.signature(s),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
@@ -112,6 +113,16 @@
     if (res && res.pending) res.onDone(fn);
     else fn(res);
   }
+
+  // Lo que empiezas tú y se juega en su pantalla: se quita de en medio lo demás
+  const ownDone = (res) =>
+    whenDone(res, (real) => {
+      if (real.ok) {
+        IC.Phone.toggle(false);
+        IC.CrewUI.close();
+      }
+      handleActionResult(real, 'click');
+    });
 
   // Lo que se manda desde el laboratorio. after: lo que se queda a medias en su pantalla y ya no hace falta
   const runLab = (res, sfx, after) =>
@@ -217,7 +228,7 @@
       if (end && end.questUid) IC.QuestsUI.open(state, end.questUid);
     });
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.OwnUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
 
   // El mapa de viajar. id: el sitio que quieres mirar, si ya lo sabes
   function openMap(id) {
@@ -571,6 +582,33 @@
             return 'click';
           });
           break;
+        // Lo que haces tú: viajes, deudas, ronda y caja (core/own.js)
+        case 'own-tab':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.OwnUI.setTab(id);
+          IC.CrewUI.setView('gente');
+          if (btn.dataset.choice) IC.CrewUI.select(btn.dataset.choice);
+          IC.View.renderActiveTab(state, now);
+          break;
+        case 'own-visit':
+          ownDone(IC.Actions.visitDebt(state, id));
+          break;
+        case 'own-send':
+          handleActionResult(IC.Actions.sendDebt(state, id), 'click');
+          break;
+        case 'own-forgive':
+          handleActionResult(IC.Actions.forgiveDebt(state, id), 'click');
+          break;
+        case 'own-round':
+          handleActionResult(IC.Actions.ownRound(state), 'stamp');
+          break;
+        case 'own-books':
+          IC.OwnUI.open({ state: () => state, send: (...args) => IC.Actions.ownBooks(state, ...args), whenDone, done: (res) => handleActionResult(res, 'cash') });
+          break;
+        case 'debt-answer':
+          if (btn.dataset.choice === 'voy') ownDone(IC.Actions.answerDebt(state, id, 'voy'));
+          else replyLater(id, IC.Actions.answerDebt, [id, btn.dataset.choice], 'click');
+          break;
         case 'trade-set':
           whenDone(id ? IC.Actions.askTrade(state, id, btn.dataset.choice) : IC.Actions.setTrade(state, btn.dataset.choice), (res) => handleActionResult(res, 'stamp'));
           break;
@@ -640,7 +678,8 @@
           break;
         case 'trip-go': {
           const trip = IC.TradesUI.trip(state, id);
-          if (trip) handleActionResult(IC.Actions.sendStaffTrip(state, id, trip.lot, trip.grams, trip.dest, trip.method, !!trip.again), 'stamp');
+          if (trip && id === IC.Own.YO) ownDone(IC.Actions.ownTrip(state, trip.lot, trip.grams, trip.dest, trip.method));
+          else if (trip) handleActionResult(IC.Actions.sendStaffTrip(state, id, trip.lot, trip.grams, trip.dest, trip.method, !!trip.again), 'stamp');
           break;
         }
         case 'trip-stop':
@@ -1830,6 +1869,7 @@
     IC.DealsUI.close();
     IC.TrainUI.close();
     IC.CamsUI.close();
+    IC.OwnUI.close();
     IC.HaggleUI.reset();
     IC.CrewUI.close();
     IC.MapUI.close();

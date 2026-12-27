@@ -22,6 +22,18 @@
       name: 'En la calle', art: 'bolsita', item: 'vender en persona', short: 'Vender en persona',
       how: 'Sube cada vez que vendes en persona o cierras un apaño.',
     },
+    conductor: {
+      name: 'En la carretera', art: 'volante', item: 'llevar la carga', short: 'Llevar la carga',
+      how: 'Sube cada vez que llevas tú un viaje.',
+    },
+    maton: {
+      name: 'Dando la cara', art: 'puno', item: 'dar la cara', short: 'Dar la cara',
+      how: 'Sube cobrando deudas, haciendo la ronda y peleando por los barrios.',
+    },
+    contable: {
+      name: 'Con los números', art: 'calculadora', item: 'las cuentas', short: 'Llevar las cuentas',
+      how: 'Sube cada vez que cuadras tú la caja.',
+    },
   };
 
   const LEVELS = ['', 'Primeros días', 'Se te da bien', 'Con oficio', 'De los mejores', 'Nadie lo hace como tú'];
@@ -31,6 +43,9 @@
     jefe: ['Últimamente estás en todo: que si uno, que si otro. Dedícate a llevar a la gente, que se te da bien.', 'La gente ya te pregunta a ti antes de hacer nada. Igual lo tuyo es estar al mando.'],
     jardinero: ['Llevas días con las manos llenas de tierra. ¿Y si las plantas son lo tuyo?', 'Cada vez que te busco estás regando. Oye, que a lo mejor lo tuyo son las plantas.'],
     chaval: ['Te pasas el día en la calle con los clientes. Igual lo tuyo es vender en persona.', 'Medio barrio te compra a ti y no a los chavales. ¿Por qué no te dedicas a eso?'],
+    conductor: ['Ya te conocen en todas las gasolineras. Lo tuyo es la carretera.', 'Entre viaje y viaje casi no te vemos. ¿Y si te dedicas a llevar la carga?'],
+    maton: ['Cuando vas tú, la gente paga. Igual lo tuyo es dar la cara.', 'Los chavales preguntan si vas a pasar hoy. Dedícate a dar la cara, que se nota.'],
+    contable: ['Contigo la caja cuadra siempre. ¿Y si te quedas tú con las cuentas?', 'Te he visto sonreír mirando una suma. Lo tuyo son los números.'],
   };
 
   // La banda no llega a todo. Lo dice quien más lo nota
@@ -49,6 +64,9 @@
     jefe: ['{who} dice que si llevas tú a la gente.'],
     jardinero: ['{who} dice que si te encargas tú de las plantas.'],
     chaval: ['{who} dice que si vendes tú en persona, que se te da bien.'],
+    conductor: ['{who} dice que si llevas tú la carga a otros barrios.'],
+    maton: ['{who} dice que si das tú la cara cuando haga falta.'],
+    contable: ['{who} dice que si te quedas tú con las cuentas.'],
   };
 
   // Lo que contestas y lo que te dicen

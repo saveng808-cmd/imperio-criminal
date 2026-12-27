@@ -483,10 +483,11 @@
   }
 
   // Tu oficio: te lo proponen, o la banda no da abasto (core/trade.js)
+  // También las de quien debe dinero (core/own.js)
   const tradeReplies = (state, msg) => `
       <div class="ph-replies ph-crew">
-        ${IC.Trade.options(state, msg)
-          .map((o) => `<button data-action="trade-answer" data-id="${msg.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${o.why || o.hint ? `<small>${esc(o.why || o.hint)}</small>` : ''}</span></button>`)
+        ${(msg.kind === 'debt' ? IC.Own : IC.Trade).options(state, msg)
+          .map((o) => `<button data-action="${msg.kind}-answer" data-id="${msg.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${o.why || o.hint ? `<small>${esc(o.why || o.hint)}</small>` : ''}</span></button>`)
           .join('')}
       </div>`;
 
@@ -759,7 +760,7 @@
     }
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
     const petty = msgs.find((m) => m.kind === 'petty' && m.status === 'unread');
-    const trade = msgs.find((m) => m.kind === 'trade' && m.status === 'unread');
+    const trade = msgs.find((m) => (m.kind === 'trade' || (m.kind === 'debt' && IC.Own.options(state, m).length)) && m.status === 'unread');
     const live = msgs.find((m) => m.kind === 'live' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');

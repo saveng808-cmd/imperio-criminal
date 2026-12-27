@@ -170,7 +170,8 @@
 
   function planner(state, h) {
     const p = planOf(state, h);
-    if (!p) return none('No tienes nada en el almacén que mandar.');
+    const you = h.id === IC.Own.YO; // Lo llevas tú (core/own.js)
+    if (!p) return none(you ? 'No tienes nada en el almacén que llevar.' : 'No tienes nada en el almacén que mandar.');
     const go = S.previewTrip(state, h.id, p.lot, p.grams, p.dest, p.method);
     const lab = !!p.item;
     const unit = lab && IC.Lab.unitOf(p.item) === 'u' ? '€/ud' : '€/g';
@@ -180,12 +181,12 @@
       return `<button data-action="trip-dest" data-id="${h.id}" data-choice="${id}" class="${id === p.dest ? 'on' : ''}" aria-pressed="${id === p.dest}"><strong>${short[id]}</strong><span>${comma(t.unit)} ${unit}</span><small>${own ? 'Ya van servidos' : `${Math.round(t.hours)} h`}</small></button>`;
     });
     const risk = Math.round(go.risk * 100);
-    const why = state.cash < go.cost ? `Prepararlo cuesta ${euros(go.cost)}` : '';
+    const why = (you && IC.Own.tripWhy(state)) || (state.cash < go.cost ? `Prepararlo cuesta ${euros(go.cost)}` : '');
     const step = p.max > 1000 ? 25 : p.max > 200 ? 10 : p.max > 40 ? 5 : 1;
     return `
       <div class="cw-form">
-        <label>Qué lleva<select data-action="trip-set" data-key="trip-lot" data-id="${h.id}" data-field="lot">${p.lots.map((l) => `<option value="${esc(l.key)}" ${l.key === p.lot ? 'selected' : ''}>${esc(lotName(l))} (${S.lotAmount(l, l.grams)})</option>`).join('')}</select></label>
-        <label>Cómo lo lleva<select data-action="trip-set" data-key="trip-how" data-id="${h.id}" data-field="method">${IC.Catalog.CAMOUFLAGE_METHODS.map((m) => {
+        <label>${you ? 'Qué llevas' : 'Qué lleva'}<select data-action="trip-set" data-key="trip-lot" data-id="${h.id}" data-field="lot">${p.lots.map((l) => `<option value="${esc(l.key)}" ${l.key === p.lot ? 'selected' : ''}>${esc(lotName(l))} (${S.lotAmount(l, l.grams)})</option>`).join('')}</select></label>
+        <label>${you ? 'Cómo lo llevas' : 'Cómo lo lleva'}<select data-action="trip-set" data-key="trip-how" data-id="${h.id}" data-field="method">${IC.Catalog.CAMOUFLAGE_METHODS.map((m) => {
           const lock = S.methodLock(state, m.id);
           return `<option value="${m.id}" ${m.id === p.method ? 'selected' : ''} ${lock ? 'disabled' : ''}>${esc(m.name.split(' (')[0])} (${lock || `hasta ${S.lotAmount(go.lot, S.maxLoad(state, m, go.lot))}, ${m.cost ? `${IC.State.dots(m.cost)} €` : 'gratis'}`})</option>`;
         }).join('')}</select></label>
@@ -195,14 +196,15 @@
       <div class="cw-deal">
         <p><strong>${euros(go.net)}</strong><small>te quedan si sale bien</small></p>
         <ul>
-          <li>Vuelve a las ${hm(vNow(state) + go.hours * 60)}</li>
+          <li>${you ? 'Vuelves' : 'Vuelve'} a las ${hm(vNow(state) + go.hours * 60)}</li>
+          ${you ? `<li>${IC.Own.TRIP_ENERGY} de energía</li>` : ''}
           <li class="${risk >= 25 ? 'bad' : risk >= 15 ? 'mid' : ''}">Riesgo del ${risk} %</li>
           ${go.drop < 0.85 ? '<li class="mid">Es mucha carga para ese barrio: pagan menos</li>' : ''}
           ${go.taste >= 1.1 ? '<li class="good">Es lo que más buscan por allí</li>' : go.taste <= 0.75 ? '<li class="mid">Por allí eso no gusta mucho</li>' : ''}
           ${go.ideal ? '<li class="good">Por allí pasa sin llamar la atención</li>' : ''}
         </ul>
-        ${h.work.lvl >= 3 ? `<label class="cw-check"><input type="checkbox" data-action="trip-set" data-id="${h.id}" data-key="trip-again" data-field="again" ${p.again ? 'checked' : ''}><span>Que repita el viaje mientras haya carga</span></label>` : ''}
-        <button class="btn btn-amber" data-action="trip-go" data-id="${h.id}" ${why ? 'disabled' : ''}>${why || 'Que salga'}</button>
+        ${!you && h.work.lvl >= 3 ? `<label class="cw-check"><input type="checkbox" data-action="trip-set" data-id="${h.id}" data-key="trip-again" data-field="again" ${p.again ? 'checked' : ''}><span>Que repita el viaje mientras haya carga</span></label>` : ''}
+        <button class="btn btn-amber" data-action="trip-go" data-id="${h.id}" ${why ? 'disabled' : ''}>${why || (you ? 'Salir' : 'Que salga')}</button>
       </div>`;
   }
 
@@ -310,6 +312,7 @@
     set: (id, field, value) => {
       plans[id] = Object.assign({}, plans[id], { [field]: field === 'grams' ? Number(value) : value });
     },
-    trip: (state, id) => planOf(state, IC.Crew.byId(state, id)),
+    trip: (state, id) => planOf(state, id === IC.Own.YO ? IC.Own.me(state) : IC.Crew.byId(state, id)),
+    planner,
   };
 })(window);
