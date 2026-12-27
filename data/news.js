@@ -9,6 +9,15 @@
 
   IC.News = [
     {
+      id: 'mesa', day: '2026-12-27', title: 'La mesa de El Tuerto, con lo que tiene encima',
+      lines: [
+        'Los proveedores ponen sus bolsas en la mesa. Toca una, elige la pesa y llévatela, o que te la fíen.',
+        'Arriba ves cuánto se fía de ti y si te cobra de más o de menos. Tócalo y te lo explica.',
+        'Con tu propio local, una raya de tiza marca hasta dónde llega tu dinero. Al regatear, la bolsa engorda con lo que le sacas.',
+        'Una planta secándose ya no avisa de hojas secas: una vez cortada, no le hacen nada.',
+      ],
+    },
+    {
       id: 'tienda', day: '2026-12-27', title: 'La tienda de Nico, con su género en las baldas',
       lines: [
         'Sobres de semillas, botes y equipo, cada uno con su precio. Toca lo que quieras y Nico te dice lo que piensa de ello.',

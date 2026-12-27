@@ -134,6 +134,11 @@
     keep(Object.values(LEAVES).flatMap((l) => [l.front, l.back]).concat(DRY_LEAF.src, SPROUTS.map((s) => s.src), Object.values(BUDS)));
   }
 
+  // El cogollo seco, sin marco: con el rabo en (0,0), unos 40 de ancho y 46 de alto. Para llenar bolsas (ui/dealer.js)
+  function bud(strainId, qualityId) {
+    return budShape(strainId, qualityId, 19.6 * lerp(1, getLineage(getStrain(strainId)).budW, 0.7), 38, { detail: 0, dry: 0.6 });
+  }
+
   // Cogollo suelto para mochila, chips, chats y lupa. Se dibuja sobre 48 x 48
   function renderBudIcon(strainId, qualityId, size, opts) {
     const sz = size || 20;
@@ -365,5 +370,5 @@
     );
   }
 
-  IC.Plants = { renderBudIcon, budSrc, keep, preload, renderPlant, renderHanging, BUD_COUNT };
+  IC.Plants = { renderBudIcon, bud, budSrc, keep, preload, renderPlant, renderHanging, BUD_COUNT };
 })(window);

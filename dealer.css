@@ -1,71 +1,337 @@
-/* Imperio Criminal — los proveedores (ui/dealer.js): su mesa en la Era I, la primera vez y el día que te los presentan.
-   La cabecera, las filas de la mesa y la deuda son las de haggle.css */
+/* Imperio Criminal — la mesa de los proveedores (ui/dealer.js). El marco, la cabecera, la ficha y los cartelitos son los de
+   la tienda de Nico (growshop.css); el pergamino y los botones, los del cultivo (plant.css). Lo que solo sale desde la
+   Era II está en haggle.css. Las láminas salen de tools/marcador. */
 
-.dealer-ahead { margin: 0; color: #f0c46b; font-size: 0.88rem; line-height: 1.35; }
+/* --- LOS DIBUJOS: una lámina de 6 × 3 casillas --- */
+.dl-i {
+  --s: 34px;
+  display: block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  background: url(assets/hud/mesa.webp) calc(var(--x) * 20%) calc(var(--y) * 50%) / 600% 300% no-repeat;
+}
+.d-vacia { --x: 0; --y: 0; }
+.d-lona { --x: 1; --y: 0; }
+.d-pesa { --x: 2; --y: 0; }
+.d-bascula { --x: 3; --y: 0; }
+.d-pagare { --x: 4; --y: 0; }
+.d-apreton { --x: 5; --y: 0; }
+.d-jefazo { --x: 0; --y: 1; }
+.d-furgo { --x: 1; --y: 1; }
+.d-farola { --x: 2; --y: 1; }
+.d-ojo { --x: 3; --y: 1; }
+.d-cenicero { --x: 4; --y: 1; }
+.d-gancho { --x: 5; --y: 1; }
+.d-llave { --x: 0; --y: 2; }
+.d-tijeras { --x: 1; --y: 2; }
+.d-prismaticos { --x: 2; --y: 2; }
+.d-colmillo { --x: 3; --y: 2; }
 
-/* --- SU MESA --- */
-.dl-body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: 'table trade' 'table ask'; grid-template-rows: auto 1fr; gap: 14px 20px; align-items: start; }
-.dl-body > .hg-table { grid-area: table; }
-.dl-body > .dl-trade, .dl-body > .dealer-shut { grid-area: trade; }
-.dl-body > .hg-ask { grid-area: ask; }
-.dl-shop .hg-lot:disabled { opacity: 0.55; }
-.dl-trade { display: flex; flex-direction: column; gap: 11px; }
-.dl-trade .hg-sum { margin: 0; }
-.dl-qty { display: flex; flex-wrap: wrap; gap: 7px; }
-.dl-shop .dl-qty button { flex: 1 1 auto; min-width: 56px; min-height: 44px; padding: 4px 12px; border: 2px solid #000; border-radius: 9px; background: #352d26; box-shadow: 0 0 0 1px #5a4d3f; color: #efe4d2; font-size: 1rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.dl-shop .dl-qty button:hover { background: #4a3d30; }
-.dl-shop .dl-qty button.on { background: #453214; box-shadow: 0 0 0 2px #f0b440; color: #fff1d4; }
-.dl-pay { display: grid; gap: 9px; }
-.dl-pay.two { grid-template-columns: 1fr 1fr; }
-.dl-shop .dl-pay button { min-height: 60px; padding: 7px 10px 8px; border: 1px solid var(--tinta); border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; box-shadow: inset 0 2px 0 var(--shine), inset 0 -3px 0 var(--shade), 0 0 0 1.5px var(--tinta), 0 3px 0 1px rgba(0, 0, 0, 0.36); font-size: 1.08rem; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; }
-.dl-shop .dl-pay small { display: block; margin-top: 2px; font-size: 0.88rem; font-weight: 500; }
-.dl-buy { --shine: rgba(224, 255, 233, 0.5); --shade: #145030; background: linear-gradient(#4aa86c, #237546); color: #f3fff6; }
-.dl-buy:disabled { --shine: transparent; --shade: transparent; background: #3b352e; color: #b8ab99; cursor: default; }
-.dl-lend { --shine: #fff0bd; --shade: #a9630e; background: linear-gradient(#ffd265, #ec9c22); color: #241304; }
-.dl-buy:hover:not(:disabled), .dl-lend:hover { filter: brightness(1.1); }
-.dl-nolend { margin: 0; color: #b8ab99; font-size: 0.93rem; line-height: 1.4; }
+/* --- LAS BOLSAS: arriba lo de detrás y abajo lo de delante. Entre medias, los cogollos, que no se salen --- */
+.dl-bag { --b: 108px; position: relative; display: block; flex: none; width: var(--b); height: var(--b); }
+.dl-bag > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dl-bag > i { background: url(assets/hud/bolsas.webp) calc(var(--n) * 25%) 0 / 500% 200% no-repeat; }
+.dl-bag > i:last-child { background-position-y: 100%; }
+.dl-bag > svg { overflow: visible; }
+.b1 { --n: 0; }
+.b2 { --n: 1; }
+.b3 { --n: 2; }
+.b4 { --n: 3; }
+.b5 { --n: 4; }
+.b1 > svg { clip-path: inset(40% 27.5% 5% 27.5%); }
+.b2 > svg { clip-path: inset(24% 17.5% 5% 17.5%); }
+.b3 > svg { clip-path: inset(8% 7.3% 5% 7.3%); }
 
-/* --- LA PRIMERA VEZ --- */
-.dl-shop.first .hg-says { font-size: 1.2rem; }
-.dl-gift { display: flex; align-items: center; gap: 14px; padding: 12px 16px 12px 12px; border: 2px solid #000; border-radius: 12px; background: #2b241d; box-shadow: 0 0 0 1px #5a4a37; }
-.dl-gift .bud { flex: none; line-height: 0; }
-.dl-gift p { margin: 0; }
-.dl-gift strong { display: block; color: #fff1da; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.25; }
-.dl-gift small { display: block; margin-top: 4px; color: #d3c7b5; font-size: 0.98rem; line-height: 1.4; }
-.dl-shop .dl-big { width: 100%; min-height: 62px; border: 1px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: linear-gradient(#ffd265, #ec9c22); box-shadow: inset 0 3px 0 #fff0bd, inset 0 -4px 0 #a9630e, 0 0 0 1.5px var(--tinta), 0 4px 0 1px rgba(0, 0, 0, 0.4); color: #241304; font-size: 1.2rem; font-weight: 800; cursor: pointer; }
-.dl-shop .dl-big:hover { filter: brightness(1.08); }
-.dl-shop .dl-big:active { transform: translateY(3px); }
+/* Una pegatina con lo buena que es */
+.dl-q { flex: none; padding: 0 7px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; color: #fff; font: 800 0.88rem/1.32 var(--font-sans); font-style: normal; white-space: nowrap; }
+.q-mala { background: linear-gradient(#df5a43, #a32a18); }
+.q-neutra { background: linear-gradient(#4b8ae0, #235fb3); }
+.q-buena { background: linear-gradient(#9d5ce2, #6729ab); }
+.q-excelente { background: linear-gradient(#ffe382, #eeae1c); color: #2a1706; }
+
+/* =========================================================================
+   QUIÉN ES, QUÉ DICE Y QUÉ LE PUEDES PREGUNTAR
+   ========================================================================= */
+.dl-scene { --scene: url(assets/art_muelles.jpg); --at: 60% 42%; background: linear-gradient(rgba(20, 13, 9, 0.3), rgba(20, 13, 9, 0.12) 40%, rgba(20, 13, 9, 0.82)), var(--scene) var(--at) / cover #14110f; }
+.dl-scene[data-who='tuerto'] { --scene: url(assets/art_callejon.jpg); --at: 50% 52%; }
+.dl-scene[data-who='perros'] { --scene: url(assets/art_control.jpg); --at: 50% 70%; }
+.dl-scene[data-who='practico'] { --at: 50% 26%; }
+.dl-scene[data-who='barbero'] { --scene: url(assets/scene_esquina.jpg); --at: 50% 40%; }
+.dl-scene[data-who='loba'] { --scene: url(assets/era2/barrio_2.jpg); --at: 50% 30%; }
+
+.dl-head .gs-face { width: 128px; height: 128px; }
+.dl-head h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; }
+.dl-head h2 small { color: #f0dcb8; font: 600 1rem/1.2 var(--font-sans); }
+.dl-talk { grid-area: say; display: flex; flex-direction: column; min-width: 0; }
+.dl-talk .gs-say { margin-bottom: 9px; }
+.dl-says .weed-inline-tag { padding: 0; border: 0; background: none; color: #1c5a2c; font-size: inherit; font-weight: 800; }
+
+/* Lo que dices tú: a la derecha, en cuero */
+.dealer-you, .dealer-ask button, .dealer-ask p, .dl-answers button { border: 3px solid var(--tinta); border-radius: 15px 12px 4px 14px / 12px 15px 4px 13px; background: linear-gradient(#5d4a3a, #2c211a); box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.28), 0 0 0 1.5px rgba(255, 220, 160, 0.28); color: #fff0d3; }
+.dealer-you { align-self: flex-end; max-width: 92%; margin: 0 0 7px; padding: 3px 13px 5px; font-size: 0.98rem; font-weight: 600; line-height: 1.25; }
+.dealer-ask { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 11px; }
+.dealer-ask button, .dealer-ask p { flex: none; min-height: 46px; margin: 0; padding: 3px 15px 5px; font: 700 1.02rem/1.18 var(--font-sans); text-align: left; }
+.dealer-ask button { box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.28), 0 0 0 2px #dfa339; cursor: pointer; }
+.dealer-ask button:hover:not(:disabled), .dl-answers button:hover { background: linear-gradient(#705a47, #3a2c22); }
+.dealer-ask small { display: block; color: #f1d6a2; font-size: 0.88rem; font-weight: 600; }
+.dealer-ask p, .dealer-ask button:disabled { display: flex; flex-direction: column; justify-content: center; box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.2); background: rgba(34, 25, 19, 0.88); color: #d8c5a4; cursor: default; }
+
+/* --- CUÁNTO SE FÍA DE TI --- */
+.dl-band { flex: none; display: flex; align-items: center; gap: 10px; padding: 4px 12px 5px; border: solid var(--tinta); border-width: 3px 0; background: linear-gradient(#4b3425, #2d1f16); box-shadow: inset 0 2px 0 rgba(255, 220, 160, 0.22); }
+.dl-trust { flex: 1; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: #fff3dc; cursor: pointer; }
+.dl-trust > .d-apreton { --s: 52px; margin: -6px -2px -6px -4px; }
+.dl-bar { position: relative; flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; height: 29px; padding: 0 10px; overflow: hidden; border: 3px solid var(--tinta); border-radius: 10px 13px 9px 12px / 12px 9px 13px 10px; background: linear-gradient(#17100c, #2b1f17); box-shadow: 0 0 0 1.5px rgba(255, 220, 160, 0.3); }
+.dl-bar > i { position: absolute; inset: 0 auto 0 0; width: var(--n); background: linear-gradient(rgba(255, 255, 255, 0.42), transparent 42%, rgba(0, 0, 0, 0.22)), var(--c); }
+/* Donde cambia el precio: 20, 45 y 75 */
+.dl-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#14100d, #14100d) 20% 0 / 2.5px 100% no-repeat, linear-gradient(#14100d, #14100d) 45% 0 / 2.5px 100% no-repeat, linear-gradient(#14100d, #14100d) 75% 0 / 2.5px 100% no-repeat; opacity: 0.7; }
+.dl-bar b, .dl-bar em { position: relative; z-index: 1; font: 800 1.06rem/1 var(--font-sans); white-space: nowrap; text-shadow: 0 1.5px 0 var(--tinta), 1.5px 0 0 var(--tinta), -1.5px 0 0 var(--tinta), 0 -1.5px 0 var(--tinta), 1px 1px 0 var(--tinta), -1px -1px 0 var(--tinta), 1px -1px 0 var(--tinta), -1px 1px 0 var(--tinta); }
+.dl-bar em { overflow: hidden; font-size: 0.94rem; font-weight: 700; font-style: normal; }
+.dl-trust > .d-jefazo { --s: 48px; position: relative; z-index: 1; margin: -9px -6px -7px -28px; }
+.dl-off { flex: none; padding: 1px 9px 2px; border: 2.5px solid var(--tinta); border-radius: 7px 9px 6px 8px; background: linear-gradient(#faedcf, #e3cd9d); color: #2a1a0e; font: 800 1.02rem/1.3 var(--font-sans); font-variant-numeric: tabular-nums; transform: rotate(-2.5deg); }
+.dl-off.good { background: linear-gradient(#a6e8ba, #5dbb7d); color: #06230f; }
+.dl-off.bad { background: linear-gradient(#f7b09d, #df6a4f); color: #2b0703; }
+.dl-trust:hover .dl-off { transform: rotate(2deg) scale(1.06); }
+
+/* =========================================================================
+   LA MESA
+   ========================================================================= */
+.dl-top { position: relative; min-height: 100%; padding: 11px 13px 18px; background-size: auto, auto, 448px 336px; box-shadow: inset 0 16px 18px -8px rgba(0, 0, 0, 0.6); }
+.dl { --luz: radial-gradient(90% 260px at 50% 0, rgba(255, 220, 150, 0.2), transparent), linear-gradient(90deg, rgba(0, 0, 0, 0.42), transparent 34px calc(100% - 34px), rgba(0, 0, 0, 0.42)); }
+.t-madera { background-image: var(--luz), url(assets/hud/tablero_madera.webp); }
+.t-muelle { background-image: var(--luz), url(assets/hud/tablero_muelle.webp); }
+.t-chapa { background-image: var(--luz), url(assets/hud/tablero_chapa.webp); }
+.t-marmol { background-image: var(--luz), url(assets/hud/tablero_marmol.webp); }
+
+/* Cuándo trae más, y lo que tiene él por ahí encima */
+.dl-next { display: flex; align-items: center; width: fit-content; height: 38px; margin: 5px 0 11px; padding: 0 14px 2px 4px; border: 3px solid var(--tinta); border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px; background: linear-gradient(#5d4a3a, #2c211a); box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.28), 0 3px 6px rgba(0, 0, 0, 0.45); color: #ffe2ab; }
+.dl-next .dl-i { --s: 52px; margin: -11px 5px -8px -3px; }
+.dl-next small { font: 700 1.02rem/1.2 var(--font-sans); white-space: nowrap; }
+.dl-thing { --s: 78px; position: absolute; top: 0; right: 18px; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.5)); pointer-events: none; }
+
+.dl-lots { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 14px 8px; margin: 0; padding: 0; list-style: none; }
+.dl-lots > li { min-width: 0; }
+.dl .hg-lot { display: grid; justify-items: center; width: 100%; padding: 0; border: 0; background: none; color: inherit; }
+.dl button.hg-lot { cursor: pointer; }
+.dl-art { --b: 138px; position: relative; display: block; width: var(--b); height: var(--b); transform-origin: 50% 100%; transition: transform 0.16s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.dl-art > .dl-bag { --b: inherit; }
+/* La sombra que hace en la mesa */
+.dl-art::before { content: ''; position: absolute; right: 4%; bottom: -4%; left: 4%; height: 19%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.62), transparent); }
+.dl-art:has(> .b1)::before { right: 22%; left: 22%; }
+.hg-lot:hover:not(:disabled) .dl-art { transform: scale(1.04) rotate(-1.2deg); }
+.hg-lot.on .dl-art { transform: translateY(-5px) scale(1.07); }
+.hg-lot.on .dl-bag { filter: drop-shadow(0 0 1.5px #ffe08a) drop-shadow(0 0 9px rgba(255, 206, 104, 0.95)); }
+
+/* Las pegatinas: lo buena que es, cuánto queda y, si hace falta, una nota */
+.dl-marks { position: absolute; z-index: 1; top: -3%; right: -4px; left: -4px; display: flex; align-items: flex-start; justify-content: space-between; }
+.dl-art:has(> .b2) .dl-marks { top: 11%; }
+.dl-art:has(> .b1) .dl-marks { top: 25%; }
+.dl-art:has(> .b4) .dl-marks, .dl-art:has(> .b5) .dl-marks { top: 1%; }
+.dl-marks .dl-q { transform: rotate(-5deg); }
+.dl-marks .gs-count { position: static; min-width: 0; }
+.dealer-note { position: absolute; z-index: 2; bottom: 9px; left: 50%; padding: 0 9px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#efe0bd, #cfb581); color: #2a1a0e; font: 800 0.88rem/1.32 var(--font-sans); font-style: normal; white-space: nowrap; transform: translateX(-50%) rotate(-3deg); }
+.dealer-note.new { background: linear-gradient(#a6e8ba, #5dbb7d); color: #06230f; }
+.dealer-note.you { background: linear-gradient(#ffd566, #f0a225); color: #2a1706; }
+.dealer-note.last { background: linear-gradient(#f7b09d, #df6a4f); color: #2b0703; }
+
+/* El cartelito que tiene delante */
+.dl-card { position: relative; z-index: 1; display: grid; justify-items: center; width: calc(100% - 6px); max-width: 156px; margin-top: -6px; padding: 3px 5px 5px; border: 3px solid var(--tinta); border-radius: 8px 11px 7px 10px / 10px 7px 11px 8px; background: linear-gradient(#fbefd2, #e4cd9b); box-shadow: 0 5px 6px rgba(0, 0, 0, 0.42); color: #2a1a0e; line-height: 1.2; text-align: center; transform: rotate(-1deg); }
+.dl-lots > :nth-child(2n) .dl-card { transform: rotate(0.9deg); }
+.dl-card strong { font: 700 1.03rem/1.1 var(--font-serif); text-wrap: balance; overflow-wrap: anywhere; }
+.dl-card .cost { font: 800 1.1rem/1.25 var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-card small { color: #6b4b26; font-size: 0.89rem; font-weight: 600; white-space: nowrap; }
+.hg-lot.on .dl-card { background: linear-gradient(#ffdf85, #f0ac2f); }
+.hg-lot.on .dl-card small { color: #533406; }
+.hg-lot:disabled .dl-bag, .hg-lot.far .dl-bag { filter: grayscale(0.7) brightness(0.62); }
+.hg-lot:disabled .dl-card, .hg-lot.far .dl-card { background: linear-gradient(#d9c9a5, #bda67a); }
+/* Si en la calle se paga más o menos que de costumbre */
+.dl-mk { display: flex; align-items: center; justify-content: center; align-self: stretch; margin-top: 2px; padding-top: 1px; border-top: 2px dashed rgba(90, 58, 20, 0.38); }
+.dl-mk .dl-i { --s: 25px; margin: -2px -1px -3px 0; }
+.dl .mk-tag { margin-left: 0; font-size: 0.92rem; font-weight: 800; }
+.dl .mk-tag.up { color: #1c6130; }
+.dl .mk-tag.down { color: #9a3318; }
+.hg-lot .gone { top: 58%; }
+
+.hg-taken, .hg-none { display: flex; align-items: center; gap: 11px; margin: 15px 0 0; color: #ffeccb; font-size: 1.02rem; font-weight: 600; line-height: 1.3; text-shadow: 0 1.5px 2px #000, 0 0 7px #000; }
+.hg-taken .dl-i { --s: 70px; margin: -7px 0; }
+.hg-none { justify-content: center; min-height: 150px; font-size: 1.1rem; text-align: center; }
+
+/* --- LO QUE LE DEBES: un papel clavado en la mesa --- */
+.hg-debt { position: relative; z-index: 1; display: flex; align-items: center; gap: 9px; margin: 0 0 12px; padding: 5px 9px 7px 3px; border: 3px solid var(--tinta); border-radius: 11px 14px 10px 13px / 14px 10px 13px 11px; background: linear-gradient(#fbefd2, #e4cd9b); box-shadow: 0 6px 9px rgba(0, 0, 0, 0.5); color: #2a1a0e; }
+.hg-debt > .dl-i { --s: 80px; margin: -13px -3px -10px -5px; }
+.hg-debt p { flex: 1; min-width: 0; margin: 0; }
+.hg-debt strong { display: block; font: 700 1.2rem/1.15 var(--font-serif); }
+.hg-debt small { color: #6b4b26; font-size: 1rem; font-weight: 700; }
+.hg-debt.late { background: linear-gradient(#fbcdbb, #eda28a); }
+.hg-debt.late small { color: #8d1f0c; }
+.hg-debt .pt-go { flex: none; width: auto; min-height: 50px; padding-inline: 15px; font-size: 1.06rem; }
+
+/* --- LO DEMÁS QUE TE COMPRA --- */
+.dealer-take { margin-top: 20px; }
+.dealer-take .gs-sign { margin: 0; }
+.dealer-take > p { margin: 7px 3px 9px; color: #ffeccb; font-size: 0.98rem; font-weight: 600; line-height: 1.3; text-shadow: 0 1.5px 2px #000, 0 0 7px #000; }
+.dealer-load { display: flex; align-items: center; gap: 9px; margin-top: 9px; padding: 7px 9px 9px 7px; border: 3px solid var(--tinta); border-radius: 11px 14px 10px 13px / 14px 10px 13px 11px; background: linear-gradient(#fbefd2, #e4cd9b); box-shadow: 0 5px 7px rgba(0, 0, 0, 0.42); color: #2a1a0e; line-height: 1.2; }
+.dealer-load .gs-pic { width: 58px; height: 58px; }
+.dealer-load p { flex: 1; min-width: 0; margin: 0; }
+.dealer-load strong { display: block; font: 700 1.1rem/1.15 var(--font-serif); }
+.dealer-load p small { color: #6b4b26; font-size: 0.95rem; font-weight: 600; }
+.dealer-load em { display: block; color: #1c6130; font-size: 0.92rem; font-style: normal; font-weight: 700; }
+.dealer-load em.mid { color: #9a3318; }
+.dealer-load .pt-go { flex: none; width: auto; min-height: 54px; padding: 0 13px 5px; font-size: 1.02rem; text-align: center; }
+
+/* =========================================================================
+   LO QUE TE LLEVAS
+   ========================================================================= */
+.gs-pic > .dl-bag { --b: 64px; }
+.pt-card.gs-detail.dl-trade { grid-template: 'pic name' auto 'qty qty' auto 'buy buy' auto / 74px minmax(0, 1fr); gap: 7px 12px; padding: 9px 11px 13px; }
+.dl-trade .gs-pic { width: 74px; }
+.dl-trade .gs-name p { gap: 1px 12px; }
+.dl-street { display: flex; align-items: center; color: #4b3219; font-size: 1rem; white-space: nowrap; }
+.dl-street .dl-i { --s: 28px; margin: -3px 1px -3px -4px; }
+.dl-street b { color: #2a1a0e; font-size: 1.1rem; font-weight: 800; }
+/* Pesas de latón, y la bolsa entera */
+.dl-qty { grid-area: qty; display: flex; justify-content: center; gap: 2px; }
+.dl-qty button { position: relative; flex: 0 1 78px; display: grid; justify-items: center; align-content: end; min-width: 0; height: 70px; padding: 0; border: 0; border-radius: 12px; background: none; color: #2a1706; cursor: pointer; filter: saturate(0.6) brightness(0.96); }
+.dl-qty .d-pesa { --s: 66px; }
+.dl-qty .dl-bag { --b: 64px; margin-bottom: 4px; }
+.dl-qty b { position: absolute; bottom: 14px; left: 0; right: 0; font: 800 1.02rem/1.1 var(--font-sans); text-align: center; text-shadow: 0 1px 0 rgba(255, 240, 180, 0.8), 0 0 3px rgba(255, 226, 140, 0.9); }
+.dl-qty .dl-bag + b { bottom: 0; right: auto; left: 50%; padding: 0 8px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#faedcf, #e3cd9d); font-size: 0.96rem; text-shadow: none; white-space: nowrap; transform: translateX(-50%) rotate(-2deg); }
+.dl-qty button:hover { filter: none; }
+.dl-qty button.on { background: radial-gradient(closest-side at 50% 56%, rgba(255, 178, 38, 0.95), rgba(255, 190, 70, 0.55) 62%, transparent); filter: none; }
+.dl-qty button.on > :first-child { transform: translateY(-3px) scale(1.07); transform-origin: 50% 90%; }
+.dl-trade .gs-buy .pt-go { padding-inline: 5px 9px; line-height: 1.1; }
+.dl-trade .pt-go .dl-i { --s: 46px; margin: -6px -3px; }
+.dl-trade .pt-go:disabled .dl-i { filter: grayscale(0.7); opacity: 0.6; }
+
+/* --- LA PRIMERA VEZ, Y CUANDO YA NO TE VENDE --- */
+.dl-gift { position: relative; display: grid; place-items: center; min-height: min(270px, 34vh); }
+.dl-top:has(> .dl-gift:only-child) { display: grid; }
+.dl-gift .dl-thing { top: 0; right: 7px; }
+.dl-five { display: flex; justify-content: center; padding-top: 34px; }
+.dl-five .dl-bag { --b: 178px; margin: 0 -37px; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, 0.5)); transform-origin: 50% 180%; }
+.dl-five > :nth-child(1) { transform: rotate(-13deg); }
+.dl-five > :nth-child(2) { transform: rotate(-6deg); }
+.dl-five > :nth-child(4) { transform: rotate(6deg); }
+.dl-five > :nth-child(5) { transform: rotate(13deg); }
+.dl-note { --s: 206px; filter: drop-shadow(0 9px 7px rgba(0, 0, 0, 0.55)); }
+.d-lona.dl-note { --s: 260px; }
+.pt-card.dl-paper { gap: 9px; flex: none; }
+/* El papel va encima de la mesa, que llega hasta abajo */
+.dl[data-mode='first'] .gs-scroll { margin-bottom: -200px; }
+.dl[data-mode='first'] .dl-top { padding-bottom: 200px; }
+.dl[data-mode='first'] .dl-paper { z-index: 1; margin: 0 auto 14px; width: min(560px, calc(100% - 20px)); }
+.dl-paper p { font-size: 1.08rem; line-height: 1.38; }
+.dl-paper .pt-go { margin-top: 4px; }
+.dl-paper .pt-go .dl-i { --s: 54px; margin: -7px -3px; }
+.dl-big { min-height: 66px; font-size: 1.28rem; }
 
 /* --- EL DÍA QUE TE LO PRESENTAN --- */
-.dl-meet { display: flex; flex-direction: column; gap: 14px; }
-.dl-scene { position: relative; display: flex; align-items: flex-end; gap: 18px; min-height: 236px; margin: -16px -16px 0; padding: 24px 20px 0; overflow: hidden; background: #14110f url('assets/art_muelles.jpg') 60% 42% / 150%; }
-.dl-scene::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 11, 9, 0.35), rgba(14, 11, 9, 0.72) 62%), linear-gradient(0deg, #1b1917 0, rgba(27, 25, 23, 0) 34%); }
-.dl-scene[data-who='barbero'] { background-image: url('assets/scene_esquina.jpg'); background-size: 230%; background-position: 34% 40%; }
-.dl-scene[data-who='loba'] { background-image: url('assets/era2/barrio_2.jpg'); background-size: 250%; background-position: 94% 26%; }
-.dl-scene > * { position: relative; }
-.dl-scene .npc-sprite-frame { border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 20px rgba(0, 0, 0, 0.8)); }
-.dl-scene .npc-sprite-frame::after { display: none; }
-.dl-plate { padding-bottom: 24px; }
-.dl-plate h2 { margin: 0; font-family: var(--font-serif); font-size: 1.9rem; line-height: 1.1; color: #fff4e2; text-shadow: 0 2px 10px #000; }
-.dl-plate p { margin: 5px 0 0; padding-left: 10px; border-left: 4px solid var(--c); color: #e9dcc8; font-size: 1rem; line-height: 1.3; text-shadow: 0 1px 6px #000; }
-.dl-x { position: absolute; top: 12px; right: 12px; min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; background: rgba(12, 10, 9, 0.8); color: #f1eadf; font-size: 1.05rem; cursor: pointer; }
-.dl-x:hover { background: #3a2f25; }
-.dl-says { margin: 0; font-family: var(--font-serif); font-size: 1.22rem; line-height: 1.45; color: #fbf1de; }
-.dl-answers { display: grid; gap: 9px; }
-.dl-answers button { min-height: 52px; padding: 11px 16px; border: 2px solid #000; border-radius: 9px; background: #352d26; box-shadow: 0 0 0 1px #5a4d3f; color: #fbf1de; font: inherit; font-size: 1.05rem; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; touch-action: manipulation; }
-.dl-answers button:hover { background: #4a3d30; box-shadow: 0 0 0 1px var(--c); }
-.dl-answers button:focus-visible, .dl-x:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
-.dl-tip { margin: 0; color: #b8ab99; font-size: 0.94rem; line-height: 1.4; }
+.dl[data-mode='meet'] .dl-head { flex: 1; grid-template-rows: auto 1fr; min-height: 300px; }
+.dl[data-mode='meet'] .gs-face { width: 236px; height: 236px; }
+.dl[data-mode='meet'] .dl-talk { align-self: end; padding-bottom: 34px; }
+.dl[data-mode='meet'] .gs-say { font-size: 1.16rem; }
+.dl-answers { flex: none; display: grid; gap: 12px; justify-items: end; padding: 17px 16px 15px; border-top: 3px solid var(--tinta); background: linear-gradient(#4b3425, #2d1f16); }
+.dl-answers button { width: min(560px, 100%); min-height: 56px; padding: 7px 17px 9px; box-shadow: inset 0 2px 0 rgba(255, 226, 170, 0.28), 0 0 0 2px #dfa339; font: 700 1.12rem/1.24 var(--font-sans); text-align: left; cursor: pointer; }
+.dl-hint { display: flex; align-items: center; gap: 8px; width: min(560px, 100%); margin: 0; color: #eed9b2; font-size: 1rem; line-height: 1.32; }
+.dl-hint .hd-i { --s: 42px; margin: -6px 0; }
 
+/* =========================================================================
+   EN EL ORDENADOR, la ficha a un lado y con la bolsa en grande
+   ========================================================================= */
+@media (min-width: 861px) {
+  .gs-side .pt-card.gs-detail.dl-trade { grid-template: 'pic' auto 'name' auto 'qty' auto 'buy' auto / minmax(0, 1fr); gap: 12px; padding: 14px 16px 18px; }
+  .gs-side .dl-trade .gs-pic { width: auto; margin-inline: -16px; }
+  .gs-side .gs-pic > .dl-bag { --b: 148px; }
+  .dl-trade .gs-name p { justify-content: space-between; }
+  .dl-trade .gs-buy { grid-auto-flow: row; gap: 10px; }
+}
+@media (min-width: 861px) and (max-height: 900px) {
+  .gs-side .gs-pic > .dl-bag { --b: 116px; }
+}
+
+/* =========================================================================
+   MÁS ESTRECHO
+   ========================================================================= */
+@media (max-width: 860px) {
+  /* Lo que puedes preguntarle, en una sola fila que se arrastra */
+  .dealer-ask { flex-wrap: nowrap; margin: -3px -8px 5px -3px; padding: 3px 20px 4px 3px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+  .dealer-ask::-webkit-scrollbar { display: none; }
+  .dealer-ask button, .dealer-ask p { white-space: nowrap; }
+}
 @media (max-width: 700px) {
-  .dl-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'table' 'trade' 'ask'; grid-template-rows: none; }
-  /* Comprar siempre a mano, sin bajar hasta el final */
-  .dl-body > .dl-trade { position: sticky; bottom: -16px; z-index: 5; margin: 0 -14px; padding: 12px 14px 14px; border-top: 1px solid #4a4036; background: #1b1917; }
-  .dl-scene { min-height: 200px; margin: -16px -14px 0; padding: 18px 14px 0; gap: 12px; background-size: 260%; }
-  .dl-scene[data-who='barbero'] { background-size: 420%; }
-  .dl-scene[data-who='loba'] { background-size: 460%; }
-  .dl-scene .npc-sprite-frame { width: 138px !important; height: 138px !important; }
-  .dl-plate { padding-bottom: 18px; }
-  .dl-plate h2 { font-size: 1.45rem; }
-  .dl-says { font-size: 1.12rem; }
+  .dl-head .gs-face { width: 100px; height: 100px; }
+  .dl-head h2 { display: block; height: auto; font-size: 1.12rem; line-height: 1.1; }
+  .dl-head h2::before { display: none; }
+  .dl-head h2 span { display: block; width: auto; font-size: 0.98rem; }
+  .dl-head h2 small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dl-talk .gs-say { display: block; min-height: 0; margin-bottom: 7px; font-size: 1rem; }
+  .dealer-you { margin-bottom: 5px; padding: 2px 11px 3px; font-size: 0.94rem; }
+  .dealer-ask button, .dealer-ask p { min-height: 44px; padding: 2px 13px 4px; font-size: 0.98rem; }
+  .dl-band { gap: 7px; padding: 2px 8px 3px 5px; }
+  .dl-trust { gap: 7px; }
+  .dl-trust > .d-apreton { --s: 46px; }
+  .dl-bar { height: 27px; padding: 0 8px; gap: 6px; }
+
+  .dl-top { padding: 8px 7px 16px; }
+  .dl-next { height: 34px; margin: 4px 0 6px 2px; padding-right: 11px; }
+  .dl-next .dl-i { --s: 46px; }
+  .dl-next small { font-size: 0.96rem; }
+  .dl-thing { --s: 64px; top: 3px; right: 10px; }
+  .dl-lots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px 4px; }
+  .dl-art { --b: min(112px, 27vw); }
+  .dl-card { padding: 2px 3px 4px; }
+  .dl-card strong { font-size: 0.98rem; }
+  .dl-card .cost { font-size: 1.04rem; }
+  .dl-marks { right: -3px; left: -3px; }
+  .dl-marks .dl-q { padding-inline: 5px; font-size: 0.86rem; }
+  .dl-marks .gs-count { padding: 0 5px; font-size: 0.9rem; }
+  .dealer-note { bottom: 6px; padding-inline: 7px; font-size: 0.86rem; }
+  .hg-taken .dl-i { --s: 58px; }
+  .hg-debt > .dl-i { --s: 70px; }
+  .hg-debt strong { font-size: 1.12rem; }
+
+  .dealer-load { flex-wrap: wrap; }
+  .dealer-load p { flex-basis: calc(100% - 70px); }
+  .dealer-load .pt-go { flex: 1; min-height: 48px; }
+
+  .dl-five { padding-top: 26px; }
+  .dl-five .dl-bag { --b: min(148px, 36vw); margin: 0 max(-49px, -12vw); }
+  .dl-note { --s: 178px; }
+  .dl-trade .gs-buy { gap: 8px; }
+  .dl-trade .gs-buy .pt-go { padding-inline: 2px 6px; gap: 4px; font-size: 1.02rem; }
+  .dl-trade .gs-buy .pt-go .hd-i, .dl-trade .gs-buy .pt-go .dl-i { --s: 38px; margin: -5px -1px; }
+  .dl-trade .gs-buy .pt-go > span { white-space: nowrap; }
+  .dl[data-mode='lots'] .hg-lot:not(.far) .dl-art { --b: min(98px, 24vw); }
+  .dl[data-mode='meet'] .gs-cash { display: none; }
+  .dl[data-mode='meet'] .gs-face { width: 156px; height: 156px; }
+  .dl[data-mode='meet'] .dl-talk { padding-bottom: 14px; }
+  .dl[data-mode='meet'] .gs-say { font-size: 1.05rem; }
+  .dl-answers { padding: 14px 11px 13px; }
+}
+@media (max-width: 385px) {
+  .dl-head .gs-face { width: 84px; height: 84px; }
+  .dl-head h2 { font-size: 1rem; }
+  .dl-head h2 span { font-size: 0.88rem; }
+  .dl-bar em { font-size: 0.88rem; }
+  .dl-card strong { font-size: 0.93rem; }
+  .dl-qty .d-pesa { --s: 58px; }
+  .dl-qty .dl-bag { --b: 58px; }
+  .dl-qty b { bottom: 11px; font-size: 0.94rem; }
+  .dl-trade .pt-go { font-size: 1rem; }
+  .dl-trade .pt-go .hd-i, .dl-trade .pt-go .dl-i { --s: 38px; }
+}
+/* Pantallas bajitas: la ficha, más apretada, para que se vea la mesa */
+@media (max-width: 860px) and (max-height: 690px) {
+  .dl .gs-main-area { overflow-x: hidden; }
+  .gs-side .pt-card.gs-detail.dl-trade { grid-template-columns: 54px minmax(0, 1fr); gap: 4px 10px; padding: 7px 9px 11px; }
+  .gs-side .dl-trade .gs-pic { --s: 46px; width: 54px; height: 50px; }
+  .gs-side .gs-pic > .dl-bag { --b: 46px; }
+  .dl-qty button { height: 58px; }
+  .dl-qty .d-pesa { --s: 56px; }
+  .dl-qty .dl-bag { --b: 54px; }
+  .dl-qty b { bottom: 10px; }
+  .dl[data-mode='meet'] .dl-head { min-height: 200px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dl-art { transition: none; }
 }

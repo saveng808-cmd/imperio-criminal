@@ -2,10 +2,10 @@
    Cada regla se enciende sola cuando su lámina existe: ui/painted.js le pone a <html> la clase art-<nombre>.
    Mientras no exista, manda el fondo prestado de dealer.css, haggle.css, jobs.css o lab.css. */
 
-/* --- LOS PROVEEDORES --- quien habla está a la izquierda, así que se enseña el lado derecho del cuadro */
-.art-barberia .dl-scene[data-who='barbero'] { background: #14110f url('assets/era2/barberia.jpg') 60% 45% / cover; }
-.art-naviera .dl-scene[data-who='practico'] { background: #14110f url('assets/era2/naviera.jpg') 60% 45% / cover; }
-.art-perrera .dl-scene[data-who='loba'], .art-perrera .dl-scene[data-who='perros'] { background: #14110f url('assets/era2/perrera.jpg') 60% 45% / cover; }
+/* --- LOS PROVEEDORES --- lo que se ve detrás de cada uno (el resto del fondo, en dealer.css) */
+.art-barberia .dl-scene[data-who='barbero'] { --scene: url('assets/era2/barberia.jpg'); --at: 60% 45%; }
+.art-naviera .dl-scene[data-who='practico'] { --scene: url('assets/era2/naviera.jpg'); --at: 60% 45%; }
+.art-perrera .dl-scene[data-who='loba'], .art-perrera .dl-scene[data-who='perros'] { --scene: url('assets/era2/perrera.jpg'); --at: 60% 45%; }
 
 /* --- LOS ENCARGOS, LA GUERRA, LAS CÁMARAS Y LA FICHA DE CADA UNO --- */
 .art-material .op-art[data-art='trastero'] { background: #14110f url('assets/era2/material.jpg') 50% 45% / cover; }

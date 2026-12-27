@@ -79,10 +79,6 @@
   .rd-two { grid-template-columns: 1fr; gap: 10px; }
 }
 
-/* --- EL PROVEEDOR QUE YA NO TE VENDE --- */
-.dealer-shut { display: flex; flex-direction: column; gap: 10px; color: #f1e6d5; font-size: 0.96rem; line-height: 1.45; }
-.dealer-shut p { margin: 0; }
-
 /* --- EL CIERRE DE LA ERA I --- */
 .rd-chapter { position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; overflow-y: auto; padding: 24px 16px; background: linear-gradient(180deg, rgba(8, 6, 5, 0.72), rgba(8, 6, 5, 0.94) 70%), #0a0807 url('assets/scene_esquina.jpg') 50% 40% / cover; }
 .rd-end { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(640px, 100%); text-align: center; }

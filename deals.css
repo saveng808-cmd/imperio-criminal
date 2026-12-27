@@ -107,7 +107,9 @@
 .ng-head h2 { margin: 0; font-family: var(--font-serif); font-size: 1.36rem; line-height: 1.15; color: #fff6e4; }
 .ng-head p { margin: 4px 0 0; color: #dccfbc; font-size: 0.98rem; line-height: 1.4; }
 .ng-head p b { color: #ffd98a; white-space: nowrap; }
-.ng-head .dl-x { position: absolute; top: 9px; right: 9px; }
+.ng-head .dl-x { position: absolute; top: 9px; right: 9px; min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; background: rgba(12, 10, 9, 0.8); color: #f1eadf; font-size: 1.05rem; cursor: pointer; }
+.ng-head .dl-x:hover { background: #3a2f25; }
+.ng-head .dl-x:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
 .ng-head .dl-x svg { width: 22px; height: 22px; }
 .ng-body { display: grid; gap: 20px; padding: 16px 18px 8px; }
 .ng-body p, .ng-ready p { margin: 0; }

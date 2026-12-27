@@ -1483,57 +1483,15 @@
       dealerOrderGrams = Math.max(Math.min(least, selSlot.stockGrams), Math.min(selSlot.stockGrams, dealerOrderGrams || 5));
     }
 
-    // Hablar con él: si guarda algo más y si tiene lo que te han pedido
-    // Y si es verdad lo que se dice en El Patio de los precios
-    const rum = talk.rumour;
-    const askHtml = shut ? '' : `
-      <div class="dealer-ask">
-        ${rum ? `<button data-action="dealer-ask-rumour" data-id="${rum.id}">${esc(rum.text)} <small>Lo cuenta ${esc(IC.Patio.person(state, rum.who).name.replace(/^(El|La|Un|Una) /, (a) => a.toLowerCase()))} en El Patio</small></button>` : ''}
-        ${talk.done ? '<p>Hoy no hay más. Mañana puedes preguntarle.</p>' : `<button data-action="dealer-ask-more">${talk.question}</button>`}
-        ${talk.wanted
-          .map((w) => `<button data-action="dealer-ask-strain" data-id="${w.strainId}" ${w.refused ? 'disabled' : ''}>¿Tienes ${esc(w.name)}? <small>${w.coming ? (talk.later ? 'Intentará traerla' : 'Mañana intenta traerla') : w.refused ? 'Hoy no le queda' : `Te la ${w.who.length > 1 ? 'piden' : 'pide'} ${esc(w.who.join(' y '))}`}</small></button>`)
-          .join('')}
-      </div>`;
-
-    // Lo que no es hierba también te lo compra: lo de los encargos y, con laboratorio, lo que hagas en él
-    const loads = IC.State.getContrabandSlots(state);
-    const cash = (n) => `+${n.toLocaleString('es-ES', { useGrouping: 'always' })} €`;
-    const cartelDeliverHtml =
-      loads.length === 0
-        ? ''
-        : `
-          <div class="dealer-take">
-            <h3>Que te compre lo demás</h3>
-            <p>${state.era === 0 ? `Tú no tienes a quién vendérselo, y ${esc(def.dealerName)} sí. Además, se fía más de ti.` : 'Paga al momento, pero menos que en la calle. Si le llevas mucho seguido, cada vez paga peor.'}</p>
-            ${loads
-              .map(({ sl, idx }) => {
-                const it = IC.Catalog.CONTRABAND_CATALOG[sl.itemId];
-                if (!it) return '';
-                const x = look(state, sl, 42);
-                const all = IC.Actions.getCartelContrabandOffer(state, def.id, sl, sl.grams);
-                const half = sl.grams >= 20 ? IC.Actions.getCartelContrabandOffer(state, def.id, sl, Math.ceil(sl.grams / 2)) : null;
-                const fact = all.drop < 0.75 ? '<em class="mid">Es mucho de una vez: paga menos</em>' : it.preferredCartel === def.id ? '<em>Es lo que mejor vende su gente</em>' : '';
-                return `
-                  <div class="dealer-load">
-                    ${x.art}
-                    <p><strong>${esc(x.name)}</strong><small>${IC.State.formatSlotAmount(sl)}${x.q ? `, calidad ${esc(x.q.name.toLowerCase().replace('+', ''))}` : ''}</small>${fact}</p>
-                    ${half ? `<button data-action="dealer-deliver-contra" data-id="${idx}" data-grams="${half.n}">La mitad<b>${cash(half.pay)}</b></button>` : ''}
-                    <button data-action="dealer-deliver-contra" data-id="${idx}">${half ? 'Todo' : 'Vendérselo'}<b>${cash(all.pay)}</b></button>
-                  </div>`;
-              })
-              .join('')}
-          </div>
-        `;
-
     // Con tu propio local se compra por lotes y negociando (ui/haggle.js)
     if (state.era > 0 && !shut) {
-      IC.HaggleUI.render(state, def, rel, talk, body, { ask: askHtml, goods: cartelDeliverHtml }, quiet);
+      IC.HaggleUI.render(state, def, rel, talk, body, quiet);
       modal.classList.remove('hidden');
       speak(rel.lastDialogue || def.greeting);
       return;
     }
 
-    const said = IC.DealerUI.shop(state, def, rel, talk, body, { ask: askHtml, goods: cartelDeliverHtml }, { sel: selSlot, grams: dealerOrderGrams, shut, extra: IC.Road.priceMult(state, id) });
+    const said = IC.DealerUI.shop(state, def, rel, talk, body, { sel: selSlot, grams: dealerOrderGrams, shut, extra: IC.Road.priceMult(state, id) }, quiet);
     modal.classList.remove('hidden');
     speak(said);
   }
@@ -1553,6 +1511,7 @@
   function closeDealerModal() {
     if (IC.HaggleUI.busy()) return; // A mitad de un trato no te puedes ir
     IC.HaggleUI.reset();
+    IC.PlantUI.closeTip();
     const modal = document.getElementById('modal-dealer');
     if (modal) modal.classList.add('hidden');
     activeDealerId = null;
@@ -1572,7 +1531,7 @@
     renderAll,
     deliveries,
     getTab: () => activeTab,
-    util: { esc, weedChip: renderWeedChip, slotChip: renderSlotChip, formatRichChatText, markStrains, formatDuration, formatVirtualDuration, formatClock },
+    util: { esc, look, weedChip: renderWeedChip, slotChip: renderSlotChip, formatRichChatText, markStrains, formatDuration, formatVirtualDuration, formatClock },
     renderHeader,
     renderActiveTab,
     renderLog,

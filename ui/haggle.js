@@ -1,13 +1,15 @@
 // Imperio Criminal — ui/haggle.js
 // Comprar por lotes desde que tienes un local. Primero, tu oferta: hasta cuánto te gastas y cuántos gramos quieres, y se ve
 // qué te llega de su mesa. Luego cierras así o le aprietas: lo que sacas sube solo hasta que tocas «¡Trato!» o él se planta.
-// Las reglas están en core/haggle.js, los gestos y lo que dicen en data/haggle.js, y los estilos en haggle.css.
+// Las reglas están en core/haggle.js, los gestos y lo que dicen en data/haggle.js, y los estilos en haggle.css. La cabecera,
+// la mesa con sus bolsas y lo que le debes son las mismas piezas que en la Era I (ui/dealer.js).
 // También pinta la sección Comprar de Tu banda.
 
 (function (global) {
   'use strict';
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
   const H = IC.Haggle;
+  const D = IC.DealerUI;
 
   const LEAD = 1100; // Lo que tarda en empezar: da tiempo a poner el dedo en el botón
   const ROOKIE = 2; // Los primeros tratos se explican
@@ -16,9 +18,9 @@
 
   const esc = (s) => IC.View.util.esc(s);
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-  const euros = (n) => `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`;
-  const grams = (n) => (n > 999 ? IC.State.formatWeight(n) : `${Math.round(n)} g`);
-  const perGram = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES', { useGrouping: 'always' })} €/g`;
+  const euros = (n) => `${IC.State.dots(Math.round(n))}\u00a0€`;
+  const grams = (n) => (n > 999 ? IC.State.formatWeight(n) : `${Math.round(n)}\u00a0g`);
+  const perGram = (n) => `${(Math.round(n * 10) / 10).toLocaleString('es-ES', { useGrouping: 'always' })}\u00a0€/g`;
   const strain = (id) => IC.Catalog.WEED_STRAINS[id].name;
   const quality = (id) => IC.Catalog.WEED_QUALITIES[id];
   const street = (l) => IC.Catalog.getStreetPricePerGram(l.strainId, l.qualityId);
@@ -36,8 +38,6 @@
   const ICON = {
     minus: SVG('M6 12h12'),
     plus: SVG('M12 6v12M6 12h12'),
-    eye: SVG('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z'),
-    lock: SVG('M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z'),
   };
 
   // Lo que pone main.js: { state(), whenDone(res, fn), done(res, sonido) }
@@ -118,188 +118,156 @@
   // =========================================================================
   // LA VENTANA
   // =========================================================================
-  function control(id, label, value, shown, min, max, stepBy, tip) {
+  // Una barra con su menos y su más. note: si has llegado al tope, cuál es
+  function control(id, pic, label, value, shown, min, max, stepBy, note) {
     const lo = Math.floor(min / stepBy) * stepBy;
     const hi = Math.ceil(max / stepBy) * stepBy;
     const p = hi > lo ? clamp(((value - lo) / (hi - lo)) * 100, 0, 100) : 100;
     return `
       <div class="hg-ctl" data-key="ctl-${id}">
+        ${pic}
         <label for="hg-${id}">${label}</label>
-        <div class="hg-step">
-          <button data-hg="step" data-key="${id}-less" data-id="${id}" data-n="-1" aria-label="Menos" ${value <= min ? 'disabled' : ''}>${ICON.minus}</button>
-          <output for="hg-${id}">${shown}</output>
-          <button data-hg="step" data-key="${id}-more" data-id="${id}" data-n="1" aria-label="Más" ${value >= max ? 'disabled' : ''}>${ICON.plus}</button>
-        </div>
+        <button data-hg="step" data-key="${id}-less" data-id="${id}" data-n="-1" aria-label="Menos" ${value <= min ? 'disabled' : ''}>${ICON.minus}</button>
         <input type="range" id="hg-${id}" data-hg-set="${id}" min="${lo}" max="${hi}" step="${stepBy}" value="${value}" style="--p:${p.toFixed(1)}%" aria-valuetext="${shown}" ${hi > lo ? '' : 'disabled'}>
-        ${tip ? `<small>${tip}</small>` : ''}
+        <button data-hg="step" data-key="${id}-more" data-id="${id}" data-n="1" aria-label="Más" ${value >= max ? 'disabled' : ''}>${ICON.plus}</button>
+        <output for="hg-${id}">${shown}${note ? `<small>${note}</small>` : ''}</output>
       </div>`;
   }
 
   // Una variedad de la mesa. r: lo que pide por los gramos que quieres; sin r, solo se enseña
-  function lotRow(state, l, talk, r, L) {
-    const q = quality(l.qualityId);
+  function lotOf(state, l, talk, r, L) {
     const tag = talk.notes[l.slotId];
-    const far = r && !r.ok;
-    const never = far && H.priceOf(state, on.id, l, L.least) > L.funds; // Ni gastándotelo todo
-    const cost = !r
-      ? `<b>${grams(l.stockGrams)}</b>`
-      : r.short
-      ? `<b class="no">Solo ${grams(l.stockGrams)}</b>`
-      : `<b>${euros(r.price)}</b><small>${never ? 'No te llega' : perGram(r.price / on.grams)}</small>`;
-    const inside = `
-      <span class="bud">${bud(l, 40)}</span>
-      <span class="what"><strong>${esc(strain(l.strainId))}</strong>${tag ? `<em class="dealer-note ${tag.tone}">${tag.text}</em>` : ''}<small><i style="color:${q.color}">${esc(q.name)}</i>${r ? `, quedan ${grams(l.stockGrams)}` : `. En la calle, ${IC.State.dots(street(l))} €/g`}${IC.MarketUI.tag(l.strainId)}</small></span>
-      <span class="cost">${cost}</span>`;
-    if (!r) return `<li class="hg-lot" data-key="${l.slotId}">${inside}</li>`;
-    const mine = on.slotId === l.slotId;
-    return `<li data-key="${l.slotId}"><button class="hg-lot ${mine ? 'on' : far ? 'far' : ''}" data-hg="lot" data-id="${l.slotId}" aria-pressed="${mine}" ${never ? 'disabled' : ''}>${inside}</button></li>`;
+    if (!r) return D.lot(l, { tag, price: perGram(street(l)), small: 'en la calle' });
+    const never = !r.ok && H.priceOf(state, on.id, l, L.least) > L.funds; // Ni gastándotelo todo
+    return D.lot(l, {
+      attrs: 'data-hg="lot"',
+      on: on.slotId === l.slotId,
+      far: !r.ok,
+      off: never,
+      tag,
+      price: r.short ? `Solo ${grams(l.stockGrams)}` : euros(r.price),
+      small: r.short ? '' : never ? 'No te llega' : perGram(r.price / on.grams),
+    });
   }
 
-  // La mesa de más cara a más barata, con una raya donde llega tu dinero
-  function table(state, o, talk, still) {
-    const lots = still ? (state.street.employers[on.id].stock || []).filter((l) => l.stockGrams > 0) : [];
-    const sorted = lots.slice().sort((a, b) => street(b) - street(a));
-    let rows = '';
-    if (still) rows = sorted.map((l) => lotRow(state, l, talk)).join('');
-    else {
+  // De más cara a más barata. Lo que no te llega se queda en su lado de la mesa, al otro lado de la raya de tiza
+  function table(state, def, o, talk, still) {
+    let lots = '';
+    if (still) {
+      const stock = (state.street.employers[on.id].stock || []).filter((l) => l.stockGrams > 0);
+      lots = stock.sort((a, b) => street(b) - street(a)).map((l) => lotOf(state, l, talk)).join('');
+    } else {
       const at = o.rows.findIndex((r) => r.price <= on.money);
       const line = `<li class="hg-line" data-key="line"><span>${at < 0 ? `Con ${euros(on.money)} no te llega a nada` : `Con ${euros(on.money)} llegas hasta aquí`}</span></li>`;
       // Si te llega para todo, la raya sobra
-      rows = o.rows.map((r, i) => (i && i === at ? line : '') + lotRow(state, r.lot, talk, r, o)).join('') + (at < 0 ? line : '');
+      lots = o.rows.map((r, i) => (i && i === at ? line : '') + lotOf(state, r.lot, talk, r, o)).join('') + (at < 0 ? line : '');
     }
-    return `
-      <section class="hg-table" data-key="table">
-        <h3>En la mesa <small>Trae más ${talk.next}</small></h3>
-        ${rows ? `<ul>${rows}</ul>` : '<p class="hg-none">No le queda nada.</p>'}
-        ${talk.taken ? `<p class="hg-taken">Otros se han llevado ${esc(talk.taken)}</p>` : ''}
-      </section>`;
+    return D.table(def, talk, { lots });
   }
 
-  function offer(state, o, v) {
-    const small = v.most > o.most; // Lo que hay en la mesa es menos de lo que te vendería
+  function offer(o, v) {
+    const all = on.money >= o.high && o.high >= o.funds;
+    const top = on.grams >= o.most && o.most >= v.most; // Si en la mesa hay menos de lo que te vendería, no es cosa suya
     return `
       <section class="hg-offer" data-key="offer">
-        ${control('money', 'Te gastas hasta', on.money, euros(on.money), o.low, o.high, o.mStep, '')}
-        ${control('grams', 'Quieres', on.grams, grams(on.grams), o.least, o.most, o.gStep, small ? '' : `Como mucho, ${grams(v.most)}`)}
+        ${control('money', IC.HudUI.icon('fajo'), 'Te gastas hasta', on.money, euros(on.money), o.low, o.high, o.mStep, all ? 'todo' : '')}
+        ${control('grams', D.art('bascula'), 'Quieres', on.grams, grams(on.grams), o.least, o.most, o.gStep, top ? 'su tope' : '')}
       </section>`;
   }
 
-  // Lo que arriesgas al apretarle y lo que sabes de él
-  function know(v) {
-    const risk = `Si se planta, te quita un ${Math.round((1 - H.LESS) * 100)} % o te cobra un ${Math.round((H.MORE - 1) * 100)} % más.`;
-    return v.knows
-      ? `<p class="hg-know yes">${ICON.eye}<span>Ya le tienes calado: cuando ${esc(lower(v.knows))}, está a punto de plantarse.</span></p>`
-      : `<p class="hg-know">${ICON.eye}<span>${risk} Antes suele escapársele un gesto: fíjate mientras le aprietas.</span></p>`;
-  }
-
-  function closing(state, o, v) {
-    const hit = o.hit;
-    if (!hit) {
-      return `<section class="hg-close" data-key="close"><p class="hg-sum">Con ${euros(on.money)} no te llega para ${grams(on.grams)} de nada. Pide menos o pon más dinero.</p></section>`;
-    }
+  // Lo que te da por eso, y cómo cerrarlo
+  function closing(o) {
+    const l = o.hit && o.hit.lot;
+    const off = l ? '' : 'disabled';
+    const sum = l
+      ? `${D.bag(l, on.grams)}<p><strong>${grams(on.grams)} de ${esc(strain(l.strainId))}</strong><span><b>${euros(o.hit.price)}</b><small class="dl-street">${D.art('farola')}<span>En la calle, <b>${euros(street(l) * on.grams)}</b></span></small></span></p>`
+      : `${D.art('vacia')}<p><strong>Con ${euros(on.money)} no te llega</strong><span>Pide menos de ${grams(on.grams)} o pon más dinero.</span></p>`;
     return `
       <section class="hg-close" data-key="close">
-        <p class="hg-sum"><b>${grams(on.grams)} de ${esc(strain(hit.lot.strainId))}</b> por <b>${euros(hit.price)}</b><small>En la calle se vende por ${euros(street(hit.lot) * on.grams)}</small></p>
+        <div class="hg-sum">${sum}</div>
         <div class="hg-btns">
-          <button data-hg="push" data-id="grams">Pedir más gramos</button>
-          <button data-hg="push" data-id="money">Pedir una rebaja</button>
-          <button class="plain" data-hg="deal">Cerrar así</button>
+          <button class="pt-go" data-hg="push" data-id="grams" ${off}>${D.art('pesa')}<span>Más gramos</span></button>
+          <button class="pt-go" data-hg="push" data-id="money" ${off}>${IC.HudUI.icon('fajo')}<span>Una rebaja</span></button>
+          <button class="pt-go calm" data-hg="deal" ${off}>${D.art('apreton')}<span>Cerrar así</span></button>
         </div>
       </section>`;
   }
 
-  // Lo que puede fiarte y lo que sabes de él
-  function extras(o, v, rel) {
+  // Que te fíe la mitad. Si hoy no puede ser, por qué
+  function credit(o, v, rel) {
     const price = o.hit ? o.hit.price : 0;
     const half = Math.floor(price / 2);
-    const credit =
-      price && lends(o, price)
-        ? `<label class="hg-credit"><input type="checkbox" data-hg-set="credit" ${on.credit ? 'checked' : ''}><span>Que te fíe la mitad<small>${on.credit ? `Pagas ${euros(price - half)} ahora y ${euros(half * H.FEE)} antes de ${v.hours} horas` : 'Le devuelves un 6 % más'}</small></span></label>`
-        : `<p class="hg-nolend">${rel.debt > 0 ? 'Mientras le debas dinero no te fía más.' : !o.fia ? 'Aún no se fía de ti como para adelantarte nada.' : `Te adelanta ${euros(o.fia)} como mucho: no llega a la mitad de esto.`}</p>`;
-    return `<section class="hg-more" data-key="more">${credit}${know(v)}</section>`;
+    const can = !!price && lends(o, price);
+    const small = on.credit
+      ? `Pagas ${euros(price - half)} ahora y ${euros(half * H.FEE)} antes de ${v.hours} horas`
+      : rel.debt > 0
+      ? 'Antes, págale lo que le debes'
+      : !o.fia
+      ? 'Aún no se fía tanto de ti'
+      : can || !price
+      ? `Le devuelves un ${Math.round((H.FEE - 1) * 100)}\u00a0% más`
+      : `Te adelanta ${euros(o.fia)} como mucho`;
+    return `<label class="hg-credit ${can ? '' : 'off'}" data-key="credit"><input type="checkbox" data-hg-set="credit" ${on.credit ? 'checked' : ''} ${can ? '' : 'disabled'}><span>Que te fíe la mitad<small>${small}</small></span></label>`;
   }
 
-  // Lo que le debes
-  function debt(state, def, rel) {
-    if (!(rel.debt > 0)) return '';
-    const v = Math.floor(state.worldMinutes);
-    const late = rel.debtDueAtV > 0 && v >= rel.debtDueAtV;
-    const left = Math.ceil(Math.max(0, rel.debtDueAtV - v) / 60);
-    const pay = Math.min(Math.floor(state.cash), rel.debt);
-    return `
-      <div class="hg-debt ${late ? 'late' : ''}" data-key="debt">
-        <p><strong>Le debes ${euros(rel.debt)}</strong><small>${late ? 'El plazo se ha pasado. Págale antes de que se enfade más.' : `Hasta el día ${IC.State.getVirtualDay(rel.debtDueAtV)} a las ${IC.State.formatVirtualHM(rel.debtDueAtV)}: ${left === 1 ? 'queda 1 hora' : `quedan ${left} horas`}`}</small></p>
-        <button data-action="dealer-pay-debt" data-id="${def.id}" ${pay < 1 ? 'disabled' : ''}>Pagar ${euros(Math.max(pay, 1))}</button>
-      </div>`;
+  // Lo que arriesgas al apretarle y lo que sabes de él: [título, texto]. Sale al tocar el ojo
+  function known(state, id) {
+    const v = H.view(state, id);
+    return v.knows
+      ? ['Ya le tienes calado', `Cuando ${lower(v.knows)}, está a punto de plantarse.`]
+      : ['Fíjate mientras le aprietas', `Antes de plantarse suele escapársele un gesto. Si se planta, te quita un ${Math.round((1 - H.LESS) * 100)}\u00a0% o te cobra un ${Math.round((H.MORE - 1) * 100)}\u00a0% más.`];
+  }
+  function eye(state, id, v) {
+    const [title, text] = known(state, id);
+    return `<button class="hg-know ${v.knows ? 'yes' : ''}" data-action="dl-tip" data-id="know">${D.art('ojo')}<span class="hd-sr">${title}: ${esc(lower(text))}</span></button>`;
   }
 
-  // Hoy no se puede negociar: por qué y, si ya habéis cerrado, qué te has llevado
-  function waiting(def, v) {
-    const l = v.last;
-    return `
-      <section class="hg-wait" data-key="wait">
-        <span>${ICON.lock}</span>
-        <p><strong>${v.done ? (l ? `Hoy ya habéis cerrado: ${grams(l.grams)} de ${esc(strain(l.strainId))} por ${euros(l.money)}` : 'Hoy no hay más tratos') : 'Ahora no puede ser'}</strong><small>${v.done && l ? `«${esc(v.stop)}»` : esc(v.stop)}</small></p>
-      </section>`;
+  // Cuando hoy no se puede negociar: por qué y, si ya habéis cerrado, qué te has llevado
+  const notice = (pic, title, text, button) => `
+        <article class="pt-card hg-wait" data-key="wait">${pic}<div><h3>${title}</h3><p>${text}</p></div>${button || ''}</article>`;
+  const lotLine = (l) => `${grams(l.grams)} de ${esc(strain(l.strainId))} por ${euros(l.money)}`;
+  function waiting(v) {
+    if (!v.done) return notice(IC.HudUI.icon('reloj'), 'Ahora no puede ser', esc(v.stop));
+    return v.last ? notice(D.bag(v.last, v.last.grams), 'Hoy ya habéis cerrado', `${lotLine(v.last)}.<small>${esc(v.stop)}</small>`) : notice(IC.HudUI.icon('candado'), 'Hoy no hay más tratos', esc(v.stop));
   }
 
-  // o: { plain: sin la confianza, extra: lo que sube o baja el precio por cómo os lleváis }
-  function head(def, rel, talk, o = {}) {
-    const tier = IC.Catalog.getTrustTierInfo(rel.trust);
-    const mood = o.extra || 1;
-    const off = Math.round((1 - tier.priceMult * mood) * 100);
-    const why = mood > 1 ? '. Está mosqueado contigo' : mood < 1 ? '. Está contento contigo' : '';
-    return `
-      <header class="dl-scene hg-head" data-who="${def.id}">
-        <div id="dealer-active-sprite-wrap">${face(def, 136, rel.lastMood)}</div>
-        <div class="dl-plate">
-          <h2>${esc(def.dealerName)}</h2><p>${esc(talk.title)}</p>
-          ${o.plain ? '' : `<div class="hg-trust" style="--n:${rel.trust}%"><span>Confianza <b>${rel.trust}</b></span><i></i><small>${esc(tier.label)}. ${off === 0 ? 'Te cobra lo justo' : off > 0 ? `Te cobra un ${off} % menos` : `Te cobra un ${-off} % más`}${why}</small></div>`}
-        </div>
-        <button class="dl-x" data-action="close-dealer" aria-label="Cerrar">✕</button>
-      </header>`;
-  }
+  const see = (el) => el && el.scrollIntoView({ block: 'nearest' });
 
-  // parts: lo que esta ventana comparte con la de la Era I ({ ask: preguntarle, goods: que te compre lo demás })
-  function render(state, def, rel, talk, el, parts, quiet) {
+  function render(state, def, rel, talk, el, quiet) {
     if (g) return; // Mientras le aprietas no se toca nada
     const v = H.view(state, def.id);
-    if (!on || on.id !== def.id) fresh(state, def.id);
+    const opening = !on || on.id !== def.id;
+    if (opening) fresh(state, def.id);
     const left = v.run; // Un trato que dejaste a medias (al recargar la página)
     const open = !v.stop && !left;
     const o = open ? fix(state) : null;
     const none = open && !o.lots.length;
     const poor = open && !none && o.funds < o.low;
     const still = !open || none || poor;
-    const middle = left
-      ? `<section class="hg-wait" data-key="wait"><p><strong>Habías dejado un trato a medias</strong><small>${grams(left.grams)} de ${esc(strain(left.strainId))} por ${euros(left.money)}</small></p><button data-hg="settle" data-id="${left.id}">Cerrarlo así</button></section>`
+    const side = left
+      ? notice(D.bag(left, left.grams), 'Habías dejado un trato a medias', `${lotLine(left)}.`, `<button class="pt-go" data-hg="settle" data-id="${left.id}">${D.art('apreton')}<span>Cerrarlo así</span></button>`)
       : v.stop
-      ? waiting(def, v)
+      ? waiting(v)
       : none
-      ? '<section class="hg-wait" data-key="wait"><p><strong>No le queda bastante para un trato</strong><small>Pregúntale si tiene algo más o vuelve cuando traiga género.</small></p></section>'
+      ? notice(D.art('vacia'), 'No le queda bastante para un trato', 'Pregúntale si tiene algo más o vuelve cuando traiga género.')
       : poor
-      ? `<section class="hg-wait" data-key="wait"><p><strong>No te llega</strong><small>Lo mínimo son ${grams(o.least)} y lo más barato cuesta ${euros(o.low)}. Tienes ${euros(state.cash)}.</small></p></section>`
-      : '';
-    IC.Paint.into(
+      ? notice(IC.HudUI.icon('fajo'), 'No te llega', `Lo mínimo son ${grams(o.least)}, y lo más barato cuesta ${euros(o.low)}.`)
+      : `<article class="pt-card hg-sheet" data-key="sheet">${offer(o, v)}${closing(o)}${credit(o, v, rel)}</article>`;
+    D.put(
       el,
-      `<div class="hg" style="--c:${def.color}">
-        ${head(def, rel, talk)}
-        <div class="hg-talk">
-          ${talk.last ? `<p class="dealer-you">${esc(talk.last)}</p>` : ''}
-          <p class="hg-says" id="dealer-speech-text">«${IC.View.util.formatRichChatText(rel.lastDialogue || def.greeting)}»</p>
-        </div>
-        ${debt(state, def, rel)}
-        <div class="hg-body ${still ? 'still' : ''}">
-          ${middle || offer(state, o, v)}
-          ${table(state, o, talk, still)}
-          ${still ? '' : closing(state, o, v) + extras(o, v, rel)}
-          <div class="hg-ask" data-key="ask">${parts.ask}${talk.ahead ? `<p class="dealer-ahead">${talk.ahead}</p>` : ''}</div>
-        </div>
-        ${parts.goods}
+      def,
+      'lots',
+      `${D.head(state, def, rel, talk, { line: rel.lastDialogue || def.greeting, you: talk.last, asks: D.asks(state, talk) })}
+      ${D.trust(def, rel, talk, IC.Road.priceMult(state, def.id), eye(state, def.id, v))}
+      <div class="gs-main-area">
+        ${D.board(def, `${D.debt(state, def, rel)}${table(state, def, o, talk, still)}${D.goods(state, def)}`)}
+        <div class="gs-side">${side}</div>
       </div>`,
       quiet
     );
     drawn = signature(state);
+    // Lo que te llevas, a la vista aunque haya otras más caras por delante
+    if (opening) requestAnimationFrame(() => see(el.querySelector('.hg-lot.on')));
   }
 
   // =========================================================================
@@ -321,24 +289,26 @@
   function bubble(text, kind) {
     const el = $('#hg-bubble');
     el.className = `hg-bubble ${kind}`;
-    el.textContent = kind === 'says' ? `«${text}»` : text;
+    el.textContent = text;
     void el.offsetWidth; // Que la animación vuelva a empezar
     el.classList.add('pop');
   }
 
   function paintRun() {
     const { def, run } = g;
-    body().innerHTML = `
-      <div class="hg-run" style="--c:${def.color}" data-way="${run.mode}">
+    const el = body();
+    el.dataset.mode = 'run';
+    el.innerHTML = `
+      <div class="hg-run" data-way="${run.mode}">
         <div class="dl-scene hg-stage" data-who="${def.id}">
-          <div id="hg-face">${face(def, 172, 'neutral')}</div>
+          <div class="gs-face"><div id="hg-face">${face(def, 172, 'neutral')}</div></div>
           <p class="hg-bubble" id="hg-bubble" aria-live="polite"></p>
         </div>
-        <div class="hg-chart" id="hg-chart">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path class="ghost"/><path class="line"/></svg>
-          <div class="hg-red" id="hg-red"><span>Si se planta pasada la raya, no hay trato</span></div>
+        <div class="hg-chart ${D.top(def)}" id="hg-chart">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path class="ghost"/><path class="edge"/><path class="line"/></svg>
+          <div class="hg-red" id="hg-red"><span>Pasada la raya, no hay trato</span></div>
           <div class="hg-cut hidden" id="hg-cut"></div>
-          <div class="hg-tip" id="hg-tip">${bud(run, 46)}</div>
+          <div class="hg-tip" id="hg-tip">${run.mode === 'grams' ? '' : IC.HudUI.icon('fajo')}</div>
           <p class="hg-num"><b id="hg-num"></b><span>${against()}</span></p>
         </div>
         <div class="hg-foot" id="hg-foot"></div>
@@ -366,12 +336,18 @@
     const x = H.gainAt(g.t);
     const line = path(0, g.t);
     $('.hg-chart .line').setAttribute('d', line);
+    $('.hg-chart .edge').setAttribute('d', line);
     $('.hg-chart .fill').setAttribute('d', `${line}L${X(g.t).toFixed(2)} ${up ? 100 : 0}L${X(0).toFixed(2)} ${up ? 100 : 0}Z`);
     $('.hg-chart .ghost').setAttribute('d', reveal > g.t ? path(g.t, reveal) : '');
     const tip = $('#hg-tip');
     tip.style.left = `${X(g.t).toFixed(2)}%`;
     tip.style.top = `${Y(x).toFixed(2)}%`;
-    tip.style.setProperty('--s', (up ? Math.min(1.5, 0.85 + (x - 1) * 0.7) : 1).toFixed(2));
+    // La bolsa engorda con lo que le sacas y el fajo que le das adelgaza
+    if (up && g.bag !== D.bagFor(g.run.grams * x)) {
+      g.bag = D.bagFor(g.run.grams * x);
+      tip.innerHTML = D.bag(g.run, g.run.grams * x);
+    }
+    tip.style.setProperty('--k', (up ? Math.min(1.45, 0.9 + (x - 1) * 0.5) : Math.max(0.66, 1.2 / x)).toFixed(2));
     const red = $('#hg-red');
     const y = Y(H.BREAK);
     red.classList.toggle('hidden', y < 4 || y > 96);
@@ -392,8 +368,8 @@
     $('#hg-foot').innerHTML = html;
   }
   const stopButton = (off) => `
-    ${g.knows ? `<p class="hg-know yes">${ICON.eye}<span>Ojo cuando ${esc(lower(g.knows))}.</span></p>` : ''}
-    <button class="hg-stop" data-hg="stop" ${off ? 'disabled' : ''}>¡Trato!</button>`;
+    ${g.knows ? `<p class="hg-eye">${D.art('ojo')}<span>Ojo cuando ${esc(lower(g.knows))}</span></p>` : ''}
+    <button class="pt-go hg-stop" data-hg="stop" ${off ? 'disabled' : ''}>${D.art('apreton')}<span>¡Trato!</span></button>`;
 
   function setMode(mode) {
     g.mode = mode;
@@ -408,7 +384,7 @@
       $('[data-hg="stop"]').focus({ preventScroll: true });
       g.last = 0;
       g.raf = requestAnimationFrame(loop);
-    } else if (mode === 'pause') foot('<button class="hg-stop calm" data-hg="resume">Seguir</button>');
+    } else if (mode === 'pause') foot('<button class="pt-go hg-stop" data-hg="resume"><span>Seguir</span></button>');
   }
 
   function loop(ts) {
@@ -449,7 +425,7 @@
       $('#hg-face').className = 'mv-shake';
       $('.hg-run').classList.add('bust');
     }
-    foot('<button class="hg-stop" disabled>¡Trato!</button>');
+    foot(`<button class="pt-go hg-stop" disabled>${D.art('apreton')}<span>¡Trato!</span></button>`);
     const mine = g;
     hooks.whenDone(IC.Actions.haggleEnd(hooks.state(), g.def.id, g.run.id, Math.round((planted ? g.cutAt : g.t) * 1000)), (res) => {
       if (g !== mine) return;
@@ -486,15 +462,16 @@
     speak(res.say);
     const o = outcome(res);
     const facts = [];
-    if (res.trust) facts.push(`<li class="${res.trust > 0 ? 'up' : 'down'}">${res.trust > 0 ? '+' : '−'}${Math.abs(res.trust)} de confianza</li>`);
-    if (!planted && res.kind !== 'none') facts.push(`<li>Se plantaba en ${res.mode === 'grams' ? grams(res.far) : euros(res.far)}</li>`);
-    if (res.owe) facts.push(`<li>Le debes ${euros(res.owe)}. ${esc(res.due)}</li>`);
-    if (res.learnt) facts.push(`<li class="eye">${ICON.eye}<span>Le has calado: cuando ${esc(lower(res.tell))}, está a punto de plantarse.</span></li>`);
-    else if (res.tell && res.left > 0) facts.push(`<li class="eye">${ICON.eye}<span>Te has fijado en que ${esc(lower(res.tell))}. Puede que signifique algo.</span></li>`);
+    const fact = (pic, text, cls) => facts.push(`<li class="${cls || ''}">${pic}<span>${text}</span></li>`);
+    if (res.trust) fact(D.art('apreton'), `${res.trust > 0 ? '+' : '−'}${Math.abs(res.trust)} de confianza`, res.trust > 0 ? 'up' : 'down');
+    if (!planted && res.kind !== 'none') fact(IC.HudUI.icon('candado'), `Se plantaba en ${res.mode === 'grams' ? grams(res.far) : euros(res.far)}`);
+    if (res.owe) fact(D.art('pagare'), `Le debes ${euros(res.owe)}. ${esc(res.due)}`);
+    if (res.learnt) fact(D.art('ojo'), `Le has calado: cuando ${esc(lower(res.tell))}, está a punto de plantarse.`, 'eye');
+    else if (res.tell && res.left > 0) fact(D.art('ojo'), `Te has fijado en que ${esc(lower(res.tell))}. Puede que signifique algo.`, 'eye');
     setMode('end');
     foot(`
-      <div class="hg-out ${o.tone}"><h3>${o.title}</h3><p>${o.text}</p>${facts.length ? `<ul>${facts.join('')}</ul>` : ''}</div>
-      <button class="hg-stop calm" data-hg="end">Listo</button>`);
+      <article class="pt-card hg-out ${o.tone}"><h3>${o.title}</h3><p>${o.text}</p>${facts.length ? `<ul>${facts.join('')}</ul>` : ''}</article>
+      <button class="pt-go hg-stop" data-hg="end"><span>Listo</span></button>`);
     $('[data-hg="end"]').focus({ preventScroll: true });
     if (!planted) reveal();
   }
@@ -548,13 +525,15 @@
     $('.hg-run').dataset.mode = 'ready';
     bubble('A ver, dime.', 'says');
     foot(`
-      <div class="hg-rules">
-        <p>Cada segundo le sacas más. Toca <b>¡Trato!</b> cuando te parezca bien.</p>
-        <p>Si se planta antes, ${mode === 'grams' ? `te quita un ${Math.round((1 - H.LESS) * 100)} %` : `te cobra un ${Math.round((H.MORE - 1) * 100)} % más`}. Pasada la raya roja, no hay trato.</p>
-        <p class="hg-know yes">${ICON.eye}<span>Fíjate en sus gestos: hay uno que avisa de que va a plantarse.</span></p>
-      </div>
-      <button class="hg-stop" data-hg="go" data-id="${mode}">Empezar</button>
-      <button class="hg-back" data-hg="back">Volver</button>`);
+      <ul class="hg-rules">
+        <li>${mode === 'grams' ? D.art('pesa') : IC.HudUI.icon('fajo')}<span>Cada segundo le sacas más. Toca <b>¡Trato!</b> cuando te parezca bien.</span></li>
+        <li>${D.art('vacia')}<span>Si se planta antes, ${mode === 'grams' ? `te quita un ${Math.round((1 - H.LESS) * 100)}\u00a0%` : `te cobra un ${Math.round((H.MORE - 1) * 100)}\u00a0% más`}. Pasada la raya roja, no hay trato.</span></li>
+        <li>${D.art('ojo')}<span>Fíjate en sus gestos: hay uno que avisa de que va a plantarse.</span></li>
+      </ul>
+      <div class="hg-two">
+        <button class="pt-go calm" data-hg="back"><span>Volver</span></button>
+        <button class="pt-go" data-hg="go" data-id="${mode}"><span>Empezar</span></button>
+      </div>`);
     $('[data-hg="go"]').focus({ preventScroll: true });
   }
 
@@ -644,6 +623,7 @@
         if (what === 'lot') want(state, b.dataset.id);
         else if (what === 'step') step(state, b.dataset.id, Number(b.dataset.n));
         again(false);
+        if (what === 'lot') see($('.hg-lot.on')); // Al cruzar la raya cambia de fila
       }
     });
     el.addEventListener('input', (e) => {
@@ -703,13 +683,14 @@
     return JSON.stringify([id, Math.floor(state.cash), Math.floor(state.worldMinutes / 60), rel.trust, rel.debt, rel.meet, d.day, d.run && d.run.id, rel.stock.map((l) => [l.slotId, l.stockGrams]), IC.State.getContrabandSlots(state).map((x) => [x.idx, x.sl.grams])]);
   }
   function refresh(state) {
-    if (!(state.era > 0) || g || !hooks || !isOpen() || !IC.View.getActiveDealerId() || drawn === signature(state)) return;
+    if (g || !hooks || !isOpen() || !IC.View.getActiveDealerId() || drawn === signature(state)) return;
     IC.View.renderDealerModal(state, IC.View.getActiveDealerId(), false, true);
+    drawn = signature(state); // En la Era I la ventana la pinta ui/dealer.js
   }
 
   IC.HaggleUI = {
     init: (h) => (hooks = h),
-    render, tab, refresh, reset, busy, head, debt,
+    render, tab, refresh, reset, busy, known,
     _test: { offer: () => on, game: () => g, finish, fix, set: (o) => Object.assign(on, { slotId: '' }, o) },
   };
 })(window);

@@ -744,6 +744,9 @@
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.closeDealerModal();
           break;
+        case 'dl-tip':
+          IC.DealerUI.tip(state, id, btn);
+          break;
         case 'dealer-meet':
           whenDone(IC.Actions.greetDealer(state, IC.View.getActiveDealerId(), id), (res) => handleActionResult(res, 'stamp', btn));
           break;
@@ -797,9 +800,9 @@
           whenDone(res, (r) => {
             if (r.slotId) IC.View.pickDealerSlot(r.slotId); // Lo que acaba de sacar, listo para comprarlo
             handleActionResult(r, 'click', btn);
-            // En el móvil la mesa crece por arriba y empujaría su respuesta fuera de la vista
-            const said = document.getElementById('dealer-speech-text');
-            if (said && window.matchMedia('(max-width: 740px)').matches) said.scrollIntoView({ block: 'center' });
+            const bag = r.slotId && document.querySelector(`#modal-dealer .hg-lot[data-id="${r.slotId}"]`);
+            // En una pantalla bajita no cabe entera: que se vean el nombre y el precio
+            if (bag) bag.scrollIntoView({ block: bag.offsetHeight > bag.closest('.gs-scroll').clientHeight ? 'end' : 'nearest', behavior: 'smooth' });
           });
           break;
         }

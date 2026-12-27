@@ -433,14 +433,14 @@
   // Un papelito junto a lo que has tocado. Se quita al tocar en otro lado o al mover la página
   let bubble = null;
   let shown = '';
-  function tip(state, id, btn) {
+  const tip = (state, id, btn) => note(btn, id, meaning(state, id));
+  // m: [dibujo, título, texto]. id: el mismo dos veces seguidas lo quita
+  function note(btn, id, m) {
     const same = shown === id;
     closeTip();
-    if (same) return;
-    const m = meaning(state, id);
-    if (!m) return;
+    if (same || !m) return;
     bubble = document.createElement('div');
-    bubble.className = 'pt-tip';
+    bubble.className = `pt-tip ${btn.closest('.modal-backdrop') ? 'over' : ''}`;
     bubble.setAttribute('role', 'status');
     bubble.innerHTML = `${m[0]}<div><strong>${esc(m[1])}</strong><p>${esc(m[2])}</p></div>`;
     document.body.append(bubble);
@@ -463,9 +463,9 @@
     return true;
   }
   document.addEventListener('click', (e) => {
-    if (bubble && !e.target.closest('[data-action="pt-tip"]')) closeTip();
+    if (bubble && !e.target.closest('[data-action="pt-tip"], [data-action="dl-tip"]')) closeTip();
   });
   window.addEventListener('scroll', closeTip, { passive: true });
 
-  IC.PlantUI = { render, pic, bit, spell, tip, closeTip, pickGear };
+  IC.PlantUI = { render, pic, bit, spell, tip, note, closeTip, pickGear };
 })(window);
