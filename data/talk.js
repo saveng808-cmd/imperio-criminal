@@ -119,6 +119,8 @@
     compro: ['He comprado {item}. Han sido {money}.'],
     obra: ['Empieza la obra: {item} pasa a nivel {n}. Cuesta {money}.'],
     caja: ['He vaciado la caja de la tapadera: {money}.'],
+    oficio: ['Desde hoy me encargo de {item}.', 'Lo mío va a ser {item}.'],
+    'oficio-pide': ['{mate}, ¿te encargas tú de {item}?', '{mate}, ¿qué te parece encargarte de {item}?'],
     ficho: ['{who} entra en la banda. Me ha pedido {money}.', 'He fichado a {who} por {money}.'],
     echo: ['{who} ya no está en la banda.'],
     prima: ['Le he dado una prima a {who}: {money}.'],

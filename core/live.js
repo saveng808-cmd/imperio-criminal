@@ -2149,6 +2149,7 @@
     if (!o) return fail('Eso no se lo puedes contestar.');
     if (o.why) return fail(`${o.why}.`);
     if (o.go) return go(state, h, c);
+    IC.Trade.did(state, 'jefe', 1);
     const x = kit(state, h, c.d);
     const by = IC.Coop.isClockShared() ? IC.Coop.getActorName(state) || IC.Coop.getHostName(state) : ''; // Quién ha contestado, si jugáis varios
     if (o.stat) return inPerson(state, h, c, o, x, by);

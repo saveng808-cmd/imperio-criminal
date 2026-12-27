@@ -482,6 +482,14 @@
       </div>`;
   }
 
+  // Tu oficio: te lo proponen, o la banda no da abasto (core/trade.js)
+  const tradeReplies = (state, msg) => `
+      <div class="ph-replies ph-crew">
+        ${IC.Trade.options(state, msg)
+          .map((o) => `<button data-action="trade-answer" data-id="${msg.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${o.why || o.hint ? `<small>${esc(o.why || o.hint)}</small>` : ''}</span></button>`)
+          .join('')}
+      </div>`;
+
   // Tu gente y el abogado: lo que puedes contestar, con lo que cuesta o lo probable que es
   function crewReplies(state, msg) {
     const issue = (state.crew ? state.crew.issues : []).find((i) => i.id === msg.issueId);
@@ -693,7 +701,7 @@
     return `
       <div class="ph-comp slim"><label class="ph-seller">Quién le vende<select data-action="contact-seller" data-id="${esc(c.id)}">
         ${now || own ? '' : `<option value="">${esc(other || 'Nadie')}</option>`}
-        <option value="yo" ${own ? 'selected' : ''} ${full ? 'disabled' : ''}>Tú (${mine} de ${IC.Petty.MOST})</option>
+        <option value="yo" ${own ? 'selected' : ''} ${full ? 'disabled' : ''}>Tú (${mine} de ${IC.Petty.most(state)})</option>
         ${kids
           .map((h) => {
             const n = IC.Staff.clientsOf(state, h).length;
@@ -751,6 +759,7 @@
     }
     const ask = msgs.find((m) => m.kind === 'crew' && m.status === 'unread');
     const petty = msgs.find((m) => m.kind === 'petty' && m.status === 'unread');
+    const trade = msgs.find((m) => m.kind === 'trade' && m.status === 'unread');
     const live = msgs.find((m) => m.kind === 'live' && m.status === 'unread');
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
@@ -781,6 +790,8 @@
       ? warReplies(state, threat)
       : boss
       ? IC.RoadUI.replies(state, boss)
+      : trade
+      ? tradeReplies(state, trade)
       : task && (quest.wait || !(who.dealer || who.client))
       ? task
       : who.rival
@@ -875,7 +886,7 @@
     const mine = boss ? list.filter((x) => IC.Petty.isOwn(state, x.c) && x.now.tone !== 'dead') : [];
     const rest = list.filter((x) => !mine.includes(x));
     const own = !boss || !list.length ? '' : `
-        <h3 class="ph-group">Los atiendes tú<b>${mine.length} de ${IC.Petty.MOST}</b></h3>
+        <h3 class="ph-group">Los atiendes tú<b>${mine.length} de ${IC.Petty.most(state)}</b></h3>
         ${mine.length ? `<div class="ph-list" data-key="own">${mine.map(row).join('')}</div>` : '<p class="ph-empty small">Toca a un cliente y elige «Tú» en quién le vende. Te escribirá a ti, como siempre.</p>'}`;
     return {
       head: header('Contactos', { right: `<span class="ph-count">${list.length}</span>` }),

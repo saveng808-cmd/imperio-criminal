@@ -13,7 +13,8 @@
   const D = IC.PettyData;
   const S = IC.Staff;
 
-  const MOST = 5; // Clientes que puede llevar en persona cada jugador
+  const MOST = 5; // Clientes que puede llevar en persona cada jugador. Con oficio en la calle, alguno más
+  const most = (state) => MOST + IC.Trade.moreClients(state);
   const FIRST = 3; // Los que se te quedan al montar la banda
   const GAP = [230, 400]; // Minutos entre un apaño y el siguiente
   const PATIENCE = 240; // Lo que esperan tu respuesta
@@ -46,14 +47,14 @@
     c.by = '';
     c.handledBy = IC.Coop.getActorId(); // Lo que tenga que decir se lo dice a quien le atiende
   }
-  const room = (state) => MOST - own(state).length;
+  const room = (state) => most(state) - own(state).length;
 
   function keep(state, contactId) {
     const c = (state.phone.contacts || []).find((x) => x.id === contactId);
     if (!(state.era > 0)) return fail('Todavía los llevas tú a todos.');
     if (!c || !alive(c)) return fail('Ese contacto ya no está en tu móvil.');
     if (c.mine === me(state)) return ok('');
-    if (room(state) < 1) return fail(`Tú puedes llevar a ${MOST}. Deja antes alguno a tu gente.`);
+    if (room(state) < 1) return fail(`Tú puedes llevar a ${most(state)}. Deja antes alguno a tu gente.`);
     take(state, c);
     return ok(`A ${IC.State.firstName(c.name)} le vendes tú.`);
   }
@@ -440,6 +441,7 @@
     x.roll = () => {
       const win = Math.random() < o.chance;
       IC.Skills.practice(state, 'labia', win ? 0.12 : 0.06);
+      IC.Trade.did(state, 'chaval', 1);
       return win;
     };
     const said = fill(pick(T.say[choice]), msg.d);
@@ -478,5 +480,5 @@
     return res;
   };
 
-  IC.Petty = { MOST, DEALS, isOwn, own, other, room, keep, take, tick, options, offer };
+  IC.Petty = { MOST, most, DEALS, isOwn, own, other, room, keep, take, tick, options, offer };
 })(window);

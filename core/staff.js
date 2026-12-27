@@ -238,7 +238,7 @@
     if (burnt) loy = push ? Math.min(loy, -3) * 2 : toneId === 'aflojar' ? Math.max(loy, 2) * 1.6 : loy;
     // Con labia caen mejor los halagos y con fuerza te hacen más caso
     const eff = IC.State.getEffectiveStats(state);
-    if (!push) loy += Math.max(0, eff.labia - 3) * 0.3;
+    if (!push) loy += Math.max(0, eff.labia - 3) * 0.3 + (loy > 0 ? IC.Trade.warmth(state) : 0);
     else if (firm > 0) firm += Math.max(0, eff.fuerza - 3) * 0.35;
     return { loy: Math.round(loy), press: Math.round(press), firm: Math.round(firm), ctx, burnt, unfair };
   }
@@ -278,6 +278,7 @@
     if (e.ctx) w.last.used = true;
     w.toneV = v;
     w.tones += 1;
+    IC.Trade.did(state, 'jefe', 1);
     const learnt = !w.known && w.tones >= 2;
     if (learnt) w.known = true;
     w.said = { v, tone: toneId, you, back, change: [h.loyalty - was.loy, w.press - was.press, w.firm - was.firm], learnt };
@@ -288,7 +289,7 @@
   // =========================================================================
   // PASAR REVISTA: el resultado de mirar las cámaras. seen = "puesto.aciertos.fallos,..."
   // =========================================================================
-  const inspectLeft = (state) => Math.max(0, ((state.staff && state.staff.inspectV) || LONG_AGO) + INSPECT_EVERY - vNow(state));
+  const inspectLeft = (state) => Math.max(0, ((state.staff && state.staff.inspectV) || LONG_AGO) + INSPECT_EVERY * IC.Trade.watchEvery(state) - vNow(state));
   const watchable = (state) => state.henchmen.filter((h) => h.work && !h.life.off);
 
   function inspect(state, seen) {
@@ -298,6 +299,7 @@
     const list = watchable(state);
     if (!list.length) return fail('No hay nadie trabajando.');
     st.inspectV = vNow(state);
+    IC.Trade.did(state, 'jefe', 3);
     const lines = [];
     String(seen || '').split(',').forEach((part) => {
       const [i, hits, miss] = part.split('.').map((n) => Math.floor(Number(n)));
@@ -1229,6 +1231,7 @@
     if (!cand) return fail('Esa persona ya ha encontrado otra cosa.');
     if (state.cash < cand.cost) return fail(`Necesitas ${money(cand.cost)} €.`);
     pay(state, 'gente', -cand.cost);
+    IC.Trade.did(state, 'jefe', 3);
     const h = join(state, cand);
     IC.State.addLog(state, `${cand.name} entra en la banda.`, 'success');
     IC.Tell.say(state, 'ficho', { who: cand.name, cash: cand.cost });

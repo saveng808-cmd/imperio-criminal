@@ -313,6 +313,7 @@
     const view = o && options(state, issue).find((x) => x.id === optId);
     if (!view) return fail('No puedes contestar eso.');
     if (view.why) return fail(view.why);
+    IC.Trade.did(state, 'jefe', 1);
     if (view.cost) IC.Books.move(state, def.lab ? 'lab' : 'gente', -view.cost);
     let win = true;
     if (o.stat || view.luck) win = Math.random() < view.chance;

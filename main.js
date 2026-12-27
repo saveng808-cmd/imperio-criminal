@@ -76,6 +76,7 @@
       crew: IC.Crew.signature(s),
       hench: s.henchmen.map((h) => [h.id, h.activeRoute ? h.activeRoute.endsAt : 0, Math.floor(h.pendingCash || 0)]),
       staff: IC.Staff.signature(s),
+      trade: IC.Trade.signature(s),
       pirri: IC.Pirri.signature(s),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
@@ -557,6 +558,21 @@
           break;
         case 'petty-answer':
           replyLater(id, IC.Actions.answerPetty, [id, btn.dataset.choice], (res) => (res.gained > 0 ? 'cash' : 'click'));
+          break;
+        // Tu oficio (core/trade.js)
+        case 'trade-answer':
+          replyLater(id, IC.Actions.answerTrade, [id, btn.dataset.choice], (res) => {
+            if (res.go) {
+              IC.Phone.toggle(false);
+              IC.CrewUI.setView('contratar', res.go);
+              IC.View.setTab('banda', state);
+              window.scrollTo({ top: 0 });
+            }
+            return 'click';
+          });
+          break;
+        case 'trade-set':
+          whenDone(id ? IC.Actions.askTrade(state, id, btn.dataset.choice) : IC.Actions.setTrade(state, btn.dataset.choice), (res) => handleActionResult(res, 'stamp'));
           break;
         // Tu gente: se contesta desde el móvil o desde su ficha
         case 'crew-answer': {

@@ -288,13 +288,15 @@
   // Va detrás de la pestaña: cada vez que se pinta una, se pone al día la otra (ui/view.js)
   function draw(state, quiet) {
     if (!box()) return;
-    const h = selected && view === 'gente' && IC.View.getTab() === 'banda' && state.henchmen.find((x) => x.id === selected);
+    const on = selected && view === 'gente' && IC.View.getTab() === 'banda';
+    const you = on && selected.startsWith(YOU) && players(state).find((p) => YOU + p.id === selected);
+    const h = you ? { id: selected } : on && state.henchmen.find((x) => x.id === selected);
     if (!h) {
       if (selected || !box().classList.contains('hidden')) close();
       return;
     }
     const el = box().firstElementChild;
-    const html = file(state, h);
+    const html = you ? playerFile(state, you) : file(state, h);
     const same = el.dataset.who === h.id && !box().classList.contains('hidden');
     if (same && html === painted) return;
     if (same) IC.Paint.into(el, html, quiet);
@@ -311,6 +313,51 @@
     const left = IC.Staff.inspectLeft(state);
     const some = IC.Staff.watchable(state).length;
     return `<button class="cw-tool cw-cams" data-action="open-cams" ${left > 0 || !some ? 'disabled' : ''}>${art('camara')}<span>Pasar revista${left > 0 ? `<small>A las ${hm(vNow(state) + left)}</small>` : ''}</span></button>`;
+  }
+
+  // =========================================================================
+  // QUIENES JUGÁIS: tu oficio y el de quien juega contigo (core/trade.js)
+  // =========================================================================
+  const YOU = 'jug:';
+  const tradeArt = (id) => {
+    const a = IC.TradeData.TRADES[id].art;
+    return a.startsWith('i-') ? `<i class="hd-i ${a}" aria-hidden="true"></i>` : art(a);
+  };
+  const lvlStars = (l) => `<span class="cw-stars" role="img" aria-label="${esc(IC.TradeData.LEVELS[l])}" title="${esc(IC.TradeData.LEVELS[l])}">${[1, 2, 3, 4, 5].map((n) => `<i class="cw-i b-estrella${n > l ? ' no' : ''}"></i>`).join('')}</span>`;
+  function players(state) {
+    const view = IC.Coop.getPresence(state);
+    const me = Object.assign({ id: '', name: 'Tú', you: true, face: state.face }, { trade: IC.Trade.card(state.trade) });
+    return [me].concat(view ? view.players.filter((p) => !p.you).map((p) => Object.assign({}, p, { trade: p.trade || { id: 'jefe', l: 1 } })) : []);
+  }
+  const pic = (state, p, size) => (p.you ? IC.FaceUI.mine(state, size) : IC.Portraits.renderFace(p.face, { size }) || IC.MatesUI.portrait(null, size));
+  const playerRow = (state, p) => `
+      <button class="cw-row you r-${p.trade.id}" data-key="${YOU}${p.id}" data-action="crew-pick" data-id="${YOU}${p.id}">
+        <span class="cw-pic"><span class="boss-avatar">${pic(state, p, 72)}</span>${tradeArt(p.trade.id)}</span>
+        <span class="cw-row-main"><strong>${esc(p.name)}</strong><small>${esc(IC.TradeData.TRADES[p.trade.id].name)}</small>${lvlStars(p.trade.l)}</span>
+      </button>`;
+
+  function playerFile(state, p) {
+    const T = IC.TradeData.TRADES;
+    const why = p.you ? IC.Trade.whyNot(state) : '';
+    const now = T[p.trade.id];
+    return `
+      <article class="cw-file cw-player" id="crew-file" data-key="${YOU}${p.id}">
+        <header class="op-art" data-art="${{ jardinero: 'trastero', chaval: 'esquina' }[p.trade.id] || 'mesa'}">
+          <span class="boss-avatar">${pic(state, p, 120)}</span>
+          <nav><button class="gs-close" data-action="crew-close" aria-label="Cerrar">${X}</button></nav>
+          <div><h3 id="crew-name">${esc(p.name)}</h3><p>${tradeArt(p.trade.id)}<span>${esc(now.name)}</span>${lvlStars(p.trade.l)}</p></div>
+        </header>
+        <div class="cw-body"><div class="cw-cols">
+          ${p.you ? `<p class="cw-perk">${esc(IC.Trade.perk(p.trade.id, p.trade.l))}.</p>` : `<p class="cw-perk">Pídele que se encargue de algo. Decide ${esc(p.name)}.</p>`}
+          <div class="cw-jobs">${IC.Trade.IDS.map((id) => {
+            const on = id === p.trade.id;
+            const l = p.you ? IC.Trade.level(state, id) : 0;
+            return `<button class="r-${id} ${on ? 'on' : ''}" data-key="${id}" data-action="trade-set" data-id="${p.id}" data-choice="${id}" ${on || why ? 'disabled' : ''}>
+              ${tradeArt(id)}<span><strong>${esc(T[id].short)}</strong>${p.you ? `<small>${esc(on ? T[id].how : `${IC.Trade.perk(id, l)}.`)}</small><i class="cw-xp" style="--p:${Math.round(IC.Trade.progress(state, id) * 100)}%" title="${esc(IC.TradeData.LEVELS[l])}"></i>` : ''}</span>${on ? '<b>Ahora</b>' : ''}</button>`;
+          }).join('')}</div>
+          ${p.you ? `<p class="cw-small">${why && why.startsWith('Hoy') ? why : 'Puedes hacer de todo igual. Lo que ya sabes no se pierde al cambiar.'}</p>` : ''}
+        </div></div>
+      </article>`;
   }
 
   // Los que se ven con el oficio que has elegido
@@ -340,6 +387,7 @@
     return `
       ${filter(state)}
       <div class="cw-grid">
+        ${only ? '' : players(state).map((p) => playerRow(state, p)).join('')}
         ${shown(state).map((h) => row(state, h)).join('')}
         ${free > 0 ? `<button class="cw-row cw-room" data-key="room" data-action="crew-view" data-id="contratar">${art('contrato')}<span class="cw-row-main"><strong>Contratar</strong><small>${free === 1 ? 'Te cabe una persona más' : `Te caben ${free} más`}</small></span></button>` : '<p class="cw-room">No te cabe nadie más. Amplía el local.</p>'}
       </div>`;

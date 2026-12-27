@@ -214,6 +214,7 @@
   // --- APRENDER ---
   // Devuelve la frase de haber subido de nivel, o nada
   function learn(state, amount) {
+    IC.Trade.did(state, 'jardinero', amount < 0.05 ? 1 : amount < 0.2 ? 2 : amount < 0.4 ? 3 : 5);
     const g = ensure(state);
     if (g.lvl >= MAX) return '';
     g.xp += amount;

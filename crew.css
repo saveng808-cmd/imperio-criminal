@@ -94,6 +94,31 @@
 .cw-row-main small { display: -webkit-box; overflow: hidden; color: #4f3a24; font-size: 0.92rem; font-weight: 600; line-height: 1.22; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cw-row-main small[data-tone='ok'] { color: #1c6130; }
 .cw-row-main small[data-tone='bad'] { color: #9a3318; }
+/* Quienes jugáis: tú y quien juega contigo, con vuestro oficio */
+.r-jefe { --r: #c08a25; }
+.cw-row.you { box-shadow: 0 0 0 3px #ffcf6b, 0 4px 0 3px rgba(0, 0, 0, 0.35); }
+.cw-win:has(.cw-player) { height: auto; }
+.cw-pic > .hd-i { --s: 40px; position: absolute; right: -11px; bottom: -9px; filter: drop-shadow(0 0 1px #fff3d6) drop-shadow(0 0 1px #fff3d6) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+.cw-pic > .boss-avatar { inset: 0; border-radius: 9px; background: none; }
+.cw-row.you .cw-stars { margin-top: 3px; }
+.cw-player > header .boss-avatar { position: relative; inset: auto; flex: none; width: 120px; height: 120px; border-radius: 14px 14px 0 0; background: none; }
+.cw-player > header p > .hd-i { --s: 32px; margin-left: -3px; }
+.cw-perk { margin: 0 0 14px; font-size: 1.06rem; font-weight: 600; line-height: 1.4; }
+.cw-small { margin: 14px 0 0; font-size: 0.97rem; line-height: 1.4; }
+.cw-jobs { display: grid; gap: 11px; }
+.cw-jobs button { position: relative; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 13px 11px 9px; border: 3px solid var(--tinta); border-radius: 14px 11px 15px 10px / 11px 15px 10px 14px; background: linear-gradient(#f9ecce, #e7d2a4); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); color: #2a1a0e; text-align: left; cursor: pointer; }
+.cw-jobs button:hover:not(:disabled) { filter: brightness(1.05); }
+.cw-jobs button:active:not(:disabled) { transform: translateY(2px); }
+.cw-jobs button:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
+.cw-jobs button:disabled { opacity: 1; cursor: default; }
+.cw-jobs button:disabled:not(.on) { filter: saturate(0.5) brightness(0.82); }
+.cw-jobs button.on { background: linear-gradient(#ffe7a6, #e9b957); }
+.cw-jobs button > i { --s: 48px; }
+.cw-jobs button > span { flex: 1; min-width: 0; }
+.cw-jobs strong { display: block; font: 700 1.1rem/1.2 var(--font-serif); }
+.cw-jobs small { display: block; margin-top: 2px; font-size: 0.94rem; line-height: 1.32; }
+.cw-jobs button > b { align-self: flex-start; color: #1c6130; font-size: 0.92rem; }
+.cw-xp { display: block; height: 9px; margin-top: 7px; border: 2px solid var(--tinta); border-radius: 6px; background: linear-gradient(90deg, #2f7d4b var(--p), #b79f73 var(--p)); }
 .cw-tag { position: absolute; right: 8px; bottom: -8px; padding: 1px 8px 2px; border: 2.5px solid var(--tinta); border-radius: 9px 7px 10px 6px / 7px 10px 6px 9px; background: #1d6a37; color: #f2ffe9; font-size: 0.86rem; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .cw-tag.bad { background: linear-gradient(#ff7659, #cc231a); color: #fff6e8; }
 .cw-wrong { position: absolute; top: -7px; left: -5px; }
@@ -380,7 +405,9 @@ p.cw-room { display: grid; place-content: center; margin: 0; padding: 10px 14px;
   .cw-grid { grid-template-columns: 1fr 1fr; gap: 12px 8px; }
   .cw-row { gap: 9px; min-height: 76px; padding: 5px 5px 5px 5px; }
   .cw-pic { width: 56px; height: 56px; }
-  .cw-pic > .cw-i { --s: 33px; right: -10px; bottom: -8px; }
+  .cw-pic > .cw-i, .cw-pic > .hd-i { --s: 33px; right: -10px; bottom: -8px; }
+  .cw-row.you .cw-stars { --s: 14px; margin-top: 1px; }
+  .cw-player > header .boss-avatar { width: 96px; height: 96px; }
   .cw-row-main strong { font-size: 1.04rem; }
   .cw-row-main strong > span:not(.twin) { display: none; }
   .cw-body .gs-tabs button { font-size: 0.94rem; white-space: nowrap; }

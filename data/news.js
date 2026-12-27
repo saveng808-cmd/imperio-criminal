@@ -9,6 +9,15 @@
 
   IC.News = [
     {
+      id: 'oficios', day: '2026-12-27', era: 1, title: 'Tú también tienes oficio',
+      lines: [
+        'En Banda sales tú con los demás, y también quien juega contigo. Tócate para elegir: llevar a la gente, cuidar las plantas o vender en persona.',
+        'Tu oficio te da ventajas en lo suyo y no te quita nada. Sube con lo que haces tú, y lo que ya sabes no se pierde al cambiar.',
+        'Si te pasas días haciendo otra cosa, te proponen dedicarte a eso. Tú decides.',
+        'Cuando la banda no da abasto, te escribe quien más lo nota: puedes echar una mano, contratar o que aguanten.',
+      ],
+    },
+    {
       id: 'tuyos', day: '2026-12-27', era: 1, title: 'Tus clientes de siempre siguen contigo',
       lines: [
         'Con la banda montada puedes atender tú en persona hasta a cinco clientes. Te escriben, regatean y quedan contigo como al principio.',

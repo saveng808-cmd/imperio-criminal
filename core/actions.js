@@ -2020,7 +2020,7 @@
     const { dryDef } = computeGrowExpectedQuality(state, b, wet);
     const dryYieldMult = wet ? 0.9 : (dryDef && dryDef.yieldMult) || 1.0;
     const careYieldMult = 0.72 + (IC.State.clamp(b.careScore || 0, 0, 100) / 100) * 0.34;
-    return Math.max(3, Math.round(b.grams * dryYieldMult * careYieldMult));
+    return Math.max(3, Math.round(b.grams * dryYieldMult * careYieldMult * IC.Trade.crop(state)));
   }
 
   function collectDriedPlant(state, envId, now, forcedWetSkip) {
@@ -2404,6 +2404,8 @@
     IC.Road.check(state);
     IC.Quests.on(state, 'sale', { g: grams });
     IC.Climb.count(state, 'sold', grams);
+    IC.Trade.did(state, 'chaval', 3);
+    if (contact) contact.trust = IC.State.clamp((contact.trust || 40) + IC.Trade.trust(state), 0, 100);
     IC.Market.sold(state, agreed.strainId, grams);
 
     if (state.tutorialStep === 1) {

@@ -375,6 +375,7 @@
       });
 
       IC.Petty.tick(state, isOffline, summary); // Los clientes que te quedas y los apaños que te proponen
+      IC.Trade.tick(state, isOffline, summary); // Tu oficio, y si la banda no da abasto
       IC.Stash.sweep(state); // Las bolsas de las citas que se han caído
 
       // Resolución de deudas de clientes (3-6 horas virtuales después)
