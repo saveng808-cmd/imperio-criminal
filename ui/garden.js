@@ -54,7 +54,7 @@
     if (b.status === 'ready_harvest') return { rank: 8, tone: 'hot', text: b.trimmed ? 'Para secar' : IC.Actions.getRipeness(b).id === 'late' ? 'Se está pasando' : 'Para cortar' };
     if (b.status === 'growing' && (b.hydration || 0) <= 32) return { rank: 7, tone: 'thirst', text: 'Pide agua' };
     if (b.status === 'ready_bag') return { rank: 6, tone: 'good', text: 'Para recoger' };
-    if ((b.deadLeaves || []).length >= 2) return { rank: 5, tone: 'warn', text: 'Hojas secas' };
+    if (b.status === 'growing' && (b.deadLeaves || []).length >= 2) return { rank: 5, tone: 'warn', text: 'Hojas secas' };
     if (b.status === 'drying') return { rank: 2, tone: 'calm', text: 'Secándose' };
     return { rank: 3, tone: 'calm', text: `${Math.round(IC.Actions.getGrowPct(b))} %` };
   }
