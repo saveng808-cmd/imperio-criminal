@@ -9,6 +9,16 @@
 
   IC.News = [
     {
+      id: 'domingos', day: '2026-12-27', era: 1, title: 'Los domingos, clase',
+      lines: [
+        'Si tienes laboratorio, te va a escribir El Profesor. Cuarenta y un años dando clase, y se aburre los domingos.',
+        'Cada domingo, de 10:00 a 20:00, te enseña a hacer otra cosa. Se aprende con un juego: copiar su frasco, capa a capa.',
+        'Tienes tu propia mesa, aparte de las de tu gente. Mezclas, dejas reposar y repasas. Está en Banda, en tu ficha, y en el laboratorio.',
+        'Hay un oficio nuevo para ti: hacer los lotes. Con él sale más cantidad, y al subir de nivel puedes hacer lotes más grandes.',
+        'Jugando con más gente, cada persona tiene su mesa y aprende lo suyo.',
+      ],
+    },
+    {
       id: 'pulso', day: '2026-12-27', era: 1, title: 'Un negocio seguro',
       lines: [
         'Te va a escribir Chema con un comprador que no regatea. Pregunta antes de ir.',

@@ -1,0 +1,61 @@
+/* Imperio Criminal — tu mesa del laboratorio y el juego de las capas (ui/brew.js). Va sobre own.css y lab.css */
+
+.pf-desk { display: grid; gap: 13px; }
+.pf-desk h4 { margin-bottom: 0; }
+.pf-room { width: 100%; height: 190px; cursor: default; }
+.pf-room .lb-who img, .pf-room .lb-who .npc-sprite-frame { width: 100% !important; height: 100% !important; object-fit: cover; }
+.pf-goods { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.pf-goods button, .pf-desk .lb-seg button { font: inherit; }
+.pf-go { justify-content: center; width: 100%; min-height: 50px; font-size: 1.06rem; }
+.pf-drop { justify-content: center; }
+.pf-now { margin: 0; font-size: 1rem; line-height: 1.4; }
+.pf-now strong { display: block; font: 700 1.3rem/1.25 var(--font-serif); }
+.pf-class .npc-sprite-frame { border-radius: 10px; }
+
+.pf-card { display: flex; align-items: center; gap: 12px; padding: 7px 10px 9px 12px; border: 3px solid var(--tinta); border-radius: 14px 11px 15px 10px / 11px 15px 10px 14px; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; }
+.pf-card .cw-i { --s: 46px; }
+.pf-card p { flex: 1; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.3; }
+.pf-card strong { display: block; font: 700 1.12rem/1.2 var(--font-serif); }
+.pf-card .btn { justify-content: center; min-width: 74px; min-height: 42px; }
+
+/* El juego */
+.pf-box { position: relative; width: min(600px, 100%); height: min(780px, 100%); }
+.pf-box header .npc-sprite-frame { flex: none; border-radius: 10px; }
+#pf-time { min-width: 1.4em; font-size: 1.9rem; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-play { position: relative; flex: 1; min-height: 0; background: linear-gradient(rgba(27, 47, 40, 0.94), rgba(20, 36, 31, 0.97)), #1d3029; }
+.pf-svg { display: block; width: 100%; height: 100%; }
+.pf-svg text { fill: #e9f2e4; font: 700 19px var(--font-serif); text-anchor: middle; }
+.pf-jet { fill: none; }
+.pf-pops { position: absolute; top: 46%; left: 50%; pointer-events: none; }
+.pf-pops span { position: absolute; padding: 4px 14px 6px; border: 3px solid var(--tinta); border-radius: 11px 9px 12px 8px; background: #f0b440; color: #1b1207; font: 700 1.2rem/1.2 var(--font-serif); white-space: nowrap; transform: translate(-50%, -50%); animation: pfPop 1.1s ease-out forwards; }
+.pf-pops .perfect { background: #8ff0b2; }
+.pf-pops .miss { background: #c8402b; color: #fff; }
+@keyframes pfPop { from { opacity: 0; margin-top: 16px; } 15%, 70% { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -14px; } }
+.pf-pads { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; padding: 12px 12px 0; border-top: 3px solid var(--tinta); }
+.pf-pads button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 8px 4px 9px; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; font: 700 1rem/1.2 var(--font-serif); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pf-pads svg { width: 50px; height: 64px; transform-origin: 50% 60%; transition: transform 0.12s ease-out; pointer-events: none; }
+.pf-pads button.on { background: linear-gradient(#ffcf6b, #d98a1c); }
+.pf-pads button.on svg { transform: rotate(-38deg); }
+.pf-pads button:focus-visible { outline: 3px solid #ffcf6b; outline-offset: 2px; }
+.pf-done { flex: none; justify-content: center; min-height: 50px; margin: 12px; font-size: 1.08rem; }
+.pf-end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; background: rgba(30, 21, 14, 0.97); color: #fff1d4; text-align: center; }
+.pf-mark { margin: 0; font: 700 2rem/1.1 var(--font-serif); color: #f0b440; }
+.pf-mark.bien { color: #8ff0b2; }
+.pf-end blockquote { display: flex; align-items: center; gap: 14px; max-width: 430px; margin: 0; padding: 12px 17px 13px 12px; border: 3px solid var(--tinta); border-radius: 14px 11px 15px 10px / 11px 15px 10px 14px; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; font-size: 1.08rem; line-height: 1.38; text-align: left; }
+.pf-end blockquote .npc-sprite-frame { flex: none; border-radius: 10px; }
+.pf-fact { display: grid; justify-items: center; gap: 8px; }
+.pf-fact strong { font: 700 1.3rem/1.25 var(--font-serif); }
+.pf-end .btn { min-height: 50px; padding-inline: 38px; font-size: 1.08rem; }
+
+@media (max-width: 700px) {
+  .cw-body .ow-tabs.n5 button { flex-direction: column; gap: 0; padding: 0 2px 4px; line-height: 1.1; }
+  .cw-body .ow-tabs.n5 .cw-i, .cw-body .ow-tabs.n5 .hd-i { --s: 31px; margin: -1px 0 -2px; }
+  .pf-box { width: 100%; height: 100%; }
+  .pf-box header { gap: 10px; padding: 10px; }
+  .pf-box h2 { font-size: 1.16rem; }
+  .pf-pads { gap: 7px; padding-inline: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-pops span { animation: none; }
+  .pf-pads svg { transition: none; }
+}

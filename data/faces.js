@@ -164,6 +164,7 @@
     ms_fina: 'rellena coleta castaño cejudos firme chata vaquera tostado',
     ms_chema: 'huesuda rizos castaño bigote asustados amplia larga cuero claro',
     ms_salud: 'viejo coleta canoso arrugas serenos firme recta chandal tostado',
+    ms_profe: 'viejo revuelto canoso bigote pasta risueños vieja arrugas traje claro',
     ms_linterna: 'cuadrada gorro oscuro barbudo fieros tensa ancha plumas claro',
     ms_teofilo: 'viejo rizado canoso redondas asustados pequeña vieja arrugas cuello palido',
     ms_renata: 'ovalada moño pelirrojo grandes amplia menuda pecas plumas claro',

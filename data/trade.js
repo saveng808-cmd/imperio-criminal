@@ -34,6 +34,10 @@
       name: 'Con los números', art: 'calculadora', item: 'las cuentas', short: 'Llevar las cuentas',
       how: 'Sube cada vez que cuadras tú la caja.',
     },
+    quimico: {
+      name: 'En el laboratorio', art: 'matraz', item: 'hacer los lotes', short: 'Hacer los lotes',
+      how: 'Sube en las clases de El Profesor, haciendo lotes en tu mesa y repasando los de tu gente.',
+    },
   };
 
   const LEVELS = ['', 'Primeros días', 'Se te da bien', 'Con oficio', 'De los mejores', 'Nadie lo hace como tú'];
@@ -46,6 +50,7 @@
     conductor: ['Ya te conocen en todas las gasolineras. Lo tuyo es la carretera.', 'Entre viaje y viaje casi no te vemos. ¿Y si te dedicas a llevar la carga?'],
     maton: ['Cuando vas tú, la gente paga. Igual lo tuyo es dar la cara.', 'Los chavales preguntan si vas a pasar hoy. Dedícate a dar la cara, que se nota.'],
     contable: ['Contigo la caja cuadra siempre. ¿Y si te quedas tú con las cuentas?', 'Te he visto sonreír mirando una suma. Lo tuyo son los números.'],
+    quimico: ['Pasas más horas en el laboratorio que en la calle. ¿Y si te dedicas a hacer los lotes?', 'Últimamente hueles a farmacia. Lo digo como algo bueno: lo tuyo es el laboratorio.'],
   };
 
   // La banda no llega a todo. Lo dice quien más lo nota
@@ -67,6 +72,7 @@
     conductor: ['{who} dice que si llevas tú la carga a otros barrios.'],
     maton: ['{who} dice que si das tú la cara cuando haga falta.'],
     contable: ['{who} dice que si te quedas tú con las cuentas.'],
+    quimico: ['{who} dice que si te encargas tú del laboratorio.'],
   };
 
   // Lo que contestas y lo que te dicen

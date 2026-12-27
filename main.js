@@ -78,6 +78,7 @@
       staff: IC.Staff.signature(s),
       trade: IC.Trade.signature(s),
       own: IC.Own.signature(s),
+      brew: IC.Brew.signature(s),
       pirri: IC.Pirri.signature(s),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
@@ -228,7 +229,7 @@
       if (end && end.questUid) IC.QuestsUI.open(state, end.questUid);
     });
   }
-  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.OwnUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
+  const inWindow = () => IC.PoliceUI.isOpen() || IC.JobsUI.isOpen() || IC.QuestsUI.isOpen() || IC.RoadUI.isOpen() || IC.ClimbUI.isOpen() || IC.CamsUI.isOpen() || IC.OwnUI.isOpen() || IC.BrewUI.isOpen() || IC.BeltUI.isOpen() || IC.HaggleUI.busy() || IC.DealsUI.isOpen() || IC.Bags.isOpen();
 
   // El mapa de viajar. id: el sitio que quieres mirar, si ya lo sabes
   function openMap(id) {
@@ -604,6 +605,45 @@
           break;
         case 'own-books':
           IC.OwnUI.open({ state: () => state, send: (...args) => IC.Actions.ownBooks(state, ...args), whenDone, done: (res) => handleActionResult(res, 'cash') });
+          break;
+        // Tu mesa del laboratorio y las clases (core/brew.js)
+        case 'brew-desk':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.QuestsUI.hide();
+          IC.Phone.toggle(false);
+          IC.LabUI.reset();
+          IC.View.leaveHq(state);
+          IC.OwnUI.setTab('mesa');
+          IC.CrewUI.setView('gente');
+          IC.CrewUI.select('jug:');
+          IC.View.setTab('banda', state);
+          window.scrollTo({ top: 0 });
+          break;
+        case 'brew-class':
+        case 'brew-mix': {
+          IC.QuestsUI.hide();
+          const c = Object.assign({}, IC.BrewUI.chosen(state));
+          IC.BrewUI.open(
+            { state: () => state, send: (n) => (action === 'brew-class' ? IC.Actions.brewClass(state, n) : IC.Actions.brewMix(state, c.item, c.size, c.mat, n)), whenDone, done: (res) => handleActionResult(res, 'click') },
+            action === 'brew-class' ? 'class' : 'batch'
+          );
+          break;
+        }
+        case 'brew-check':
+          IC.BeltUI.open(
+            { state: () => state, send: (_, bad, hits, wrong) => IC.Actions.brewFinish(state, bad, hits, wrong), whenDone, done: (res) => handleActionResult(res, 'click') },
+            'yo'
+          );
+          break;
+        case 'brew-toss':
+          IC.BrewUI.reset();
+          handleActionResult(IC.Actions.brewToss(state), 'click');
+          break;
+        case 'brew-pick':
+        case 'brew-sure':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.BrewUI.click(action, btn);
+          IC.View.renderActiveTab(state, now);
           break;
         case 'gun-buy':
           handleActionResult(IC.Actions.gunBuy(state), 'cash');
@@ -1878,6 +1918,7 @@
     IC.TrainUI.close();
     IC.CamsUI.close();
     IC.OwnUI.close();
+    IC.BrewUI.close();
     IC.HaggleUI.reset();
     IC.CrewUI.close();
     IC.MapUI.close();

@@ -26,6 +26,7 @@
   const REST = [0.3, 0.5]; // El reposo sigue solo, haya alguien o no
   const CHECK_FROM = 0.5;
   const STAMP_COST = 120;
+  const NOTES = 4; // Lo que suman los apuntes de El Profesor
 
   const ok = (message, extra) => Object.assign({ ok: true, message }, extra);
   const fail = (message) => ({ ok: false, message });
@@ -121,6 +122,7 @@
       ['Repasa todo tres veces', S.temperOf(h).fine ? 6 : 0],
       ['La mesa', o.gear * 5],
       ['Material del bueno', D.BOXES[o.mat].q],
+      ['Los apuntes de El Profesor', IC.Quests.perk(state, 'apuntes') ? NOTES : 0],
       [D.SIZES[o.size].q < 0 ? 'Lote grande' : 'Lote pequeño', D.SIZES[o.size].q],
       ['Lo que has decidido', b ? b.q : 0],
       ['El repaso', b ? b.check || 0 : 0],
@@ -323,6 +325,22 @@
     return ok(`Tus pastillas llevan ${{ luna: 'una luna', corona: 'una corona', estrella: 'una estrella', ancla: 'un ancla' }[shape] || `un ${D.SHAPES[shape].toLowerCase()}`}.`);
   }
 
+  // Lo que da un repaso: calidad de más o de menos, y lo que se pierde por tirar lo que estaba bien
+  function checked(units, bad, hits, wrong) {
+    const n = clamp(Math.floor(Number(bad) || 0), 1, 40);
+    const good = clamp(Math.floor(Number(hits) || 0), 0, n);
+    const miss = clamp(Math.floor(Number(wrong) || 0), 0, 30);
+    return { bonus: clamp(Math.round((12 * good) / n) - miss * 2, -6, 12), share: miss * 0.015, lost: Math.round(units * miss * 0.015), right: good / n };
+  }
+
+  // Lo que trae un lote acabado, lo haga quien lo haga
+  function made(state, itemId, qualityId) {
+    state.respect += IC.Catalog.WEED_QUALITIES[qualityId].tier >= 2 ? 2 : 1;
+    IC.Climb.count(state, 'lots', 1);
+    IC.Quests.on(state, 'lab', {});
+    if (state.era >= 2) state.exports.tonsStock = Number((state.exports.tonsStock + 0.35).toFixed(2));
+  }
+
   // El repaso del lote: cuántas piezas malas había, cuántas has quitado y cuántas buenas has tirado
   function check(state, i, bad, hits, wrong) {
     const d = getDesk(state, i);
@@ -330,14 +348,13 @@
     if (!b) return fail('En esa mesa no hay nada.');
     if (b.check !== null) return fail('Este lote ya está repasado.');
     if (progress(b) < CHECK_FROM) return fail('Todavía no se puede repasar.');
-    const n = clamp(Math.floor(Number(bad) || 0), 1, 40);
-    const good = clamp(Math.floor(Number(hits) || 0), 0, n);
-    const miss = clamp(Math.floor(Number(wrong) || 0), 0, 30);
-    b.check = clamp(Math.round((12 * good) / n) - miss * 2, -6, 12);
-    b.lost = clamp(b.lost + miss * 0.015, 0, 0.6);
+    const r = checked(b.units, bad, hits, wrong);
+    b.check = r.bonus;
+    b.lost = clamp(b.lost + r.share, 0, 0.6);
     const h = chemistOf(state, d);
-    if (h && good / n >= 0.6) IC.Crew.shift(h, 2); // Que te sientes con ellos se agradece
-    return ok('', { bonus: b.check, lost: Math.round(b.units * miss * 0.015) });
+    if (h && r.right >= 0.6) IC.Crew.shift(h, 2); // Que te sientes con ellos se agradece
+    IC.Trade.did(state, 'quimico', 2);
+    return ok('', { bonus: b.check, lost: r.lost });
   }
 
   // =========================================================================
@@ -419,10 +436,7 @@
     IC.State.addContrabandLot(state, b.item, units, qualityId);
     d.last = { v, item: b.item, q: qualityId, units, who: h ? first(h) : '', events: b.events };
     d.batch = null;
-    state.respect += tier >= 2 ? 2 : 1;
-    IC.Climb.count(state, 'lots', 1);
-    IC.Quests.on(state, 'lab', {});
-    if (state.era >= 2) state.exports.tonsStock = Number((state.exports.tonsStock + 0.35).toFixed(2));
+    made(state, b.item, qualityId);
     IC.State.addLog(state, `Laboratorio: ${amount(b.item, units)} de ${inText(b.item)}, calidad ${IC.Catalog.WEED_QUALITIES[qualityId].name.toLowerCase()}.`, 'success');
     if (!h) return;
     S.noted(state, 'batches', { who: first(h), item: b.item, n: units, q: qualityId });
@@ -685,13 +699,13 @@
   });
 
   IC.Lab = {
-    MOST, STAMP_COST, CHECK_FROM,
+    MOST, STAMP_COST, CHECK_FROM, NOTES,
     ensure, step, isOpen, levelOf, deskCount, deskOf, chemistOf, getDesk, seatFree,
     specsOf, learnt, fitOf, lockOf, goods, useful, boxesFor,
     forecast, preview, eta, progress, phaseOf, isResting, outOf,
     orderCost, arrival, canAuto,
     nameOf, unitOf, inText, amount, priceOf, wants, soldTonight, appetite, nightSale,
-    nightOf, dayName, isParty, isNight, partyIn,
+    checked, made, nightOf, weekdayOf, dayName, isParty, isNight, partyIn,
     onAnswer, onRaid, onLeave, onBuy, doing, status, signature,
     _test: { run, slip, finish, ask, EVENTS, scare, rateOf },
   };

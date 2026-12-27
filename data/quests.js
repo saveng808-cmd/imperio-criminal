@@ -12,6 +12,7 @@
 //               heat  bajar el calor { max }             tons  tener toneladas listas { n }
 //               wait  esperar { mins }                   ask   decidir { opts } (una respuesta sin go solo contesta)
 //               train acabar prácticas de tiro { n, zone, hours }
+//               class ir a clase con El Profesor, los domingos { n }     brew  acabar lotes en tu mesa { n } (core/brew.js)
 //               scene una escena por momentos            { path, art, place, zone, hours, energy, pass, win, lose: lo que dice si sale mal }
 //               caso  averiguar quién ha sido (core/cases.js) { mal: lo que dice si acusas a quien no era, miss: el paso si fallas dos veces, yours: las caras se parecen a la tuya }
 //                     En lo que se escribe después, {quien} es quien ha sido y {mal}, la última persona acusada sin razón
@@ -67,6 +68,7 @@
     ms_renata: { name: 'Renata', tag: 'Heladera' },
     ms_chema: { name: 'Chema', tag: 'Presenta a gente' },
     ms_salud: { name: 'Salud', tag: 'Cuatro medallas de tiro' },
+    ms_profe: { name: 'El Profesor', tag: 'Química, jubilado' },
     ba_pipas: { name: 'El Pipas', tag: 'Treinta y un años en ese banco' },
     // Quien te pide un favor corto
     op_vecina: { name: 'La vecina del segundo', tag: 'No duerme nunca' },
@@ -112,6 +114,7 @@
     cuentas: { who: 'ms_gines', title: 'Las cuentas de Don Ginés', text: 'Cobra por ti lo que nadie quería pagarte. Cada mañana, algo cae.', daily: [40, 80, 120, 160] },
     perfume: { who: 'ms_basilio', title: 'Un perfume con tu nombre', text: 'Se vende en sitios donde no te dejarían entrar. Cada mañana llega tu parte.', daily: [40, 90, 140, 180] },
     cine: { who: 'ms_fidel', title: 'El cine de verano', text: 'Una noche de cada tres hay película bajo El Puente, y se llena de gente con ganas de comprar.' },
+    apuntes: { who: 'ms_profe', title: 'Los apuntes de El Profesor', text: 'Todos los lotes del laboratorio salen de mejor calidad, los tuyos y los de tu gente.' },
     pulso: { who: 'ms_salud', title: 'Las manos quietas', text: 'Cuando un trabajo se tuerce, la alerta te estorba un 10 % menos.' },
     banco: { who: 'ba_pipas', title: 'El silbido del Pipas', text: 'Desde su banco ve El Puente entero y silba si viene alguien: allí casi nunca te paran.' },
     doble: { who: 'ms_nieves', title: 'Tu doble oficial', text: 'En una redada no saben a cuál de los dos llevarse: pierdes la mitad de dinero que antes.' },
@@ -1167,6 +1170,52 @@
           note: 'Aprendiste a que no te tiemble el pulso, y dejaste la pistola donde estaba.', mood: 'happy',
           say: ['La mejor respuesta que me han dado en cuarenta años.', 'Sigue viniendo a las latas. El pulso es como una planta: si no lo cuidas, se te va.'],
           prize: [['respect', 10], ['perk', 'pulso'], ['crew', 5]],
+        },
+      },
+    },
+    // Las clases de los domingos y tu mesa del laboratorio. Las reglas están en core/brew.js
+    {
+      id: 'profesor', era: [1, 2, 3], respect: 218, when: (state) => IC.Lab.isOpen(state), who: 'ms_profe', title: 'Los domingos, clase',
+      hola: ['Buenas tardes. Di clase de química cuarenta y un años, en la escuela de adultos. Me despidieron con una placa y un reloj que atrasa.', 'Su laboratorio huele hasta en mi escalera. No me quejo del olor. Me quejo de la técnica.'],
+      opts: [
+        yes('¿Me enseñaría usted?'),
+        more('¿Y usted qué gana?', ['Una pizarra. En casa solo tengo la nevera, y los imanes no toman apuntes.', 'Y que los domingos se me hacen muy largos.']),
+        no('Ya tenemos quien lo haga', 'Ya. Se huele. Si cambia de idea, estoy en casa. Siempre estoy en casa.'),
+      ],
+      steps: {
+        start: {
+          do: 'scene', path: ['profe_1', 'profe_2'], art: 'trastero', place: 'El almacén de la escuela de adultos', hours: [20, 29], energy: 12, label: 'Ir a por la maleta', next: 'clase',
+          task: 'Recupera la maleta y la mesa de El Profesor. De noche, en la escuela de adultos.',
+          say: ['Antes necesito mi maleta y mi mesa plegable. Siguen en el almacén de la escuela, detrás de un esqueleto que se llama Ramón.', 'De noche no hay nadie. Bueno, Ramón.'],
+          lose: ['¿Y la maleta? No pasa nada. Cuarenta y un años esperando a los alumnos me han hecho paciente.', 'Mañana por la noche, otra vez. Salude a Ramón.'],
+        },
+        clase: {
+          do: 'class', n: 1, mark: 'profesor', next: 'lote', label: 'Ir a clase', task: 'Ve a clase con El Profesor. Es los domingos, de 10:00 a 20:00.',
+          say: ['¡La mesa! Y la maleta, con mis tizas dentro. La mesa póngala en su laboratorio, que ocupa poco.', 'La clase es el domingo, de diez a ocho. Traiga las manos limpias y la cabeza también.'],
+        },
+        lote: {
+          do: 'brew', n: 1, next: 'cuaderno', label: 'Ir a tu mesa', task: 'Haz un lote en tu mesa: mezcla, deja reposar y repasa.',
+          say: ['Ha salido usted de clase sin romper nada. Con eso ya supera a tres promociones.', 'Ahora, un lote entero sin mí. Mezcle, deje reposar y repase. Si le entra una duda, no me llame: piense.'],
+        },
+        cuaderno: {
+          do: 'ask', task: 'Decide qué hacer con los apuntes de El Profesor.',
+          say: ['He probado a no preguntar cómo ha salido. No he podido. ¡Muy bien!', 'Tengo aquí cuarenta y un años de apuntes. Mi hija quiere tirarlos y el museo no me contesta. ¿Los quiere usted?'],
+          opts: [
+            { id: 'banda', label: 'Sí, y que los lea toda la banda', hint: 'Tu gente te lo agradecerá', go: 'fin:banda' },
+            { id: 'vitrina', label: 'Sí, y en una vitrina', hint: 'Que se note quién los escribió', go: 'fin:vitrina' },
+          ],
+        },
+      },
+      ends: {
+        banda: {
+          note: 'Los apuntes de El Profesor pasan de mano en mano. Alguien ha dibujado un bigote en la página 12.', mood: 'happy',
+          say: ['¿Toda la banda? Nunca he tenido una clase tan llena.', 'Nos vemos los domingos. Se pasa lista.'],
+          prize: [['respect', 6], ['perk', 'apuntes'], ['crew', 6]],
+        },
+        vitrina: {
+          note: 'Los apuntes de El Profesor están en una vitrina, abiertos por la página que más le gusta.', mood: 'happy',
+          say: ['¿Una vitrina? Perdone, que se me ha metido tiza en el ojo.', 'Le mando también unas cajas que tenía en el trastero. Y nos vemos los domingos.'],
+          prize: [['respect', 12], ['perk', 'apuntes'], ['mat', 4]],
         },
       },
     },
@@ -2420,6 +2469,23 @@
         o('astucia', 'Contar hasta cuatro y seguir', 0.57, r('Cuatro. La nave se va, la lata también.', 0.5, 0), r('Llegas a dos y medio. La lata sigue en su sitio, tan tranquila.', 0.15, 4)),
         o('labia', 'Contarle a Salud lo de la nave', 0.6, r('Lo cuentas entero, por primera vez. Al acabar, las manos ya no tiemblan.', 0.55, 0), r('Empiezas por el final y te lías. Salud te da un caramelo.', 0.2, 0)),
         s('Bajar las manos y esperar', r('«Eso también es saber», dice Salud.', 0.35, 0)),
+      ],
+    },
+    // --- La maleta de El Profesor ---
+    profe_1: {
+      text: 'La escuela de adultos está cerrada desde junio. En la puerta de atrás hay una mesa, un transistor y un conserje jubilado que sigue viniendo porque nadie le ha dicho que no venga.',
+      opts: [
+        o('labia', 'Decirle a qué vienes de verdad', 0.6, r('«¿De parte del Profesor? Haber empezado por ahí». Te da la llave y un caramelo.', 0.5, 0), r('«Eso dicen todos los inspectores». Llevas diez minutos negando ser inspector.', 0.15, 10)),
+        o('astucia', 'Entrar por la ventana del aula 3', 0.57, r('La ventana lleva abierta desde el último examen. Se ve el hueco por donde salió alguien.', 0.5, 0), r('Es la del aula 4. La del conserje.', 0.15, 14)),
+        s('Sentarte con él a oír la radio', r('Dan un partido de 1994. Ganáis. Te abre él mismo.', 0.35, 0, { mins: 40 })),
+      ],
+    },
+    profe_2: {
+      text: 'El almacén huele a tiza. Al fondo, Ramón, con una bufanda. Detrás de Ramón, la maleta y la mesa. Entre Ramón y tú, cuarenta sillas apiladas por alguien con prisa.',
+      opts: [
+        o('fuerza', 'Pasar la mesa por encima de las sillas', 0.57, r('En vilo y sin rozar ni una. Ramón casi aplaude.', 0.55, 0), r('Caen las cuarenta. De una en una, para que dé tiempo a oírlas.', 0.2, 18)),
+        o('astucia', 'Buscar el orden en que se apilaron', 0.58, r('Tres sillas a la izquierda, una a la derecha, y se abre un pasillo.', 0.55, 0), r('El orden era que no había orden.', 0.2, 12)),
+        s('Pedirle permiso a Ramón y mover silla a silla', r('No dice que no. Media hora después sales con todo, y con la bufanda bien puesta.', 0.35, 0, { mins: 30 })),
       ],
     },
     // --- La Copa del Barrio ---

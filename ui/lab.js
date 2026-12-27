@@ -418,6 +418,7 @@
             <h2 class="hq-sign lb-sign">Clínica Dr. Nadie</h2>
             <button class="btn btn-secondary" data-action="lab-goto" data-id="lb-stuff">Material</button>
           </header>
+          ${IC.BrewUI.card(state)}
           <div class="hq-house lb-house">
             <div class="hq-floor">${[0, 1].map((i) => room(state, i)).join('')}</div>
             <div class="hq-floor">${[2, 3].map((i) => room(state, i)).join('')}</div>
@@ -522,7 +523,7 @@
   }
 
   IC.LabUI = {
-    render, pin, skills, click, change, scene,
+    render, pin, skills, click, change, scene, qualityBar, seg,
     key: () => (desk >= 0 ? `mesa${desk}` : 'lab'),
     open: (i) => (desk = i),
     reset: () => {

@@ -242,3 +242,4 @@
 /* La mesa de un químico, en su ficha */
 .cw-job > .lb-room { width: 100%; height: 190px; }
 
+.bt-out { margin: -4px 0 0; font: 700 1.2rem/1.3 var(--font-serif); }

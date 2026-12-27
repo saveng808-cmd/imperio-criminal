@@ -129,6 +129,11 @@
     atraco: ['Me han robado en la nave del polígono. Se han llevado {item}. Estoy bien.', 'Lo de Chema era una trampa: me han quitado {item}. Ya estoy en casa.'],
     arma: ['Le he comprado a Salud su pistola vieja por {money}. Se queda en el cajón.'],
     'arma-fuera': ['Me han parado con la pistola encima y me la han quitado.'],
+    // Tu mesa y las clases (core/brew.js)
+    clase: ['He ido a clase con El Profesor. Ya sé hacer {item}.', 'Domingo de clase. Hoy tocaba {item}.'],
+    'clase-repaso': ['He ido a clase con El Profesor. Hoy tocaba repasar.'],
+    'lote-voy': ['He dejado un lote de {item} reposando en mi mesa.', 'Me pongo con un lote de {item}. Ahora toca esperar.'],
+    lote: ['Sale un lote de mi mesa: {item}.', 'Lote acabado: {item}. Ya está en el almacén.'],
     oficio: ['Desde hoy me encargo de {item}.', 'Lo mío va a ser {item}.'],
     'oficio-pide': ['{mate}, ¿te encargas tú de {item}?', '{mate}, ¿qué te parece encargarte de {item}?'],
     ficho: ['{who} entra en la banda. Me ha pedido {money}.', 'He fichado a {who} por {money}.'],
@@ -206,7 +211,7 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'lote', 'clase', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
     bad: ['trampa', 'pillan', 'pillan-dos', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja'],
     sleep: ['duermo'],

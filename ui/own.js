@@ -17,12 +17,14 @@
   // TU FICHA
   // =========================================================================
   let tab = 'oficio';
-  const TABS = [['oficio', 'Oficio', ''], ['viaje', 'Viaje', 'volante'], ['cobrar', 'Cobrar', 'puno'], ['caja', 'Caja', 'calculadora']];
+  const TABS = [['oficio', 'Oficio', ''], ['viaje', 'Viaje', 'volante'], ['cobrar', 'Cobrar', 'puno'], ['caja', 'Caja', 'calculadora'], ['mesa', 'Mesa', 'matraz']];
+  const shown = (state) => TABS.filter(([id]) => id !== 'mesa' || IC.Brew.open(state));
 
   function tabs(state, trade) {
     const n = IC.Own.open(state).length;
-    return `<nav class="gs-tabs ow-tabs" data-key="ow-tabs">${TABS.map(
-      ([id, name, icon]) => `<button data-action="own-tab" data-id="${id}" aria-pressed="${tab === id}">${icon ? IC.CrewUI.art(icon) : trade}<span>${name}</span>${id === 'cobrar' && n ? `<b class="ow-n">${n}</b>` : ''}</button>`
+    if (tab === 'mesa' && !IC.Brew.open(state)) tab = 'oficio';
+    return `<nav class="gs-tabs ow-tabs n${shown(state).length}" data-key="ow-tabs">${shown(state).map(
+      ([id, name, icon]) => `<button data-action="own-tab" data-id="${id}" aria-pressed="${tab === id}">${icon ? IC.CrewUI.art(icon) : trade}<span>${name}</span>${id === 'cobrar' && n ? `<b class="ow-n">${n}</b>` : ''}${id === 'mesa' && IC.Brew.ready(state) ? '<b class="ow-n">!</b>' : ''}</button>`
     ).join('')}</nav>`;
   }
 
@@ -70,7 +72,7 @@
       </section>`;
   }
 
-  const panel = (state) => (tab === 'viaje' ? `<section class="cw-job"><h4>Llevar tú la carga <span>Sin comisión</span></h4>${IC.TradesUI.planner(state, IC.Own.me(state))}</section>` : tab === 'cobrar' ? street(state) : till(state));
+  const panel = (state) => (tab === 'viaje' ? `<section class="cw-job"><h4>Llevar tú la carga <span>Sin comisión</span></h4>${IC.TradesUI.planner(state, IC.Own.me(state))}</section>` : tab === 'cobrar' ? street(state) : tab === 'mesa' ? IC.BrewUI.panel(state) : till(state));
 
   // =========================================================================
   // CUADRAR LA CAJA

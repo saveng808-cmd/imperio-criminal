@@ -20,6 +20,7 @@
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const note = (...args) => IC.FX && IC.FX.note && IC.FX.note(...args);
 
+  // desk: el número de la mesa, o «yo» si es la tuya (core/brew.js): entonces opina El Profesor y no hay h
   // { hooks, desk, h, item, stamp, pieces: [{ id, lane, at, flaw, gone, el }], pos, hits, wrong, lost, mode, last, raf }
   // mode: ready | play | pause | wait | end
   let g = null;
@@ -35,7 +36,7 @@
       bad = spots.slice(0, BAD);
     } while (bad.some((n) => [1, 2, 3].every((k) => bad.includes(n + k))));
     // Quien repasa todo tres veces ya te ha marcado alguna
-    const marks = IC.Staff.temperOf(g.h).fine ? 4 : 0;
+    const marks = g.h && IC.Staff.temperOf(g.h).fine ? 4 : 0;
     return Array.from({ length: PIECES }, (_, i) => {
       const flaw = bad.includes(i) ? flaws[bad.indexOf(i) % flaws.length] : '';
       return { id: String(i), lane: i % 2, at: Math.floor(i / 2) * GAP + (i % 2 ? GAP / 2 : 0) + Math.random() * 0.05, flaw, tip: !!flaw && bad.indexOf(i) < marks, gone: false, el: null };
@@ -173,6 +174,10 @@
 
   // Lo que opina quien ha hecho el lote. Si te tiene miedo, siempre le parece bien
   function opinion() {
+    if (!g.h) {
+      const P = IC.BrewData.SAID.check;
+      return pick(g.wrong >= 3 ? P.waste : g.hits >= BAD - 1 ? P.bien : g.hits >= BAD * 0.6 ? P.medio : P.mal);
+    }
     const C = IC.LabData.CHECKED;
     if (IC.Staff.bondOf(g.h) === 'miedo') return pick(C.miedo);
     return pick(g.wrong >= 3 ? C.waste : g.hits >= BAD - 1 ? C.clean : g.hits >= BAD * 0.6 ? C.fine : C.poor);
@@ -181,6 +186,8 @@
   function summary(res) {
     setMode('end');
     const b = res.bonus;
+    const who = g.h || { face: 'ms_profe', name: 'El Profesor' };
+    const out = g.h ? '' : `<p class="bt-out">Al almacén: ${IC.Lab.amount(g.item, res.units)}, calidad ${esc(IC.Catalog.WEED_QUALITIES[res.qualityId].name.toLowerCase().replace('+', ''))}</p>`;
     const facts = [
       g.lost ? `Se ${g.lost === 1 ? 'ha colado una' : `han colado ${g.lost}`}` : 'No se ha colado ninguna',
       g.wrong ? `Has tirado ${g.wrong} que ${g.wrong === 1 ? 'estaba' : 'estaban'} bien${res.lost ? `: ${IC.Lab.amount(g.item, res.lost)} menos` : ''}` : 'No has tirado ninguna buena',
@@ -188,8 +195,8 @@
     $('.cm-box').innerHTML = `
       <div class="cm-end bt-end">
         <h2 id="belt-title">${g.hits} de ${BAD} fuera</h2>
-        <p class="bt-score ${b > 0 ? 'good' : b < 0 ? 'bad' : ''}">${b > 0 ? `+${b} de calidad` : b < 0 ? `-${-b} de calidad` : 'La calidad se queda como estaba'}</p>
-        <ul><li>${IC.Portraits.renderPortrait(g.h.face, { size: 62, name: g.h.name })}<div><strong>${esc(IC.State.firstName(g.h.name))}</strong><p>${esc(opinion())}</p><small>${facts.join('. ')}.</small></div></li></ul>
+        <p class="bt-score ${b > 0 ? 'good' : b < 0 ? 'bad' : ''}">${b > 0 ? `+${b} de calidad` : b < 0 ? `-${-b} de calidad` : 'La calidad se queda como estaba'}</p>${out}
+        <ul><li>${IC.Portraits.renderPortrait(who.face, { size: 62, name: who.name })}<div><strong>${esc(g.h ? IC.State.firstName(who.name) : who.name)}</strong><p>${esc(opinion())}</p><small>${facts.join('. ')}.</small></div></li></ul>
         <button class="btn btn-amber" data-bt="close">Listo</button>
       </div>`;
     if (IC.FX) IC.FX.playSfx(b > 5 ? 'stamp' : 'click');
@@ -200,9 +207,10 @@
   function open(hooks, desk) {
     close();
     const state = hooks.state();
-    const d = IC.Lab.getDesk(state, desk);
-    const h = d && IC.Lab.chemistOf(state, d);
-    if (!d || !d.batch || !h) return;
+    const mine = desk === 'yo';
+    const d = mine ? IC.Brew.read(state) : IC.Lab.getDesk(state, desk);
+    const h = !mine && d ? IC.Lab.chemistOf(state, d) : null;
+    if (!d || !d.batch || (!mine && !h)) return;
     g = { hooks, desk, h, item: d.batch.item, stamp: Object.assign({}, state.lab.stamp), pieces: [], pos: 0, hits: 0, wrong: 0, lost: 0, last: 0, raf: 0, mode: 'ready' };
     g.pieces = deal();
     root().classList.remove('hidden');

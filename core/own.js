@@ -440,5 +440,5 @@
   };
   Object.assign(IC.Actions, { ownTrip: action(trip), visitDebt: action(visit), sendDebt: action(send), forgiveDebt: action(forgive), answerDebt: action(answer), ownRound: action(round), ownBooks: action(books) });
 
-  IC.Own = { YO, TRIP_ENERGY, DEBT_ENERGY, ROUND_ENERGY, BOOKS_ENERGY, me, faster, tripWhy, debts, open, debtWhy, freeGuard, newDebt, options, guards, onRound, roundWhy, booksWhy, held, kept, opDef, secured, opView, personOf, settle, tick, signature };
+  IC.Own = { YO, busy, TRIP_ENERGY, DEBT_ENERGY, ROUND_ENERGY, BOOKS_ENERGY, me, faster, tripWhy, debts, open, debtWhy, freeGuard, newDebt, options, guards, onRound, roundWhy, booksWhy, held, kept, opDef, secured, opView, personOf, settle, tick, signature };
 })(window);

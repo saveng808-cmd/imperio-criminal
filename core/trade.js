@@ -84,6 +84,7 @@
     conductor: { fast: (l) => 1 - 0.04 * l, luck: (l) => 0.03 + 0.02 * l },
     maton: { luck: (l) => 0.03 + 0.02 * l },
     contable: { finds: (l) => 1.1 + 0.15 * l },
+    quimico: { bigger: (l) => 0.04 + 0.04 * l },
   };
   const give = (state, id, what, none) => (is(state, id) ? GIVES[id][what](level(state, id)) : none);
   const warmth = (state) => give(state, 'jefe', 'warm', 0); // Trato de más cuando le dices algo bueno a tu gente
@@ -94,12 +95,14 @@
   const faster = (state) => give(state, 'conductor', 'fast', 1); // Lo que tardan tus viajes
   const luck = (state, id) => give(state, id, 'luck', 0); // En la carretera o cobrando
   const finds = (state) => give(state, 'contable', 'finds', 1); // Lo que aparece al cuadrar la caja
+  const bigger = (state) => give(state, 'quimico', 'bigger', 0); // Lo que sale de más en los lotes que haces tú
 
   function perk(id, l) {
     if (id === 'jefe') return `Una palabra tuya sube ${GIVES.jefe.warm(l)} más el trato y pasas revista ${10 * l} % más a menudo`;
     if (id === 'jardinero') return `Lo que recoges tú pesa un ${Math.round(GIVES.jardinero.crop(l) * 100)} % más`;
     if (id === 'conductor') return `Tus viajes duran un ${4 * l} % menos y todo te sale un ${Math.round(GIVES.conductor.luck(l) * 100)} % mejor`;
     if (id === 'maton') return `Cobrando deudas todo te sale un ${Math.round(GIVES.maton.luck(l) * 100)} % mejor${l >= 3 ? ' y en la ronda cuentas por dos' : ''}`;
+    if (id === 'quimico') return `De los lotes que haces tú sale un ${Math.round(GIVES.quimico.bigger(l) * 100)} % más`;
     if (id === 'contable') return `Encuentras un ${Math.round((GIVES.contable.finds(l) - 1) * 100)} % más al cuadrar la caja`;
     return `Atiendes a ${IC.Petty.MOST + GIVES.chaval.more(l)} clientes y cogen más confianza contigo`;
   }
@@ -269,5 +272,5 @@
   };
   Object.assign(IC.Actions, { setTrade: action(set), askTrade: action(ask), answerTrade: action(answer) });
 
-  IC.Trade = { IDS, TOP, ensure, level, progress, did, is, perk, warmth, watchEvery, crop, moreClients, trust, faster, luck, finds, whyNot, strain, tick, options, card, signature };
+  IC.Trade = { IDS, TOP, ensure, level, progress, did, is, perk, warmth, watchEvery, crop, moreClients, trust, faster, luck, finds, bigger, whyNot, strain, tick, options, card, signature };
 })(window);

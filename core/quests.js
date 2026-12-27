@@ -76,7 +76,7 @@
   // =========================================================================
   // La zona solo importa mientras vendes en la calle: con local propio, tu gente lleva las cosas
   const zoneOf = (state, rec, step) => (state.era > 0 && step.do !== 'train' ? '' : step.zone === 'cliente' ? rec.data.zone : step.zone || '');
-  const needOf = (rec, step) => (step.do === 'bring' || step.do === 'sell' ? rec.data.n || step.g : ['clients', 'crop', 'jobs', 'lab', 'tons', 'train'].includes(step.do) ? rec.data.n || step.n || 1 : 0);
+  const needOf = (rec, step) => (step.do === 'bring' || step.do === 'sell' ? rec.data.n || step.g : ['clients', 'crop', 'jobs', 'lab', 'tons', 'train', 'class', 'brew'].includes(step.do) ? rec.data.n || step.n || 1 : 0);
   const maxHeat = (rec, step) => rec.data.max || step.max || 0;
 
   function fill(text, rec) {
@@ -158,6 +158,7 @@
       const cost = IC.Skills.energyOf(state, IC.Skills.ACTS.latas);
       if (state.energy < cost) return { why: `Necesitas ${cost} de energía` };
     }
+    if (step.do === 'class') return IC.Brew.classLock(state);
     if (step.do === 'bring' && !goodsFor(state, rec, step).length) return { why: 'No tienes bastante de lo que pide', goods: true };
     return { why: '' };
   }
@@ -243,7 +244,7 @@
     if (step.do === 'own') return IC.Breed.list(state).length > 0;
     if (step.do === 'tons') return (state.exports.tonsStock || 0) >= needOf(rec, step);
     if (step.do === 'wait') return v >= rec.waitV;
-    return ['clients', 'sell', 'crop', 'jobs', 'lab', 'train'].includes(step.do) && rec.n >= needOf(rec, step) - 0.001;
+    return ['clients', 'sell', 'crop', 'jobs', 'lab', 'train', 'class', 'brew'].includes(step.do) && rec.n >= needOf(rec, step) - 0.001;
   }
 
   // Lo que pasa en el resto del juego: ventas, cosechas, encargos y lotes
@@ -258,7 +259,7 @@
       if (type === 'sale' && step.do === 'clients') add = 1;
       else if (type === 'sale' && step.do === 'sell' && (!step.night || isNight(v))) add = d.g || 0;
       else if (type === 'job' && step.do === 'jobs') add = 1;
-      else if ((type === 'lab' || type === 'train') && step.do === type) add = 1;
+      else if (['lab', 'train', 'class', 'brew'].includes(type) && step.do === type) add = 1;
       else if (type === 'crop' && step.do === 'crop' && (!step.strain || d.strainId === step.strain)) {
         if (d.tier >= (step.tier || 0)) add = 1;
         else if (step.miss) {
@@ -957,7 +958,7 @@
   // =========================================================================
   // LO QUE ENSEÑA LA PANTALLA
   // =========================================================================
-  const ACT = { train: 'Practicar', go: 'Hablar', bring: 'Entregarlo', scene: 'Empezar' };
+  const ACT = { train: 'Practicar', class: 'Ir a clase', brew: 'Ir a tu mesa', go: 'Hablar', bring: 'Entregarlo', scene: 'Empezar' };
   function stepView(state, rec) {
     const step = rec.st === 'on' ? stepDef(rec) : null;
     if (!step) return null;
@@ -965,7 +966,7 @@
     const need = needOf(rec, step);
     const zone = zoneOf(state, rec, step);
     const out = { do: step.do, task: fill(step.task, rec), zone, zoneName: zone ? zoneName(zone) : '', hours: hoursText(step.hours), open: openAt(step.hours, v), n: rec.n, need, unit: '', bar: null, note: '', act: null, goods: [] };
-    if (['clients', 'sell', 'crop', 'jobs', 'lab', 'train'].includes(step.do)) {
+    if (['clients', 'sell', 'crop', 'jobs', 'lab', 'train', 'class', 'brew'].includes(step.do)) {
       const g = step.do === 'sell';
       out.bar = { p: clamp(rec.n / need, 0, 1), text: g ? `${String(rec.n).replace('.', ',')} de ${need} g` : `${rec.n} de ${need}` };
       if (step.night && !isNight(v)) out.note = 'Solo cuenta de noche, de 21:00 a 6:00.';
@@ -1002,7 +1003,7 @@
     }
     if (ACT[step.do]) {
       const lock = lockOf(state, rec, step);
-      out.act = { label: step.label || ACT[step.do], why: lock.why || '', away: lock.away || '', hour: !!lock.hour, energy: step.do === 'scene' ? step.energy || 0 : step.do === 'train' ? IC.Skills.energyOf(state, IC.Skills.ACTS.latas) : 0 };
+      out.act = { label: step.label || ACT[step.do], why: lock.why || '', away: lock.away || '', hour: !!lock.hour, energy: step.do === 'scene' ? step.energy || 0 : step.do === 'train' ? IC.Skills.energyOf(state, IC.Skills.ACTS.latas) : step.do === 'class' ? IC.Brew.CLASS_ENERGY : 0 };
     }
     if (reached(state, rec, step)) out.done = true;
     return out;
