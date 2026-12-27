@@ -9,6 +9,15 @@
 
   IC.News = [
     {
+      id: 'pulso', day: '2026-12-27', era: 1, title: 'Un negocio seguro',
+      lines: [
+        'Te va a escribir Chema con un comprador que no regatea. Pregunta antes de ir.',
+        'Después conocerás a Salud, que tiene setenta y un años y cuatro medallas de tiro. Te enseña a que no te tiemble el pulso.',
+        'Hay una habilidad nueva, Armas, con dos entrenos: las latas de El Puente y la moneda en la mano. Con buen pulso, la alerta te estorba menos y te libras de más heridas.',
+        'Puedes tener una pistola en el cajón. Encima impone, pero si te pillan con ella la multa es doble, vas al calabozo y te la quitan.',
+      ],
+    },
+    {
       id: 'mismo', day: '2026-12-27', era: 1, title: 'Hazlo tú',
       lines: [
         'En Banda, toca tu ficha: ahora puedes llevar tú la carga a otros barrios, sin pagar comisión. Pasan cosas por el camino, y tú decides.',

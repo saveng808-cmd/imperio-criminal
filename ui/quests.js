@@ -35,6 +35,7 @@
     if (s.act.hour) return `<button class="btn btn-secondary" disabled>${esc(s.act.why)}</button>`;
     if (s.act.away) return btn('travel-loc', s.act.away, `Ir a ${s.zoneName}`);
     if (s.act.why) return `<button class="btn btn-secondary" disabled>${esc(s.act.why)}</button>`;
+    if (s.do === 'train') return btn('train-start', 'latas', `${s.act.label} (${s.act.energy} de energía)`);
     if (s.goods.length > 1) return inside ? '' : btn('quest-open', q.uid, s.act.label);
     return btn('quest-do', q.uid, s.act.energy ? `${s.act.label} (${s.act.energy} de energía)` : s.act.label, s.goods.length ? `data-k="${esc(s.goods[0].k)}"` : '');
   }

@@ -383,7 +383,7 @@
   // --- EL CONTROL ---
   const fine = (state, mult, grams) => {
     const base = Math.min(900, 60 + grams * 1.2) * (state.era >= 2 ? 3 : 1);
-    const full = base * mult * (1 + Math.min(4, state.patrol.record) * 0.25);
+    const full = base * mult * (1 + Math.min(4, state.patrol.record) * 0.25) * (IC.Gun.on(state) ? 2 : 1);
     // Nunca más de la mitad de lo que llevas en efectivo: que duela, pero que se pueda seguir jugando
     return Math.round(Math.min(full, Math.max(40, state.cash * 0.5)) / 5) * 5;
   };
@@ -391,7 +391,7 @@
   // Lo que te cae si sale mal: la multa y si acabas en el calabozo
   function fallout(state, id) {
     const bad = (state.policeStop.grams >= JAIL_GRAMS ? 1 : 0) + (state.patrol.record >= 2 ? 1 : 0) + (id === 'run' || id === 'car' ? 1 : 0) - (id === 'search' ? 1 : 0);
-    return { fine: fine(state, id === 'search' ? 0.5 : id === 'run' || id === 'car' ? 1.5 : 1, state.policeStop.grams), jail: id !== 'toss' && bad >= 1 };
+    return { fine: fine(state, id === 'search' ? 0.5 : id === 'run' || id === 'car' ? 1.5 : 1, state.policeStop.grams), jail: id !== 'toss' && (bad >= 1 || IC.Gun.on(state)) };
   }
 
   // Lo que da la habilidad por sí sola: [de salida, por nivel]
@@ -416,7 +416,8 @@
       mk('car', 'conduccion', 'Meterte en el coche', baseChance('car', eff.conduccion), 'Si los despistas, llegas a casa con todo, +10 de Calor', hurt ? 'Estás herido' : s.zone !== 'parque' && eff.conduccion < CAR_LEVEL ? `Lo tienes en El Puente. Con ${CAR_LEVEL} de Conducción, siempre a mano` : ''),
     ];
     if (s.hidden) {
-      const find = clamp(0.3 - (eff.astucia - 3) * 0.04, 0.04, 0.3);
+      // La bolsa está escondida, pero la pistola la llevas tú
+      const find = IC.Gun.on(state) ? 0.75 : clamp(0.3 - (eff.astucia - 3) * 0.04, 0.04, 0.3);
       const o = mk('search', 'astucia', 'Que te registren', 1 - find, 'La bolsa está escondida: no llevas nada');
       options.unshift(o);
     } else {
@@ -488,6 +489,7 @@
     const out = { lost: takeBag ? strip(state) : 0, fine: Math.min(f.fine, Math.floor(state.cash)), jail: f.jail, until: '' };
     out.unpaid = f.fine - out.fine;
     state.cash -= out.fine;
+    out.gun = IC.Gun.seized(state);
     p.record += 1;
     p.recordV = v;
     st.hidden = null;

@@ -50,7 +50,7 @@
       lastEnergyTs: now,
       injuredUntil: 0,
       pendingEvent: null,
-      stats: { fuerza: 3, labia: 3, conduccion: 3, astucia: 3 },
+      stats: { fuerza: 3, labia: 3, conduccion: 3, astucia: 3, armas: 3 },
       skills: IC.Skills.freshSkills(v),
       garden: IC.Garden.fresh(1),
       policeStop: null,
@@ -411,7 +411,7 @@
   const SHARED_ACTIONS = [
     'travelToLocation', 'waitUntilMeetup', 'sleepUntilMorning', 'stashMattressCash', 'withdrawMattressCash', 'restInApartment',
     'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
-    'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'answerPetty', 'setTrade', 'askTrade', 'answerTrade', 'ownTrip', 'visitDebt', 'sendDebt', 'forgiveDebt', 'answerDebt', 'ownRound', 'ownBooks', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
+    'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'answerPetty', 'setTrade', 'askTrade', 'answerTrade', 'ownTrip', 'visitDebt', 'sendDebt', 'forgiveDebt', 'answerDebt', 'ownRound', 'ownBooks', 'gunBuy', 'gunCarry', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'askDealerRumour', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
     'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'questAnswer', 'questDo', 'questLater', 'questResume', 'questClaim', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'setFace', 'passBag', 'passFor', 'prepareBag', 'prepareFor', 'undoBag', 'makeBags', 'openBags', 'packUp',

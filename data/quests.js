@@ -10,7 +10,8 @@
 //               crop  recoger cosechas                  { n, tier, strain, miss: lo que dice si sale peor }
 //               own   tener una variedad creada por ti   jobs  acabar encargos { n }        lab  sacar lotes { n }
 //               heat  bajar el calor { max }             tons  tener toneladas listas { n }
-//               wait  esperar { mins }                   ask   decidir { opts }
+//               wait  esperar { mins }                   ask   decidir { opts } (una respuesta sin go solo contesta)
+//               train acabar prácticas de tiro { n, zone, hours }
 //               scene una escena por momentos            { path, art, place, zone, hours, energy, pass, win, lose: lo que dice si sale mal }
 //               caso  averiguar quién ha sido (core/cases.js) { mal: lo que dice si acusas a quien no era, miss: el paso si fallas dos veces, yours: las caras se parecen a la tuya }
 //                     En lo que se escribe después, {quien} es quien ha sido y {mal}, la última persona acusada sin razón
@@ -64,6 +65,8 @@
     ms_fina: { name: 'Fina', tag: 'Limpia tu local los martes' },
     ms_teofilo: { name: 'Teófilo', tag: 'Relojero' },
     ms_renata: { name: 'Renata', tag: 'Heladera' },
+    ms_chema: { name: 'Chema', tag: 'Presenta a gente' },
+    ms_salud: { name: 'Salud', tag: 'Cuatro medallas de tiro' },
     ba_pipas: { name: 'El Pipas', tag: 'Treinta y un años en ese banco' },
     // Quien te pide un favor corto
     op_vecina: { name: 'La vecina del segundo', tag: 'No duerme nunca' },
@@ -80,6 +83,7 @@
     ms_gines: 'Don Ginés', ms_sobrino: 'Uno de los sobrinos', ms_noa: 'Noa', ms_lino: 'Lino', ms_quesada: 'Quesada', ms_amparo: 'Amparo',
     ms_casto: 'Casto', ms_lola: 'Lola', ms_herminia: 'Doña Herminia', ms_bruno: 'Bruno', ms_olvido: 'Olvido', ms_leocadio: 'Leocadio', ms_casilda: 'Casilda',
     ms_ivan: 'Iván', ms_estrella: 'Estrella', ms_eladio: 'Eladio', ms_baltasar: 'Baltasar', ms_fidel: 'Fidel', ms_teofilo: 'Teófilo', ms_renata: 'Renata',
+    ms_linterna: 'El de la linterna', ms_salud: 'Salud',
   });
 
   // =========================================================================
@@ -108,6 +112,7 @@
     cuentas: { who: 'ms_gines', title: 'Las cuentas de Don Ginés', text: 'Cobra por ti lo que nadie quería pagarte. Cada mañana, algo cae.', daily: [40, 80, 120, 160] },
     perfume: { who: 'ms_basilio', title: 'Un perfume con tu nombre', text: 'Se vende en sitios donde no te dejarían entrar. Cada mañana llega tu parte.', daily: [40, 90, 140, 180] },
     cine: { who: 'ms_fidel', title: 'El cine de verano', text: 'Una noche de cada tres hay película bajo El Puente, y se llena de gente con ganas de comprar.' },
+    pulso: { who: 'ms_salud', title: 'Las manos quietas', text: 'Cuando un trabajo se tuerce, la alerta te estorba un 10 % menos.' },
     banco: { who: 'ba_pipas', title: 'El silbido del Pipas', text: 'Desde su banco ve El Puente entero y silba si viene alguien: allí casi nunca te paran.' },
     doble: { who: 'ms_nieves', title: 'Tu doble oficial', text: 'En una redada no saben a cuál de los dos llevarse: pierdes la mitad de dinero que antes.' },
     relojes: { who: 'ms_teofilo', title: 'Los relojes de Teófilo', text: 'Tus lámparas van en hora: las plantas del local crecen un 10 % más deprisa.' },
@@ -1070,6 +1075,99 @@
         oro: { note: 'Tu variedad ganó la Copa del Barrio.', mood: 'happy', say: ['¡Has ganado! El jurado ha votado por unanimidad, y eso que uno estaba dormido.', 'Desde hoy la van a pedir por su nombre. Y la cuchara es tuya hasta el año que viene.'], prize: [['cash', 1500], ['respect', 14], ['fame', 30]] },
         plata: { note: 'Segundo puesto en la Copa del Barrio.', mood: 'happy', say: ['Segundo puesto. Ha faltado un suspiro, literalmente: el de la tercera jueza.', 'De la tuya se ha hablado más que de la que ha ganado.'], prize: [['cash', 700], ['respect', 7], ['fame', 16]] },
         madera: { note: 'Cuchara de madera en la Copa del Barrio.', mood: 'neutral', say: ['Cuchara de madera. No pongas esa cara, que yo también empecé así.', 'Te mando dos semillas de las que usan los que ganan.'], prize: [['respect', 3], ['fame', 6], ['seed', 'cara', 2]] },
+      },
+    },
+    // El robo: pasa una sola vez y no se puede evitar, pero sí perder menos. Lo que se llevan se calcula en core/gun.js
+    {
+      id: 'seguro', era: [1, 2, 3], respect: 214, who: 'ms_chema', title: 'Un negocio seguro',
+      hola: ['Hola, soy Chema. Presento a gente que compra con gente que vende, y me llevo la voluntad.', 'Tengo a alguien nuevo. Muy serio. No ha regateado ni un céntimo, y eso en este barrio no lo había visto nunca.'],
+      opts: [
+        yes('Suena bien. ¿Qué quiere?'),
+        more('¿Y tú qué ganas?', ['Un café y que luego os acordéis de mí.', 'Es un negocio seguro. Seguro del todo.']),
+        no('Ahora no busco compradores', 'Pues es una pena, que tiene prisa. Mucha. Si cambias de idea, aquí estoy.'),
+      ],
+      steps: {
+        start: {
+          do: 'ask', task: 'Pregunta lo que quieras y decide cuánto llevas.',
+          say: ['Quiere una bolsa grande, de noche, en la nave vieja del polígono.', 'Y que vaya una sola persona. Dice que la gente le agobia.'],
+          opts: [
+            { id: 'quien', label: '¿De qué lo conoces?', say: ['Me lo ha presentado Nico. El del gimnasio.', 'Espera, Nico es el de la tienda de plantas. Bueno, pues otro Nico.'] },
+            { id: 'sitio', label: '¿Por qué en la nave?', say: ['Primero dijo un bar. Luego un parking. Luego la nave.', 'Será que le gusta moverse.'] },
+            { id: 'todo', label: 'Llevo la bolsa entera', hint: 'Si sale bien, todo de una vez', go: 'nave' },
+            { id: 'mitad', label: 'Llevo la mitad, y luego vemos', hint: 'Algo no te cuadra', go: 'nave', mark: 'seguro_mitad' },
+          ],
+        },
+        nave: {
+          do: 'scene', path: ['robo_1', 'robo_2', 'robo_3'], art: 'desguace', place: 'La nave vieja del polígono', hours: [20, 29], energy: 10, label: 'Ir a la nave', task: 'Lleva la bolsa a la nave del polígono.',
+          say: ['Perfecto. A partir de las ocho, y ven sin compañía.', 'Me ha dicho que aparques dentro. Qué detalle, ¿no?'],
+          grades: [[0.5, 'casa'], [0, 'casa']], saves: true, after: 'casa', heading: 'Era una trampa', mood: 'worried',
+        },
+        casa: {
+          do: 'ask', give: [['robo']], task: 'Chema quiere saber cómo estás.',
+          say: ['¿¿Estás bien?? Me ha dejado de contestar. El número ya no existe.', 'Se han llevado {robo}, ¿verdad? Eso se recupera. Lo otro cuesta más.'],
+          opts: [
+            { id: 'manos', label: 'Me tiemblan las manos desde anoche', go: 'fin:manos' },
+            { id: 'culpa', label: 'Me dijiste que era seguro', hint: 'Que ponga algo de su parte', go: 'fin:culpa' },
+            { id: 'quien', label: 'Quiero saber quién era', go: 'fin:faro' },
+          ],
+        },
+      },
+      ends: {
+        manos: {
+          note: 'Te robaron en una nave, y no te dio vergüenza decir que tuviste miedo.', mood: 'neutral',
+          say: ['A mí también me pasó. Estuve un mes mirando debajo del coche.', 'Conozco a alguien que ayuda con eso. Se llama Salud. Le voy a dar tu número.'],
+          prize: [['respect', 5], ['crew', 5]],
+        },
+        culpa: {
+          note: 'Te robaron en una nave, y Chema pagó una parte.', mood: 'neutral',
+          say: ['Tienes razón. Te mando lo que tenía guardado para el coche. Total, no arranca.', 'Y hazme caso en una cosa más, aunque hoy no te apetezca: habla con Salud. Le doy tu número.'],
+          prize: [['cash', [0, 200, 400, 700]], ['respect', 3]],
+        },
+        faro: {
+          note: 'Te robaron en una nave. En tres días, medio barrio buscaba un coche con un faro roto.', mood: 'neutral',
+          say: ['He preguntado. No son de aquí, y ya se han ido. Pero ahora lo sabe todo el barrio: por esa nave no pasa ni el cartero.', 'Otra cosa. Hay una mujer, Salud, que enseña a que no te tiemble el pulso. Le doy tu número.'],
+          prize: [['respect', 8], ['heat', -6]],
+        },
+      },
+    },
+    {
+      id: 'pulso', era: [1, 2, 3], respect: 214, after: 'seguro', who: 'ms_salud', title: 'Que no tiemble el pulso',
+      hola: ['Soy Salud. Setenta y un años, cuatro medallas de tiro y una cadera nueva.', 'Me ha contado Chema lo de la nave. A mí me temblaban las manos antes de cada final. Eso se arregla.'],
+      opts: [
+        yes('¿Cómo se arregla?'),
+        more('Yo no quiero hacerle daño a nadie', ['Ni yo. En cuarenta años solo he disparado a cartones y a latas de melocotón.', 'Esto va de que la próxima vez pienses tú, y no el susto.']),
+        no('Todavía no me apetece', 'Lo entiendo. Las latas no se mueven. Cuando quieras, aquí estoy.'),
+      ],
+      steps: {
+        start: {
+          do: 'scene', path: ['latas_1', 'latas_2'], art: 'parque', place: 'Debajo de El Puente', hours: [9, 21], energy: 12, label: 'Ir con Salud', task: 'Queda con Salud debajo de El Puente.',
+          say: ['Te espero debajo de El Puente, de día. Yo pongo las latas y tú pones las manos.', 'Cuando pasa el tren no se oye nada. Ni los sustos.'], next: 'practica',
+          lose: ['Hoy no era el día. Mañana las latas seguirán ahí.', 'Descansa y vuelve.'],
+        },
+        practica: {
+          do: 'train', n: 2, zone: 'parque', hours: [9, 21], mark: 'pulso', next: 'cajon', label: 'Practicar', task: 'Practica dos veces con las latas, en El Puente.',
+          say: ['¿Ves? Las manos hacen caso si las tratas bien.', 'Ahora te toca sin mí. Dos veces, y sin prisa. Te he dejado las latas en la valla.'],
+        },
+        cajon: {
+          do: 'ask', task: 'Decide si te quedas con la pistola de Salud.',
+          say: ['Ya le das a lo que miras. Ahora viene lo difícil: no darle a nada.', 'Tengo una vieja, de cuando competía. Te la vendo si me prometes que va a pasar más tiempo en el cajón que contigo. Si no la quieres, me parecerá todavía mejor.'],
+          opts: [
+            { id: 'si', label: 'Me la quedo. Al cajón', hint: 'Llevarla impone, pero que no te paren con ella', cost: 400, go: 'fin:arma' },
+            { id: 'no', label: 'Con el pulso me basta', hint: 'Siempre puedes pedírsela más adelante', go: 'fin:pulso' },
+          ],
+        },
+      },
+      ends: {
+        arma: {
+          note: 'Tienes una pistola vieja en un cajón. Salud pregunta por el cajón.', mood: 'happy',
+          say: ['Toda tuya. Está más limpia que mi cocina.', 'Y sigue viniendo a las latas. El pulso es como una planta: si no lo cuidas, se te va.'],
+          prize: [['respect', 5], ['perk', 'pulso'], ['gun']],
+        },
+        pulso: {
+          note: 'Aprendiste a que no te tiemble el pulso, y dejaste la pistola donde estaba.', mood: 'happy',
+          say: ['La mejor respuesta que me han dado en cuarenta años.', 'Sigue viniendo a las latas. El pulso es como una planta: si no lo cuidas, se te va.'],
+          prize: [['respect', 10], ['perk', 'pulso'], ['crew', 5]],
+        },
       },
     },
     {
@@ -2277,6 +2375,51 @@
         o('labia', 'Pedir que salgan andando y en silencio', 0.55, r('Doscientas personas de puntillas. Es lo más raro que has visto nunca.', 0.6, -10, { respect: 1 }), r('Alguien grita «¡silencio!» y todos gritan «¡chist!».', 0.25, 26)),
         o('astucia', 'Dejar la música puesta y vaciar por detrás', 0.58, r('Cuando llegan, los altavoces bailan solos.', 0.6, -5), r('Por detrás hay un río. Nadie se acordaba.', 0.25, 22)),
         s('Que cada cual corra', r('Corren todos. Alguno todavía corre.', 0.3, 12)),
+      ],
+    },
+    // --- Un negocio seguro: aquí la parte es lo que salvas ---
+    robo_1: {
+      text: 'La nave está a oscuras. Dentro hay un coche con el motor en marcha y la matrícula tapada con barro. Hace un mes que no llueve.',
+      opts: [
+        o('astucia', 'Contar cuántos hay antes de bajar', 0.6, r('Tres. Te habían dicho uno. Aparcas mirando a la salida.', 0.3, 0), r('Cuentas uno. Los otros dos te están contando a ti.', 0, 5)),
+        o('labia', 'Llamar a Chema', 0.56, r('«¿Con barro? Sal de ahí». Te da tiempo a esconder parte de la bolsa bajo el asiento.', 0.35, 0), r('Comunica. Y ya te hacen señas con una linterna.', 0, 5)),
+        s('Bajar con la bolsa', r('Saludas. Nadie te devuelve el saludo.', 0.1, 0)),
+      ],
+    },
+    robo_2: {
+      who: 'ms_linterna',
+      text: 'La puerta se cierra detrás de ti. «La bolsa y la cartera, por ese orden». Lleva una pistola y no le tiembla la mano. A ti, las dos.',
+      opts: [
+        o('labia', 'Hablarle despacio y darle solo la bolsa', 0.52, r('Coge la bolsa, mira el reloj y se olvida de la cartera. Tenía más prisa que tú.', 0.35, 0), r('«¿Me ves con ganas de conversación?». No, la verdad.', 0, 7)),
+        o('fuerza', 'Tirarle la bolsa a la cara y correr', 0.42, r('Se cae la linterna y se hace de noche para todos. Sales por una ventana que no era salida.', 0.5, 8), r('Llegas a la puerta. Se abre hacia el otro lado.', 0, 10, { hurt: true })),
+        s('Dárselo todo', r('Haces bien. Es una bolsa, y mañana hay más.', 0.12, 0)),
+      ],
+    },
+    robo_3: {
+      text: 'El coche se va. Te quedas a oscuras, con unas piernas que no parecen tuyas y un silencio enorme.',
+      opts: [
+        o('astucia', 'Fijarte en el coche', 0.6, r('Un faro roto y una pegatina de un taller. Con las prisas, además, se les ha caído un paquete.', 0.25, 0, { respect: 1 }), r('Era gris. O azul. O una furgoneta.', 0, 0)),
+        o('conduccion', 'Dar vueltas por si te siguen', 0.62, r('Tres vueltas y nadie detrás. En un semáforo aparece media cartera debajo del asiento.', 0.25, 0, { mins: 10 }), r('Te pierdes en la segunda vuelta. En tu propio barrio.', 0, 4, { mins: 25 })),
+        s('Sentarte en el suelo y respirar', r('Diez minutos. Luego otros diez. Luego te levantas.', 0.1, 0, { mins: 20 })),
+      ],
+    },
+    // --- Que no tiemble el pulso ---
+    latas_1: {
+      who: 'ms_salud',
+      text: 'Seis latas de melocotón en una valla. «No las mires a ellas», dice Salud. «Mírate las manos».',
+      opts: [
+        o('fuerza', 'Aguantar el brazo quieto', 0.56, r('Cae la primera. Suena a melocotón.', 0.45, 0), r('Quieto no es lo mismo que tieso. La valla lo va a recordar.', 0.15, 4, { energy: -4 })),
+        o('astucia', 'Esperar a que pase el tren', 0.57, r('Con el ruido no te oyes ni a ti. Caen dos.', 0.45, 0), r('Era un tren de mercancías. Cuarenta vagones. Se te cansa el brazo en el doce.', 0.15, 4)),
+        s('Hacerlo como dice ella', r('Despacio, soltando el aire. La lata se lo piensa y cae.', 0.35, 0)),
+      ],
+    },
+    latas_2: {
+      who: 'ms_salud',
+      text: 'Queda una. Justo entonces alguien da un portazo en la calle de arriba, y por un momento vuelves a estar en la nave.',
+      opts: [
+        o('astucia', 'Contar hasta cuatro y seguir', 0.57, r('Cuatro. La nave se va, la lata también.', 0.5, 0), r('Llegas a dos y medio. La lata sigue en su sitio, tan tranquila.', 0.15, 4)),
+        o('labia', 'Contarle a Salud lo de la nave', 0.6, r('Lo cuentas entero, por primera vez. Al acabar, las manos ya no tiemblan.', 0.55, 0), r('Empiezas por el final y te lías. Salud te da un caramelo.', 0.2, 0)),
+        s('Bajar las manos y esperar', r('«Eso también es saber», dice Salud.', 0.35, 0)),
       ],
     },
     // --- La Copa del Barrio ---

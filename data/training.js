@@ -37,6 +37,14 @@
       how: 'Fíjate por qué casillas pasa el caballo y repite el camino.',
       key: 'O muévete con el tabulador y pulsa Intro', unit: ['jugada', 'jugadas'],
     },
+    latas: {
+      how: 'Mantén pulsado para apuntar y suelta cuando la mira esté encima de la lata. Si esperas mucho, tiembla.',
+      pad: 'Mantén y suelta', key: 'O mantén la barra espaciadora', unit: ['lata', 'latas'],
+    },
+    pulso: {
+      how: 'Mantén pulsado para coger aire y suelta cuando el círculo llegue a la franja verde.',
+      pad: 'Coger aire', key: 'O mantén la barra espaciadora', unit: ['respiración', 'respiraciones'],
+    },
     libreta: {
       how: 'Haz la cuenta y pulsa cuando se encienda el resultado bueno.',
       pad: 'Ese', key: 'O la barra espaciadora', unit: ['cuenta cuadrada', 'cuentas cuadradas'],
@@ -82,6 +90,8 @@
     volante: ['Dejas el coche donde estaba. Nadie ha visto nada.', 'Ni un bandazo. El coche parecía otro.'],
     motor: ['Arranca a la tercera y suena casi bien.', 'Arranca a la primera. Suena como nuevo.'],
     ajedrez: ['El viejo recoge las piezas sin decir nada. Eso es que le ha gustado.', 'Le has visto venir en todas. Mañana quiere la revancha.'],
+    latas: ['Recoges las latas. Alguna sigue entera, y se le nota orgullosa.', 'No queda una en pie. Salud asiente, que en ella es un aplauso.'],
+    pulso: ['La moneda se cae al final. La próxima, menos.', 'La moneda ni se ha enterado.'],
     libreta: ['Las cuentas cuadran. Más o menos.', 'Al céntimo. Así da gusto.'],
   };
 

@@ -7,7 +7,7 @@
 //   list          las abiertas: { uid, id, fav, st, step, path, n, v, untilV, dueV, waitV, retryV, busyV, who, data, log, wait, used, mark, end }
 //                 st: offer (te lo han propuesto) | on (en ello) | later (aparcada, sin perder nada) | ready (hecha: falta recoger)
 //   done          las acabadas: { id, end, v }          perks   lo que se te queda para siempre: { id: { v, day } }
-//   marks         lo que se recuerda de una historia en las siguientes
+//   marks         lo que se recuerda de una historia en las siguientes (pulso: ya se puede practicar tiro, core/gun.js)
 // Los casos de «¿quién ha sido?» guardan sus caras y sus testigos en data.c (core/cases.js).
 // A la vez solo hay una historia y un favor. Las historias no caducan: lo que no contestas se queda guardado.
 
@@ -75,8 +75,8 @@
   // LO QUE PIDE CADA PASO, con los números de esta vez
   // =========================================================================
   // La zona solo importa mientras vendes en la calle: con local propio, tu gente lleva las cosas
-  const zoneOf = (state, rec, step) => (state.era > 0 ? '' : step.zone === 'cliente' ? rec.data.zone : step.zone || '');
-  const needOf = (rec, step) => (step.do === 'bring' || step.do === 'sell' ? rec.data.n || step.g : ['clients', 'crop', 'jobs', 'lab', 'tons'].includes(step.do) ? rec.data.n || step.n || 1 : 0);
+  const zoneOf = (state, rec, step) => (state.era > 0 && step.do !== 'train' ? '' : step.zone === 'cliente' ? rec.data.zone : step.zone || '');
+  const needOf = (rec, step) => (step.do === 'bring' || step.do === 'sell' ? rec.data.n || step.g : ['clients', 'crop', 'jobs', 'lab', 'tons', 'train'].includes(step.do) ? rec.data.n || step.n || 1 : 0);
   const maxHeat = (rec, step) => rec.data.max || step.max || 0;
 
   function fill(text, rec) {
@@ -86,6 +86,7 @@
       .replace(/\{n\}/g, d.n || '')
       .replace(/\{max\}/g, d.max || '')
       .replace(/\{sitio\}/g, zoneName(d.zone) || 'el barrio')
+      .replace(/\{robo\}/g, d.robo || 'poca cosa')
       .replace(/\{quien\}/g, d.quien || '')
       .replace(/\{mal\}/g, d.mal || '');
   }
@@ -152,6 +153,11 @@
       if (state.energy < (step.energy || 0)) return { why: `Necesitas ${step.energy} de energía` };
       if (state.injuredUntil > IC.State.nowSec()) return { why: 'Tienes una herida: recupérate antes' };
     }
+    if (step.do === 'train') {
+      if (state.skills.act) return { why: 'Ya estás practicando' };
+      const cost = IC.Skills.energyOf(state, IC.Skills.ACTS.latas);
+      if (state.energy < cost) return { why: `Necesitas ${cost} de energía` };
+    }
     if (step.do === 'bring' && !goodsFor(state, rec, step).length) return { why: 'No tienes bastante de lo que pide', goods: true };
     return { why: '' };
   }
@@ -209,6 +215,7 @@
       rec.st = 'on';
       rec.step = id;
       const step = stepDef(rec);
+      if (step.mark) q.marks[step.mark] = true;
       (step.give || []).forEach((p) => prize(state, rec, p));
       if (step.do === 'wait') rec.waitV = vNow(state) + step.mins;
       prepare(state, rec, step);
@@ -236,7 +243,7 @@
     if (step.do === 'own') return IC.Breed.list(state).length > 0;
     if (step.do === 'tons') return (state.exports.tonsStock || 0) >= needOf(rec, step);
     if (step.do === 'wait') return v >= rec.waitV;
-    return ['clients', 'sell', 'crop', 'jobs', 'lab'].includes(step.do) && rec.n >= needOf(rec, step) - 0.001;
+    return ['clients', 'sell', 'crop', 'jobs', 'lab', 'train'].includes(step.do) && rec.n >= needOf(rec, step) - 0.001;
   }
 
   // Lo que pasa en el resto del juego: ventas, cosechas, encargos y lotes
@@ -251,7 +258,7 @@
       if (type === 'sale' && step.do === 'clients') add = 1;
       else if (type === 'sale' && step.do === 'sell' && (!step.night || isNight(v))) add = d.g || 0;
       else if (type === 'job' && step.do === 'jobs') add = 1;
-      else if (type === 'lab' && step.do === 'lab') add = 1;
+      else if ((type === 'lab' || type === 'train') && step.do === type) add = 1;
       else if (type === 'crop' && step.do === 'crop' && (!step.strain || d.strainId === step.strain)) {
         if (d.tier >= (step.tier || 0)) add = 1;
         else if (step.miss) {
@@ -324,6 +331,17 @@
         state.grow.seeds[id] = (state.grow.seeds[id] || 0) + b;
         return good(`${plural(b, 'semilla', 'semillas')} de ${strainName(id)}`);
       }
+      case 'robo': {
+        const x = IC.Gun.rob(state, rec.data.saved, ensure(state).marks.seguro_mitad);
+        rec.data.robo = x.text;
+        if (x.cash) cashIn(state, -x.cash);
+        IC.State.addLog(state, `Era una trampa: te roban ${x.text || 'poca cosa'}.`, 'danger');
+        IC.Tell.say(state, 'atraco', { item: x.text || 'poca cosa' });
+        return null;
+      }
+      case 'gun':
+        IC.Gun.give(state);
+        return good('Una pistola vieja, en el cajón');
       case 'fert':
         state.grow.supplies.fert_green = (state.grow.supplies.fert_green || 0) + a;
         return good(plural(a, 'abono completo', 'abonos completos'));
@@ -683,7 +701,16 @@
       return ok('', { cost: 0, started: true });
     }
 
-    // Una decisión en mitad de la historia
+    // Una pregunta en mitad de la historia: contesta y sigue esperando
+    if (!x.go) {
+      rec.used.push(x.id);
+      tell(state, rec, x.say);
+      send(state, rec, null, true);
+      IC.State.saveState(state);
+      return ok('', { cost: 0 });
+    }
+
+    // Una decisión
     if (x.cost) {
       cashIn(state, -x.cost);
       IC.Tell.say(state, 'pongo', { item: defOf(rec).title, cash: x.cost });
@@ -860,6 +887,13 @@
     const pass = passOf(step);
     const pct = Math.round(clamp(op.loot, 0, 1) * 100);
     const won = op.loot >= pass - 0.005;
+    // Un robo: no se gana nada, se salva
+    if (step.saves) {
+      return {
+        steps: D.SCENE_STEPS[op.path.length], mark: pass, defense: true, goal: 'Lo que salves', have: pct ? `Salvas un ${pct} %` : 'De momento, nada',
+        leave: 'Irte de aquí', help: '', risk: '', gain: (n) => `salvas un ${Math.round(n * 100)} % más`,
+      };
+    }
     return {
       steps: D.SCENE_STEPS[op.path.length] || D.SCENE_STEPS[3], mark: pass, defense: true,
       goal: step.grades ? `Con un ${Math.round(pass * 100)} % es tuyo` : `Con un ${Math.round(pass * 100)} % sale bien`,
@@ -877,8 +911,10 @@
     const v = vNow(state);
     const caught = how === 'caught' || how === 'surrender';
     const played = !caught && how !== 'left';
+    // De un robo se sale siempre por el mismo sitio, aunque te vayas a mitad
+    if (step.saves && rec) rec.data.saved = clamp(op.loot, 0, 1);
     const grade = step.grades && played ? step.grades.find(([n]) => op.loot >= n - 0.005) : null;
-    const next = grade ? grade[1] : played && !step.grades && op.loot >= passOf(step) - 0.005 ? step.next : '';
+    const next = grade ? grade[1] : step.after ? step.after : played && !step.grades && op.loot >= passOf(step) - 0.005 ? step.next : '';
     end.giver = s.who;
     end.giverName = D.PEOPLE[s.who].name;
     end.quest = true;
@@ -894,7 +930,11 @@
       end.questUid = rec.uid;
       enter(state, rec, next, null);
       const said = rec.log.slice(rec.mark).map((l) => l.text);
-      Object.assign(end, { heading: rec.st === 'ready' ? 'Hecho' : 'Ha salido bien', quote: said[0] || '', mood: 'happy' });
+      Object.assign(end, { heading: step.heading || (rec.st === 'ready' ? 'Hecho' : 'Ha salido bien'), quote: said[0] || '', mood: step.mood || 'happy' });
+      if (step.saves) {
+        end.bad = true;
+        end.chips.push({ text: rec.data.robo ? `Se llevan ${rec.data.robo}` : 'Se van casi de vacío', tone: 'bad' });
+      }
       if (rec.st === 'ready') end.chips.push({ text: 'Tienes algo por recoger', tone: 'good' });
       return;
     }
@@ -917,7 +957,7 @@
   // =========================================================================
   // LO QUE ENSEÑA LA PANTALLA
   // =========================================================================
-  const ACT = { go: 'Hablar', bring: 'Entregarlo', scene: 'Empezar' };
+  const ACT = { train: 'Practicar', go: 'Hablar', bring: 'Entregarlo', scene: 'Empezar' };
   function stepView(state, rec) {
     const step = rec.st === 'on' ? stepDef(rec) : null;
     if (!step) return null;
@@ -925,7 +965,7 @@
     const need = needOf(rec, step);
     const zone = zoneOf(state, rec, step);
     const out = { do: step.do, task: fill(step.task, rec), zone, zoneName: zone ? zoneName(zone) : '', hours: hoursText(step.hours), open: openAt(step.hours, v), n: rec.n, need, unit: '', bar: null, note: '', act: null, goods: [] };
-    if (['clients', 'sell', 'crop', 'jobs', 'lab'].includes(step.do)) {
+    if (['clients', 'sell', 'crop', 'jobs', 'lab', 'train'].includes(step.do)) {
       const g = step.do === 'sell';
       out.bar = { p: clamp(rec.n / need, 0, 1), text: g ? `${String(rec.n).replace('.', ',')} de ${need} g` : `${rec.n} de ${need}` };
       if (step.night && !isNight(v)) out.note = 'Solo cuenta de noche, de 21:00 a 6:00.';
@@ -962,7 +1002,7 @@
     }
     if (ACT[step.do]) {
       const lock = lockOf(state, rec, step);
-      out.act = { label: step.label || ACT[step.do], why: lock.why || '', away: lock.away || '', hour: !!lock.hour, energy: step.do === 'scene' ? step.energy || 0 : 0 };
+      out.act = { label: step.label || ACT[step.do], why: lock.why || '', away: lock.away || '', hour: !!lock.hour, energy: step.do === 'scene' ? step.energy || 0 : step.do === 'train' ? IC.Skills.energyOf(state, IC.Skills.ACTS.latas) : 0 };
     }
     if (reached(state, rec, step)) out.done = true;
     return out;

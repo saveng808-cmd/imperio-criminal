@@ -251,7 +251,7 @@
     if (why) return fail(`${why}.`);
     state.energy = clamp(state.energy - ROUND_ENERGY, 0, 100);
     IC.State.spend(state, ROUND_MINS);
-    state.staff.roundV = vNow(state) + ROUND_LASTS;
+    state.staff.roundV = vNow(state) + ROUND_LASTS + IC.Gun.roundMins(state);
     state.staff.roundN = lvl(state, 'maton') >= 3 ? 2 : 1;
     IC.Trade.did(state, 'maton', 5);
     IC.Skills.practice(state, 'fuerza', 0.12);

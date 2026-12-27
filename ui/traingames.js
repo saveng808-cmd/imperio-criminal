@@ -1,8 +1,9 @@
 // Imperio Criminal — ui/traingames.js
-// Los ocho minijuegos de entrenar. Cada uno recibe `u` (dónde dibujar, tu nivel y a quién contarle aciertos y fallos)
+// Los diez minijuegos de entrenar. Cada uno recibe `u` (dónde dibujar, tu nivel y a quién contarle aciertos y fallos)
 // y devuelve { frame(dt, t), down(p), up() }. La ventana que los mueve es ui/train.js.
 //   pesas: mantener y soltar en la franja      flexiones: pulsar sin parar        canas: al compás, cuando pasa la jarra
 //   vecinos: tocar cuando se cierra el círculo volante: mantener a un lado u otro motor: pulsar cuando pasa la llave
+//   latas: mantener para apuntar y soltar     pulso: mantener para coger aire y soltar en la franja
 //   ajedrez: repetir el camino                 libreta: pulsar en el resultado bueno
 
 (function (global) {
@@ -782,5 +783,144 @@
     };
   }
 
-  IC.TrainGames = { pesas, flexiones, canas, vecinos, volante, motor, ajedrez, libreta };
+  // =========================================================================
+  // LATAS: mantener para que se calme la mira, soltar encima de la lata
+  // =========================================================================
+  function latas(u) {
+    const SPOTS = [62, 131, 200, 269, 338];
+    const Y = 214;
+    const WILD = 64; // Lo que baila la mira sin apuntar
+    const FINE = lerp(17, 8, u.level); // Y apuntando bien
+    const tins = [['#c9822a', '#f3c56a'], ['#9a3318', '#e9ddc0'], ['#3d6a4a', '#f3c56a'], ['#c9822a', '#e9ddc0'], ['#5a4a72', '#f3c56a']];
+    const tin = ([body, band]) => `<g class="tin"><path d="M-21 -30h42v58c0 7 -42 7 -42 0z" fill="${body}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M-19 -12h38v22c-8 4 -30 4 -38 0z" fill="${band}"/><circle cy="-1" r="7.500" fill="#e8892f" stroke="${INK}" stroke-width="2.500"/><path d="M1 -9c2 -4 6 -5 9 -4c-1 4 -4 6 -9 4z" fill="#3d6a4a" stroke="${INK}" stroke-width="1.800"/>
+      <path d="M-15 -25v47" stroke="#fff" stroke-width="4" opacity="0.28"/><ellipse cy="-30" rx="21" ry="6.500" fill="#d5d0c4" stroke="${INK}" stroke-width="4"/></g>`;
+    const q = canvas(u, `
+      <path d="M-600 246h1600v26h-1600z" fill="#6d4a2c" stroke="${INK}" stroke-width="6"/><path d="M-600 254h1600" stroke="#9a6d42" stroke-width="4"/>
+      ${[-160, 20, 190, 372, 550].map((x) => `<path d="M${x} 272h24l-3 330h-18z" fill="#4c321d" stroke="${INK}" stroke-width="6"/>`).join('')}
+      <g class="row">${tins.map((c, i) => `<g transform="translate(${SPOTS[i]} ${Y})">${tin(c)}</g>`).join('')}</g>
+      <g class="sight"><circle r="34" fill="none" stroke="${INK}" stroke-width="9"/><circle class="ring" r="34" fill="none" stroke="#f0b440" stroke-width="4.500"/>
+        <path d="M-48 0h30M18 0h30M0 -48v30M0 18v30" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M-48 0h30M18 0h30M0 -48v30M0 18v30" stroke="#fff3da" stroke-width="3.500" stroke-linecap="round"/><circle r="4" fill="#e8402f"/></g>`);
+    const sight = q('.sight');
+    const ring = q('.ring');
+    const row = Array.from(u.el.querySelectorAll('.tin')).map((el) => ({ el, up: true, t: 0, dir: 1 }));
+    let at = u.rep() % 5;
+    row.forEach((c, i) => i < at && ((c.up = false), (c.t = 9)));
+    let time = rand(0, 6);
+    let held = false;
+    let hold = 0;
+    let amp = WILD;
+    let cx = 200;
+    let x = 200;
+    let y = 150;
+    const off = () => Math.hypot(x - SPOTS[at], y - Y);
+
+    return {
+      peek: () => ({ off: off(), held, hold }),
+      down() {
+        held = true;
+        hold = 0;
+      },
+      up() {
+        if (!held) return;
+        held = false;
+        const d = off();
+        const where = { x: x / 400, y: y / 400 - 0.16 };
+        if (hold < 0.2) return u.miss('Sin apuntar', where);
+        u.note(90, 130, 'square', 0.07);
+        if (d > 22) return u.miss(pick(['A la valla', 'Al río', 'Casi']), where);
+        Object.assign(row[at], { up: false, t: 0, dir: x < SPOTS[at] ? 1 : -1 });
+        at = (at + 1) % 5;
+        u.hit(d < 8.5 ? 'perfect' : 'good', where);
+      },
+      frame(dt) {
+        time += dt;
+        if (held) hold += dt;
+        // Se calma en un segundo, aguanta otro y luego empieza a temblar
+        const want = !held ? WILD : hold < 2.2 ? FINE : FINE + (hold - 2.2) * 30;
+        amp += (Math.min(WILD, want) - amp) * Math.min(1, dt * (held ? 4 : 6));
+        cx += (SPOTS[at] - cx) * Math.min(1, dt * 6);
+        x = cx + (amp * (Math.sin(time * 2.3) + 0.45 * Math.sin(time * 5.3))) / 1.45;
+        y = Y + (amp * 0.85 * (Math.cos(time * 1.7) + 0.4 * Math.sin(time * 4.1))) / 1.4;
+        sight.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+        ring.setAttribute('stroke', off() < 22 && hold > 0.2 && held ? '#8ff0b2' : '#f0b440');
+        // Al caer la última, se vuelven a poner todas
+        if (at === 0 && !row[4].up && row[4].t > 0.7) row.forEach((c) => ((c.up = true), (c.t = 0)));
+        row.forEach((c) => {
+          if (!c.up) c.t += dt;
+          c.el.setAttribute('transform', c.up ? '' : `translate(${(c.dir * 130 * c.t).toFixed(1)} ${(-210 * c.t + 620 * c.t * c.t).toFixed(1)}) rotate(${(c.dir * 420 * c.t).toFixed(1)})`);
+        });
+      },
+    };
+  }
+
+  // =========================================================================
+  // PULSO: mantener para coger aire, soltar en la franja
+  // =========================================================================
+  function pulso(u) {
+    const LOW = 62;
+    const HIGH = 172;
+    const half = lerp(0.085, 0.05, u.level);
+    let c = 0.75;
+    let v = 0;
+    let way = 'rest'; // rest | in | out
+    let speed = 0.5;
+    let time = 0;
+    const rOf = (n) => LOW + (HIGH - LOW) * n;
+    const q = canvas(u, `
+      <circle class="band" cx="200" cy="200" fill="none" stroke="#6fc48d" stroke-opacity="0.5"/>
+      <circle class="air" cx="200" cy="200" fill="#f0b440" fill-opacity="0.16" stroke="#f0b440" stroke-width="7"/>
+      <g class="hand"><path d="M-460 34c150 -8 300 -20 390 -26c30 -2 62 -12 92 -10c12 1 11 14 0 15l-28 4l62 -2c13 0 13 15 0 16l-52 6l44 2c12 1 11 14 -1 15l-54 4c-40 10 -90 14 -130 14c-110 8 -220 20 -323 34z" fill="#c0855a" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M-460 28c90 -5 170 -12 236 -18l4 64c-80 8 -160 18 -240 30z" fill="#3c4a5a" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>
+        <g class="coin"><ellipse cx="-34" cy="2" rx="25" ry="8" fill="#a8751c" stroke="${INK}" stroke-width="4"/><ellipse cx="-34" cy="-3" rx="25" ry="8" fill="#ffcf6b" stroke="${INK}" stroke-width="4"/></g></g>`);
+    const band = q('.band');
+    const air = q('.air');
+    const hand = q('.hand');
+    const coin = q('.coin');
+    function next() {
+      c = rand(0.62, 0.93 - half);
+      speed = lerp(0.42, 0.62, u.level) * rand(0.88, 1.15);
+      band.setAttribute('r', rOf(c));
+      band.setAttribute('stroke-width', (HIGH - LOW) * half * 2);
+    }
+    next();
+    return {
+      peek: () => ({ v, c, way }),
+      down() {
+        if (way === 'rest') way = 'in';
+      },
+      up() {
+        if (way !== 'in') return;
+        const d = Math.abs(v - c);
+        way = 'out';
+        if (d < half * 0.45) u.hit('perfect', { y: 0.2 });
+        else if (d < half * 1.15) u.hit('good', { y: 0.2 });
+        else u.miss(v < c ? 'Poco aire' : 'Demasiado', { y: 0.2 });
+      },
+      frame(dt) {
+        time += dt;
+        if (way === 'in') {
+          v += speed * dt;
+          if (v >= 1.02) {
+            way = 'out';
+            u.miss('Demasiado', { y: 0.2 });
+          }
+        } else if (way === 'out') {
+          v -= 0.95 * dt;
+          if (v <= 0) {
+            v = 0;
+            way = 'rest';
+            next();
+          }
+        }
+        air.setAttribute('r', rOf(v));
+        // Con aire dentro, la mano se queda quieta
+        const shake = way === 'in' ? 2.2 * (1 - v) : way === 'out' ? 1.2 : 3;
+        hand.setAttribute('transform', `translate(${212 + Math.sin(time * 21) * shake * 0.6} ${184 + Math.sin(time * 27) * shake - v * 8})`);
+        coin.setAttribute('transform', `translate(0 ${-Math.abs(Math.sin(time * 27)) * shake * 0.7})`);
+      },
+    };
+  }
+
+  IC.TrainGames = { latas, pulso, pesas, flexiones, canas, vecinos, volante, motor, ajedrez, libreta };
 })(window);

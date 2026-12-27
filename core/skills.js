@@ -1,5 +1,5 @@
 // Imperio Criminal — core/skills.js
-// Las cuatro habilidades. No se compran: se entrenan yendo a los sitios, con maña y energía.
+// Las habilidades: cuatro desde el principio y las armas, que se aprenden en una misión (core/gun.js). No se compran: se entrenan yendo a los sitios, con maña y energía.
 // Entrenar es jugar (la ventana está en ui/train.js): cada acierto es una repetición y al llegar a "reps" has terminado.
 // La charla con los vecinos va sola en 40 minutos, pero si te metes en ella cada acierto la acorta.
 // state.stats guarda el nivel (3 al empezar, 10 el máximo) y state.skills lo que llevas hecho:
@@ -13,7 +13,7 @@
   'use strict';
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
-  const STATS = ['fuerza', 'labia', 'conduccion', 'astucia'];
+  const STATS = ['fuerza', 'labia', 'conduccion', 'astucia', 'armas'];
   const START = 3;
   const MAX = 10;
   const NEED = { 3: 2.5, 4: 4, 5: 5.5, 6: 7.5, 7: 10, 8: 13, 9: 17 };
@@ -60,6 +60,14 @@
       mateLine: '{n} te gana, pero te enseña por qué.',
       lines: ['Mesa de piedra, tablero gastado y un jubilado que no habla.', 'Regala un peón. Es una trampa.', 'Piensas tres jugadas por delante. Él, seis.', 'Le comes la dama. Se le escapa media sonrisa.', 'Pierdes, pero esta vez has visto venir el final.'],
     },
+    latas: {
+      stat: 'armas', place: 'parque', main: true, name: 'Tirar a las latas', doing: 'Tirando a las latas', open: [9, 21], reps: 10, energy: 10, gain: 1, mates: [],
+      lines: ['Colocas las latas en la valla, debajo del puente.', 'La primera cae. La segunda se ríe.', 'Pasa el tren y no se oye nada más.', 'Sueltas el aire y las manos hacen caso.', 'Recoges las latas. Salud cuenta las que faltan.'],
+    },
+    pulso: {
+      stat: 'armas', place: 'piso', name: 'Practicar el pulso', doing: 'Practicando el pulso', reps: 6, energy: 5, gain: 0.5, mates: [],
+      lines: ['Una moneda en el dorso de la mano y el brazo estirado.', 'Coges aire. La moneda no se entera.', 'Lo sueltas despacio.'],
+    },
     libreta: {
       stat: 'astucia', place: 'piso', name: 'Repasar la libreta', doing: 'Repasando la libreta', reps: 7, energy: 5, gain: 0.5, mates: [],
       lines: ['Quién debe, quién paga y quién pregunta demasiado.', 'Cuadras las cuentas de la semana.', 'Apuntas a qué hora pasa la patrulla.'],
@@ -71,6 +79,7 @@
     labia: ['Callado', 'Suelto', 'Con pico', 'Encantador', 'Pico de oro'],
     conduccion: ['Novato', 'Con soltura', 'Buen volante', 'Piloto', 'Un as'],
     astucia: ['Ingenuo', 'Despierto', 'Zorro', 'Calculador', 'Un cerebro'],
+    armas: ['Con temblores', 'Con cuidado', 'Mano firme', 'Sangre fría', 'Pulso de piedra'],
   };
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
@@ -112,6 +121,12 @@
       ['Oler una encerrona', (l) => (over(l) ? `${Math.round(hunchChance(l) * 100)}%` : 'Ni idea')],
       ['Tirar la bolsa sin que te vean', (l) => escape('toss', l)],
     ],
+    armas: [
+      ['La alerta te estorba', (l) => (over(l) ? `${Math.round(IC.Gun.calmAt(l) * 100)}% menos` : 'Lo normal')],
+      ['Librarte de una herida', (l) => (over(l) ? `${Math.round(IC.Gun.dodgeAt(l) * 100)}%` : 'Suerte')],
+      ['Tu ronda dura', (l) => `${String(8 + IC.Gun.roundAt(l) / 60).replace('.', ',')} h`],
+      ['Si la llevas encima', (l) => `+${Math.round(IC.Gun.helpAt(l) * 100)}%`],
+    ],
   };
   const perks = (stat, lvl) => PERKS[stat].map(([label, f]) => ({ label, now: f(lvl), next: lvl < MAX ? f(lvl + 1) : '' }));
   const title = (stat, lvl) => TITLES[stat][lvl >= 10 ? 4 : lvl >= 8 ? 3 : lvl >= 6 ? 2 : lvl >= 4 ? 1 : 0];
@@ -125,17 +140,25 @@
       if (!Number.isFinite(state.stats[id])) state.stats[id] = START;
     });
     if (!state.skills || typeof state.skills !== 'object' || !state.skills.t) state.skills = freshSkills(vNow(state));
+    fillIn(state.skills);
     const act = state.skills.act;
     if (act && !ACTS[act.id]) state.skills.act = null;
     else if (act && act.reps === undefined) Object.assign(act, { reps: 0, perfect: 0 }); // De cuando entrenar era esperar
     return state.skills;
   }
 
+  // Las partidas de antes no tenían las armas
+  const fillIn = (sk) => STATS.forEach((id) => sk.t[id] || (sk.t[id] = fresh()));
+  // Las que se enseñan: las armas, cuando alguien te ha enseñado
+  const known = (state) => STATS.filter((id) => id !== 'armas' || IC.Gun.open(state));
+
   // Cada invitado entrena lo suyo. Los de antes heredan los niveles que compartían con el anfitrión
   function ensureProfiles(state) {
     Object.values((state.coop && state.coop.profiles) || {}).forEach((p) => {
       if (!p.stats) p.stats = Object.assign({}, state.stats);
       if (!p.skills || !p.skills.t) p.skills = freshSkills(vNow(state));
+      if (!Number.isFinite(p.stats.armas)) p.stats.armas = START;
+      fillIn(p.skills);
     });
   }
 
@@ -229,7 +252,7 @@
   function start(state, actId, now) {
     const sk = ensure(state);
     const def = ACTS[actId];
-    if (!def) return fail('Eso no se puede entrenar.');
+    if (!def || (def.stat === 'armas' && !IC.Gun.open(state))) return fail('Eso no se puede entrenar.');
     if (sk.act) return fail(`Ya estás a lo tuyo: ${ACTS[sk.act.id].doing.toLowerCase()}.`);
     const stuck = IC.Police.blocked(state);
     if (stuck) return fail(stuck);
@@ -238,7 +261,7 @@
     if (state.street.travelingTo || state.street.location !== def.place) return fail(`Eso se hace en ${place.name.split(' /')[0]}.`);
     const v = vNow(state);
     if (!isOpen(def, v)) return fail(`A estas horas no hay nadie. Ven a partir de las ${def.open[0]}:00.`);
-    if (state.injuredUntil > (now || IC.State.nowSec()) && (def.stat === 'fuerza' || def.stat === 'conduccion')) return fail('Tienes una herida. Espera a recuperarte.');
+    if (state.injuredUntil > (now || IC.State.nowSec()) && ['fuerza', 'conduccion', 'armas'].includes(def.stat)) return fail('Tienes una herida. Espera a recuperarte.');
     const cost = energyOf(state, def);
     if (state.energy < cost) return fail(`No te quedan fuerzas: necesitas ${cost} de energía.`);
     state.energy = IC.State.clamp(state.energy - cost, 0, 100);
@@ -305,6 +328,10 @@
   // Hasta el final: lo que aprendes y, si has estado atento, la patrulla de la que te enteras
   function complete(state) {
     const r = finish(state, 1);
+    if (r.stat === 'armas') {
+      IC.Quests.on(state, 'train', {});
+      if (state.era > 0) IC.Trade.did(state, 'maton', 2);
+    }
     r.note = IC.Police.onTraining(state, r.actId);
     r.message = `${describe(r)}${r.note ? ` ${r.note}` : ''}`;
     return r;
@@ -376,5 +403,5 @@
     };
   }
 
-  IC.Skills = { STATS, MAX, ACTS, START, ensure, ensureProfiles, freshSkills, shiftDays, dayOf, practice, start, stop, rep, leave, tick, view, describe, title, restGain, injuryCut, travelEnergy, travelMins, hunchChance, cropBonus, doneOf, CUT };
+  IC.Skills = { known, energyOf, STATS, MAX, ACTS, START, ensure, ensureProfiles, freshSkills, shiftDays, dayOf, practice, start, stop, rep, leave, tick, view, describe, title, restGain, injuryCut, travelEnergy, travelMins, hunchChance, cropBonus, doneOf, CUT };
 })(window);

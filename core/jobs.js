@@ -281,7 +281,7 @@
   function chanceOf(state, op, opt) {
     const eff = IC.State.getEffectiveStats(state);
     const lame = op.hurt && (opt.stat === 'fuerza' || opt.stat === 'conduccion') ? 0.1 : 0;
-    return clamp(opt.base + (eff[opt.stat] - needOf(state)) * 0.07 - (op.chase ? 0 : op.alert * 0.003) - lame + (op.chase ? 0 : op.help || 0), 0.08, 0.95);
+    return clamp(opt.base + (eff[opt.stat] - needOf(state)) * 0.07 - (op.chase ? 0 : op.alert * 0.003 * IC.Gun.nerves(state)) - lame + (op.chase ? 0 : (op.help || 0) + IC.Gun.help(state, op)), 0.08, 0.95);
   }
 
   // Las posibilidades de quien actúa con cada opción del momento, y su nivel. null si es segura
@@ -341,6 +341,8 @@
     const eff = IC.State.getEffectiveStats(state);
     const k = scaleOf(state);
     const have = secured(state, op);
+    const extra = ownerOf(op) ? ownerOf(op).opView(state, op) : null;
+    if (extra) extra.help = [extra.help, IC.Gun.note(state, op)].filter(Boolean).join(' ');
     const carry = def.zone ? IC.Police.carriedGrams(state) : 0;
     const boss = op.war && m.who ? IC.War.personOf(op, m.who) : op.own && m.who === IC.Own.YO ? IC.Own.personOf(op) : null;
     const tale = (t) => (op.war ? IC.War.fill(t, op.war.f, { d: op.war.d }) : t);
@@ -359,7 +361,7 @@
       have, total: op.kind === 'errand' ? amountText(op.itemId, op.amount) : `${money(op.pay)} €`, share: clamp(op.loot, 0, 1), carry,
       goods: op.goods ? op.goods.reduce((n, l) => n + l.grams, 0) : 0,
       who: boss ? boss.id : m.who || '', whoName: boss ? boss.name : m.who ? D.PEOPLE[m.who] || def.giverName || '' : '', text: tale(m.text), opts,
-      war: ownerOf(op) ? ownerOf(op).opView(state, op) : null,
+      war: extra,
       sell: op.kind === 'quick',
     };
   }
@@ -415,6 +417,8 @@
     const def = defOf(state, op);
     const now = IC.State.nowSec();
     const wasChase = op.chase;
+    // Con buen pulso, a veces te apartas a tiempo
+    if (e.hurt && IC.Gun.dodge(state)) e = Object.assign({}, e, { hurt: false, text: `${e.text} Pero te apartas a tiempo.` });
 
     op.loot = clamp(op.loot + (e.loot || 0), 0, 1.9);
     op.alert = clamp(op.alert + (e.alert || 0), 0, 100);

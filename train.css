@@ -34,6 +34,8 @@
 .act-volante .tn-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(8, 9, 14, 0.75), transparent 42%, rgba(8, 9, 14, 0.35)); pointer-events: none; }
 .act-motor .tn-art { background-image: linear-gradient(rgba(12, 10, 9, 0.55), rgba(12, 10, 9, 0.8)), url('assets/art_muelles.jpg'); background-size: cover, auto 125%; background-position: 0 0, 92% 60%; }
 .act-ajedrez .tn-art { background-image: linear-gradient(rgba(12, 11, 14, 0.62), rgba(12, 11, 14, 0.78)), url('assets/scene_esquina.jpg'); background-size: cover, auto 160%; background-position: 0 0, 78% 60%; }
+.act-latas .tn-art { background-image: linear-gradient(rgba(12, 11, 14, 0.4), rgba(12, 11, 14, 0.62)), url('assets/art_control.jpg'); background-size: cover, auto 135%; background-position: 0 0, 30% 70%; }
+.act-pulso .tn-art { background-image: linear-gradient(rgba(14, 10, 8, 0.6), rgba(14, 10, 8, 0.8)), url('assets/scene_piso.jpg'); background-size: cover, auto 150%; background-position: 0 0, 30% 40%; }
 .act-libreta .tn-art { background-image: linear-gradient(rgba(14, 10, 8, 0.55), rgba(14, 10, 8, 0.75)), url('assets/scene_piso.jpg'); background-size: cover, auto 190%; background-position: 0 0, 88% 78%; }
 
 /* Letreros al acertar y al fallar */

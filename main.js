@@ -18,7 +18,7 @@
       tut: s.tutorialStep,
       vMin: Math.floor(s.worldMinutes || 570), // Lo que falta para una cita o una patrulla, siempre al minuto
       vPhase: IC.State.getDayPhase(s.worldMinutes || 570).id,
-      skills: s.skills ? [s.stats, s.skills.act && s.skills.act.id, IC.Skills.STATS.map((id) => Math.floor(s.skills.t[id].xp * 20))] : 0,
+      skills: s.skills ? [s.stats, s.skills.act && s.skills.act.id, IC.Skills.STATS.map((id) => Math.floor(((s.skills.t[id] || {}).xp || 0) * 20)), JSON.stringify((s.own || {}).gun || 0), IC.Gun.open(s)] : 0,
       cash: Math.floor(s.cash),
       loc: s.street.location,
       emp: s.street.activeEmployer,
@@ -604,6 +604,12 @@
           break;
         case 'own-books':
           IC.OwnUI.open({ state: () => state, send: (...args) => IC.Actions.ownBooks(state, ...args), whenDone, done: (res) => handleActionResult(res, 'cash') });
+          break;
+        case 'gun-buy':
+          handleActionResult(IC.Actions.gunBuy(state), 'cash');
+          break;
+        case 'gun-carry':
+          handleActionResult(IC.Actions.gunCarry(state, btn.dataset.on === '1'), 'click');
           break;
         case 'debt-answer':
           if (btn.dataset.choice === 'voy') ownDone(IC.Actions.answerDebt(state, id, 'voy'));
@@ -1326,6 +1332,8 @@
           break;
         case 'train-start': {
           IC.SkillsUI.close();
+          IC.QuestsUI.hide();
+          IC.Phone.toggle(false);
           IC.View.closeGrowRoom(state);
           IC.View.setTab('sede', state);
           window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -708,6 +708,7 @@
       labia: state.stats.labia,
       conduccion: state.stats.conduccion,
       astucia: state.stats.astucia,
+      armas: state.stats.armas || 3,
       fuerzaBonus,
       routeSpeedBonus,
       hackerHeatReduction,

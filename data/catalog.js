@@ -51,6 +51,11 @@
   ];
 
   const STATS_META = {
+    armas: {
+      id: 'armas',
+      name: 'Armas',
+      desc: 'Que no te tiemble el pulso cuando algo se tuerce. Y que se lo piensen dos veces.',
+    },
     fuerza: {
       id: 'fuerza',
       name: 'Fuerza',

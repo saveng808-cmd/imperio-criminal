@@ -43,6 +43,8 @@ button.hm-now:focus-visible { outline: 3px solid var(--amber-bright); outline-of
 .sk-mini-row b { display: flex; align-items: center; gap: 6px; color: #ffe6b0; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1; }
 .sk-mini-row .sk-ico, .sk-mini-row .gd-leaf { width: 21px; height: 21px; padding: 0; border-radius: 0; background: none; color: var(--amber-bright); }
 .sk-mini-row .sk-bar { width: 100%; height: 5px; }
+.sk-mini-row.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@container (max-width: 470px) { .sk-mini-row.six { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 11px; } }
 @container (max-width: 330px) { .sk-mini-row > span > small { display: none; } }
 .sk-mini-row small { font-size: inherit; }
 
