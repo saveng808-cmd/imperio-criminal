@@ -66,7 +66,7 @@
 
   // Ajustes de colocación de algunas piezas sobre la plantilla
   const TWEAKS = {
-    gorra: 'transform:translateY(-7.5%);',
+    gorra: 'transform:translateY(-6.5%) scaleY(0.94);transform-origin:50% 40%;',
     bigote: 'transform:scale(0.7);transform-origin:50% 59%;',
     arrugas: 'opacity:0.42;',
     cicatriz: 'opacity:0.8;transform:scale(0.8);transform-origin:62% 50%;',

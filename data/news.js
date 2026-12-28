@@ -9,6 +9,13 @@
 
   IC.News = [
     {
+      id: 'gorros', day: '2026-12-28', era: 0, title: 'Los gorros, en su sitio',
+      lines: [
+        'La capucha recoge toda la melena, y con sombrero, gorra o gorro el pelo sale por debajo.',
+        'Vale para tu cara y para la de todo el barrio. No hace falta que cambies nada.',
+      ],
+    },
+    {
       id: 'reformas', day: '2026-12-28', era: 1, title: 'Tu local se reforma de verdad',
       lines: [
         'Desde el nivel 4, el almacén, tu cuarto y el despacho de tu local se ven reformados. El garaje, también desde el nivel 4.',

@@ -210,11 +210,21 @@
     return paint(buildFace(t.key, t.female), o.mood || 'neutral', attrs);
   }
 
+  // Por dónde asoma el pelo con algo en la cabeza, en tanto por ciento del cuadro. Con gorro, gorra o sombrero nace debajo y se
+  // redondea a los lados. La capucha lo recoge todo dentro, y también la ropa: por fuera solo se ve ella
+  const HOOD = 'clip-path:polygon(50% 9%,60% 13%,68% 21%,75% 36%,78% 52%,77% 66%,73% 78%,68% 83%,50% 98%,32% 83%,27% 78%,23% 66%,22% 52%,25% 36%,32% 21%,40% 13%);';
+  const UNDER = {
+    gorro: 'clip-path:ellipse(43% 48% at 50% 78%);',
+    gorra: 'clip-path:ellipse(44% 54% at 50% 78%);',
+    fedora: 'clip-path:ellipse(45% 44% at 50% 78%);',
+    capucha: HOOD,
+  };
+
   function paint(f, mood, attrs) {
     const move = (y, w) => `transform:translateY(${y.toFixed(2)}%) scaleX(${w.toFixed(3)});`;
     const hairColor = `filter:${f.hair};`;
-    // Bajo un gorro solo asoma el pelo de los lados
-    const underHat = f.gorro ? 'clip-path:inset(29% 0 0 0);' : '';
+    const underHat = f.gorro ? UNDER[f.gorro.name] || '' : '';
+    const hooded = f.gorro && f.gorro.name === 'capucha' ? HOOD : '';
     return `<div class="npc-sprite-frame mood-${mood}" ${attrs}><div class="face">${[
       layer(f.cabeza, 'cabeza', `filter:${f.skin};`),
       layer(f.marca, 'marca'),
@@ -222,7 +232,7 @@
       layer(f.nariz, 'nariz', move(f.noseY, f.noseW)),
       layer(f.boca, 'boca', move(f.mouthY, f.mouthW)),
       layer(f.barba, 'barba', hairColor),
-      layer(f.ropa, 'ropa'),
+      layer(f.ropa, 'ropa', hooded),
       layer(f.gafas, 'gafas', `transform:translateY(${f.eyeY.toFixed(2)}%);`),
       layer(f.pelo, 'pelo', hairColor + underHat),
       layer(f.gorro, 'gorro'),
