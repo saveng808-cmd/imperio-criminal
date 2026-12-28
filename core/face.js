@@ -21,7 +21,7 @@
 
   // Hombre o mujer lo dice la cabeza: no se guarda aparte. LOOKS: piezas que en data/faces.js valen para cualquiera, pero que
   // al elegir solo pegan con unos o con otras
-  const LOOKS = { viejo: 'm', entradas: 'm', cejudos: 'm', rota: 'm', melena: 'f' };
+  const LOOKS = { viejo: 'm', entradas: 'm', cejudos: 'm', rota: 'm' };
   const sexOf = (face) => ((IC.Faces.PIECES.cabeza.find((p) => p.name === face.cabeza) || {}).sex === 'f' ? 'f' : 'm');
   const suits = (part, name, sex) => {
     if (COLORS[part] || name === NONE) return true;

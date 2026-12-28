@@ -70,7 +70,7 @@
   // own: la cara de la que salen todas, si se trata de gente que se parece a ti
   function draw(keys, vals, own) {
     const hairy = vals.barba && vals.barba !== 'no';
-    const sex = hairy ? 'm' : pick(['f', 'm']);
+    const sex = own ? sexOf(own) : hairy ? 'm' : pick(['f', 'm']);
     const face = Object.assign({}, own);
     if (!own) {
       IC.Face.PARTS.forEach((part) => {
@@ -88,7 +88,7 @@
     if (keys.includes('tono')) while (!own && ['rapado', 'entradas'].includes(face.pelo)) face.pelo = pick(fitting('pelo', sex));
     keys.forEach((k) => {
       const all = D.TRAITS[k].is[vals[k]];
-      const nice = own ? all : all.filter((n) => n === '-' || !pieceOf(k, n) || !pieceOf(k, n).sex || pieceOf(k, n).sex === sex);
+      const nice = all.filter((n) => n === '-' || !pieceOf(k, n) || !pieceOf(k, n).sex || pieceOf(k, n).sex === sex);
       face[k] = pick(nice.length ? nice : all);
     });
     return { line: IC.Face.write(face), sex };

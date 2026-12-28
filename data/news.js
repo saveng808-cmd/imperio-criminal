@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'piezascara', day: '2026-12-28', era: 0, title: 'Más caras distintas',
+      lines: [
+        'Ocho peinados nuevos: tupé, moño samurái, tazón, mullet, trenzas, ricitos, melena a un lado y corte recto.',
+        'Doce barbas más, desde la sombra de un día hasta la barba larga, y cuatro prendas nuevas.',
+        'Algún vecino ha pasado por la peluquería.',
+      ],
+    },
+    {
       id: 'hombremujer', day: '2026-12-28', era: 0, title: 'Hombre o mujer',
       lines: [
         'Al hacer tu cara eliges primero hombre o mujer, y solo salen piezas que pegan. Al azar, igual.',

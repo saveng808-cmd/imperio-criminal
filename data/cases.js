@@ -37,7 +37,7 @@
       },
     },
     pelo: {
-      is: { nada: ['-'], afro: ['afro'], rastas: ['rastas'], largo: ['melena', 'ondulado', 'flequillo'], corto: ['engominado', 'undercut', 'revuelto', 'pixie'] },
+      is: { nada: ['-'], afro: ['afro'], rastas: ['rastas'], largo: ['melena', 'ondulado', 'flequillo', 'mullet'], corto: ['engominado', 'undercut', 'revuelto', 'pixie'] },
       never: ['corto'], // Sale en las caras, pero no es una pista: eso no lo recuerda nadie
       short: { nada: 'no tenía ni un pelo en la cabeza', afro: 'tenía un pelo redondo y enorme', rastas: 'llevaba rastas', largo: 'tenía el pelo largo' },
       say: {
