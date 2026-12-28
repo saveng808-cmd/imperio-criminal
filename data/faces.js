@@ -15,18 +15,22 @@
     cabeza: [
       ['cabezas', 2, 2, '_ovalada _cuadrada fina_ _huesuda'],
       ['cabezas_2', 2, 2, '_gordo .viejo fuerte_ rellena_'],
+      ['cabezas_3', 2, 2, '._alargada ._recio .corazon_ .abuela_'],
     ],
     ojos: [
       ['ojos', 2, 4, '_cansados _afilados grandes_ .rasgados .arrugados _fieros .asustados serenos_'],
       ['ojos_2', 2, 4, 'risueños aburridos redondos_ .ojerosos maquillados_ .cejudos _desconfiados normales'],
+      ['ojos_3', 2, 4, '.pesados ._cejijuntos .almendrados_ .escepticos .juntos .ancianos .claritos .caidos_'],
     ],
     nariz: [
       ['narices', 4, 2, '_recta .rota _ancha estrecha _ganchuda corta _gorda _larga'],
       ['narices_2', 4, 2, 'menuda_ chata _aguileña _plana .torcida puntiaguda .vieja delicada_'],
+      ['narices_3', 4, 2, '.boton_ .griega ._anchota .halcon .afilada ._boxeador .respingona ._patata'],
     ],
     boca: [
       ['bocas', 4, 2, '_finos carnosa_ _ladeada _seria _amplia pequeña .cortada media'],
       ['bocas_2', 4, 2, 'dulce_ tensa _picara _belfa .hundida morritos_ firme gordita_'],
+      ['bocas_3', 4, 2, '.sonriente .besos_ .ladina .triste .marchita .bezuda .piñon .suave_'],
     ],
     pelo: [
       ['pelos', 2, 2, '_engominado _revuelto ondulado_ bob_'],
@@ -35,6 +39,8 @@
       ['pelos_4', 2, 2, '.afro .rastas .melena_ rizos_'],
       ['pelos_5', 2, 2, '._tupe ._samurai ._tazon ._mullet'],
       ['pelos_6', 2, 2, '.trenzas_ .ricitos .ladeado_ .recto_'],
+      ['pelos_7', 2, 2, '.trencitas ._heavy ._despeinado ._cortinilla'],
+      ['pelos_8', 2, 2, '.pompones_ .africanas_ .recogido_ .cardado_'],
     ],
     barba: [
       ['barbas', 2, 2, '_barbudo _perilla _bigote _barbita'],
@@ -43,18 +49,30 @@
       ['marcas_barba', 2, 2, '._sombra ._sombrita ._rala ._cerrada'],
       ['barbas_3', 2, 2, '._bigotito ._mosca ._recortada ._candado'],
     ],
-    gorro: [['gorros', 2, 2, 'gorro gorra .fedora .capucha']],
-    gafas: [['gafas', 2, 2, 'redondas .aviador pasta .parche']],
+    gorro: [
+      ['gorros', 2, 2, 'gorro gorra .fedora .capucha'],
+      ['gorros_2', 2, 2, '.boina .pescador .pañuelo .panama'],
+      ['gorros_3', 2, 2, '.alreves .cascos .moto .diadema'],
+    ],
+    gafas: [
+      ['gafas', 2, 2, 'redondas .aviador pasta .parche'],
+      ['gafas_2', 2, 2, '.sol .leer .deporte .gatuna_'],
+    ],
     ropa: [
       ['ropa', 2, 2, 'cuero sudadera .traje chandal'],
       ['ropa_2', 2, 2, 'vaquera .gabardina plumas cuello'],
       ['ropa_3', 2, 2, '.cuadros .tropical .bomber .tirantes'],
+      ['ropa_4', 2, 2, '.chaleco .polo .obra .abrigo'],
+      ['ropa_5', 2, 2, '.hombros_ .motero .blusa_ .impermeable'],
     ],
-    marca: [['marcas', 2, 2, '.cicatriz pecas .arrugas _demacrado']],
+    marca: [
+      ['marcas', 2, 2, '.cicatriz pecas .arrugas _demacrado'],
+      ['marcas_2', 2, 2, '.lunares - - -'],
+    ],
   };
 
   // Láminas ya pintadas y preparadas: solo se usan estas
-  const READY = ['cabezas', 'cabezas_2', 'ojos', 'ojos_2', 'narices', 'narices_2', 'bocas', 'bocas_2', 'pelos', 'pelos_2', 'pelos_3', 'pelos_4', 'barbas', 'gorros', 'gafas', 'ropa', 'ropa_2', 'marcas', 'pelos_5', 'pelos_6', 'barbas_2', 'ropa_3', 'marcas_barba', 'barbas_3'];
+  const READY = ['cabezas', 'cabezas_2', 'ojos', 'ojos_2', 'narices', 'narices_2', 'bocas', 'bocas_2', 'pelos', 'pelos_2', 'pelos_3', 'pelos_4', 'barbas', 'gorros', 'gafas', 'ropa', 'ropa_2', 'marcas', 'pelos_5', 'pelos_6', 'barbas_2', 'ropa_3', 'marcas_barba', 'barbas_3', 'gorros_2', 'gafas_2', 'cabezas_3', 'pelos_7', 'pelos_8', 'ropa_4', 'ojos_3', 'narices_3', 'bocas_3', 'marcas_2', 'gorros_3', 'ropa_5'];
 
   const PIECES = {};
   Object.keys(SHEETS).forEach((slot) => {
@@ -78,6 +96,8 @@
   // Ajustes de colocación de algunas piezas sobre la plantilla
   const TWEAKS = {
     gorra: 'transform:translateY(-6.5%) scaleY(0.94);transform-origin:50% 40%;',
+    // De la cinta solo se ve la parte de delante
+    diadema: 'clip-path:polygon(0 0,100% 0,100% 36%,73% 38%,67.5% 35%,61.5% 32.8%,50% 31.4%,38.5% 32.8%,32.5% 35%,27% 38%,0 36%);transform:scaleY(0.62);transform-origin:50% 31%;',
     bigote: 'transform:scale(0.7);transform-origin:50% 59%;',
     mostacho: 'transform:scale(0.8);transform-origin:50% 59%;',
     rala: 'clip-path:ellipse(17.5% 25.5% at 50% 49%);',
@@ -91,6 +111,8 @@
     coleta: [[9, 41, 59.5], [13, 37.5, 63.5], [18, 36, 65], [22.5, 33.5, 66.2], [26.3, 31.3, 68.3], [30, 29.7, 69.7], [37, 28.8, 70.9]],
     moño: [[9, 41, 60], [15, 37, 63], [20, 35.5, 64.5], [23, 32.5, 65.3], [26.3, 31.5, 67.2], [30, 30.2, 70], [37, 27.8, 72]],
     rastas: [[14, 38, 62], [17, 30, 68], [22, 25, 74]],
+    pompones: [[17.8, 34, 66], [20, 29, 71], [25, 24, 76]],
+    trencitas: [[12, 43, 57], [15, 38, 62], [18, 33.8, 66], [21, 32, 67.8], [25, 30, 69.8], [30, 29, 70.8], [37, 28.8, 71]],
     samurai: [[13, 43, 60.5], [16, 38, 62.5], [18.8, 35, 65.3], [22.5, 32, 68], [28, 30.6, 69], [37, 29.6, 70.2]],
     tupe: [[10, 37, 60], [15, 31, 66], [20, 29.3, 70], [30, 29.4, 70.4], [37, 29.9, 69.6]],
   };
@@ -105,6 +127,10 @@
     viejo: [[30, 50], [30.7, 60], [31.5, 67], [35, 72], [39, 75], [43, 76.8], [50, 77]],
     fuerte: [[31, 50], [33, 60], [36, 66], [40, 71], [45, 73.5], [50, 74]],
     rellena: [[30.5, 52], [32.5, 60], [36, 66], [40, 71], [45, 74], [50, 74.5]],
+    alargada: [[31, 50], [32.3, 57], [33.5, 63], [35.5, 67], [40, 73], [44, 77], [50, 77.3]],
+    recio: [[30, 50], [30.4, 60], [31, 66], [34.5, 70], [40, 75], [44, 77], [50, 77]],
+    corazon: [[31, 50], [32.5, 57], [35, 63], [39, 69], [44, 73], [50, 74]],
+    abuela: [[30.5, 52], [32, 60], [33.5, 65], [37, 70], [41, 73.5], [45, 75], [50, 75]],
   };
 
   // La talla de cada cabeza: cuánto se ensancha lo que lleva puesto. craneo: pelo, gorros y gafas; cara: barba y ropa.
@@ -118,6 +144,10 @@
     viejo: { craneo: 1.06, cara: 1.06 },
     fuerte: { craneo: 1.015, cara: 1 },
     rellena: { craneo: 1.06, cara: 1.02 },
+    alargada: { craneo: 1, cara: 1 },
+    recio: { craneo: 1.02, cara: 1.06 },
+    corazon: { craneo: 1.015, cara: 1 },
+    abuela: { craneo: 1.05, cara: 1.02 },
   };
 
   // Colores: filtros sobre la pintura

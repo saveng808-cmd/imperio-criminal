@@ -224,9 +224,37 @@
   const UNDER = {
     gorro: locks(0),
     gorra: locks(10),
+    alreves: locks(10),
+    boina: locks(13),
+    pañuelo: locks(12),
     fedora: 'clip-path:ellipse(45% 44% at 50% 78%);',
+    panama: 'clip-path:ellipse(45% 44% at 50% 78%);',
+    pescador: 'clip-path:ellipse(43% 38% at 50% 80%);',
     capucha: clip(HOOD),
+    // Por dentro del casco, y suelto por debajo
+    moto: clip([[50, 10], [70, 16], [77, 30], [77, 45], [73, 64], [80, 70], [95, 84], [100, 100], [0, 100], [5, 84], [20, 70], [27, 64], [23, 45], [23, 30], [30, 16]]),
   };
+  // Lo que no tapa la cabeza: el cráneo se esconde bajo el peinado, como sin gorro
+  const OPEN = ['cascos', 'diadema'];
+
+  // Las melenas pasan por delante a los lados: del ala de atrás de los sombreros y de las puntas de la cinta. Es el mismo
+  // pelo pintado otra vez encima, solo por esos mechones
+  const FULL = ['ondulado', 'bob', 'flequillo', 'afro', 'rastas', 'melena', 'rizos', 'mullet', 'trenzas', 'ladeado', 'recto', 'heavy', 'africanas', 'recogido', 'cardado', 'pompones', 'ricitos', 'rizado', 'despeinado', 'revuelto', 'pixie'];
+  const sides = (half) => clip(half.concat([[0, 100], [100, 100]], half.slice().reverse().map(([x, y]) => [100 - x, y])));
+  // Del borde del ala hacia abajo, abriéndose. y: a qué altura queda el borde
+  const brim = (y) => sides([[50, y], [27, y], [24, y + 2], [21, y + 2.5], [19, y + 5], [15.5, y + 6], [14, y + 9], [10, y + 11], [8, y + 15], [4, y + 18], [0, y + 24]]);
+  const OVER = {
+    panama: brim(41.4),
+    fedora: brim(41.4),
+    pescador: brim(43),
+    diadema: `clip-path:polygon(${[[0, 0], [40, 0], [38, 15], [35.4, 20], [33.4, 23], [31.6, 26], [30.2, 29], [29.2, 32], [28.6, 36], [29, 46], [32, 100], [68, 100], [71, 46], [71.4, 36], [70.8, 32], [69.8, 29], [68.4, 26], [66.6, 23], [64.6, 20], [62, 15], [60, 0], [100, 0], [100, 100], [0, 100]].map(([x, y]) => `${x}% ${y}%`).join(',')});`,
+  };
+
+  // La cinta, en sombra donde se mete bajo el pelo
+  const TUCK = '<i class="fp fp-gorro" style="background:linear-gradient(90deg,transparent 29%,rgba(12,8,6,.92) 30.5%,rgba(12,8,6,.55) 34%,transparent 40%,transparent 60%,rgba(12,8,6,.55) 66%,rgba(12,8,6,.92) 69.5%,transparent 71%);clip-path:polygon(28% 23.4%,34.6% 19.2%,42% 16.8%,50% 15.8%,58% 16.8%,65.4% 19.2%,72% 23.4%,72.5% 37.4%,67.5% 34.8%,61.5% 32.6%,50% 31.2%,38.5% 32.6%,32.5% 34.8%,27.5% 37.4%);transform:scaleY(0.62);transform-origin:50% 31%;';
+  // Con ala, las orejas van por delante de su parte de atrás
+  const EARS = clip([[20, 41.6], [30.6, 41.6], [31.5, 58], [68.5, 58], [69.4, 41.6], [80, 41.6], [80, 58.1], [20, 58.1]]);
+  const BRIM = ['panama', 'fedora', 'pescador'];
 
   // El gorro de lana tapa las orejas. La mandíbula no hay que mirarla: va aparte, por delante
   const EARS_IN = [[27, 0], [73, 0], [73, 50], [66, 56], [66, 67], [100, 70], [100, 100], [0, 100], [0, 70], [34, 67], [34, 56], [27, 50]];
@@ -257,7 +285,7 @@
     const wide = (k) => (k === 1 ? '' : `scale:${k} 1;`);
     const hat = f.gorro && f.gorro.name;
     const hooded = hat === 'capucha' ? clip(HOOD, craneo / cara) : '';
-    const under = hat === 'gorro' ? clip(EARS_IN, craneo) : hat ? '' : skullIn(f.pelo, craneo);
+    const under = hat === 'gorro' ? clip(EARS_IN, craneo) : hat && !OPEN.includes(hat) ? '' : skullIn(f.pelo, craneo);
     return `<div class="npc-sprite-frame mood-${mood}" ${attrs}><div class="face">${[
       layer(f.cabeza, 'cabeza', `filter:${f.skin};${under}`),
       layer(f.ropa, 'ropa', hooded + wide(cara)),
@@ -270,7 +298,10 @@
       layer(f.gafas, 'gafas', `transform:translateY(${f.eyeY.toFixed(2)}%);${wide(craneo)}`),
       layer(f.pelo, 'pelo', hairColor + underHat + wide(craneo)),
       layer(f.gorro, 'gorro', wide(craneo)),
-    ].join('')}</div></div>`;
+      BRIM.includes(hat) && layer(f.cabeza, 'cabeza', `filter:${f.skin};${EARS}`),
+      hat === 'diadema' && f.pelo && FULL.includes(f.pelo.name) && `${TUCK}${wide(craneo)}"></i>`,
+      OVER[hat] && f.pelo && (BRIM.includes(hat) || FULL.includes(f.pelo.name)) ? layer(f.pelo, 'pelo', hairColor + OVER[hat] + wide(craneo)) : '',
+    ].filter(Boolean).join('')}</div></div>`;
   }
 
   // Las láminas de las caras, desde el menú: si el pelo llega tarde, la gente sale calva un momento

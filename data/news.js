@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'armario', day: '2026-12-28', era: 0, title: 'El armario, lleno',
+      lines: [
+        'Hay 57 piezas nuevas para hacer tu cara: cabezas, ojos, narices, bocas, peinados, ropa y gafas.',
+        'Y ocho cosas para la cabeza: boina, gorro de pescador, pañuelo, sombrero de paja, gorra del revés, cascos, casco de moto y cinta.',
+        'Con sombrero, la melena sale por debajo del ala y se ven las orejas.',
+      ],
+    },
+    {
       id: 'piezascara', day: '2026-12-28', era: 0, title: 'Más caras distintas',
       lines: [
         'Ocho peinados nuevos: tupé, moño samurái, tazón, mullet, trenzas, ricitos, melena a un lado y corte recto.',
