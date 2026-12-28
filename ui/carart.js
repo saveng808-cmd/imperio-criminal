@@ -118,11 +118,17 @@
   // back: vuelve a casa, así que mira al otro lado
   const draw = (kind, cls, back) => `<svg class="${cls || 'ng-car'}" viewBox="0 0 220 96" aria-hidden="true"><g${back ? ' transform="translate(220 0) scale(-1 1)"' : ''}>${IC.Painted.has(kind) ? IC.Painted.fit(kind, 2, 0, 216, 94) : (DRAW[kind] || DRAW.utilitario)()}</g></svg>`;
 
+  // La avioneta, en el aire: el tren de aterrizaje queda fuera del cuadro de dentro y la hélice va girando
+  const plane = () => (IC.Painted.has('avion')
+    ? `<svg x="2" y="0" width="216" height="74.4" viewBox="2 0 216 74.4">${IC.Painted.fit('avion', 2, 0, 216, 94)}</svg><ellipse cx="167" cy="62" rx="3" ry="21" fill="#e9e2d0" opacity="0.4"/>`
+    : DRAW.avion());
+  const flying = (back) => `<span class="ng-sky"><svg class="ng-car" viewBox="0 0 220 96" aria-hidden="true"><g transform="${back ? 'translate(220 0) scale(-1 1) ' : ''}rotate(-5 110 48)">${plane()}</g></svg></span>`;
+
   // En su plaza del garaje. Sin el garaje pintado, el coche solo
   const parked = (kind, lvl) => {
     const room = lvl >= 4 ? IC.Painted.best('garaje_2', 'garaje') : IC.Painted.best('garaje');
     return room ? `<span class="ng-bay" style="background-image: url('${IC.Painted.src(room)}')">${draw(kind)}</span>` : draw(kind);
   };
 
-  IC.CarArt = { draw, parked, KINDS: Object.keys(DRAW) };
+  IC.CarArt = { draw, flying, parked, KINDS: Object.keys(DRAW) };
 })(window);

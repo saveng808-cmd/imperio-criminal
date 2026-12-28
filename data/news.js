@@ -9,6 +9,10 @@
 
   IC.News = [
     {
+      id: 'vuela', day: '2026-12-28', era: 1, title: 'El avión, por el aire',
+      lines: ['Cuando mandas algo en avión, ya no va rodando por la carretera: lo ves volar de noche, entre nubes. Y en el laboratorio, los cacharros se apoyan de verdad en la mesa y las bolsas están tumbadas.'],
+    },
+    {
       id: 'pintados', day: '2026-12-28', era: 1, title: 'Coches, garaje y locales pintados',
       lines: [
         'Los coches de la empresa, la avioneta y tu garaje están pintados a mano, cada uno con sus golpes y su óxido.',

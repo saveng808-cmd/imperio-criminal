@@ -228,7 +228,8 @@
     const home = 'Tu local';
     const at = p.back ? 1 - (p.p - p.meet) / Math.max(0.01, 1 - p.meet) : Math.min(1, p.p / Math.max(0.01, p.meet));
     const car = d.plan.car === 'avion' ? 'avion' : ((state.deals.cars.find((c) => c.id === d.plan.car) || {}).kind || 'utilitario');
-    return `<div class="ng-road" style="--p:${clamp(at, 0, 1).toFixed(3)}"><i>${IC.CarArt.draw(car, 'ng-car', p.back)}</i><p><span>${home}</span><strong>${esc(p.text)}</strong><span>${esc(D.cityOf(d).name)}</span></p></div>`;
+    const fly = car === 'avion';
+    return `<div class="ng-road ${fly ? 'fly' : ''}" style="--p:${clamp(at, 0, 1).toFixed(3)}"><i>${fly ? IC.CarArt.flying(p.back) : IC.CarArt.draw(car, 'ng-car', p.back)}</i><p><span>${home}</span><strong>${esc(p.text)}</strong><span>${esc(D.cityOf(d).name)}</span></p></div>`;
   }
 
   function dealCard(state, d) {
@@ -531,7 +532,7 @@
     return `
       ${head(state, d)}
       <section class="ng-ready">
-        ${d.kind === 'casa' ? '' : IC.CarArt.draw(d.kind === 'vuelo' ? 'avion' : (car || {}).kind)}
+        ${d.kind === 'casa' ? '' : d.kind === 'vuelo' ? IC.CarArt.flying() : IC.CarArt.draw((car || {}).kind)}
         <h3>${ICON.check}Todo listo</h3>
         <ul class="cw-facts">
           ${p.lots.map((l) => `<li>${esc(cap(D.lotText(l, l.g)))}${l.fits ? '' : ', que no es lo hablado'}</li>`).join('')}

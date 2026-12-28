@@ -49,6 +49,16 @@
 .ng-road i { position: relative; display: block; height: 52px; margin-bottom: 5px; border-bottom: 2px solid #000; background: linear-gradient(#35322e, #35322e) 0 100% / 100% 13px no-repeat; }
 .ng-road i::after { content: ''; position: absolute; inset: auto 0 5px; height: 2px; background: repeating-linear-gradient(90deg, #d8b65c 0 14px, transparent 14px 28px); }
 .ng-road .ng-car { position: absolute; z-index: 1; bottom: 3px; left: calc((100% - 96px) * var(--p)); width: 96px; transition: left 1s linear; }
+/* El avión no va por la carretera: cielo de noche, con luna, estrellas y nubes que pasan */
+.ng-sky { position: relative; display: block; overflow: hidden; border: 2px solid #000; border-radius: 8px; background: radial-gradient(circle at 84% 30%, #f3e6c0 0 9px, rgba(243, 230, 192, 0.2) 10px 17px, transparent 18px), radial-gradient(circle at 12% 26%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 31% 14%, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 52% 24%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 68% 12%, #fff 0 1px, transparent 1.6px), linear-gradient(#101a30, #2b3c5c 72%, #4b5470); }
+.ng-sky::after { content: ''; position: absolute; inset: auto 0 0; height: 46%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='40' viewBox='0 0 260 40'%3E%3Cg fill='%23707b98' stroke='%230b0806' stroke-width='2'%3E%3Cpath d='M8 44c-6-14 10-22 20-16 4-13 26-13 31 0 12-6 25 4 20 16z'/%3E%3Cpath d='M138 44c-4-10 8-17 16-12 5-11 24-10 28 1 11-4 20 3 17 11z'/%3E%3C/g%3E%3C/svg%3E") 0 100% / 260px 40px repeat-x; animation: ngClouds 14s linear infinite; }
+@keyframes ngClouds { to { background-position: -260px 100%; } }
+.ng-road.fly i { height: auto; border: 0; background: none; }
+.ng-road.fly i::after { content: none; }
+.ng-road.fly .ng-sky { height: 74px; }
+.ng-road.fly .ng-car { bottom: 20px; left: calc((100% - 104px) * var(--p)); width: 104px; }
+.ng-ready .ng-sky { height: 138px; margin-bottom: 12px; }
+.ng-ready .ng-sky .ng-car { position: relative; width: min(66%, 210px); margin: 14px auto 0; }
 .ng-road p { display: flex; justify-content: space-between; gap: 8px; color: #b8ab99; font-size: 0.9rem; }
 .ng-road p strong { color: #fff1d4; font-weight: 600; }
 
@@ -176,4 +186,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ng-road .ng-car, .ng-bar i { transition: none; }
+  .ng-sky::after { animation: none; }
 }

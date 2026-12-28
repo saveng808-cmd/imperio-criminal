@@ -213,11 +213,11 @@
   const PAINTED = P.has('matraz', 'garrafa', 'prensa', 'bandeja');
   const dye = (d, c) => `<path d="${d}" fill="${c}" style="mix-blend-mode: multiply"/>`;
   const prop = (inner) => `<g style="isolation: isolate">${inner}</g>`;
-  const paintedBurner = (c, on) => `${prop(`${P.fit('matraz', -33, -116.3, 64.3, 116.3)}${dye('M-11.700-63Q7-58.500 25.700-63A19 19 0 0 1 -11.700-63z', c)}`)}
-      ${on ? `<g transform="translate(7 -36) scale(0.5) translate(-7 13)"><path class="lb-flame" d="M7-13C-3-20 4-26 6-34c4 6 12 11 1 21z" fill="#ff9d2e" stroke="${INK}" stroke-width="2.600"/><path class="lb-flame" d="M7-14c-4-4-1-7 0-11 2 4 5 6 0 11z" fill="#ffe28a"/></g>` : ''}${bubbles(7, -50, 22, on)}`;
-  const paintedJug = (c, on) => `${prop(`${P.fit('garrafa', -28, -100, 46, 100)}${dye('M-26-32.500Q-5-27 16-32.500V-9Q15-3-5-2.500-25-3-26-9z', c)}`)}${on ? `<circle class="lb-drip" cx="-5" cy="-60" r="2.600" fill="${c}"/>` : ''}`;
-  const paintedPress = (c, on) => `${P.fit('prensa', -42, -116, 88.7, 116)}<path class="${on ? 'lb-press' : ''}" d="M-2-28.500v-3h15v3q-7 3-15 0z" fill="${c}" stroke="${INK}" stroke-width="1.500"/>`;
-  const paintedTray = (c) => prop(`${P.fit('bandeja', -52, -62.4, 104, 62.4)}${dye('M-32-24Q-22-38-8-46 2-54 12-46 24-39 34-34 32-28 16-24 6-17-6-17-24-19-32-24z', c)}`);
+  const paintedBurner = (c, on) => `${prop(`${P.fit('matraz', -34.5, -116, 69, 116)}${dye('M-22.400-64Q0-68.500 22.400-64A23.700 23.700 0 0 1 18.800-47Q0-43-18.800-47A23.700 23.700 0 0 1-22.400-64z', c)}`)}
+      ${on ? `<g transform="translate(0 -26) scale(0.46) translate(-7 13)"><path class="lb-flame" d="M7-13C-3-20 4-26 6-34c4 6 12 11 1 21z" fill="#ff9d2e" stroke="${INK}" stroke-width="2.600"/><path class="lb-flame" d="M7-14c-4-4-1-7 0-11 2 4 5 6 0 11z" fill="#ffe28a"/></g>` : ''}${bubbles(0, -52, 24, on)}`;
+  const paintedJug = (c, on) => `${prop(`${P.fit('garrafa', -22, -100, 44, 100)}${dye('M-20-37.200Q0-40.500 20-37.200V-9Q19-2.500 0-2.500-19-2.500-20-9z', c)}`)}${on ? `<circle class="lb-drip" cx="0" cy="-66" r="2.600" fill="${c}"/>` : ''}`;
+  const paintedPress = (c) => `${P.fit('prensa', -37.7, -116, 75.4, 116)}<path d="M-9-24v4q9 4 18 0v-4q-9-3-18 0z" fill="${c}" stroke="${INK}" stroke-width="1.500"/>`;
+  const paintedTray = (c) => prop(`${P.fit('bandeja', -52, -35.1, 104, 35.1)}${dye('M-32-14Q-22-19-12-24-4-30 2-30 10-28 18-22 28-17 32-14 20-12.500 0-12.500-20-12.500-32-14z', c)}`);
 
   // Lo que ya está hecho, amontonado a la derecha
   function pile(itemId, stamp, n) {
@@ -233,20 +233,54 @@
   // Lo que hay encima de la mesa. phase: 0 mezcla, 1 reposo, 2 lo suyo, 3 empaquetado; p: 0 a 1; on: hay alguien trabajando
   function gearOn(o) {
     if (!o.item) {
-      return `<g transform="translate(92 ${TOP})">${PAINTED ? paintedBurner('#a9bcc0', false) : burner('#7e9aa0', false, false)}</g><g transform="translate(306 ${TOP})"><path d="M-40 0v-24h34V0zM0 0v-32h38V0z" fill="#a57b48" ${line(3)}/><path d="M-40-24l17-5 17 5M0-32l19-6 19 6" fill="none" ${line(2.4)}/><path d="M-27-24v10h8v-10M15-32v11h9v-11" fill="#d9bb84" stroke="${INK}" stroke-width="1.500"/></g>`;
+      return `<g transform="translate(92 ${TOP})">${burner('#7e9aa0', false, false)}</g><g transform="translate(306 ${TOP})"><path d="M-40 0v-24h34V0zM0 0v-32h38V0z" fill="#a57b48" ${line(3)}/><path d="M-40-24l17-5 17 5M0-32l19-6 19 6" fill="none" ${line(2.4)}/><path d="M-27-24v10h8v-10M15-32v11h9v-11" fill="#d9bb84" stroke="${INK}" stroke-width="1.500"/></g>`;
     }
     const stamp = o.stamp || { shape: 'corona', color: 'rosa' };
     const c = LIQUID[o.item] || colorOf(stamp.color);
     const on = o.on;
-    const left = `<g transform="translate(92 ${TOP})">${o.phase === 0 && !PAINTED ? tube(c) : ''}${PAINTED ? paintedBurner(c, on && o.phase === 0) : burner(c, on && o.phase === 0, o.phase === 0)}</g>`;
-    const [jugOf, pressOf] = PAINTED ? [paintedJug, paintedPress] : [jug, press];
+    const left = `<g transform="translate(92 ${TOP})">${o.phase === 0 ? tube(c) : ''}${burner(c, on && o.phase === 0, o.phase === 0)}</g>`;
     let mid = '';
     if (o.phase === 1) mid = `<g transform="translate(300 ${TOP})">${cloth}</g><g transform="translate(250 ${TOP})">${timer}</g>`;
-    else if (o.item === 'purple_drank') mid = `<g transform="translate(${o.phase === 0 ? 300 : 282} ${TOP})">${jugOf(c, on && o.phase === 2)}</g>`;
-    else if (o.item === 'extasis' || o.item === 'cocaina') mid = `<g transform="translate(282 ${TOP})">${pressOf(c, on && o.phase >= 2)}</g>`;
-    else mid = `<g transform="translate(294 ${TOP})">${o.phase === 0 ? jugOf(c, false) : PAINTED ? paintedTray(SHARD[o.item][0]) : tray(SHARD[o.item][0], SHARD[o.item][1], o.phase === 2 ? 7 : 4)}</g>`;
+    else if (o.item === 'purple_drank') mid = `<g transform="translate(${o.phase === 0 ? 300 : 282} ${TOP})">${jug(c, on && o.phase === 2)}</g>`;
+    else if (o.item === 'extasis' || o.item === 'cocaina') mid = `<g transform="translate(282 ${TOP})">${press(c, on && o.phase >= 2)}</g>`;
+    else mid = `<g transform="translate(294 ${TOP})">${o.phase === 0 ? jug(c, false) : tray(SHARD[o.item][0], SHARD[o.item][1], o.phase === 2 ? 7 : 4)}</g>`;
     const done = o.phase < 2 ? 0 : o.phase === 2 ? 1 : Math.min(5, 2 + Math.floor((o.p - 0.8) * 20));
     return `${left}${mid}<g transform="translate(362 ${TOP})">${pile(o.item, stamp, done)}</g>`;
+  }
+
+  // Encima de una mesa pintada: cada cosa a su altura de la tabla (que va de TOP a 224), con su sombra debajo.
+  // Lo de más atrás se dibuja antes
+  const shade = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#000" opacity="0.26"/><ellipse cx="${x}" cy="${y}" rx="${f1(rx * 0.84)}" ry="${f1(ry * 0.74)}" fill="#000" opacity="0.4"/>`;
+  const put = (x, y, k, inner) => `<g transform="translate(${x} ${y}) scale(${k})">${inner}</g>`;
+  // Las bolsas van tumbadas; los botes, de pie, y los ladrillos, uno encima de otro. [x, y, orden]
+  const LAID = [[0, 4, 4], [33, 1, 3], [14, -11, 2], [46, -13, 1], [25, -5, 5]];
+  const STOOD = [[0, 2, 4], [19, 4, 5], [38, 1, 3], [10, -9, 1], [29, -10, 2]];
+  const STACK = [[0, 4, 3], [32, 3, 4], [16, -13, 5], [16, -9, 1], [47, -9, 2]];
+  function lot(itemId, stamp, n) {
+    const flat = itemId === 'extasis' || itemId === 'mdma' || itemId === 'cristal';
+    const brickish = itemId === 'cocaina';
+    const art = itemId === 'extasis' && P.has(`extasis_bolsa_${stamp.color}`) ? P.fit(`extasis_bolsa_${stamp.color}`, 1, 1, 46, 46) : thing(itemId, stamp);
+    const spots = (flat ? LAID : brickish ? STACK : STOOD).slice(0, n).sort((a, b) => a[2] - b[2]);
+    return spots.map(([x, y, z], i) => {
+      const body = flat
+        ? `${shade(0, -9, 26, 13)}<g transform="matrix(0.96 ${i % 2 ? 0.05 : -0.04} ${i % 2 ? 0.1 : -0.08} 0.54 0 0) translate(-24 -46)">${art}</g>`
+        : `${brickish && z === 5 ? '' : shade(1, -3, brickish ? 20 : 11, brickish ? 7 : 4)}<g transform="scale(0.86) translate(-24 ${brickish ? -44 : -46})">${art}</g>`;
+      return `<g transform="translate(${x} ${y})">${body}</g>`;
+    }).join('');
+  }
+  function gearPainted(o) {
+    const stamp = o.stamp || { shape: 'corona', color: 'rosa' };
+    const c = o.item ? LIQUID[o.item] || colorOf(stamp.color) : '#b9cacb';
+    const on = o.on && !!o.item;
+    const jugAt = (x, drip) => put(x, 209, 1.1, shade(0, -2, 26, 6) + paintedJug(c, drip));
+    let mid = '';
+    if (!o.item || o.phase === 0) mid = jugAt(300, false);
+    else if (o.phase === 1) mid = put(302, 211, 1, shade(0, -2, 54, 8) + cloth) + put(250, 215, 1, shade(0, -1, 19, 4) + timer);
+    else if (o.item === 'purple_drank') mid = jugAt(284, on && o.phase === 2);
+    else if (o.item === 'extasis' || o.item === 'cocaina') mid = put(280, 212, 1.05, shade(0, -2, 43, 6) + paintedPress(c));
+    else mid = put(270, 213, 1.08, shade(0, -2, 52, 6) + paintedTray(SHARD[o.item][0]));
+    const done = !o.item || o.phase < 2 ? 0 : o.phase === 2 ? 1 : Math.min(5, 2 + Math.floor((o.p - 0.8) * 20));
+    return `${put(92, 210, 0.98, shade(0, -2, 38, 6) + paintedBurner(c, on && o.phase === 0))}${mid}${done ? put(338, 216, 0.88, lot(o.item, stamp, done)) : ''}`;
   }
 
   const svg = (cls, inner, extra) => `<svg class="${cls}" viewBox="0 0 420 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${inner}${extra || ''}</svg>`;
@@ -263,7 +297,7 @@
   // o: { i, gear, hood, item, phase, p, on, stamp }
   const back = (o) => roomOf(o.gear) ? svg('hq-art', `${scene(roomOf(o.gear), o.i)}${roomOf(o.gear) === 'lab_mesa' ? rack(o.gear) + hood(o.hood) : ''}`) : svg('hq-art', `${wall(o.i)}<rect width="420" height="260" fill="#07140f" opacity="0.34"/>${tiles(o.i)}<rect y="120" width="420" height="90" fill="#0a1512" opacity="0.36"/>${rack(o.gear)}${hood(o.hood)}`);
   const front = (o) => roomOf(o.gear)
-    ? svg('hq-art lb-front', `<defs><clipPath id="lb-bench-${o.i}"><path d="M0 ${TOP}H420V260H0z"/></clipPath></defs>${scene(roomOf(o.gear), o.i, true)}<g transform="translate(0 9)">${gearOn(o)}</g>`)
+    ? svg('hq-art lb-front', `<defs><clipPath id="lb-bench-${o.i}"><path d="M0 ${TOP}H420V260H0z"/></clipPath></defs>${scene(roomOf(o.gear), o.i, true)}${PAINTED ? gearPainted(o) : `<g transform="translate(0 9)">${gearOn(o)}</g>`}`)
     : svg('hq-art lb-front', `${table(o.gear)}${gearOn(o)}`);
 
   // =========================================================================
