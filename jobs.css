@@ -152,27 +152,36 @@ body:has(#modal-op:not(.hidden)) #phone-banner-host { display: none; }
 @media (max-width: 760px) {
   .op { padding: 0; }
   .op-box:not(.op-end) { height: 100%; }
-  .op-scene { flex-basis: auto; min-height: 232px; }
+  .op-scene { flex: 1 0 auto; min-height: 236px; }
   .op-scene header { flex-direction: column; gap: 8px; padding: 12px 12px 18px; }
   .op-scene h2 { font-size: 20px; }
   .op-steps li { padding: 3px 9px 4px; font-size: 13px; }
   .op-tale { gap: 8px; padding: 0 12px; }
   .op-tale:not(.with) { padding-bottom: 12px; }
-  .op-tale figure .npc-sprite-frame { width: 104px !important; height: 104px !important; }
-  .op-tale figcaption { bottom: 4px; width: max-content; max-width: 112px; padding: 1px 7px 2px; font-size: 12.5px; line-height: 1.2; white-space: normal; text-align: center; }
+  .op-tale figure .npc-sprite-frame { width: 132px !important; height: 132px !important; }
+  .op-tale figcaption { bottom: 4px; width: max-content; max-width: 132px; padding: 1px 7px 2px; font-size: 13px; line-height: 1.2; white-space: normal; text-align: center; }
   .op-text { padding: 10px 13px 11px; font-size: 15.5px; line-height: 1.36; }
   .op-tale.with .op-text { margin-bottom: 12px; }
-  .op-table { gap: 10px; padding: 11px 12px 12px; }
+  .op-table { flex: 0 1 auto; gap: 10px; padding: 11px 12px 12px; }
   .op-meters { gap: 14px; }
   .op-meter { grid-template-columns: 1fr; }
   .op-meter span { grid-column: 1; grid-row: auto; font-size: 13px; }
   .op-meter strong { font-size: 14.5px; line-height: 1.2; }
-  .op-opts { flex: none; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .op-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 10px 12px; }
+  .op-opts { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .op-opt { gap: 8px; padding: 10px 11px; }
   .op-opt strong { font-size: 15.5px; }
-  .op-opt b { grid-column: 2; grid-row: 1 / span 3; align-self: center; grid-template-columns: 1fr; justify-items: end; min-width: 92px; font-size: 22px; }
-  .op-opt b em { font-size: 12.5px; gap: 4px; }
-  .op-opt b .sk-ico { width: 14px; height: 14px; }
+  .op-opt b { margin-top: auto; font-size: 24px; }
+  .op-opt b em { justify-self: end; font-size: 13.6px; gap: 4px; }
+  .op-opt b .sk-ico { width: 15px; height: 15px; }
+  .op-opt.sure, .op-opt:last-child:nth-child(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 12px; }
+  .op-opt.sure b { margin: 0; }
+  /* Con tres o más que arriesgar, una por fila: si sale y si falla, lado a lado */
+  .op-opts:has(.op-opt:not(.sure):nth-child(3)) { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .op-opts:has(.op-opt:not(.sure):nth-child(3)) .op-opt:not(.sure) { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 5px 10px; padding: 7px 10px; }
+  .op-opts:has(.op-opt:not(.sure):nth-child(3)) .op-opt:not(.sure) b { grid-row: 1 / span 2; grid-column: 2; margin: 0; grid-template-columns: 1fr; justify-items: end; font-size: 22px; gap: 3px; }
+  .op-opts:has(.op-opt:not(.sure):nth-child(3)) .op-opt:not(.sure) .od-bar { justify-self: stretch; }
+  .op-opts:has(.op-opt:not(.sure):nth-child(3)) .op-ifs { display: flex; flex-wrap: wrap; gap: 5px; }
+  .op-opts:has(.op-opt:not(.sure):nth-child(3)) .op-ifs > span { padding: 3px 6px; }
   .op-opt small { font-size: 13.5px; }
   .op-table footer { flex-direction: column; align-items: stretch; gap: 8px; }
   .op-table footer p { text-align: left; font-size: 13.5px; }

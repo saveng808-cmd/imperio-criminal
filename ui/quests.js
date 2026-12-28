@@ -235,7 +235,7 @@
         <div class="ms-win-main">
           <p class="ms-win-who">${esc(e.who.name)}</p>
           <h2 id="quest-title">${esc(e.title)}</h2>
-          <div class="ms-speech">${e.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+          <div class="ms-speech">${e.lines.map((t) => IC.Beats.html(t, true)).join('')}</div>
           ${IC.CasesUI.culprit(e.seen)}
           ${e.perk ? `<div class="ms-perk">${CHECK}<div><strong>${esc(e.perk.title)}</strong><span>${esc(e.perk.text)}${e.perk.daily ? ` Ahora son ${money(e.perk.daily)} € al día.` : ''}</span></div></div>` : ''}
           ${chips ? `<ul class="op-chips ms-chips">${chips}</ul>` : ''}
@@ -253,7 +253,7 @@
       <div class="ms-win-main">
         <p class="ms-win-who">${esc(q.who.name)}</p>
         <h2 id="quest-title">${esc(q.title)}</h2>
-        <div class="ms-speech">${q.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+        <div class="ms-speech">${q.lines.map((t) => IC.Beats.html(t, true)).join('')}</div>
         ${IC.CasesUI.culprit(q.seen)}
         ${opts || (q.st === 'on' && s ? `<div class="ms-todo"><strong>${esc(s.task)}</strong>${meterOf(q)}${smallOf(q) ? `<small>${esc(smallOf(q))}</small>` : ''}</div>` : '')}
         ${goods}

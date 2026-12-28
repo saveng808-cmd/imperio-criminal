@@ -10,7 +10,6 @@
   const glue = (s) => esc(s).replace(/(\d) (g|€|%|min)(?![\wáéíóú])/g, '$1\u00a0$2');
   const hm = (v) => IC.State.formatVirtualHM(v);
   const pct = (n) => `${Math.round(n * 100)} %`;
-  const tone = (c) => (c >= 0.6 ? 'good' : c >= 0.4 ? 'mid' : 'low');
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const nameOf = (id) => IC.BarrioData.PEOPLE[id] || 'Alguien';
   const portrait = (id, name, size, mood) => IC.Portraits.renderPortrait(id, { size, name, mood });
@@ -27,7 +26,7 @@
   // =========================================================================
   function optHtml(o) {
     const sub = o.why || cap([o.lot, o.note, o.stat && `${STAT[o.stat]} ${o.lvl}`, o.stat && o.cost && `cuesta ${IC.State.dots(o.cost)} €`, o.energy && `gasta ${o.energy} de energía`, o.mins && `${o.mins} min`].filter(Boolean).join(', '));
-    const side = o.why ? '' : o.stat ? `<b class="${tone(o.chance)}">${pct(o.chance)}</b>` : o.pays ? `<b class="good">+${IC.State.dots(o.pays)} €</b>` : o.cost ? `<b class="low">-${IC.State.dots(o.cost)} €</b>` : '';
+    const side = o.why ? '' : o.stat ? IC.Odds.tag(o.chance) : o.pays ? `<b class="good">+${IC.State.dots(o.pays)} €</b>` : o.cost ? `<b class="low">-${IC.State.dots(o.cost)} €</b>` : '';
     return `<button class="br-opt" data-action="street-answer" data-id="${o.id}" ${o.why ? 'disabled' : ''}><span>${glue(o.label)}${sub ? `<small>${glue(sub)}</small>` : ''}</span>${side}</button>`;
   }
 
@@ -39,7 +38,7 @@
       <section class="br-talk ${s.end ? `done ${s.end.tone}` : ''}" data-key="${esc(`${s.id}-${s.face}`)}" aria-label="${esc(s.name)}">
         ${s.face ? `<div class="br-who">${portrait(s.face, s.name, 150, mood)}</div>` : ''}
         <header><strong>${esc(s.name)}</strong>${s.end ? '' : `<i class="br-left" style="--left:${pct(s.left).replace(' ', '')}" title="Lo que va a esperar"></i>`}</header>
-        <p class="br-say ${s.tell ? 'tell' : ''}">${s.tell ? glue(s.text) : `«${glue(s.text)}»`}</p>
+        <div class="br-say">${IC.Beats.html(s.text, !s.tell)}</div>
         ${s.hint ? `<p class="br-hint">${EYE}${esc(s.hint)}</p>` : ''}
         ${s.got.length ? `<ul class="br-got">${s.got.map((g) => `<li class="${g.good ? 'good' : ''}">${glue(g.text)}</li>`).join('')}</ul>` : ''}
         ${s.end ? '<button class="br-bye" data-action="street-done">Seguir</button>' : `<div class="br-opts">${s.opts.map(optHtml).join('')}</div>`}

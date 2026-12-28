@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'vinetas', day: '2026-12-28', title: 'Los encargos se leen como un cómic',
+      lines: [
+        'Nada de párrafos: lo que pasa sale en viñetas cortas, una detrás de otra, y lo que te dicen va en bocadillos. También en las misiones y con quien te para por la calle.',
+        'En cada opción ves con dibujos lo que ganas si sale (en verde) y lo que te cuesta si falla (en rojo): un ojo es la alerta, un reloj el tiempo, un fajo el dinero.',
+        'Los controles de la policía también tienen la barra de rojo a verde.',
+      ],
+    },
+    {
       id: 'carteles', day: '2026-12-28', title: 'Encargos y misiones con otra cara',
       lines: [
         'Cada encargo es un cartel con su sitio, quién te llama y una barra que te dice cómo lo ves antes de ir.',

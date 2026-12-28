@@ -5,7 +5,6 @@
 .cs-top .ms-win-face .npc-sprite-frame { width: 96px !important; height: 96px !important; }
 .cs-top h2 { margin: 2px 0 8px; font-size: clamp(1.35rem, 3.4vw, 1.7rem); }
 .cs-top .ms-speech { gap: 4px; }
-.cs-top .ms-speech p { max-width: 78ch; font-size: 1.02rem; }
 
 .cs-body { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 12fr); gap: 22px; align-items: start; }
 
@@ -54,7 +53,6 @@
   .cs-top .ms-win-face { align-self: flex-start; }
   .cs-top .ms-win-face .npc-sprite-frame { width: 64px !important; height: 64px !important; }
   .cs .ms-win-who, .cs h2 { text-align: left; }
-  .cs-top .ms-speech p { font-size: 1rem; line-height: 1.38; }
   .cs-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .cs-line { gap: 7px; }
   .cs-face { padding: 5px 5px 6px; gap: 3px; }

@@ -141,7 +141,7 @@
 .stop-opt:disabled > .sk-ico { color: #8f99b0; background: none; }
 .stop-opt b { flex: none; width: 86px; text-align: right; font-family: var(--font-serif); font-size: 25px; line-height: 1; color: var(--c); }
 .stop-opt b em { display: block; margin-top: 4px; font-family: var(--font-sans); font-size: 12.5px; font-style: normal; font-weight: 500; color: #b7c0d4; }
-.stop-opt b i { display: block; height: 5px; margin-top: 6px; border-radius: 4px; background: linear-gradient(var(--c), var(--c)) 0 0 / var(--p) 100% no-repeat, #11141c; }
+.stop-opt b .od-bar { margin-top: 8px; }
 .stop-opt.good { --c: #86d3a0; }
 .stop-opt.mid { --c: #efbf55; }
 .stop-opt.low { --c: #f0846f; }

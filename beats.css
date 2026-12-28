@@ -1,0 +1,63 @@
+/* Imperio Criminal — viñetas y consecuencias con dibujos (ui/beats.js) */
+
+/* --- LO QUE SE CUENTA (cartela) Y LO QUE SE DICE (bocadillo) --- */
+.bt { width: fit-content; max-width: min(46ch, 94%); margin: 0; padding: 8px 13px 9px; border: 2.5px solid #14100d; border-radius: 3px 5px 2px 4px; background: linear-gradient(#ffe7a6, #f2c765); color: #2a1a0e; font-size: 16px; font-weight: 600; line-height: 1.34; text-align: left; text-wrap: pretty; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5); rotate: -0.7deg; }
+.bt:nth-of-type(even) { align-self: flex-end; rotate: 0.6deg; }
+.bt.talk { position: relative; border-radius: 17px 15px 18px 14px; background: #fffaf0; rotate: none; }
+.bt.talk::before, .bt.talk::after { content: ''; position: absolute; left: -14px; bottom: 7px; width: 16px; height: 17px; background: #14100d; clip-path: polygon(0 100%, 100% 0, 100% 78%); }
+.bt.talk::after { left: -7px; bottom: 9.5px; width: 11px; height: 11px; background: #fffaf0; }
+.op-beats { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-width: 0; }
+.op-tale .op-beats { flex: 1; max-width: 620px; padding-bottom: 20px; }
+.op-tale:not(.with) .op-beats { padding-bottom: 0; }
+
+/* --- LO QUE PUEDE PASAR --- */
+.op-fx { display: flex; flex-wrap: wrap; gap: 4px 10px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.op-fx li { display: flex; align-items: center; gap: 3px; color: #e8dccb; font-size: 15px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.op-fx li.good { color: #a6dab7; }
+.op-fx li.bad { color: #ffb3a4; }
+.op-fx :is(.hd-i, .dl-i) { --s: 25px; margin: -2px 0; }
+.op-ifs { display: grid; gap: 6px; }
+.op-ifs > span { display: grid; grid-template-columns: 21px minmax(0, 1fr); align-items: start; gap: 8px; padding: 5px 7px; border-radius: 7px 5px 8px 5px; background: rgba(66, 140, 96, 0.17); }
+.op-ifs > .lose { background: rgba(190, 74, 52, 0.19); }
+.op-ifs > span > i { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: #2f7a4c; color: #fff; }
+.op-ifs > .lose > i { background: #a63a28; }
+.op-ifs i .sk-ico { width: 15px; height: 15px; color: inherit; stroke-width: 3; }
+.op-chips li { display: flex; align-items: center; gap: 5px; }
+.op-chips :is(.hd-i, .dl-i) { --s: 26px; margin: -3px 0; }
+
+/* --- LO QUE HA PASADO --- */
+.op-out .op-beats { align-items: center; }
+.op-out .bt { max-width: 52ch; align-self: center; }
+:is(.op-out, .br-say, .lv-say) .bt.talk::before, :is(.op-out, .br-say, .lv-say) .bt.talk::after, .op-tale:not(.with) .bt.talk::before, .op-tale:not(.with) .bt.talk::after { display: none; }
+.op-carry { display: flex; align-items: center; gap: 7px; }
+.op-carry .hd-i { --s: 30px; flex: none; margin: -5px 0; }
+
+.op-giver .op-beats { flex: 1; padding-bottom: 6px; }
+
+/* --- LAS MISIONES: quien te lo pide, en bocadillos --- */
+.ms-speech .bt { font-size: 1.03rem; }
+.ms-speech .bt:not(:first-child)::before, .ms-speech .bt:not(:first-child)::after { display: none; }
+
+/* --- QUIEN TE PARA POR LA CALLE --- */
+:is(.br-say, .lv-say):has(.bt) { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; font-style: normal; }
+:is(.br-say, .lv-say) .bt { max-width: 92%; font-size: 15.5px; }
+
+@media (min-width: 761px) {
+  .op-box:not(.du-box) .op-scene { flex: 1 1 45%; min-height: 190px; }
+  .op-box:not(.du-box) .op-table { flex: 0 0 auto; }
+  .op-box:not(.du-box) .op-opts { flex: none; }
+  .op-opt .op-fx { gap: 6px 15px; }
+  .op-opt .op-fx li { font-size: 17.5px; }
+  .op-opt .op-fx :is(.hd-i, .dl-i) { --s: 32px; }
+  .op-ifs > span { padding: 7px 10px; align-items: center; }
+  .op-tale .bt { font-size: 17px; }
+}
+
+@media (max-width: 760px) {
+  .bt { padding: 7px 11px 8px; font-size: 15.2px; line-height: 1.3; }
+  .op-tale .op-beats { gap: 7px; padding-bottom: 13px; }
+  .ms-speech .bt { font-size: 15.5px; }
+  .op-ifs > span { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; padding: 5px 6px; }
+  .op-ifs > span > i { width: 18px; height: 18px; }
+  .op-ifs i .sk-ico { width: 12px; height: 12px; }
+}

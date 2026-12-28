@@ -10,12 +10,12 @@
 
   // Dónde habla la gente. Una pantalla nueva en la que alguien hable solo tiene que añadirse aquí
   const WHERE = [
-    '.deal-bubble', '.hg-bubble', '.gs-say', '.op-text', '.pl-alert-say p', '.ms-speech p', '.br-say', '.lv-say:not(.ph-typing)',
+    '.deal-bubble', '.hg-bubble', '.gs-say', '.op-text', '.bt', '.pl-alert-say p', '.br-say:not(:has(.bt))', '.lv-say:not(.ph-typing, :has(.bt))',
     '.mt-say:not(.ph-typing)', '.wr-ask-say', '.cw-talk p:not(.me)',
   ].join(',');
   const HIDE = 'ic-hide';
   const PACE = 46; // letras por segundo
-  const MOST = 2600; // lo que tarda como mucho una frase
+  const MOST = 3000; // lo que tarda como mucho todo lo que se dice de una vez
 
   const calm = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   const can = !!(global.CSS && CSS.highlights && global.Highlight && global.MutationObserver);
@@ -77,6 +77,8 @@
     const said = new Set();
     let wait = 0; // Si dice varias cosas, una detrás de otra
     let news = false;
+    let pace = 0;
+    const list = [];
     document.querySelectorAll(WHERE).forEach((el) => {
       if (el.closest('.hidden')) return;
       const text = el.textContent;
@@ -91,9 +93,14 @@
         return;
       }
       if (seen.has(text) || text.length < 8 || calm.matches || almost(text)) return;
-      const pace = Math.max(PACE, text.length / (MOST / 1000));
+      list.push([el, text]);
+    });
+    if (list.length) pace = Math.max(PACE, list.reduce((n, x) => n + x[1].length, 0) / (MOST / 1000));
+    list.forEach(([el, text], i) => {
       jobs.set(text, { el, t0: performance.now() + wait + 90, pace });
-      wait += (text.length / pace) * 1000 + 120;
+      // Las viñetas saltan cuando les toca (ui/beats.js)
+      if (el.classList.contains('bt') && el.animate) el.animate([{ opacity: 0, scale: 0.8, translate: '0 12px' }, { opacity: 1, scale: 1, translate: '0 0' }], { id: 'bt-in', duration: 260, delay: wait, easing: 'cubic-bezier(0.34, 1.45, 0.64, 1)', fill: 'backwards' });
+      wait += (text.length / pace) * 1000 + 140;
       news = true;
     });
     seen = said;
@@ -104,6 +111,7 @@
 
   function finish() {
     if (!jobs.size) return;
+    jobs.forEach((j) => j.el.getAnimations && j.el.getAnimations().forEach((a) => a.id === 'bt-in' && a.finish()));
     jobs.clear();
     CSS.highlights.delete(HIDE);
   }

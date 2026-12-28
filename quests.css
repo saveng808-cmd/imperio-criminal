@@ -39,7 +39,6 @@
 .ms-win-who { margin: 0; color: #f3c469; font-size: 1rem; font-weight: 600; }
 .ms-win h2 { margin: -8px 0 0; font-family: var(--font-serif); font-size: clamp(1.5rem, 4.4vw, 2rem); line-height: 1.12; text-wrap: balance; }
 .ms-speech { display: flex; flex-direction: column; gap: 8px; }
-.ms-speech p { max-width: 60ch; margin: 0; color: #f4ecdc; font-family: var(--font-serif); font-size: 1.1rem; line-height: 1.45; text-wrap: pretty; }
 .ms-todo { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 9px; background: #101211; }
 .ms-todo strong { font-size: 1rem; line-height: 1.4; }
 .ms-todo small { color: #c6cdc6; font-size: 0.92rem; line-height: 1.35; }

@@ -91,7 +91,7 @@
     if (!c.wait) return { say: c.text, was: c.step ? c.ask : '' };
     return IC.Live.here(state, c) ? { say: c.told || c.text } : { say: c.text, was: c.told };
   }
-  const saidHtml = (x) => `${x.was ? `<p class="lv-was">«${glue(x.was)}»</p>` : ''}<p class="lv-say">«${glue(x.say)}»</p>`;
+  const saidHtml = (x) => `${x.was ? `<p class="lv-was">«${glue(x.was)}»</p>` : ''}<div class="lv-say">${IC.Beats.html(x.say, true)}</div>`;
 
   // =========================================================================
   // EL AVISO
@@ -130,7 +130,7 @@
         ${head(last, sub, 'close', 'Cerrar', CROSS, busy ? 'neutral' : bad && !good ? 'angry' : good ? 'happy' : 'neutral')}
         <div class="lv-body" role="status">
           ${last.you ? `<p class="lv-mine">${esc(mine && sent.say ? sent.say : last.you)}</p>` : ''}
-          ${busy ? DOTS : pin ? `<p class="lv-say">«${glue(last.pin)}»</p>` : `<p class="lv-say ${last.tell ? 'tell' : ''}">${last.tell ? glue(last.text) : `«${glue(last.text)}»`}</p>${chipsHtml(last.chips)}`}
+          ${busy ? DOTS : pin ? `<div class="lv-say">${IC.Beats.html(last.pin, true)}</div>` : `<div class="lv-say ${last.tell ? 'tell' : ''}">${IC.Beats.html(last.text, !last.tell)}</div>${chipsHtml(last.chips)}`}
           ${busy ? '' : ruleHtml(state, last, 'br-opt')}
         </div>
       </section>`;
@@ -318,7 +318,7 @@
       <section class="br-talk done mt-card" data-key="lw-${h.id}" aria-label="${esc(h.name)}" style="--c:${h.role === 'maton' ? '#b9604c' : '#5f9c7b'}">
         <div class="br-who">${face(h, 150, did ? 'happy' : 'neutral')}</div>
         <header><strong>${esc(h.name)}</strong></header>
-        ${sending ? '<p class="br-say tell">¿Dónde le quieres hasta que acabe la noche?</p>' : did ? `<p class="br-say tell">${glue(did.text)}</p><p class="br-say">«${glue(did.back)}»</p>${chipsHtml(did.chips)}` : `<p class="br-say">«${glue(IC.Live.hello(state, h))}»</p>`}
+        ${sending ? '<p class="br-say tell">¿Dónde le quieres hasta que acabe la noche?</p>' : did ? `<div class="br-say">${IC.Beats.html(did.text)}${IC.Beats.html(did.back, true)}</div>${chipsHtml(did.chips)}` : `<p class="br-say">«${glue(IC.Live.hello(state, h))}»</p>`}
         <div class="br-opts">${opts}</div>
         <button class="br-bye" data-live="bye">${sending ? 'Déjalo' : 'Seguir a lo tuyo'}</button>
       </section>`;

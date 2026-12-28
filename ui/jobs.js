@@ -21,6 +21,7 @@
   const BOLT = svg('<path d="M13 3 6 13.500h5L10.500 21 18 10h-5.500z"/>');
   const DOOR = svg('<path d="M14 4H5.500v16H14M10 12h10.500M17 8.500l3.500 3.500-3.500 3.500"/>');
   const CHECK = svg('<path d="M5 12.500 10 17.500 19.500 7"/>');
+  const CROSS = svg('<path d="m6.500 6.500 11 11M17.500 6.500l-11 11"/>');
   const PAIR = svg('<circle cx="8.3" cy="8.5" r="3.2"/><path d="M2.5 19c.4-3.7 2.6-5.7 5.8-5.7s5.4 2 5.8 5.7M14.3 5.7a3.2 3.2 0 1 1 1.5 5.7M16.5 13.5c2.9.2 4.7 2.2 5 5.5"/>');
 
   // =========================================================================
@@ -137,9 +138,7 @@
   const keyOf = (op) => IC.Jobs.keyOf(op);
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const chips = (list) => list.map((c) => `<li class="${c.tone}">${esc(c.text)}</li>`).join('');
-  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-  const plain = (list) => list.map((c) => c.text).join(', ');
+  const chips = (list) => IC.Beats.fx(list, true);
 
   function optionHtml(o, cls) {
     if (o.sure) {
@@ -147,7 +146,7 @@
         <button class="op-opt sure ${cls || ''}" data-key="o${o.i}" data-op="${o.i}" ${o.why ? 'disabled' : ''}>
           <strong>${esc(o.label)}</strong>
           <b>Seguro</b>
-          <small class="${o.good.some((g) => g.tone === 'good') ? 'win' : ''}">${o.why ? esc(o.why) : esc(cap(plain(o.good))) || 'Sin sorpresas'}</small>
+          ${o.why ? `<small>${esc(o.why)}</small>` : o.good.length ? `<ul class="op-fx">${IC.Beats.fx(o.good)}</ul>` : '<small>Sin sorpresas</small>'}
         </button>`;
     }
     const tone = o.chance >= 0.6 ? 'good' : o.chance >= 0.4 ? 'mid' : 'low';
@@ -155,8 +154,10 @@
       <button class="op-opt ${tone} ${cls || ''}" data-key="o${o.i}" data-op="${o.i}">
         <strong>${esc(o.label)}</strong>
         <b>${pct(o.chance)}<em>${IC.SkillsUI.icon(o.stat)}${esc(statName(o.stat))} ${o.lvl}</em>${IC.Odds.bar(o.chance)}</b>
-        <small class="win">${o.good.length ? `Si sale: ${esc(plain(o.good))}` : 'Si sale, sigues como si nada'}</small>
-        ${o.bad.length ? `<small class="lose">Si falla: ${esc(plain(o.bad))}</small>` : ''}
+        <span class="op-ifs">
+          <span class="win"><i role="img" aria-label="Si sale">${CHECK}</i>${o.good.length ? `<ul class="op-fx">${IC.Beats.fx(o.good)}</ul>` : '<small>Sigues como si nada</small>'}</span>
+          ${o.bad.length ? `<span class="lose"><i role="img" aria-label="Si falla">${CROSS}</i><ul class="op-fx">${IC.Beats.fx(o.bad)}</ul></span>` : ''}
+        </span>
       </button>`;
   }
 
@@ -200,7 +201,7 @@
           </header>
           <div class="op-tale ${who ? 'with' : ''}" data-key="t${v.chase ? 'c' : v.step}${tale ? 'p' : ''}">
             ${who ? `<figure>${portrait(who, v.whoName, 190, v.chase ? 'angry' : 'suspicious')}<figcaption>${esc(v.whoName)}</figcaption></figure>` : ''}
-            <p class="op-text">${esc(tale || v.text)}</p>
+            <div class="op-beats">${IC.Beats.html(tale || v.text)}</div>
           </div>
         </section>`;
   }
@@ -212,7 +213,7 @@
     d.key = keyOf(d.state.op);
     d.showing = false;
     const risk = v.chase ? (v.war && v.war.risk ? v.war.risk : v.war ? 'Si te pillan, pierdes lo que has ganado en el barrio.' : 'Si te pillan, pierdes también lo que has ganado con el encargo.') : v.war ? v.war.help : '';
-    const carry = v.carry > 0 ? `Además llevas ${IC.State.formatWeight(v.carry)} tuyos encima: si te pillan, también caen.` : '';
+    const carry = v.carry > 0 ? `Llevas ${IC.State.formatWeight(v.carry)} encima: si te pillan, caen.` : '';
     root().innerHTML = `
       <div class="deal-box op-box ${v.chase ? 'chase' : ''}">${sceneHtml(v)}
         <section class="op-table">
@@ -220,7 +221,7 @@
           <div class="op-opts" style="--n:${v.opts.length}">${v.opts.map((o) => optionHtml(o)).join('')}</div>
           <footer>
             ${v.chase ? '' : `<button class="op-leave" data-op="leave">${DOOR}<span>${esc(leaveLabel(v))}</span></button>`}
-            <p>${esc([risk, carry].filter(Boolean).join(' '))}</p>
+            ${risk ? `<p>${esc(risk)}</p>` : ''}${carry ? `<p class="op-carry">${IC.HudUI.icon('chivato')}<span>${esc(carry)}</span></p>` : ''}
           </footer>
         </section>
       </div>`;
@@ -296,7 +297,7 @@
         ${luck ? '<div class="op-roll"><span>Falla</span><span>Sale</span><i></i></div>' : ''}
         <div class="op-out">
           <strong class="${o.sure ? '' : o.win ? 'win' : 'lose'}">${esc(o.sure ? say.sure : o.win ? say.win : say.lose)}</strong>
-          <p>${esc(o.text)}</p>
+          <div class="op-beats">${luck ? '' : IC.Beats.html(o.text)}</div>
           ${say.extra}
           <ul class="op-chips">${chips(o.fx)}</ul>
           ${o.patrol ? `<p class="op-note">${IC.PoliceUI.CAR}<span>${o.patrol.known ? `La patrulla de las ${o.patrol.from}, puntual. Ya lo sabías.` : `Asoma una patrulla. La apuntas: pasa a las ${o.patrol.from}.`} <b>+${o.patrol.alert} de alerta</b></span></p>` : ''}
@@ -308,6 +309,7 @@
       const r = $('.op-result');
       if (!r) return;
       r.classList.remove('wait');
+      if (luck) r.querySelector('.op-beats').innerHTML = IC.Beats.html(o.text); // Ahora, para que se escriba con la suerte ya echada
       if (IC.FX) IC.FX.playSfx(o.sure ? 'click' : o.win ? 'upgrade' : 'alert');
       const b = r.querySelector('button');
       if (b) b.focus({ preventScroll: true });
@@ -350,13 +352,13 @@
       <div class="deal-box op-box op-end ${caught ? 'caught' : ''}">${t.top}
         <strong class="${caught || e.bad ? 'lose' : ''}">${esc(e.heading || t.titles[e.how])}</strong>
         <p class="op-sub">${esc(t.sub)}</p>
-        ${e.giver ? `<div class="op-giver">${portrait(e.giver, e.giverName, 120, e.mood || (caught ? 'angry' : e.how === 'done' ? 'happy' : 'neutral'))}<p class="op-text">${esc(e.quote || (t.n === undefined ? pick(t.say[tone]) : t.say[tone][t.n % t.say[tone].length]))}</p></div>` : ''}
+        ${e.giver ? `<div class="op-giver">${portrait(e.giver, e.giverName, 120, e.mood || (caught ? 'angry' : e.how === 'done' ? 'happy' : 'neutral'))}<div class="op-beats">${IC.Beats.html(e.quote || (t.n === undefined ? pick(t.say[tone]) : t.say[tone][t.n % t.say[tone].length]), true)}</div></div>` : ''}
         <ul class="op-chips">${chips(list)}</ul>
         <button class="btn btn-amber" data-op="close">${e.jail ? 'Al calabozo' : 'Seguir'}</button>
       </div>`;
     if (IC.FX) {
       IC.FX.playSfx(caught ? 'stamp' : e.money ? 'cash' : 'click');
-      if (e.giver && IC.FX.triggerSpriteTalk) IC.FX.triggerSpriteTalk($('.op-giver .npc-sprite-frame'), e.giver, $('.op-giver .op-text').textContent, e.giverName);
+      if (e.giver && IC.FX.triggerSpriteTalk) IC.FX.triggerSpriteTalk($('.op-giver .npc-sprite-frame'), e.giver, $('.op-giver .op-beats').textContent, e.giverName);
     }
     $('button').focus({ preventScroll: true });
   }

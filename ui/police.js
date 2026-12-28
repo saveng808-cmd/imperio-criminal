@@ -229,7 +229,7 @@
       <button class="stop-opt ${tone}" data-stop="${o.id}">
         ${iconOf(o)}
         <span><strong>${esc(o.label)}</strong><small>${esc(o.good)}</small>${o.bad ? `<small class="${o.jail ? 'jail' : 'bad'}">${esc(o.bad)}</small>` : ''}</span>
-        ${o.sure ? '' : `<b style="--p:${pct(o.chance)}">${pct(o.chance)}<em>${esc(stat)} ${o.lvl}</em><i></i></b>`}
+        ${o.sure ? '' : `<b>${pct(o.chance)}<em>${esc(stat)} ${o.lvl}</em>${IC.Odds.bar(o.chance)}</b>`}
       </button>`;
   }
 

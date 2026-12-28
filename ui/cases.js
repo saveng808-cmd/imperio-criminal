@@ -50,7 +50,7 @@
         <div>
           <p class="ms-win-who">${esc(q.who.name)}</p>
           <h2 id="quest-title">${esc(q.title)}</h2>
-          <div class="ms-speech">${q.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+          <div class="ms-speech">${q.lines.map((t) => IC.Beats.html(t, true)).join('')}</div>
         </div>
       </header>
       <div class="ms-win-main cs-body">
