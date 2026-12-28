@@ -371,9 +371,9 @@
     if (!IC.Coop.onlineCount()) return;
     // En el informe cuenta para quienes habéis puesto las manos, a partes iguales. Lo cuenta quien ha ido más tarde
     const who = job.posts.map((p) => p.who.p).filter((id) => id && IC.Coop.isOn(state, id));
-    who.forEach((id) => IC.Coop.as(state, id, (s) => how !== 'pillado' && IC.Day.add(s, IC.Coop.getActorId(), 'equipo', { cash: cash / who.length })));
+    who.forEach((id) => IC.Coop.as(state, id, (s) => how !== 'pillado' && IC.Day.add(s, IC.Coop.getActorId(), 'golpe-parte', { cash: cash / who.length })));
     const item = IC.Tell.title(defFor(job).title);
-    if (who.length) IC.Coop.as(state, who[who.length - 1], (s) => IC.Tell.say(s, how === 'pillado' ? 'equipo-mal' : 'equipo', { item, cash }));
+    if (who.length) IC.Coop.as(state, who[who.length - 1], (s) => IC.Tell.say(s, how === 'pillado' ? 'equipo-mal' : 'golpe-fin', { item, cash }));
   }
 
   const enough = (state) => 1 + IC.Coop.onlineCount() + free(state).length >= SIZE;

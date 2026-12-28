@@ -1307,7 +1307,7 @@
           ],
         },
         cena: {
-          do: 'scene', path: ['cena_1', 'cena_2'], art: 'mesa', place: 'La cena de tu gente', hours: [20, 27], energy: 12, label: 'Sentarte a la mesa', next: 'fin:banda',
+          do: 'scene', path: ['banda_1', 'banda_2'], art: 'mesa', place: 'La cena de tu gente', hours: [20, 27], energy: 12, label: 'Sentarte a la mesa', next: 'fin:banda',
           task: 'Ve a la cena de tu gente, a partir de las 20:00.',
           say: ['Han llorado con el microondas. Lo han puesto donde estaba el santo.', 'Esta noche hay cena, a partir de las ocho. Y hay baile. Punto cuatro.'],
           lose: ['La cena se ha acabado antes del postre. Mañana repetimos, que ha sobrado de todo.'],
@@ -2532,7 +2532,7 @@
       ],
     },
     // --- La cena de tu gente ---
-    cena_1: {
+    banda_1: {
       text: 'Una mesa larga, ensaladilla para un regimiento y tu gente sin saber si puede empezar. Te miran a ti. Tú miras la ensaladilla.',
       opts: [
         o('labia', 'Brindar por cada uno, de memoria', 0.6, r('Te sabes el nombre de todos y el de sus madres. Alguien se suena con el mantel.', 0.5, 0, { respect: 2 }), r('Te has dejado a uno. Era el de la pancarta.', 0.2, 12)),
@@ -2540,7 +2540,7 @@
         s('Servirles tú', r('Nadie sabe dónde mirar. Repiten todos.', 0.3, 0, { mins: 15 })),
       ],
     },
-    cena_2: {
+    banda_2: {
       text: 'Alguien sube la música y se hace un corro. Punto cuatro. Te toca bailar.',
       opts: [
         o('conduccion', 'Dejarte llevar por los pies', 0.57, r('No se sabe qué has bailado, pero ha sido contigo hasta el final.', 0.6, 0, { respect: 3 }), r('Tus pies y tú habéis ido a sitios distintos.', 0.25, 12)),
