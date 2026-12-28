@@ -70,5 +70,6 @@
   /* --- PARA EL DEDO --- */
   .btn-sm { min-height: 36px; padding: 6px 11px; }
   .ph-mini button { min-height: 38px; }
-  .ph-homebar { height: 28px; }
+  .ph-homebar { height: 40px; }
+  .ph-homebar::after { top: 15px; width: 140px; height: 5px; margin-left: -70px; }
 }

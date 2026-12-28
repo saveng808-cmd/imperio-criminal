@@ -516,6 +516,11 @@
             break;
           }
           if (IC.FX) IC.FX.playSfx('click');
+          // La barra de abajo, si ya estás en el inicio, guarda el móvil
+          if (btn.classList.contains('ph-homebar') && document.querySelector('#phone-screen-body.is-home, #phone-screen-body .is-home, .ph .is-home')) {
+            IC.Phone.toggle(false);
+            break;
+          }
           state.phone.activeApp = id;
           if (id === 'patio') IC.PatioUI.enter(state);
           IC.Phone.closeChat(state);

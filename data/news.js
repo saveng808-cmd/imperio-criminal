@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'gestos', day: '2026-12-28', title: 'El móvil, con un dedo',
+      lines: [
+        'Para guardar el móvil, desliza hacia arriba desde la barra de abajo o tira de la parte de arriba hacia abajo. La X sigue donde estaba.',
+        'Si ya estás en la pantalla de inicio, también se guarda tocando la barra de abajo.',
+        'Los avisos se quitan deslizándolos a un lado o hacia arriba.',
+      ],
+    },
+    {
       id: 'sinpesas', day: '2026-12-28', title: 'Cuánto compras, más claro',
       lines: [
         'Fuera las pesas: con los proveedores ves cuánto coges y cuánto tiene en total, y lo cambias arrastrando una barra.',

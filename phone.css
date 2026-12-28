@@ -75,6 +75,11 @@
 .ph-homebar { position: relative; flex: none; height: 20px; border: 0; background: none; }
 .ph-homebar::after { content: ''; position: absolute; left: 50%; top: 8px; width: 116px; height: 4px; margin-left: -58px; border-radius: 4px; background: rgba(242, 235, 224, 0.4); }
 .ph-homebar:hover::after { background: var(--ink); }
+/* Lo que se arrastra con el dedo (ui/swipe.js) */
+.ph-homebar, .ph-status, .ph-head, .ph-banner { touch-action: none; -webkit-user-select: none; user-select: none; }
+.ph.dragging { will-change: translate, scale; animation: none; }
+.ph.dragging .ph-homebar::after { background: var(--ink); }
+.ph-banner.dragging { transition: none; }
 
 .ph-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 14px; scrollbar-width: thin; scrollbar-color: #453e37 transparent; }
 .ph-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 2px 16px 8px; }
