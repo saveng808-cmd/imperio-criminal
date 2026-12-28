@@ -9,6 +9,10 @@
 
   IC.News = [
     {
+      id: 'opinan', day: '2026-12-29', era: 0, title: 'Cada cliente opina a su tiempo',
+      lines: ['Unos te escriben nada más probarla, otros esa noche, otros al día siguiente y otros a los días.', 'Y lo que te dicen cuadra: con el rato que ha pasado, con cuánta se llevó, con si es su primera vez y hasta con el tiempo que hace.'],
+    },
+    {
       id: 'basura', day: '2026-12-29', era: 0, title: 'La basura',
       lines: ['En la mochila y en el almacén hay un cubo de basura. Tócalo, elige cuánto y tira lo que solo te quita sitio.', 'Con el ratón también puedes arrastrar las cosas hasta el cubo.'],
     },

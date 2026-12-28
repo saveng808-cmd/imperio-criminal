@@ -413,7 +413,8 @@
     const zone = state.street.location;
     const h = ((v % DAY) + DAY) % DAY / 60;
     const era = state.era > 0 ? 1 : 0;
-    const fits = (def) => !!def.door === !!door && (def.era === undefined || def.era === era) && (!def.zones || def.zones.includes(zone)) && ((h >= def.hours[0] && h < def.hours[1]) || h < def.hours[1] - 24);
+    const fest = IC.Fest.on(state, v);
+    const fits = (def) => !!def.door === !!door && !(def.not && fest && def.not.includes(fest.id)) && (def.era === undefined || def.era === era) && (!def.zones || def.zones.includes(zone)) && ((h >= def.hours[0] && h < def.hours[1]) || h < def.hours[1] - 24);
     // Lo que venía con cola va antes
     const due = b.later.find((x) => x.v <= v && fits(defOf(x.id)));
     if (due) {

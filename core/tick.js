@@ -488,8 +488,11 @@
             const made = IC.Breed.isMade(fb.strainId) && Math.random() < 0.6;
             // Quien no entiende y quien entiende mucho lo cuentan a su manera; el resto, con su voz
             const byTaste = kId !== 'habitual' && Math.random() < 0.6;
-            const praise = IC.Voice.say(
+            const praise = IC.Verdict.words(
+              state,
               c,
+              fb,
+              vCurr,
               fb.dear
                 ? kId === 'entendido' ? 'gusta_cara_entiende' : 'gusta_cara'
                 : made
@@ -512,7 +515,8 @@
               vMin: vCurr,
               expiresAtV: 0,
             };
-            if (Math.random() < 0.55) {
+            // La foto se la hace mientras se lo fuma: si es de anoche, te lo cuenta sin foto
+            if (vCurr - (fb.soldAtV || vCurr) < 480 && Math.random() < 0.65) {
               praiseMsg.chatLog = [{ from: 'client', text: praiseMsg.text, vMin: vCurr, qualityId: fb.qualityId, pic: { k: 'joint', s: fb.strainId, q: fb.qualityId, g: 1 } }];
             }
             IC.Actions.pushPhoneMessage(state, praiseMsg);
@@ -529,7 +533,7 @@
               sender: c.name,
               roleTag: 'Le ha sabido a poco',
               kind: 'boss_note',
-              text: IC.Voice.say(c, lost < -5 ? 'floja' : 'floja_barata', { st: stName, p: `${IC.State.dots(fb.paidNow)}€` }) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
+              text: IC.Verdict.words(state, c, fb, vCurr, lost < -5 ? 'floja' : 'floja_barata', { st: stName, p: `${IC.State.dots(fb.paidNow)}€` }) + (gift ? ` ${pick(GIFT.also(gift))}` : ''),
               status: 'unread',
               ts: now,
               vMin: vCurr,

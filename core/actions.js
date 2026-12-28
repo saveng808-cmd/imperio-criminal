@@ -2380,6 +2380,7 @@
       }
     }
 
+    const before = contact && (contact.deals || 0) > 0 ? { again: !!IC.People.paidFor(contact, agreed.strainId) } : null;
     if (contact) {
       contact.handledBy = IC.Coop ? IC.Coop.getActorId() : 'host';
       contact.deals = (contact.deals || 0) + 1;
@@ -2407,7 +2408,7 @@
         contact.owedToYou = (contact.owedToYou || 0) + owedNow;
         contact.debtDueAtV = IC.People.debtDueAt(contact, state.worldMinutes);
       }
-      // Programar reacción diferida realista cuando pruebe el material (20-45 min virtuales después)
+      // Lo que te dirá cuando la pruebe. Cuándo, lo decide core/verdict.js
       if ((state.tutorialStep || 0) >= 3) {
         let fbType = null;
         if (sawMissing || sawSwap) {
@@ -2429,7 +2430,9 @@
         if (fbType && !(was && was.type === 'real_scam')) {
           contact.pendingFeedback = {
             type: fbType,
-            dueAtV: state.worldMinutes + 20 + Math.floor(Math.random() * 25),
+            soldAtV: state.worldMinutes,
+            first: !before,
+            again: !!before && before.again && !passed,
             strainId: agreed.strainId,
             given: strainId,
             qualityId,
@@ -2443,6 +2446,7 @@
             weightTrust: weighs || giftHome ? weight.trust : 0,
             later,
           };
+          contact.pendingFeedback.dueAtV = IC.Verdict.plan(contact, contact.pendingFeedback, state.worldMinutes);
         }
       }
     }

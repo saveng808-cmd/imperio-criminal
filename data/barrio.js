@@ -561,7 +561,7 @@
       ],
     },
     lluvia: {
-      w: 1.5, every: 3, hours: [9, 27], who: '', name: 'Se pone a llover', tell: true, gone: 'Escampa antes de que te decidas.',
+      w: 1.5, every: 3, hours: [9, 27], who: '', name: 'Se pone a llover', not: ['calor'], tell: true, gone: 'Escampa antes de que te decidas.',
       say: ['Cae un cubo de agua de golpe y la calle se vacía en diez segundos. Quedáis una paloma y tú.', 'Primero cae una gota. Luego, todas las demás. En medio minuto no queda nadie.', 'Se pone a llover de lado. Un paraguas pasa volando sin nadie debajo.'],
       opts: [
         { id: 'portal', label: 'Meterte en un portal', mins: 20, win: { heat: -3, say: ['Compartes portal con un señor que te cuenta otras lluvias. Mejores, dice.', 'El portal está lleno. Una señora reparte caramelos como si fuera un refugio.', 'Veinte minutos mirando buzones. Te aprendes los apellidos de media escalera.'], tell: true } },
