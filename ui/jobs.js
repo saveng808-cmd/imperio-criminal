@@ -60,16 +60,19 @@
     const go = i.here || !def.zone ? 'Empezar' : `Ir a ${i.place} y empezar`;
     const trip = i.travel && !IC.Coop.getPresence(state) ? `<small>${i.travel} min de camino</small>` : '';
     const clash = i.clash && !taken ? `<p class="jb-clash">${IC.PoliceUI.CAR}<span>A las ${hm(i.clash.startV)} pasa la patrulla por allí</span></p>` : '';
+    const luck = IC.Jobs.outlook(state, i.key);
     const pays = i.kind === 'quick' ? (i.sale.ok ? `Unos ${euros(i.pay)}` : `${def.grams} g`) : euros(i.pay);
     return `
       <article class="jb-card ${taken ? 'taken' : ''}" id="job-${i.id}">
         <div class="jb-top op-art" data-art="${def.art || def.zone}">
-          ${def.giver ? `<div class="jb-giver">${portrait(def.giver, def.giverName, 66)}<span>${esc(def.giverName)}</span></div>` : ''}
+          ${def.giver ? `<div class="jb-giver">${portrait(def.giver, def.giverName, 98)}<span>${esc(def.giverName)}</span></div>` : ''}
+          ${taken ? '<em class="jb-stamp">Hecho</em>' : ''}
+          <h3>${esc(def.title)}</h3>
           <strong class="jb-pay">${pays}${def.tons && state.era > 2 ? `<small>y ${def.tons} t</small>` : ''}</strong>
         </div>
         <div class="jb-body">
-          <h3>${esc(def.title)}</h3>
           <p>${esc(def.brief)}</p>
+          ${taken ? '' : IC.Odds.line(luck, luck >= 0.7 ? 'Esto se te da' : luck >= 0.55 ? 'Lo ves bien' : luck >= 0.4 ? 'Lo ves justo' : 'Te viene grande')}
           <ul class="jb-facts">
             <li>${PIN}${esc(i.place)}</li>
             <li class="${i.open || taken ? '' : 'off'}">${CLOCK}${esc(i.hours)}</li>
@@ -78,7 +81,7 @@
           <p class="jb-stats">${i.stats.map((s) => `<span>${IC.SkillsUI.icon(s.id)}${esc(statName(s.id))} ${s.lvl}</span>`).join('')}</p>
           ${clash}
           ${i.kind === 'quick' ? lotSelect(state, i) : ''}
-          ${taken ? `<p class="jb-done">${CHECK}Por hoy ya está</p>` : `<button class="btn btn-amber" data-action="start-op" data-id="${i.id}" ${i.why ? 'disabled' : ''}>${i.why ? esc(i.why) : `<span>${esc(go)}</span>${trip}`}</button>${pairBtn(state, i)}`}
+          ${taken ? '' : `<button class="btn btn-amber" data-action="start-op" data-id="${i.id}" ${i.why ? 'disabled' : ''}>${i.why ? esc(i.why) : `<span>${esc(go)}</span>${trip}`}</button>${pairBtn(state, i)}`}
         </div>
       </article>`;
   }
@@ -151,7 +154,7 @@
     return `
       <button class="op-opt ${tone} ${cls || ''}" data-key="o${o.i}" data-op="${o.i}">
         <strong>${esc(o.label)}</strong>
-        <b style="--p:${pct(o.chance)}">${pct(o.chance)}<em>${IC.SkillsUI.icon(o.stat)}${esc(statName(o.stat))} ${o.lvl}</em><i></i></b>
+        <b>${pct(o.chance)}<em>${IC.SkillsUI.icon(o.stat)}${esc(statName(o.stat))} ${o.lvl}</em>${IC.Odds.bar(o.chance)}</b>
         <small class="win">${o.good.length ? `Si sale: ${esc(plain(o.good))}` : 'Si sale, sigues como si nada'}</small>
         ${o.bad.length ? `<small class="lose">Si falla: ${esc(plain(o.bad))}</small>` : ''}
       </button>`;
@@ -169,12 +172,12 @@
     const lvl = v.alert >= 75 ? 3 : v.alert >= 50 ? 2 : v.alert >= 25 ? 1 : 0;
     if (v.war) {
       return `
-      <div class="op-meter" data-lvl="${lvl}"><span>Alerta</span><strong>${alertWord(v.alert)}</strong><i style="--p:${v.alert}%"></i></div>
+      <div class="op-meter" data-lvl="${lvl}"><span>Alerta</span><strong>${alertWord(v.alert)}</strong>${IC.Odds.bar(v.alert / 100, true)}</div>
       <div class="op-meter ${v.war.defense ? 'hold' : 'loot'}"><span>${esc(v.war.goal)}</span><strong>${esc(v.war.have)}</strong><i style="--p:${pct(v.share)};--mark:${pct(v.war.mark || IC.War.HOLD)}"></i></div>`;
     }
     const have = v.kind === 'errand' ? (v.have.items ? `Llevas ${v.have.text}` : 'Aún no llevas nada') : v.have.money > 0 ? `${v.pair ? 'Lleváis' : 'Llevas'} ${euros(v.have.money)}` : v.pair ? 'Aún no lleváis nada' : 'Aún no has ganado nada';
     return `
-      <div class="op-meter" data-lvl="${lvl}"><span>Alerta</span><strong>${alertWord(v.alert, v.pair)}</strong><i style="--p:${v.alert}%"></i></div>
+      <div class="op-meter" data-lvl="${lvl}"><span>Alerta</span><strong>${alertWord(v.alert, v.pair)}</strong>${IC.Odds.bar(v.alert / 100, true)}</div>
       <div class="op-meter loot"><span>${esc(v.total)} en juego</span><strong>${esc(have)}</strong><i style="--p:${pct(v.share)}"></i></div>`;
   }
 

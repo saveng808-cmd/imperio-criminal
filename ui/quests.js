@@ -9,7 +9,6 @@
 
   const esc = (s) => IC.View.util.esc(s);
   const { bar, money, portrait, CHECK, GIFT } = IC.RoadUI.kit;
-  const pct = (n) => `${Math.round(n * 100)}%`;
   const statName = (id) => IC.Catalog.STATS_META[id].name.split(' /')[0];
   const first = (name) => IC.State.firstName(name);
   const hm = (v) => IC.State.formatVirtualHM(v);
@@ -152,11 +151,10 @@
   // =========================================================================
   // EN EL MÓVIL
   // =========================================================================
-  const tone = (c) => (c >= 0.6 ? 'good' : c >= 0.4 ? 'mid' : 'low');
   function optButtons(q) {
     return q.opts
       .map((o) => {
-        const side = o.why ? '' : o.cost ? `<b>-${money(o.cost)} €</b>` : o.stat ? `<b class="${tone(o.chance)}">${pct(o.chance)}</b>` : '';
+        const side = o.why ? '' : o.cost ? `<b>-${money(o.cost)} €</b>` : o.stat ? IC.Odds.tag(o.chance) : '';
         const sub = o.why || [o.stat ? `Depende de tu ${statName(o.stat).toLowerCase()}` : '', o.hint].filter(Boolean).join('. ');
         return `<button data-action="quest-answer" data-id="${esc(q.uid)}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
       })
@@ -174,6 +172,22 @@
     return `<div class="ms-foot"><div><span>${esc(taskOf(q))}</span>${meterOf(q)}${smallOf(q) ? `<small>${esc(smallOf(q))}</small>` : ''}</div>${act}</div>`;
   }
 
+  // El camino andado: una huella por cada cosa que ya has hecho, la de ahora y lo que hay al final
+  const FOOT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 3.500c2.500-.4 4.300 1.600 4 4.700-.2 2-1.300 3.300-1.100 5.300H7.600c0-2-1.300-3.400-1.400-5.400-.1-2.400 1.200-4.300 3.300-4.600zM7.800 15.500h4.700c.3 2.700-.7 4.700-2.500 4.800-1.700 0-2.500-2-2.200-4.800z"/></svg>';
+  function trail(q) {
+    const done = Math.max(0, q.parts - 1);
+    if (q.st === 'offer') return '';
+    const past = Math.min(done, 7);
+    return `<ol class="ms-trail" aria-label="${done ? `Llevas ${done} ${done === 1 ? 'paso' : 'pasos'}` : 'Acabas de empezar'}">${`<li class="past">${FOOT}</li>`.repeat(past)}${q.st === 'ready' ? '' : `<li class="on">${FOOT}</li><li class="next"></li>`}<li class="end">${GIFT}</li></ol>`;
+  }
+  const ARTS = ['piso', 'callejon', 'esquina', 'parque', 'trastero', 'muelles', 'puerta'];
+  const artOf = (q) => (q.step && ARTS.includes(q.step.zone) ? q.step.zone : ['fachada', 'esquina', 'parque', 'callejon'][[...q.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 4]); // Siempre el mismo para la misma historia
+  const wall = (list) => (list.length ? `<div class="ms-wall">${list.join('')}</div>` : '');
+  const STAMP = { ready: 'Recoger', offer: 'Nueva' };
+  // Una foto pegada con cinta: al tocarla se cuenta lo que pasó
+  const polaroid = (cls, p, mood, text) => `
+    <details class="ms-pol ${cls}" data-key="${esc(p.title)}" name="ms-pol"><summary>${portrait(p.who.id, p.who.name, 74, mood)}<strong>${esc(p.title)}</strong></summary><p>${esc(text)}</p></details>`;
+
   // La app: lo que tienes, lo que dejaste para luego, lo que te deben y lo que ya has vivido
   function screen(state) {
     const list = IC.Quests.all(state);
@@ -185,8 +199,9 @@
     const now = live
       .map((q) => `
         <article class="ms-app ${q.st}" data-key="${esc(q.uid)}">
-          <div class="ms-app-top">${portrait(q.who.id, q.who.name, 54, q.st === 'ready' ? 'happy' : 'neutral')}<div><strong>${esc(q.title)}</strong><small>${esc(q.who.name)}. ${q.fav ? 'Un favor' : q.st === 'offer' ? 'Te lo acaba de contar' : 'Una historia'}</small></div></div>
-          <p>${esc(taskOf(q))}</p>
+          <div class="ms-app-top op-art" data-art="${esc(artOf(q))}">${STAMP[q.st] ? `<em class="ms-stamp">${STAMP[q.st]}</em>` : ''}${portrait(q.who.id, q.who.name, 84, q.st === 'ready' ? 'happy' : 'neutral')}<div><strong>${esc(q.title)}</strong><small>${esc(q.who.name)}. ${q.fav ? 'Un favor' : q.st === 'offer' ? 'Te lo acaba de contar' : 'Una historia'}</small></div></div>
+          ${trail(q)}
+          <p class="${q.st === 'offer' ? 'ms-quote' : ''}">${esc(taskOf(q))}</p>
           ${q.st === 'on' ? meterOf(q) : ''}
           ${smallOf(q) ? `<small class="ms-note">${esc(smallOf(q))}</small>` : ''}
           ${q.fav && q.st !== 'ready' && q.prize.length ? `<p class="ms-prize">${GIFT}<span>${esc(cap(q.prize.join(', ')))}</span></p>` : ''}
@@ -197,10 +212,8 @@
       (now || `<p class="ms-empty">Ahora mismo nadie te ha pedido nada. ${past.length || perks.length || later.length ? 'Cuando alguien necesite algo, te escribirá.' : 'Muévete por el barrio y te irán escribiendo: cada persona trae su historia.'}</p>`) +
       part('Para luego', later.map((q) => `
         <div class="ms-line">${portrait(q.who.id, q.who.name, 44)}<div><strong>${esc(q.title)}</strong><small>${esc(q.who.name)}${q.parts ? '. A medias, no has perdido nada' : ''}</small></div><button class="btn btn-secondary" data-action="quest-resume" data-id="${esc(q.uid)}">${q.parts ? 'Seguir' : 'Escribir'}</button></div>`).join('')) +
-      part('Lo que te has ganado', perks.map((p) => `
-        <div class="ms-line perk">${portrait(p.who.id, p.who.name, 44, 'happy')}<div><strong>${esc(p.title)}</strong><small>${esc(p.text)}${p.daily ? ` Ahora son ${money(p.daily)} € al día.` : ''}</small></div></div>`).join('')) +
-      part('Historias que has vivido', past.map((p) => `
-        <div class="ms-line past">${portrait(p.who.id, p.who.name, 44)}<div><strong>${esc(p.title)}</strong><small>${esc(p.note)} Día ${p.day}.</small></div></div>`).join(''));
+      part('Lo que te has ganado', wall(perks.map((p) => polaroid('perk', p, 'happy', `${p.text}${p.daily ? ` Ahora son ${money(p.daily)} € al día.` : ''}`)))) +
+      part('Historias que has vivido', wall(past.map((p) => polaroid('past', p, 'neutral', `${p.note} Día ${p.day}.`))));
     return `<div class="ms-list">${body}</div>`;
   }
   // Cuántas esperan algo de ti ahora mismo, para el globo de la app

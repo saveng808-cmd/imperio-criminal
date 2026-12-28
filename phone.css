@@ -340,7 +340,7 @@
 .ph-tones button.on { background: #433b34; color: var(--ink); font-weight: 600; }
 .ph-odds { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font-size: 13.5px; }
 .ph-odds strong, .ph-odds span { color: var(--c); font-weight: 600; }
-.ph-odds i { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: linear-gradient(var(--c), var(--c)) 0 0 / var(--p) 100% no-repeat, var(--raise); }
+.ph-odds .od-bar { grid-column: 1 / -1; margin: 3px 0; }
 .ph-odds small { grid-column: 1 / -1; min-height: 17px; font-size: 12.5px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-send { display: flex; align-items: flex-end; gap: 8px; }
 .ph-snap { position: relative; display: grid; place-items: center; background: var(--raise) !important; color: var(--soft) !important; }

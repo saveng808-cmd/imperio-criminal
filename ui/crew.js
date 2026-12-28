@@ -171,7 +171,7 @@
   function answers(state, issue) {
     return `<div class="cw-answers">${IC.Crew.options(state, issue)
       .map((o) => {
-        const side = o.cost ? `<b>-${euros(o.cost)}</b>` : o.stat || o.luck ? `<b class="${o.chance >= 0.6 ? 'good' : o.chance >= 0.4 ? 'mid' : 'low'}">${Math.round(o.chance * 100)}%</b>` : '';
+        const side = o.cost ? `<b>-${euros(o.cost)}</b>` : o.stat || o.luck ? IC.Odds.tag(o.chance) : '';
         const sub = o.why || [o.stat ? `Depende de tu ${statName(o.stat)}` : o.luck ? 'Depende de su oficio' : '', o.hint].filter(Boolean).join('. ');
         return `<button data-action="crew-answer" data-id="${issue.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span><strong>${esc(o.label)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
       })
@@ -231,7 +231,7 @@
     let more = '';
     if (panel === 'serio' && !off && !busy && C.canFace(state, h)) {
       more = `<div class="cw-answers">${C.tones(state, h)
-        .map((t) => `<button data-action="crew-face" data-id="${h.id}" data-choice="${t.id}"><span><strong>${t.label}</strong><small>Depende de tu ${statName(t.stat)}. ${t.hint}</small></span><b class="${t.chance >= 0.6 ? 'good' : t.chance >= 0.4 ? 'mid' : 'low'}">${Math.round(t.chance * 100)}%</b></button>`)
+        .map((t) => `<button data-action="crew-face" data-id="${h.id}" data-choice="${t.id}"><span><strong>${t.label}</strong><small>Depende de tu ${statName(t.stat)}. ${t.hint}</small></span>${IC.Odds.tag(t.chance)}</button>`)
         .join('')}</div>`;
     }
     return `<div class="cw-acts">${list.join('')}</div>${more}`;

@@ -285,6 +285,15 @@
     return clamp(opt.base + (eff[opt.stat] - needOf(state)) * 0.07 - (op.chase ? 0 : op.alert * 0.003 * IC.Gun.nerves(state)) - lame + (op.chase ? 0 : (op.help || 0) + IC.Gun.help(state, op)), 0.08, 0.95);
   }
 
+  // Cómo se te da de entrada: lo mejor que puedes intentar en cada momento seguro del encargo, sin contar imprevistos
+  function outlook(state, key) {
+    const def = D.JOBS[key];
+    const path = [def.start, def.end].filter((k) => D.MOMENTS[k]);
+    const best = path.map((k, step) => Math.max(...D.MOMENTS[k].opts.filter((x) => !x.sure).map((x) => chanceOf(state, { key, kind: 'board', path, step, alert: 0, seen: [] }, x))));
+    const real = best.filter(Number.isFinite);
+    return real.length ? real.reduce((a, b) => a + b, 0) / real.length : 1;
+  }
+
   // Las posibilidades de quien actúa con cada opción del momento, y su nivel. null si es segura
   function odds(state, op) {
     const eff = IC.State.getEffectiveStats(state);
@@ -602,7 +611,7 @@
   }
 
   IC.Jobs = {
-    REFRESH_COST, ensure, info, here, saleOf, stockOf, lotKey, begin, view, keyOf, choose, leave, refreshBoard, chanceOf, defOf, isOpen, hoursText, twistsFor,
+    REFRESH_COST, ensure, info, here, saleOf, stockOf, lotKey, begin, view, keyOf, choose, leave, refreshBoard, outlook, chanceOf, defOf, isOpen, hoursText, twistsFor,
     arrive, momentOf, odds, cannot, play, land, isExtra, finish, // Para los que se hacen entre dos (core/duo.js)
   };
 })(window);

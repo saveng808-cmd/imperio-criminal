@@ -86,11 +86,46 @@
 .ms-list { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 14px; }
 .ms-h { margin: 12px 0 0; color: #f0e4d0; font-size: 16px; font-weight: 700; }
 .ms-empty { margin: 8px 4px; color: #d8cdbd; font-size: 15px; line-height: 1.5; }
-.ms-app { display: flex; flex-direction: column; gap: 9px; padding: 13px; border-radius: 14px; background: #1f2a2a; }
+.ms-app { display: flex; flex-direction: column; gap: 10px; padding: 0 13px 13px; overflow: hidden; border: 3px solid #14100d; border-radius: 15px 10px 14px 11px; background: #1f2a2a; box-shadow: 0 0 0 1px #3b4a47; }
 .ms-app.offer { background: #243040; }
 .ms-app.ready { background: #47301c; }
-.ms-app-top { display: flex; align-items: center; gap: 12px; }
-.ms-app-top strong { display: block; font-family: var(--font-serif); font-size: 18px; line-height: 1.2; }
+.ms-app-top { position: relative; display: flex; align-items: flex-end; gap: 12px; min-height: 124px; margin: 0 -13px; padding: 12px 13px 0; border-bottom: 3px solid #14100d; box-shadow: inset 0 -78px 50px -18px rgba(8, 7, 6, 0.94); }
+.ms-app-top > div:last-child { padding-bottom: 10px; text-shadow: 0 2px 0 #000, 0 0 10px #000; }
+.ms-app-top strong { display: block; font-family: var(--font-serif); font-size: 20px; line-height: 1.14; text-wrap: balance; }
+.ms-app-top .npc-sprite-frame { flex: none; border-bottom: 0; border-radius: 10px 10px 0 0; }
+.ms-stamp { color: #ffcf6b; font-size: 16px; }
+.ms-app .ms-quote { color: #f4ecdc; font-family: var(--font-serif); font-style: italic; }
+
+/* El camino andado */
+.ms-trail { display: flex; align-items: center; gap: 5px; margin: 0; padding: 0; list-style: none; color: #6fae8b; }
+.ms-trail svg { display: block; width: 24px; height: 24px; fill: currentColor; }
+.ms-trail li:nth-child(even) svg { transform: translateY(4px) scaleX(-1); }
+.ms-trail .on { color: #ffcf6b; }
+.ms-trail .next { flex: 1; min-width: 24px; height: 0; border-top: 3px dotted #6d7c76; }
+.ms-trail .end svg { transform: none !important; fill: none; stroke: #f3c469; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ms-app.ready .ms-trail .end { margin-left: 6px; }
+
+/* Fotos pegadas con cinta */
+.ms-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-flow: dense; gap: 16px 10px; padding: 8px 2px 4px; }
+.ms-pol { position: relative; align-self: start; padding: 7px 7px 9px; border: 2px solid #14100d; border-radius: 3px 5px 4px 6px; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45); transform: rotate(-1.6deg); }
+.ms-pol:nth-child(3n + 2) { transform: rotate(1.4deg); }
+.ms-pol:nth-child(3n) { transform: rotate(-0.6deg); }
+.ms-pol::before { content: ''; position: absolute; z-index: 1; left: 50%; top: -8px; width: 44px; height: 15px; background: rgba(236, 217, 160, 0.8); transform: translateX(-50%) rotate(-3deg); }
+.ms-pol.perk { background: linear-gradient(#ffdf98, #e2a945); }
+.ms-pol summary { display: grid; justify-items: center; gap: 7px; list-style: none; cursor: pointer; }
+.ms-pol summary::-webkit-details-marker { display: none; }
+.ms-pol summary:focus-visible { outline: 3px solid #fff3d6; outline-offset: 5px; }
+.ms-pol strong { font-size: 14px; line-height: 1.18; text-align: center; text-wrap: balance; }
+.ms-pol p { margin: 7px 0 0; font-size: 14.5px; line-height: 1.38; }
+.ms-pol[open] { grid-column: 1 / -1; padding: 11px 13px 13px; transform: none; }
+.ms-pol[open] summary { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 13px; }
+.ms-pol[open] strong { font-family: var(--font-serif); font-size: 18px; text-align: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .ms-trail .on svg { animation: ms-step 1.5s ease-in-out infinite; }
+  @keyframes ms-step { 50% { transform: translateY(-3px); } }
+  .ms-pol { transition: transform 0.15s ease-out; }
+  .ms-pol:not([open]):hover { transform: rotate(0) translateY(-3px); }
+}
 .ms-app-top small, .ms-note { color: #c6cdc6; font-size: 13.500px; line-height: 1.35; }
 .ms-app p { margin: 0; font-size: 15px; line-height: 1.42; }
 .ms-app-btns { display: flex; gap: 8px; }
@@ -99,5 +134,4 @@
 .ms-line > div:not(.npc-sprite-frame) { flex: 1; min-width: 0; }
 .ms-line strong { display: block; font-size: 15px; line-height: 1.25; }
 .ms-line small { display: block; margin-top: 2px; color: #cbbfae; font-size: 13.500px; line-height: 1.35; }
-.ms-line.perk { background: #3a2c17; }
 .ms-line .btn { flex: none; }

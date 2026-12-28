@@ -41,7 +41,7 @@
     return IC.War.options(state, issue)
       .filter((o) => !(issue.onlyDeal && o.id === 'plantar'))
       .map((o) => {
-        const side = o.why ? '' : o.cost ? `<b>-${euros(o.cost)}</b>` : o.stat ? `<b class="${tone(o.chance)}">${pct(o.chance)}</b>` : '';
+        const side = o.why ? '' : o.cost ? `<b>-${euros(o.cost)}</b>` : o.stat ? IC.Odds.tag(o.chance) : '';
         const sub = o.why || [o.stat ? `Depende de tu ${statName(o.stat)}` : '', o.hint].filter(Boolean).join('. ');
         return `<button data-action="rival-answer" data-id="${issue.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
       })
@@ -100,7 +100,7 @@
             <h2>${esc(faction)} ${verb} a por ${esc(zone)}</h2>
             <p>${esc(cap(W.attackWhen(state, a)))}. Si no aguantáis, pierdes hasta un ${W.lossOf(state, a.d)} %.</p>
           </div>
-          <div class="wr-odds ${tone(p)}"><strong>${pct(p)}</strong><span>${me ? 'si al final no llegas' : 'de aguantar sin ti'}</span></div>
+          <div class="wr-odds ${tone(p)}"><strong>${pct(p)}</strong>${IC.Odds.bar(p)}<span>${me ? 'si al final no llegas' : 'de aguantar sin ti'}</span></div>
         </div>
         <div class="wr-attack-body">
           <div class="wr-col">

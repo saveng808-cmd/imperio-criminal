@@ -613,7 +613,7 @@
           ${tone('top', 'Es crema', top, 'Véndela como calidad superior: depende de lo que se fíe de ti')}
         </div>
         ${partial}
-        <div class="ph-odds" style="--c:${oddsColor};--p:${det.chance}%"><strong>${oddsText}</strong><span>${det.chance}%</span><i></i><small>${esc(why.join(' · '))}</small></div>
+        <div class="ph-odds" style="--c:${oddsColor}"><strong>${oddsText}</strong><span>${det.chance}%</span>${IC.Odds.bar(det.chance / 100)}<small>${esc(why.join(' · '))}</small></div>
         <div class="ph-send">${cam}<p>${formatRichChatText(line, d.qualityId)}</p><button data-action="send-offer" data-id="${id}" aria-label="Enviar la oferta">${ico('send')}</button></div>
         ${quick || `<div class="ph-mini"><button data-action="phone-decline" data-id="${id}">${m.isOutgoing && !m.rounds ? 'No escribirle' : m.rounds ? 'Dejarlo para otro día' : m.promised ? 'Decirle que al final no' : 'Decirle que no tienes'}</button>${block}</div>`}
       </div>`;

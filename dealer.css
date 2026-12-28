@@ -183,7 +183,7 @@
    LO QUE TE LLEVAS
    ========================================================================= */
 .gs-pic > .dl-bag { --b: 64px; }
-.pt-card.gs-detail.dl-trade { grid-template: 'pic name' auto 'qty qty' auto 'buy buy' auto / 74px minmax(0, 1fr); gap: 7px 12px; padding: 9px 11px 13px; }
+.pt-card.gs-detail.dl-trade { grid-template: 'pic name' auto 'qty qty' auto 'odds odds' auto 'buy buy' auto / 74px minmax(0, 1fr); gap: 7px 12px; padding: 9px 11px 13px; }
 .dl-trade .gs-pic { width: 74px; }
 .dl-trade .gs-name p { gap: 1px 12px; }
 .dl-street { display: flex; align-items: center; color: #4b3219; font-size: 1rem; white-space: nowrap; }
@@ -239,7 +239,7 @@
    EN EL ORDENADOR, la ficha a un lado y con la bolsa en grande
    ========================================================================= */
 @media (min-width: 861px) {
-  .gs-side .pt-card.gs-detail.dl-trade { grid-template: 'pic' auto 'name' auto 'qty' auto 'buy' auto / minmax(0, 1fr); gap: 12px; padding: 14px 16px 18px; }
+  .gs-side .pt-card.gs-detail.dl-trade { grid-template: 'pic' auto 'name' auto 'qty' auto 'odds' auto 'buy' auto / minmax(0, 1fr); gap: 12px; padding: 14px 16px 18px; }
   .gs-side .dl-trade .gs-pic { width: auto; margin-inline: -16px; }
   .gs-side .gs-pic > .dl-bag { --b: 148px; }
   .dl-trade .gs-name p { justify-content: space-between; }

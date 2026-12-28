@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'carteles', day: '2026-12-28', title: 'Encargos y misiones con otra cara',
+      lines: [
+        'Cada encargo es un cartel con su sitio, quién te llama y una barra que te dice cómo lo ves antes de ir.',
+        'En las misiones ves el camino que llevas andado, y lo que te has ganado va en fotos pegadas: tócalas para leerlas.',
+        'La barra de rojo a verde está ahora en todo lo que puede salir bien o mal: chats, encargos, misiones, banda, rivales y tratos. Con los proveedores te dice si lo que compras te deja dinero.',
+      ],
+    },
+    {
       id: 'preciosrectos', day: '2026-12-28', title: 'Pedir más ya no gusta más',
       lines: [
         'A veces un cliente aceptaba mejor un precio más alto que uno más bajo. Ahora, cuanto menos pides, más fácil lo tienes. Siempre.',

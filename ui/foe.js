@@ -82,7 +82,7 @@
     if (!a) return '';
     const tone = (c) => (c >= 0.6 ? 'good' : c >= 0.4 ? 'mid' : 'low');
     const list = IC.Foe.options(state, a).map((o) => {
-      const side = o.why ? '' : o.cost ? `<b>-${o.cost} €</b>` : o.stat ? `<b class="${tone(o.chance)}">${pct(o.chance)}</b>` : '';
+      const side = o.why ? '' : o.cost ? `<b>-${o.cost} €</b>` : o.stat ? IC.Odds.tag(o.chance) : '';
       const sub = o.why || [o.stat ? `Depende de tu ${statName(o.stat)}` : '', o.hint].filter(Boolean).join('. ');
       return `<button data-action="foe-answer" data-id="${a.id}" data-choice="${o.id}" ${o.why ? 'disabled' : ''}><span>${esc(o.label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side}</button>`;
     });

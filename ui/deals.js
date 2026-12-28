@@ -146,7 +146,7 @@
         ${step('n', d.id, d.kind === 'compra' ? 'pagas' : 'cobras', euros(asking.n), asking.n > n0, asking.n < n1)}
         ${days ? step('d', d.id, asking.days ? `${asking.days} ${asking.days === 1 ? 'día' : 'días'} más para prepararlo` : 'sin pedir más tiempo', cap(D.when(state, due)), asking.days > 0, asking.days < daysLeft(d)) : ''}
       </div>
-      <div class="ph-odds ng-odds" style="--c:${color};--p:${w}%"><strong>${same ? 'Es lo que ya ofrece' : esc(op.text)}</strong><i></i></div>
+      <div class="ph-odds ng-odds" style="--c:${color}"><strong>${same ? 'Es lo que ya ofrece' : esc(op.text)}</strong>${IC.Odds.bar(w / 100)}</div>
       <div class="ph-replies">
         <button ${btn('ask', d.id)}>Volver</button>
         <button class="go ng-wide" ${btn('send', d.id)} ${same ? 'disabled' : ''}>Que se lo diga</button>
@@ -154,14 +154,14 @@
       <p class="ng-till">${esc(D.short(d.who))}: ${esc(DD.STYLES[D.person(d.who).style].label.toLowerCase())}. Tardará unas horas en contestar.</p>`;
   }
 
-  const choice = (verb, id, v, label, sub, side, off) => `<button ${btn(verb, id, v)} ${off ? 'disabled' : ''}><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${side ? `<b>${side}</b>` : ''}</button>`;
+  const choice = (verb, id, v, label, sub, side, off) => `<button ${btn(verb, id, v)} ${off ? 'disabled' : ''}><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${typeof side === 'number' ? IC.Odds.tag(side) : side ? `<b>${side}</b>` : ''}</button>`;
 
   // Te llaman desde la carretera
   function roadCard(state, d) {
     const opts = D.eventOptions(state, d);
     return `
       <div class="ph-replies ph-crew">
-        ${opts.map((o) => choice('opt', d.id, o.id, o.label, o.hint, o.sure ? 'Seguro' : pct(o.chance))).join('')}
+        ${opts.map((o) => choice('opt', d.id, o.id, o.label, o.hint, o.sure ? 'Seguro' : o.chance)).join('')}
         <p>Si no contestas antes de las ${hm(d.ev.untilV)}, decide quien conduce</p>
       </div>`;
   }
@@ -492,6 +492,7 @@
     return `
       <section>
         <h3>${d.kind === 'casa' ? 'La visita' : 'El viaje'}<small class="ng-risk" data-tone="${riskTone(pv.risk / 2)}">${pct(pv.risk)} de que haya algún lío</small></h3>
+        ${IC.Odds.bar(pv.risk, true)}
         ${times}
         ${pv.late > D.GRACE ? `<p class="ng-tip mid">Llega ${Math.round(pv.late / 60)} h tarde: pagará un 10 % menos.</p>` : ''}
         ${legs.length ? `<ul class="ng-legs">${legs.map(([name, r]) => `<li data-tone="${riskTone(r)}"><span>${esc(name)}</span><b>${pct(r)}</b></li>`).join('')}</ul>` : ''}

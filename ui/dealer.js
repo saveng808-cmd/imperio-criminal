@@ -287,6 +287,10 @@
     const cash = Math.floor(state.cash);
     const sizes = (least > 1 ? def.packSizes : [1, 5, 10, 20]).filter((n) => n < have);
     const pick = (n, inside, label) => `<button class="${g === n ? 'on' : ''}" data-action="dealer-qty" data-grams="${n}" aria-pressed="${g === n}" ${label ? `aria-label="${label}"` : ''}>${inside}</button>`;
+    // Lo que le sacarías vendiéndolo suelto: de perder dinero a ganar casi la mitad
+    const gain = Math.round(street(l, g) - price);
+    const share = gain / Math.max(1, street(l, g));
+    const deal = IC.Odds.line(Math.max(0.02, Math.min(0.98, (share + 0.15) / 0.55)), share < 0 ? 'Perderías dinero' : share < 0.09 ? 'Deja muy poco' : share < 0.18 ? 'Deja lo justo' : 'Buen negocio', false, `${gain > 0 ? '+' : gain < 0 ? '−' : ''}${euros(Math.abs(gain))}`);
     const lend = owed <= room;
     const why = rel.debt > 0 ? (room < 3 ? 'Antes, págale' : `Solo ${euros(room)} más`) : `Hasta ${euros(limit)}`;
     return `
@@ -294,6 +298,7 @@
         <span class="gs-pic">${bag(l, g)}</span>
         <div class="gs-name"><h3>${esc(strain(l.strainId))}</h3><p><em class="dl-q q-${q.id}">${esc(q.name)}</em><span class="dl-street">${art('farola')}<span>En la calle, <b>${euros(street(l, g))}</b></span></span></p></div>
         <div class="dl-qty" role="group" aria-label="Cuántos gramos">${sizes.map((n) => pick(n, `${art('pesa')}<b>${grams(n)}</b>`)).join('')}${pick(have, `${bag(l, have)}<b>${sizes.length ? 'Todo' : grams(have)}</b>`, `Todo, ${grams(have)}`)}</div>
+        ${deal}
         <div class="gs-buy">
           <button class="pt-go dl-buy" data-action="dealer-buy" data-id="${l.slotId}" data-grams="${g}" ${cash < price ? 'disabled' : ''}>${IC.HudUI.icon('fajo')}<span>Comprar ${grams(g)}<small>${cash < price ? `Te faltan ${euros(price - cash)}` : euros(price)}</small></span></button>
           <button class="pt-go calm ${lend ? 'dl-lend' : 'dl-nolend'}" data-action="dealer-credit" data-id="${l.slotId}" data-grams="${g}" ${lend ? '' : 'disabled'}>${art('apreton')}<span>Que te lo fíe<small>${lend ? `${euros(owed)} en ${tier.creditHours}\u00a0h` : why}</small></span></button>
