@@ -275,7 +275,7 @@
           ${way(b, plotId, pct)}
           ${shape(b, plotId, pct)}
           ${pct >= 65 ? lens(b, fc.qualityId) : ''}
-          ${odds(fc.sure ? 'Saldrá' : 'Puede salir')}
+          ${odds(fc.sure ? 'Saldrá' : 'Qué calidad saldrá')}
           ${pct >= IC.Catalog.GROW_RIPENESS.earlyMinPct ? `<button class="pt-go calm" data-action="harvest-early" data-id="${plotId}">${pic('tijeras')}<span>Cortarla ya<small>aún verde, sale peor</small></span></button>` : ''}
         </article>`;
     }
@@ -294,7 +294,7 @@
                  </div>`
               : ''
           }
-          ${odds(fc.sure ? 'Bien seca, saldrá' : 'Bien seca, puede salir')}
+          ${odds(fc.sure ? 'Bien seca, saldrá' : 'Bien seca, qué calidad saldrá')}
         </article>`;
     }
     if (b.status === 'drying') {
@@ -309,7 +309,7 @@
             ${pic('gota_1', 'step', 'left:0%')}${pic('pinza', 'step now', `left:${clamp(pct, 8, 90)}%`)}<span class="step off" style="left:100%">${hud('chivato')}</span>
           </div>
           <p class="pt-now"><b>Secándose</b> ${pct} %<span>${IC.GrowArt.gear('dryer', fc.dryDef.level, env)}${DRY[env][fc.dryDef.level]}</span></p>
-          ${odds(fc.sure ? 'Saldrá' : 'Puede salir')}
+          ${odds(fc.sure ? 'Saldrá' : 'Qué calidad saldrá')}
         </article>`;
     }
     // Curada: el premio
@@ -318,7 +318,7 @@
       <article class="pt-card">
         ${head(state, b)}
         <div class="pt-prize">
-          ${IC.GardenUI.jar(b.strainId, fc.qualityId, 100)}
+          ${IC.GardenUI.jar(b.strainId, fc.qualityId)}
           <div>
             <p class="pt-stars" aria-hidden="true">${[0, 1, 2, 3].map((n) => `<svg viewBox="0 0 24 24" class="${n <= q.tier ? 'on' : ''}"><path d="M12 2.200l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.800l-6.200 3.500 1.400-7L2 9.500l7-.8z"/></svg>`).join('')}</p>
             <h4>Ha salido ${esc(IC.GardenUI.nameOf(fc.qualityId).toLowerCase())}</h4>

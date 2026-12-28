@@ -45,10 +45,10 @@
 
 /* Una pegatina con lo buena que es */
 .dl-q { flex: none; padding: 0 7px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; color: #fff; font: 800 0.88rem/1.32 var(--font-sans); font-style: normal; white-space: nowrap; }
-.q-mala { background: linear-gradient(#df5a43, #a32a18); }
-.q-neutra { background: linear-gradient(#4b8ae0, #235fb3); }
-.q-buena { background: linear-gradient(#9d5ce2, #6729ab); }
-.q-excelente { background: linear-gradient(#ffe382, #eeae1c); color: #2a1706; }
+:is(.dl-q, .pt-mix i).q-mala { background: linear-gradient(#df5a43, #a32a18); }
+:is(.dl-q, .pt-mix i).q-neutra { background: linear-gradient(#4b8ae0, #235fb3); }
+:is(.dl-q, .pt-mix i).q-buena { background: linear-gradient(#9d5ce2, #6729ab); }
+:is(.dl-q, .pt-mix i).q-excelente { background: linear-gradient(#ffe382, #eeae1c); color: #2a1706; }
 
 /* =========================================================================
    QUIÉN ES, QUÉ DICE Y QUÉ LE PUEDES PREGUNTAR

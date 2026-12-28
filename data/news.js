@@ -17,6 +17,13 @@
       ],
     },
     {
+      id: 'calidadclara', day: '2026-12-28', title: 'Qué calidad saldrá, sin líos',
+      lines: [
+        'Los tarros de las plantas parecían decir cuántos cogollos ibas a sacar. Ahora una barra reparte lo probable que es cada calidad, y los gramos van aparte.',
+        'Toda la cosecha sale de la misma calidad: si sale buena, son buenos todos los gramos.',
+      ],
+    },
+    {
       id: 'sinpesas', day: '2026-12-28', title: 'Cuánto compras, más claro',
       lines: [
         'Fuera las pesas: con los proveedores ves cuánto coges y cuánto tiene en total, y lo cambias arrastrando una barra.',

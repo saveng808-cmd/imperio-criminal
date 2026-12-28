@@ -61,25 +61,26 @@
   // El sitio que pide atención antes
   const urgent = (state) => IC.Rooms.seen(state).reduce((best, id) => (status(state, id).rank > status(state, best).rank ? id : best));
 
-  // Un tarro, con más cogollos cuanto más probable. Los de abajo van delante
+  // El tarro lleno de lo que ha salido o va a salir seguro. Los de abajo van delante
   const HEAP = [[96, 270, -84], [204, 270, 80], [150, 258, 10], [88, 220, -28], [212, 220, 30], [150, 210, -6], [106, 170, 22], [196, 170, -20], [150, 156, 4]];
   const GLASS = 'M74 88C42 102 32 118 32 148V290C32 312 44 324 66 324H234C256 324 268 312 268 290V148C268 118 258 102 226 88Z';
-  function jar(strainId, q, pct) {
+  function jar(strainId, q) {
     const bud = IC.Plants.renderBudIcon(strainId, q, 132, { dry: 0.3, detail: 1 });
-    const n = pct > 0 ? Math.max(1, Math.round((pct / 100) * HEAP.length)) : 0;
-    return `<svg class="pt-jar" viewBox="0 0 300 340" aria-hidden="true"><path d="${GLASS}" fill="#fffdf2" fill-opacity="0.6"/>${n ? '<ellipse cx="150" cy="311" rx="100" ry="12" fill="#2a1a0e" opacity="0.28"/>' : ''}${HEAP.slice(0, n)
+    return `<svg class="pt-jar" viewBox="0 0 300 340" aria-hidden="true"><path d="${GLASS}" fill="#fffdf2" fill-opacity="0.6"/><ellipse cx="150" cy="311" rx="100" ry="12" fill="#2a1a0e" opacity="0.28"/>${HEAP
       .map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a}) translate(-66 -66)">${bud}</g>`)
       .reverse()
       .join('')}<image href="assets/hud/tarros.webp" width="600" height="340"/></svg>`;
   }
 
-  // Qué puede salir, en cuatro tarros: cuanto más lleno, más probable. wears: lo que ya lleva la planta, para ponerlo al lado
+  // Qué calidad puede salir: una barra repartida entre las cuatro y un cogollo de cada una, todos igual de grandes, que la
+  // cantidad es otra cosa (antes eran tarros más o menos llenos y se leía como los gramos que ibas a sacar). wears: lo que ya lleva la planta, para ponerlo al lado
   function odds(state, fc, env, title, strainId, wears) {
-    const one = (id) => `<li class="q-${id} ${id === fc.qualityId ? 'on' : ''} ${fc.odds[id] > 0 ? '' : 'none'}">${jar(strainId, id, fc.odds[id])}<b>${fc.odds[id]} %</b><span>${esc(nameOf(id))}</span></li>`;
+    const one = (id) => `<li class="${id === fc.qualityId ? 'on' : ''} ${fc.odds[id] > 0 ? '' : 'none'}">${IC.Plants.renderBudIcon(strainId, id, 76, { dry: 0.3, detail: 1 })}<em class="dl-q q-${id}">${esc(nameOf(id))}</em><b>${fc.odds[id]} %</b></li>`;
+    const mix = `<p class="pt-mix" aria-hidden="true">${ORDER.filter((id) => fc.odds[id] > 0).map((id) => `<i class="q-${id}" style="flex-grow:${fc.odds[id]}"></i>`).join('')}</p>`;
     return `
       <section class="pt-odds">
         <h4>${esc(title)}</h4>
-        ${fc.sure ? `<p class="pt-sure q-${fc.qualityId}">${jar(strainId, fc.qualityId, 100)}<b>${esc(nameOf(fc.qualityId))}</b></p>` : `<ul class="pt-jars">${ORDER.map(one).join('')}</ul>`}
+        ${fc.sure ? `<p class="pt-sure q-${fc.qualityId}">${jar(strainId, fc.qualityId)}<b>${esc(nameOf(fc.qualityId))}</b></p>` : `${mix}<ul class="pt-jars">${ORDER.map(one).join('')}</ul><p class="pt-same">Toda la cosecha sale de la misma calidad.</p>`}
         <div class="pt-row">${wears || ''}${brakes(fc, env, 'La frena') || '<div class="pt-bits"><h4>No se le puede pedir más</h4></div>'}</div>
       </section>`;
   }

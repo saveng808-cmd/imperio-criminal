@@ -250,17 +250,19 @@
 .pt-resin .pt-i { --s: 40px; opacity: 0.38; filter: grayscale(0.6); }
 .pt-resin .pt-i.on { opacity: 1; filter: drop-shadow(0 2px 2px rgba(60, 35, 10, 0.6)); transform: scale(1.16); }
 
-/* Qué puede salir: cuatro tarros, más llenos cuanto más probable */
+/* Qué calidad saldrá: la barra repartida y un cogollo de cada una */
 .pt-odds { display: grid; gap: 9px; }
 .pt-jars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; text-align: center; }
 .pt-jars li { display: grid; justify-items: center; align-content: start; min-width: 0; }
 .pt-jar { display: block; width: 100%; max-width: 108px; height: auto; filter: drop-shadow(0 3px 2px rgba(60, 35, 10, 0.45)); }
-.pt-jars b { position: relative; margin-top: -12px; padding: 0 7px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#fffaf0, #ecd9ae); font: 800 1rem/1.34 var(--font-sans); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pt-jars li span { margin-top: 3px; color: #5c401f; font-size: 0.96rem; font-weight: 600; }
-.pt-jars .on b { background: linear-gradient(#ffd566, #f0a225); }
-.pt-jars .on span { color: #2a1a0e; font-weight: 800; }
-.pt-jars .none .pt-jar { opacity: 0.62; }
-.pt-jars .none b, .pt-jars .none span { opacity: 0.72; }
+.pt-jars svg { display: block; width: min(76px, 100%); height: auto; margin-bottom: -6px; }
+.pt-jars .dl-q { position: relative; padding-inline: 4px; }
+.pt-jars b { margin-top: 2px; color: #4b3219; font: 800 1.14rem/1.2 var(--font-sans); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pt-jars .on b { color: #2a1a0e; font-size: 1.42rem; line-height: 1; }
+.pt-jars .none { filter: grayscale(1); opacity: 0.5; }
+.pt-mix { display: flex; height: 22px; margin: 0; overflow: hidden; border: 3px solid var(--tinta); border-radius: 9px 11px 8px 10px; background: var(--tinta); gap: 2px; }
+.pt-mix i { flex: 0 1 0; min-width: 7px; }
+.pt-same { margin: 0; color: #4b3219; font-size: 0.98rem; }
 .pt-sure { display: flex; align-items: center; gap: 14px; }
 .pt-sure .pt-jar { width: 104px; }
 .pt-sure b { font: 700 1.6rem/1.1 var(--font-serif); }
