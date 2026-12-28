@@ -1646,6 +1646,19 @@
       }
     });
 
+    // Los gramos que le pides a un proveedor, mientras mueves la barra
+    let dealerPaint = 0;
+    document.addEventListener('input', (e) => {
+      if (e.target.id !== 'dl-grams') return;
+      const { min, max, value } = e.target;
+      e.target.style.setProperty('--p', `${(((value - min) / Math.max(1, max - min)) * 100).toFixed(1)}%`); // Con el dedo encima no se repinta
+      if (dealerPaint) return;
+      dealerPaint = requestAnimationFrame(() => {
+        dealerPaint = 0;
+        if (e.target.isConnected) IC.View.setDealerOrderGrams(state, Number(e.target.value), true);
+      });
+    });
+
     // El viaje de un repartidor se ve cambiar mientras mueves la barra
     document.addEventListener('input', (e) => {
       if (e.target.dataset && e.target.dataset.action === 'trip-set' && e.target.type === 'range') CREW_FIELDS['trip-set'](e.target, e.target.dataset.id);

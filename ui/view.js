@@ -1523,9 +1523,9 @@
     renderDealerModal(state, activeDealerId, false);
   }
 
-  function setDealerOrderGrams(state, grams) {
+  function setDealerOrderGrams(state, grams, quiet) {
     dealerOrderGrams = Math.max(1, Math.floor(Number(grams) || 5));
-    renderDealerModal(state, activeDealerId, false);
+    renderDealerModal(state, activeDealerId, false, quiet);
   }
 
   IC.View = {

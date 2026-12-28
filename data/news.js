@@ -9,6 +9,13 @@
 
   IC.News = [
     {
+      id: 'sinpesas', day: '2026-12-28', title: 'Cuánto compras, más claro',
+      lines: [
+        'Fuera las pesas: con los proveedores ves cuánto coges y cuánto tiene en total, y lo cambias arrastrando una barra.',
+        'Un botón te dice para cuántos gramos te llega el dinero. Si te llega para todo, lo coges entero de un toque.',
+      ],
+    },
+    {
       id: 'vinetas', day: '2026-12-28', title: 'Los encargos se leen como un cómic',
       lines: [
         'Nada de párrafos: lo que pasa sale en viñetas cortas, una detrás de otra, y lo que te dicen va en bocadillos. También en las misiones y con quien te para por la calle.',

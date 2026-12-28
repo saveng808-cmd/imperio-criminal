@@ -274,7 +274,26 @@
   // =========================================================================
   // LA VENTANA DE LA ERA I
   // =========================================================================
-  // Cuánto te llevas, con pesas de latón, y cómo lo pagas
+  const LESS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>';
+  const MORE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
+  // Los gramos que quieres, de los que tiene. can: hasta dónde te llega el dinero
+  function amount(g, have, low, can) {
+    const by = have > 60 ? 5 : 1;
+    const p = have > low ? ((g - low) / (have - low)) * 100 : 100;
+    const set = (n, cls, inside, label, off) => `<button class="${cls}" data-key="${cls}" data-action="dealer-qty" data-grams="${n}" ${label ? `aria-label="${label}"` : ''} ${off ? 'disabled' : ''}>${inside}</button>`;
+    return `
+        <div class="dl-qty" role="group" aria-label="Cuántos gramos">
+          <p data-key="now"><output for="dl-grams">${grams(g)}</output><span>de ${grams(have)}</span></p>
+          ${have <= low ? '<small data-key="all">Es lo último que le queda</small>' : can >= low && can < have ? set(can, 'dl-can', `Te llega para ${grams(can)}`) : can < low ? '' : set(have, 'dl-all', 'Cogerlo todo', `Todo, ${grams(have)}`)}
+          ${have > low ? `<div class="hg-ctl" data-key="ctl">
+            ${set(Math.max(low, g - by), 'dl-less', LESS, 'Menos', g <= low)}
+            <input type="range" id="dl-grams" data-key="bar" aria-label="Gramos" min="${low}" max="${have}" step="1" value="${g}" style="--p:${p.toFixed(1)}%" aria-valuetext="${grams(g)} de ${grams(have)}">
+            ${set(Math.min(have, g + by), 'dl-more', MORE, 'Más', g >= have)}
+          </div>` : ''}
+        </div>`;
+  }
+
+  // Cuánto te llevas y cómo lo pagas
   function trade(state, def, rel, l, g) {
     const least = def.least || 1;
     const have = l.stockGrams;
@@ -285,8 +304,15 @@
     const limit = IC.Actions.getCreditLimit(state, def.id);
     const room = Math.max(0, limit - (rel.debt || 0));
     const cash = Math.floor(state.cash);
-    const sizes = (least > 1 ? def.packSizes : [1, 5, 10, 20]).filter((n) => n < have);
-    const pick = (n, inside, label) => `<button class="${g === n ? 'on' : ''}" data-action="dealer-qty" data-grams="${n}" aria-pressed="${g === n}" ${label ? `aria-label="${label}"` : ''}>${inside}</button>`;
+    const low = Math.min(least, have);
+    let can = 0;
+    for (let a = low, b = have; a <= b; ) {
+      const n = Math.floor((a + b) / 2);
+      if (IC.Road.dealerPrice(state, def.id, l.strainId, l.qualityId, n, rel.trust) <= cash) {
+        can = n;
+        a = n + 1;
+      } else b = n - 1;
+    }
     // Lo que le sacarías vendiéndolo suelto: de perder dinero a ganar casi la mitad
     const gain = Math.round(street(l, g) - price);
     const share = gain / Math.max(1, street(l, g));
@@ -297,7 +323,7 @@
       <article class="pt-card gs-detail dl-trade" data-key="trade">
         <span class="gs-pic">${bag(l, g)}</span>
         <div class="gs-name"><h3>${esc(strain(l.strainId))}</h3><p><em class="dl-q q-${q.id}">${esc(q.name)}</em><span class="dl-street">${art('farola')}<span>En la calle, <b>${euros(street(l, g))}</b></span></span></p></div>
-        <div class="dl-qty" role="group" aria-label="Cuántos gramos">${sizes.map((n) => pick(n, `${art('pesa')}<b>${grams(n)}</b>`)).join('')}${pick(have, `${bag(l, have)}<b>${sizes.length ? 'Todo' : grams(have)}</b>`, `Todo, ${grams(have)}`)}</div>
+        ${amount(g, have, low, can)}
         ${deal}
         <div class="gs-buy">
           <button class="pt-go dl-buy" data-action="dealer-buy" data-id="${l.slotId}" data-grams="${g}" ${cash < price ? 'disabled' : ''}>${IC.HudUI.icon('fajo')}<span>Comprar ${grams(g)}<small>${cash < price ? `Te faltan ${euros(price - cash)}` : euros(price)}</small></span></button>

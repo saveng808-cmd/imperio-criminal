@@ -189,16 +189,15 @@
 .dl-street { display: flex; align-items: center; color: #4b3219; font-size: 1rem; white-space: nowrap; }
 .dl-street .dl-i { --s: 28px; margin: -3px 1px -3px -4px; }
 .dl-street b { color: #2a1a0e; font-size: 1.1rem; font-weight: 800; }
-/* Pesas de latón, y la bolsa entera */
-.dl-qty { grid-area: qty; display: flex; justify-content: center; gap: 2px; }
-.dl-qty button { position: relative; flex: 0 1 78px; display: grid; justify-items: center; align-content: end; min-width: 0; height: 70px; padding: 0; border: 0; border-radius: 12px; background: none; color: #2a1706; cursor: pointer; filter: saturate(0.6) brightness(0.96); }
-.dl-qty .d-pesa { --s: 66px; }
-.dl-qty .dl-bag { --b: 64px; margin-bottom: 4px; }
-.dl-qty b { position: absolute; bottom: 14px; left: 0; right: 0; font: 800 1.02rem/1.1 var(--font-sans); text-align: center; text-shadow: 0 1px 0 rgba(255, 240, 180, 0.8), 0 0 3px rgba(255, 226, 140, 0.9); }
-.dl-qty .dl-bag + b { bottom: 0; right: auto; left: 50%; padding: 0 8px 1px; border: 2.5px solid var(--tinta); border-radius: 6px 8px 5px 7px; background: linear-gradient(#faedcf, #e3cd9d); font-size: 0.96rem; text-shadow: none; white-space: nowrap; transform: translateX(-50%) rotate(-2deg); }
-.dl-qty button:hover { filter: none; }
-.dl-qty button.on { background: radial-gradient(closest-side at 50% 56%, rgba(255, 178, 38, 0.95), rgba(255, 190, 70, 0.55) 62%, transparent); filter: none; }
-.dl-qty button.on > :first-child { transform: translateY(-3px) scale(1.07); transform-origin: 50% 90%; }
+/* Cuánto quieres, de lo que tiene */
+.dl-qty { grid-area: qty; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 8px; }
+.dl-qty p { display: flex; align-items: baseline; gap: 6px; min-height: 40px; margin: 0; color: #4b3219; font: 700 1.22rem/40px var(--font-serif); white-space: nowrap; }
+.dl-qty small { color: #4b3219; font-size: 0.98rem; }
+.dl-qty output { color: #2a1a0e; font: 800 1.7rem/1 var(--font-serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-qty .hg-ctl { flex: 1 0 100%; flex-wrap: nowrap; }
+.dl-qty .hg-ctl::before { display: none; }
+.dl-qty > button { min-height: 40px; padding: 2px 11px 4px; border: 2.5px solid var(--tinta); border-radius: 9px 11px 8px 10px; background: linear-gradient(#faedcf, #e3cd9d); color: #2a1a0e; font: 700 0.96rem/1.1 var(--font-sans); cursor: pointer; }
+.dl-qty > button:hover { background: linear-gradient(#ffcf6b, #e79f27); }
 .dl-trade .gs-buy .pt-go { padding-inline: 5px 9px; line-height: 1.1; }
 .dl-trade .pt-go .dl-i { --s: 46px; margin: -6px -3px; }
 .dl-trade .pt-go:disabled .dl-i { filter: grayscale(0.7); opacity: 0.6; }
@@ -246,7 +245,9 @@
   .dl-trade .gs-buy { grid-auto-flow: row; gap: 10px; }
 }
 @media (min-width: 861px) and (max-height: 900px) {
-  .gs-side .gs-pic > .dl-bag { --b: 116px; }
+  .gs-side .gs-pic > .dl-bag { --b: 88px; }
+  .gs-side .pt-card.gs-detail.dl-trade { gap: 8px; padding-bottom: 12px; }
+  .gs-side .dl-trade .gs-pic { height: 92px; }
 }
 
 /* =========================================================================
@@ -314,9 +315,6 @@
   .dl-head h2 span { font-size: 0.88rem; }
   .dl-bar em { font-size: 0.88rem; }
   .dl-card strong { font-size: 0.93rem; }
-  .dl-qty .d-pesa { --s: 58px; }
-  .dl-qty .dl-bag { --b: 58px; }
-  .dl-qty b { bottom: 11px; font-size: 0.94rem; }
   .dl-trade .pt-go { font-size: 1rem; }
   .dl-trade .pt-go .hd-i, .dl-trade .pt-go .dl-i { --s: 38px; }
 }
@@ -326,10 +324,6 @@
   .gs-side .pt-card.gs-detail.dl-trade { grid-template-columns: 54px minmax(0, 1fr); gap: 4px 10px; padding: 7px 9px 11px; }
   .gs-side .dl-trade .gs-pic { --s: 46px; width: 54px; height: 50px; }
   .gs-side .gs-pic > .dl-bag { --b: 46px; }
-  .dl-qty button { height: 58px; }
-  .dl-qty .d-pesa { --s: 56px; }
-  .dl-qty .dl-bag { --b: 54px; }
-  .dl-qty b { bottom: 10px; }
   .dl[data-mode='meet'] .dl-head { min-height: 200px; }
 }
 @media (prefers-reduced-motion: reduce) {
