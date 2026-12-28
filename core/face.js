@@ -19,9 +19,21 @@
   const names = (part) => (COLORS[part] ? Object.keys(IC.Faces[COLORS[part]]) : IC.Faces.PIECES[part].map((p) => p.name));
   const options = (part) => (MAYBE[part] ? [NONE] : []).concat(names(part));
 
+  // Hombre o mujer lo dice la cabeza: no se guarda aparte. LOOKS: piezas que en data/faces.js valen para cualquiera, pero que
+  // al elegir solo pegan con unos o con otras
+  const LOOKS = { viejo: 'm', entradas: 'm', cejudos: 'm', rota: 'm', melena: 'f' };
+  const sexOf = (face) => ((IC.Faces.PIECES.cabeza.find((p) => p.name === face.cabeza) || {}).sex === 'f' ? 'f' : 'm');
+  const suits = (part, name, sex) => {
+    if (COLORS[part] || name === NONE) return true;
+    if (part === 'barba') return sex === 'm';
+    const own = LOOKS[name] || IC.Faces.PIECES[part].find((p) => p.name === name).sex;
+    return !own || own === sex;
+  };
+
   // Lo que se ofrece al elegir. La sombra de barba estaba en las marcas y ahora es una barba: quien la llevaba así la conserva
   const MOVED = ['demacrado'];
-  const offer = (part, now) => options(part).filter((n) => !MOVED.includes(n) || n === now);
+  // Lo que ya lleva puesto se sigue viendo aunque no pegue, para no quitárselo a nadie
+  const offer = (part, now, sex) => options(part).filter((n) => n === now || (!MOVED.includes(n) && (!sex || suits(part, n, sex))));
 
   // La línea, por partes: { cabeza: 'huesuda', ojos: 'afilados'... }. null si alguna pieza no existe
   function parse(raw) {
@@ -34,16 +46,28 @@
   const write = (face) => PARTS.map((part) => face[part]).join(' ');
   const clean = (raw) => (parse(raw) ? raw : '');
 
-  // Al azar, pero con piezas que pegan entre sí. A mano se puede mezclar todo
-  function random() {
-    const pick = (list) => list[Math.floor(Math.random() * list.length)];
-    const sex = pick(['f', 'm']);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const wearable = (part, sex) => offer(part, '', sex).filter((n) => n !== NONE);
+
+  // Al azar, de hombre o de mujer, con piezas que pegan entre sí
+  function random(which) {
+    const sex = which || pick(['f', 'm']);
     const face = {};
     PARTS.forEach((part) => {
       if (part === 'tono') face[part] = pick(names(part).filter((n) => !RARE.includes(n) || Math.random() < 0.3));
       else if (COLORS[part]) face[part] = pick(names(part));
-      else if ((MAYBE[part] && Math.random() > MAYBE[part]) || (part === 'barba' && sex === 'f')) face[part] = NONE;
-      else face[part] = pick(IC.Faces.PIECES[part].filter((p) => (!p.sex || p.sex === sex) && !MOVED.includes(p.name))).name;
+      else if ((MAYBE[part] && !(part === 'pelo' && sex === 'f') && Math.random() > MAYBE[part]) || (part === 'barba' && sex === 'f')) face[part] = NONE;
+      else face[part] = pick(wearable(part, sex));
+    });
+    return write(face);
+  }
+
+  // La misma cara, de hombre o de mujer: solo cambian las piezas que no pegan
+  function turn(raw, sex) {
+    const face = parse(raw);
+    if (!face) return random(sex);
+    PARTS.forEach((part) => {
+      if (!suits(part, face[part], sex)) face[part] = part === 'barba' ? NONE : pick(wearable(part, sex));
     });
     return write(face);
   }
@@ -56,6 +80,6 @@
     return { ok: true, message: '' };
   }
 
-  IC.Face = { PARTS, NONE, options, offer, parse, write, clean, random };
+  IC.Face = { PARTS, NONE, options, offer, parse, write, clean, random, sexOf, turn };
   Object.assign(IC.Actions, { setFace: set });
 })(window);

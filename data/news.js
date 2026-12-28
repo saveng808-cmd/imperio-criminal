@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'hombremujer', day: '2026-12-28', era: 0, title: 'Hombre o mujer',
+      lines: [
+        'Al hacer tu cara eliges primero hombre o mujer, y solo salen piezas que pegan. Al azar, igual.',
+        'Si cambias de uno a otro y vuelves, tu cara está como la dejaste.',
+        'La cara que ya tenías no cambia.',
+      ],
+    },
+    {
       id: 'gorros', day: '2026-12-28', era: 0, title: 'Los gorros, en su sitio',
       lines: [
         'La capucha recoge toda la melena, y con sombrero, gorra o gorro el pelo sale por debajo.',

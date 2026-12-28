@@ -18,6 +18,7 @@
   let cur = ''; // La que estás montando
   let was = ''; // La de antes de empezar a tocarla
   let tab = 'cabeza';
+  const left = {}; // La que tenías montada de hombre y de mujer, por si vuelves
 
   const $ = (id) => document.getElementById(id);
   const saved = () => IC.Face.clean(localStorage.getItem(KEY));
@@ -33,10 +34,16 @@
   function begin(face) {
     cur = IC.Face.clean(face) || cur || saved() || IC.Face.random();
     was = cur;
+    delete left.f;
+    delete left.m;
   }
 
   function editor() {
     const face = IC.Face.parse(cur);
+    const sex = IC.Face.sexOf(face);
+    // Sin barba que elegir, esa pestaña sobra
+    const tabs = Object.keys(TABS).filter((id) => id !== 'barba' || sex === 'm' || face.barba !== IC.Face.NONE);
+    if (!tabs.includes(tab)) tab = 'pelo';
     // Para elegir el pelo se enseña sin gorro, que lo tapa
     const base = Object.assign({}, face, /^(pelo|tono)$/.test(tab) && { gorro: IC.Face.NONE });
     const option = (name) => {
@@ -46,13 +53,18 @@
     return `
       <div class="fc-now">
         ${draw(cur, 220)}
-        <button type="button" class="btn btn-secondary" data-face="dice">${DICE}Otra al azar</button>
+        <div class="fc-do">
+          <div class="fc-tabs fc-sex" role="group" aria-label="Hombre o mujer">${[['m', 'Hombre'], ['f', 'Mujer']]
+            .map(([id, label]) => `<button type="button" data-face="sex" data-id="${id}" aria-pressed="${id === sex}">${label}</button>`)
+            .join('')}</div>
+          <button type="button" class="btn btn-secondary" data-face="dice">${DICE}Otra al azar</button>
+        </div>
       </div>
       <div class="fc-pick">
-        <div class="fc-tabs" role="group" aria-label="Qué quieres cambiar">${Object.keys(TABS)
+        <div class="fc-tabs" role="group" aria-label="Qué quieres cambiar">${tabs
           .map((id) => `<button type="button" data-face="tab" data-id="${id}" aria-pressed="${id === tab}">${TABS[id]}</button>`)
           .join('')}</div>
-        <div class="fc-grid z-${tab}" data-key="${tab}">${IC.Face.offer(tab, face[tab]).map(option).join('')}</div>
+        <div class="fc-grid z-${tab}" data-key="${tab}">${IC.Face.offer(tab, face[tab], sex).map(option).join('')}</div>
       </div>`;
   }
   const host = () => `<div class="fc fc-host">${editor()}</div>`;
@@ -75,7 +87,13 @@
   const ACTS = {
     tab: (btn) => (tab = btn.dataset.id),
     pick: (btn) => (cur = IC.Face.write(Object.assign(IC.Face.parse(cur), { [tab]: btn.dataset.id }))),
-    dice: () => (cur = IC.Face.random()),
+    dice: () => (cur = IC.Face.random(IC.Face.sexOf(IC.Face.parse(cur)))),
+    sex(btn) {
+      const now = IC.Face.sexOf(IC.Face.parse(cur));
+      if (now === btn.dataset.id) return;
+      left[now] = cur;
+      cur = left[btn.dataset.id] || IC.Face.turn(cur, btn.dataset.id);
+    },
     save() {
       keep(cur);
       close();

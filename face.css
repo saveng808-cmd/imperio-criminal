@@ -13,6 +13,8 @@
 .fc-tabs button:hover { background: #3a3027; }
 .fc-tabs button[aria-pressed='true'] { background: var(--amber-bright); color: #1b1206; font-weight: 700; }
 .fc-tabs button:focus-visible, .fc-grid button:focus-visible, .fc-me:focus-visible { outline: 3px solid var(--amber-bright); outline-offset: 2px; }
+.fc-do { display: grid; gap: 10px; }
+.fc-sex { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); align-content: start; gap: 8px; min-height: 304px; }
 .fc-grid button { padding: 0; overflow: hidden; border: 3px solid #000; border-radius: 10px; background: none; line-height: 0; cursor: pointer; touch-action: manipulation; }
 .fc-grid button:hover { border-color: #6b5a45; }
@@ -50,7 +52,7 @@
 @media (max-width: 700px) {
   .fc { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .fc-now { grid-template-columns: 148px minmax(0, 1fr); align-items: center; }
-  .fc-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fc-tabs:not(.fc-sex) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 0; }
   .fc-foot .btn { width: 100%; min-height: 46px; justify-content: center; }
 }

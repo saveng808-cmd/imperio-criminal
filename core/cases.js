@@ -30,7 +30,7 @@
   const fitting = (part, sex) => IC.Faces.PIECES[part].filter((p) => !p.rare && (!p.sex || p.sex === sex)).map((p) => p.name);
 
   // Con tu cara, los nombres y las pistas van a juego con ella
-  const sexOf = (own) => (IC.Face.PARTS.some((part) => (pieceOf(part, own[part]) || {}).sex === 'f') ? 'f' : 'm');
+  const sexOf = (own) => IC.Face.sexOf(own);
 
   // =========================================================================
   // LAS SEIS CARAS
