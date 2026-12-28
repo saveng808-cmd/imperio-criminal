@@ -29,6 +29,7 @@
     cojo: ['Ya tengo la bolsa de {who}. ¡Gracias, {mate}!', 'Cojo la bolsa de {who} que me has dejado hecha. ¡Gracias, {mate}!'],
     paso: ['<{mate}, te|Te> he pasado {g} de {strain}[ para {who}].', '<{mate}, ahí|Ahí> tienes {g} de {strain}[ para {who}].'],
     chivatos: ['He embolsado {strain}: {item}.', 'He hecho bolsas de {strain}: {item}.'],
+    tiro: ['He tirado a la basura {item}.', 'A la basura: {item}. Ocupaba sitio.'],
     junto: ['He juntado la {strain} en bolsas grandes.'],
     venta: [
       'He vendido {g} de {strain} a {who} por {money}.[ {rest}]',

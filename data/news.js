@@ -9,6 +9,10 @@
 
   IC.News = [
     {
+      id: 'basura', day: '2026-12-29', era: 0, title: 'La basura',
+      lines: ['En la mochila y en el almacén hay un cubo de basura. Tócalo, elige cuánto y tira lo que solo te quita sitio.', 'Con el ratón también puedes arrastrar las cosas hasta el cubo.'],
+    },
+    {
       id: 'entendidos', day: '2026-12-29', era: 0, title: 'Quien sabe, sabe',
       lines: ['Cuando un cliente habla de una variedad ya no se equivoca: dice bien si es de interior o de exterior, a qué huele y qué efecto tiene.'],
     },

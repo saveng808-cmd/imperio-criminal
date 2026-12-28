@@ -1417,7 +1417,12 @@
 
         </div>
       `;
+      inspectorHtml = IC.BinUI.panel(state, sel, x) || inspectorHtml;
     }
+    IC.BinUI.bind(() => renderBackpackModal(state), (idx) => {
+      if (idx !== undefined) selectedBackpackSlot = idx;
+      return IC.State.getSlots(state)[selectedBackpackSlot];
+    });
 
     // Cambiando solo lo que cambia, la bandeja no vuelve arriba cada vez que tocas algo
     IC.Paint.into(body, `
@@ -1426,7 +1431,7 @@
           <div class="backpack-grid">${gridHtml}${show < total ? `<p class="bp-more">Y ${total - show} huecos libres más</p>` : ''}</div>
           ${bags.length ? `<p class="bp-ready">Aparte, ${bags.length === 1 ? 'la bolsa' : 'las bolsas'} de ${bags.map((m) => `${esc(IC.State.firstName(m.sender))} (${IC.Stash.nice(m.bag.grams)} g)`).join(', ')}.</p>` : ''}
           ${space.over ? `<p class="bp-over">No cabe todo. Hasta que vendas ${store ? 'algo o amplíes el local' : 'o juntes algo'}, no puedes guardar nada más.</p>` : ''}
-          <div class="bp-tray-footer">${IC.HudUI.icon('fajo')}<span>En la calle vale</span><strong>${IC.State.dots(totalValue)} €</strong></div>
+          <div class="bp-tray-footer">${IC.BinUI.button(sel && sel.grams > 0)}${IC.HudUI.icon('fajo')}<span>En la calle vale</span><strong>${IC.State.dots(totalValue)} €</strong></div>
         </div>
         ${inspectorHtml}
       </div>
@@ -1436,6 +1441,7 @@
   function openBackpackModal(state) {
     const modal = document.getElementById('modal-backpack');
     if (!modal) return;
+    IC.BinUI.close();
     renderBackpackModal(state);
     modal.classList.remove('hidden');
   }
@@ -1447,6 +1453,7 @@
 
   function selectBackpackSlot(idx, state) {
     selectedBackpackSlot = Number(idx);
+    IC.BinUI.close();
     renderBackpackModal(state);
     // En el móvil lo que puedes hacer con ello queda debajo de los huecos: que se vea
     const box = document.querySelector('#backpack-modal-body .bp-inspector');

@@ -1511,6 +1511,12 @@
           if (IC.FX) IC.FX.playSfx('click');
           IC.View.selectBackpackSlot(Number(id), state);
           break;
+        case 'toss-do':
+          whenDone(IC.Actions.toss(state, id, Number(btn.dataset.n)), (res) => {
+            handleActionResult(res, 'stamp');
+            if (res.ok) IC.BinUI.shut();
+          });
+          break;
         case 'bag-open':
           handleActionResult(IC.Actions.openBags(state, Number(id)), 'snip', btn);
           break;

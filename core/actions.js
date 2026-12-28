@@ -3112,6 +3112,7 @@
     undoBag: saved((state, msgId) => IC.Stash.undo(state, msgId)),
     makeBags: saved((state, strainId, qualityId, packs) => IC.Stash.make(state, strainId, qualityId, packs)),
     openBags: saved((state, slotIdx) => IC.Stash.open(state, slotIdx)),
+    toss: saved((state, key, grams) => IC.Stash.toss(state, key, grams)),
     packUp: saved((state, strainId, qualityId) => IC.Stash.packUp(state, strainId, qualityId)),
     // Los negocios grandes, los coches de la empresa y El Pirri
     dealAnswer: saved((state, id, what) => IC.Deals.answer(state, id, what)),

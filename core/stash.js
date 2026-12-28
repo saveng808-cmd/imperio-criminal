@@ -674,6 +674,42 @@
   }
 
   // =========================================================================
+  // LA BASURA
+  // =========================================================================
+  // Todo lo que ocupa hueco se puede tirar. key: 'variedad|calidad|bolsa', o 'lab|cosa|calidad' para lo demás
+  const tossKey = (s) => (isLab(s) ? `lab|${s.itemId}|${IC.State.gradeOf(s)}` : keyOf(s));
+  // Lo que puedes tirar de ese hueco: en la calle, solo lo que llevas encima
+  function tossMax(state, s) {
+    if (isLab(s)) return Math.floor(s.grams);
+    const mine = list(state, isOut(state) ? 'out' : 'home').find((l) => keyOf(l) === keyOf(s));
+    return Math.min(s.grams, mine ? mine.grams : 0);
+  }
+  // Con quién has quedado para darle de esa, si aún no tiene hecha su bolsa
+  function tossNeeds(state, s) {
+    const m = !isLab(s) && orders(state).find((x) => !x.bag && !x.bagHome && agreedOf(x).strainId === s.strainId);
+    return m ? IC.State.firstName(m.sender) : '';
+  }
+  function toss(state, key, grams) {
+    const stuck = IC.Police.blocked(state);
+    if (stuck) return fail(stuck);
+    if ((state.tutorialStep || 0) < 3) return fail('Primero véndela, que la debes.');
+    const slots = IC.State.getSlots(state);
+    // Del hueco que menos tiene de los que bastan. Si no basta ninguno, no era lo que enseñaba la pantalla
+    const n = Math.floor(Number(grams) || 0);
+    const s = slots.filter((x) => x && x.grams >= n && tossKey(x) === key).sort((a, b) => a.grams - b.grams)[0];
+    if (!s || n <= 0 || (s.pack && n % s.pack) || n > tossMax(state, s)) return fail('Eso ya no está ahí.');
+    const what = `${s.pack ? `${n / s.pack} de ${packName(s.pack)}` : IC.State.formatSlotAmount(Object.assign({}, s, { grams: n }))} de ${isLab(s) ? IC.Catalog.CONTRABAND_CATALOG[s.itemId].name : strainName(s.strainId)}`;
+    if (!isLab(s)) carryAdd(state, s, -n);
+    s.grams -= n;
+    if (s.grams <= 0) slots[slots.indexOf(s)] = null;
+    seat(state);
+    IC.State.syncLegacyInventory(state);
+    IC.State.addLog(state, `Has tirado a la basura ${what}.`, 'info');
+    IC.Tell.say(state, 'tiro', { item: what });
+    return ok(`A la basura: ${what}.`);
+  }
+
+  // =========================================================================
   // SALIR A LA CALLE Y DARLA
   // =========================================================================
   // Al salir de casa: todos los chivatos, o solo lo que necesitas para tus citas
@@ -870,7 +906,7 @@
 
   IC.Stash = {
     PACKS, POCKET, LOOSE, PER_SLOT, KILO, LEAST, tenth, nice, dustOf, capOf, packName, keyOf, pour, fits, free, used, over, room, settle, big, small, canAdd, add, take, list, lots, combo,
-    orders, agreedOf, board, statusOf, isReady, atHome, homeName, prepare, prepareFor, undo, sweep, release, bagGrams, promise, preview, make, open, packUp,
+    orders, agreedOf, board, statusOf, isReady, atHome, homeName, prepare, prepareFor, undo, sweep, release, bagGrams, promise, preview, make, open, packUp, tossKey, tossMax, tossNeeds, toss,
     leave, hand, canPass, canHand, amounts, lose, passBag, passFor, readyAll, migrate, signature,
   };
 })(window);
