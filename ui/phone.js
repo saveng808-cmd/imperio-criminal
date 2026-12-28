@@ -48,7 +48,7 @@
     `<span class="ph-av ${tone ? `tone-${tone}` : ''}">${IC.Portraits.renderPortrait(seed, { size, name })}</span>`;
 
   const vNow = (state) => Math.floor(state.worldMinutes || 570);
-  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note' || ((m.kind === 'deal' || m.kind === 'pirri_ask' || m.kind === 'quest') && !m.wait);
+  const isNote = (m) => m.kind === 'boss_note' || m.kind === 'crew_note' || m.kind === 'war_note' || ((m.kind === 'deal' || m.kind === 'pirri_ask' || m.kind === 'quest' || m.kind === 'foe') && !m.wait);
   const isOpen = (m) => m.status === 'unread' || m.status === 'accepted';
   // Has abierto el chat para ofrecerle algo y aún no le has mandado nada
   const isDraft = (m) => m.isOutgoing && m.status === 'unread' && !m.rounds;
@@ -767,6 +767,7 @@
     const petty = msgs.find((m) => m.kind === 'petty' && m.status === 'unread');
     const trade = msgs.find((m) => (m.kind === 'trade' || (m.kind === 'debt' && IC.Own.options(state, m).length) || (m.kind === 'team' && IC.Team.options(state, m).length)) && m.status === 'unread');
     const live = msgs.find((m) => m.kind === 'live' && m.status === 'unread');
+    const foe = msgs.find((m) => m.kind === 'foe' && IC.Foe.askOf(state, m));
     const threat = msgs.find((m) => m.kind === 'war' && m.status === 'unread');
     const boss = msgs.find((m) => m.kind === 'boss_ask' && m.status === 'unread');
     // Quien te ha pedido algo (core/quests.js): si espera respuesta, solo eso; si no, lo que toca y lo de siempre debajo
@@ -792,6 +793,8 @@
       ? pettyReplies(state, petty)
       : live && IC.LiveUI.replies(state, live)
       ? IC.LiveUI.replies(state, live)
+      : foe
+      ? IC.FoeUI.replies(state, foe)
       : threat
       ? warReplies(state, threat)
       : boss

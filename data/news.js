@@ -9,6 +9,16 @@
 
   IC.News = [
     {
+      id: 'rival', day: '2026-12-28', era: 1, title: 'El Franquicias',
+      lines: [
+        'Hay alguien nuevo en tu barrio: Germán, «El Franquicias». Vende lo mismo que tú, pero con toldo y tarjeta de cliente.',
+        'Abre puestos en tus esquinas, y ahí tus chavales venden menos. Ve a cerrarlos o manda a un matón, desde «Tu camino».',
+        'Te escribirá, tentará a tu gente y querrá comprarte el negocio. Lo que contestes te ayudará, o no, cuando inaugure enfrente de tu local.',
+        'Si empiezas ahora la Era II, tendrás que ganarle para dar el salto a la ciudad. En las partidas que ya la habían empezado no es obligatorio.',
+        'Jugando con más gente, al comprar equipo el chat decía que había acabado un golpe. Arreglado. Y la historia de Bruno vuelve a tener sus propias escenas.',
+      ],
+    },
+    {
       id: 'equipo', day: '2026-12-28', era: 1, title: 'Golpes en equipo',
       lines: [
         'Cada pocos días alguien del barrio busca a tres personas: una prepara, otra conduce y otra da la cara.',

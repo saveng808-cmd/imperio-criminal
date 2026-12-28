@@ -63,7 +63,8 @@
     const left = strict(state) ? D.GOALS.filter((g) => g.id !== 'salto' && !c.got[g.id]).length : 0;
     const local = state.buildings.garito || 0;
     const respect = Math.floor(state.respect);
-    return { local, needLocal: n.local, respect, needRespect: n.respect, left, strict: strict(state), total: D.GOALS.length - 1, ready: local >= n.local && respect >= n.respect && !left };
+    const foe = IC.Foe.needed(state); // El Franquicias sigue en tu barrio
+    return { local, needLocal: n.local, respect, needRespect: n.respect, left, foe, strict: strict(state), total: D.GOALS.length - 1, ready: local >= n.local && respect >= n.respect && !left && !foe };
   }
 
   function goals(state) {
@@ -187,6 +188,7 @@
     if (i.left) return i.left === 1 ? 'Te falta una meta.' : `Te faltan ${i.left} metas.`;
     if (i.local < i.needLocal) return `Amplía tu local a nivel ${i.needLocal}.`;
     if (i.respect < i.needRespect) return `Te faltan ${i.needRespect - i.respect} de respeto.`;
+    if (i.foe) return 'Antes tienes que ganarle a El Franquicias.';
     return '';
   }
 

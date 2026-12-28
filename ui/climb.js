@@ -57,6 +57,7 @@
             ${row('Nivel de tu local', Math.min(i.local, i.needLocal), i.needLocal)}
             ${row('Respeto', i.respect, i.needRespect)}
             ${i.strict ? row('Metas cumplidas', i.total - i.left, i.total) : ''}
+            ${i.foe ? row('Ganarle a El Franquicias', 0, 1) : ''}
           </div>
         </div>
         <button class="btn btn-amber" data-action="leap-era" ${i.ready && !guest ? '' : 'disabled'}>${i.ready && guest ? 'Lo da el anfitrión' : 'Dar el salto'}</button>
@@ -108,6 +109,7 @@
             .join('')}
         </ol>
         ${panel(state, g)}
+        ${IC.FoeUI.panel(state)}
       </section>`;
   }
 
@@ -123,6 +125,7 @@
       const go = way(state);
       return go ? { text: `${g.title}: ${go.text || progress(g)}`, label: go.label, action: go.action, id: go.id, role: go.role } : Object.assign({ text: `${g.title}: ${progress(g)}` }, HERE);
     }
+    if (i.foe && i.local >= i.needLocal && i.respect >= i.needRespect) return Object.assign({ text: 'Para la Era III: ganarle a El Franquicias' }, HERE);
     return Object.assign({ text: `Para la Era III: ${i.local < i.needLocal ? `tu local a nivel ${i.needLocal}` : ''}${i.local < i.needLocal && i.respect < i.needRespect ? ' y ' : ''}${i.respect < i.needRespect ? `${i.respect} de ${i.needRespect} de respeto` : ''}` }, HERE);
   }
 

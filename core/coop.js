@@ -413,7 +413,7 @@
     'acceptPhoneMessage', 'declinePhoneMessage', 'blockPhoneContact', 'vetReferralMessage', 'markMessageRead',
     'submitChatOffer', 'acceptCounterOffer', 'answerClient', 'answerPetty', 'setTrade', 'askTrade', 'answerTrade', 'ownTrip', 'visitDebt', 'sendDebt', 'forgiveDebt', 'answerDebt', 'ownRound', 'ownBooks', 'gunBuy', 'gunCarry', 'teamTake', 'teamSend', 'teamClear', 'teamGo', 'teamPlay', 'teamSwap', 'teamPass', 'brewClass', 'brewMix', 'brewFinish', 'brewToss', 'showMenu', 'startOutgoingPitch', 'resolveClientDispute', 'completePhoneMeetup', 'collectClientDebt',
     'switchStreetEmployer', 'buyFromDealer', 'requestDealerCredit', 'payDealerDebt', 'askDealerForStrain', 'askDealerForMore', 'askDealerRumour', 'greetDealer', 'buyEmployerSlot', 'haggleDeal', 'haggleStart', 'haggleEnd',
-    'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'questAnswer', 'questDo', 'questLater', 'questResume', 'questClaim', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
+    'claimGoal', 'closeClimb', 'answerBoss', 'startShowdown', 'foeAnswer', 'foeVisit', 'foeSend', 'foeFight', 'questAnswer', 'questDo', 'questLater', 'questResume', 'questClaim', 'nameCartel', 'answerStreet', 'dismissStreet', 'faceRival', 'hangAround',
     'setFace', 'passBag', 'passFor', 'prepareBag', 'prepareFor', 'undoBag', 'makeBags', 'openBags', 'packUp',
     'buyGrowSeed', 'buyGrowSupply', 'upgradeGrowEquipment', 'fitOutRoom', 'startWeedGrow', 'applyFertilizerToPlant', 'treatPlantDisease', 'askNico',
     'buyBreeder', 'crossSeeds', 'multiplySeeds', 'collectCross', 'tossCross', 'renameStrain',

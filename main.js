@@ -80,6 +80,7 @@
       own: IC.Own.signature(s),
       brew: IC.Brew.signature(s),
       team: IC.Team.signature(s),
+      foe: IC.Foe.signature(s),
       pirri: IC.Pirri.signature(s),
       tax: Math.floor(s.pendingDistrictTax),
       war: IC.War.signature(s),
@@ -649,6 +650,26 @@
         case 'team-play':
           ownDone(IC.Actions.teamPlay(state, IC.TeamUI.uid()));
           break;
+        // El Franquicias (core/foe.js)
+        case 'foe-corner':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.FoeUI.select(id);
+          IC.View.renderAll(state, now);
+          break;
+        case 'foe-visit':
+          ownDone(IC.Actions.foeVisit(state, id));
+          break;
+        case 'foe-fight':
+          ownDone(IC.Actions.foeFight(state));
+          break;
+        case 'foe-send':
+          whenDone(IC.Actions.foeSend(state, id), (res) => handleActionResult(res, 'stamp'));
+          break;
+        case 'foe-answer': {
+          const msg = state.phone.messages.find((m) => m.kind === 'foe' && m.wait && (m.foe === id || m.foe === 'foe'));
+          replyLater(msg ? msg.id : '', IC.Actions.foeAnswer, [id, btn.dataset.choice], (res) => (res.cost > 0 ? 'cash' : 'click'));
+          break;
+        }
         // Tu mesa del laboratorio y las clases (core/brew.js)
         case 'brew-desk':
           if (IC.FX) IC.FX.playSfx('click');

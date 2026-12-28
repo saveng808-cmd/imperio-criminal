@@ -1,0 +1,44 @@
+/* Imperio Criminal — foe.css
+   El Franquicias (ui/foe.js): sus puestos en tus tres esquinas, dentro de «Tu camino». */
+
+.fq { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 3px solid var(--tinta); border-radius: 15px 11px 16px 12px / 12px 16px 11px 15px; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; }
+.fq.hot { box-shadow: 0 0 0 4px #d98a1c; }
+.fq-head { display: flex; align-items: center; gap: 14px; }
+.fq-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.fq-head h4 { color: #2a1a0e; }
+.fq-head h4 span { margin-left: 6px; color: #9a3318; font-family: var(--font-sans); font-size: 0.94rem; font-weight: 700; }
+.fq-head p, .fq-why { margin: 0; color: #4a3420; font-size: 0.96rem; line-height: 1.4; }
+.fq .rd-facts { color: #3a2614; }
+.fq .rd-facts .good { color: #1c6130; font-weight: 600; }
+.fq .rd-facts .fq-bad { color: #9a3318; font-weight: 600; }
+.fq .rd-facts .sk-ico { color: #8a4a12; }
+
+.fq-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fq-corner { display: flex; flex-direction: column; overflow: hidden; padding: 0; border: 3px solid var(--tinta); border-radius: 13px 10px 14px 9px / 10px 14px 9px 13px; background: #fffaf0; color: #2a1a0e; font: inherit; text-align: center; }
+button.fq-corner { cursor: pointer; }
+.fq-corner.sel { box-shadow: 0 0 0 3px #d98a1c; }
+button.fq-corner:focus-visible { outline: 3px solid #1c6130; outline-offset: 2px; }
+.fq-pic { position: relative; display: block; height: 104px; border-bottom: 3px solid var(--tinta); }
+.fq-corner.free .fq-pic { filter: saturate(0.75) brightness(0.85); }
+/* El toldo: rayas y el borde en ondas */
+.fq-awning { position: absolute; top: 0; right: 9%; left: 9%; height: 40px; background: repeating-linear-gradient(90deg, #f6c12f 0 16px, #fffaf0 16px 32px); filter: drop-shadow(0 2px 0 #14100d) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.5));
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% 30px no-repeat, radial-gradient(circle at 50% 0, #000 8px, transparent 8.5px) 0 30px / 16px 10px repeat-x; mask: linear-gradient(#000 0 0) 0 0 / 100% 30px no-repeat, radial-gradient(circle at 50% 0, #000 8px, transparent 8.5px) 0 30px / 16px 10px repeat-x; }
+.fq-stamp { position: absolute; top: 50%; left: 50%; padding: 3px 10px; border: 3px solid #c8402b; border-radius: 6px; background: rgba(255, 250, 240, 0.92); color: #b32e1b; font-size: 0.96rem; font-style: normal; font-weight: 800; transform: translate(-50%, -50%) rotate(-9deg); }
+.fq-name { display: flex; flex-direction: column; padding: 6px 6px 8px; }
+.fq-name strong { font-family: var(--font-serif); font-size: 1rem; line-height: 1.2; }
+.fq-name small { color: #5a4229; font-size: 0.88rem; }
+.fq-corner.open small { color: #9a3318; font-weight: 700; }
+.fq-corner.shut small { color: #1c6130; font-weight: 700; }
+.fq-do { display: flex; flex-wrap: wrap; gap: 10px; }
+.fq .fq-do .btn { flex: 1 1 200px; max-width: 420px; white-space: normal; }
+
+@media (max-width: 700px) {
+  .fq { padding: 11px; }
+  .fq-head { flex-wrap: wrap; align-items: flex-start; }
+  .fq-head > .btn { width: 100%; }
+  .fq-head h4 span { display: block; margin: 2px 0 0; }
+  .fq .fq-do .btn { max-width: none; }
+  .fq-row { gap: 7px; }
+  .fq-pic { height: 82px; }
+  .fq-stamp { padding: 2px 6px; font-size: 0.88rem; }
+}

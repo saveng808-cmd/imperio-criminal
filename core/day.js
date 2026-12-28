@@ -34,6 +34,8 @@
     deuda: job,
     lote: job,
     'golpe-parte': job, // Tu parte de un golpe en equipo (core/team.js)
+    'rival-puesto': job,
+    'rival-gana': job,
     hecho: job,
     juntos: (d) => ({ cash: d.cash / 2, jobs: 1 }), // Entre dos: la mitad para cada uno
     terreno: job,

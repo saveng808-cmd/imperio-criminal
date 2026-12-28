@@ -133,7 +133,7 @@
     const here = kids.filter((x) => at[x.id] === s.id).length;
     const fair = Math.ceil(kids.length / PLACES.length);
     const boost = h.work.boost && h.work.boost.untilV > v ? h.work.boost.k : 1;
-    return (s.crowd ? CROWD : 1) * Math.pow(0.85, Math.max(0, here - fair)) * IC.Ties.pace(state, h, at, s.id) * boost * clamp(1 / IC.Fest.mod(state, 'gente', s.id, v), 0.8, 1.2);
+    return (s.crowd ? CROWD : 1) * Math.pow(0.85, Math.max(0, here - fair)) * IC.Ties.pace(state, h, at, s.id) * IC.Foe.pace(state, s.id) * boost * clamp(1 / IC.Fest.mod(state, 'gente', s.id, v), 0.8, 1.2);
   }
   // Lo que se la juega: poco, menos cuando tiene a la policía delante y no la ha visto venir
   function danger(state, h, v) {
@@ -2215,7 +2215,7 @@
   // =========================================================================
   // LAS NORMAS DE LA CASA: lo que está en el corcho no te lo preguntan. Tampoco miran los detalles
   // =========================================================================
-  const ASKS = ['client_order', 'petty', 'trade', 'debt', 'team', 'quest', 'boss_ask', 'client_dispute', 'side_errand'];
+  const ASKS = ['client_order', 'petty', 'trade', 'debt', 'team', 'foe', 'quest', 'boss_ask', 'client_dispute', 'side_errand'];
   const ASKING = { mucho: 0.65, normal: 1, poco: 2.2 }; // Lo que pasa entre una consulta y la siguiente
   const ruleRoom = (state) => 1 + 3 * Math.max(1, state.buildings.garito || 1);
   // Lo que se puede dejar de norma: las respuestas de siempre, no las que dependen de lo que haya

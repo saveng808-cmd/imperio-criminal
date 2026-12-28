@@ -379,6 +379,7 @@
       IC.Trade.tick(state, isOffline, summary); // Tu oficio, y si la banda no da abasto
       IC.Brew.tick(state); // Lo que reposa en tu mesa del laboratorio
       IC.Team.tick(state, isOffline, summary); // Los golpes en equipo
+      IC.Foe.tick(state, isOffline, summary); // El Franquicias, tu rival de la Era II
       IC.Stash.sweep(state); // Las bolsas de las citas que se han caído
 
       // Resolución de deudas de clientes (3-6 horas virtuales después)

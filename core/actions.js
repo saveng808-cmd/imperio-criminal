@@ -2634,6 +2634,7 @@
   // De la Era II a la III se pasa cuando tú quieres, con el botón de tu camino (core/climb.js)
   function openCity(state, ts) {
     IC.Climb.close(state);
+    IC.Foe.leave(state);
     state.era = 2;
     state.districtControl.barrio_asfalto = Math.max(state.districtControl.barrio_asfalto || 0, 15);
     IC.State.addLog(state, `${IC.Catalog.ERAS[2].name}: se abre el mapa. Cuatro bandas se reparten la ciudad y ya saben tu nombre.`, 'success', ts);

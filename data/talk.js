@@ -138,6 +138,13 @@
     'equipo-voy': ['Yo me encargo de {item}.', 'Lo de {item} me lo pido yo.'],
     'equipo-va': ['Empezamos el golpe: {item}.', 'Equipo completo. Empieza lo de {item}.'],
     'equipo-hecho': ['Lo mío ya está: {item}.[ Te toca, {mate}.]', 'He acabado de {item}.[ {mate}, ahora tú.]'],
+    // El Franquicias (core/foe.js)
+    'rival-dije': ['Le he contestado a El Franquicias: «{item}».', 'Me ha tocado hablar con El Franquicias. Le he dicho: «{item}».'],
+    'rival-subo': ['El Franquicias tentaba a {who}. Le subo la paga: {money}.'],
+    'rival-mando': ['He mandado a {who} al puesto {item}.', '{who} va a cerrar el puesto {item}.'],
+    'rival-puesto': ['He cerrado el puesto {item}. En la caja había {money}.', 'Un puesto menos: el {item}. Me llevo {money}.'],
+    'rival-gana': ['¡Le hemos ganado a {item}! El barrio es nuestro. Entran {money}.', '{item} cierra para siempre. {money} para la caja.'],
+    'rival-mal': ['No he podido con {item}. Mañana más.', 'Me vuelvo sin ganarle a {item}.'],
     'golpe-fin': ['Golpe en equipo acabado: {item}.[ Son {money}.]', 'Ya está el golpe: {item}.[ Entran {money}.]'],
     'equipo-mal': ['El golpe se ha ido al traste: {item}. Ha aparecido la policía.'],
     oficio: ['Desde hoy me encargo de {item}.', 'Lo mío va a ser {item}.'],
@@ -217,9 +224,9 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'lote', 'clase', 'equipo-hecho', 'golpe-fin', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'lote', 'clase', 'equipo-hecho', 'golpe-fin', 'rival-puesto', 'rival-gana', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
-    bad: ['trampa', 'pillan', 'pillan-dos', 'equipo-mal', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja'],
+    bad: ['trampa', 'pillan', 'pillan-dos', 'equipo-mal', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja', 'rival-mal'],
     sleep: ['duermo'],
   };
 

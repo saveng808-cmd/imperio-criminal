@@ -276,7 +276,7 @@
     return Object.assign({ title: msg ? msg.title : 'Un golpe', heat: msg ? msg.heatGain || 12 : 12, giver: msg ? msg.contactId : '', giverName: msg ? msg.sender : '' }, f);
   }
   // Los que no son encargos llevan sus propias cuentas
-  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : op.quest ? IC.Quests : op.own ? IC.Own : op.team ? IC.Team : null);
+  const ownerOf = (op) => (op.war ? IC.War : op.boss ? IC.Road : op.quest ? IC.Quests : op.own ? IC.Own : op.team ? IC.Team : op.foe ? IC.Foe : null);
   const momentOf = (op) => (op.chase ? D.CHASE : D.MOMENTS[op.path[op.step]] || D.TWISTS[op.path[op.step]]);
 
   function chanceOf(state, op, opt) {
@@ -314,7 +314,7 @@
     const sign = (n) => (n > 0 ? '+' : '−') + money(Math.abs(n));
     if (e.end) add({ escaped: 'escapas', caught: 'multa y calabozo', surrender: 'pierdes lo del encargo, pero la multa es menor' }[e.end], { escaped: 'good', caught: 'bad' }[e.end]);
     if (e.loot) {
-      if (op.boss || op.quest) add(ownerOf(op).opView(state, op).gain(e.loot), e.loot > 0 ? 'good' : 'bad');
+      if (op.boss || op.quest || op.foe) add(ownerOf(op).opView(state, op).gain(e.loot), e.loot > 0 ? 'good' : 'bad');
       else if (op.war) add(op.war.mode === 'defensa' ? (e.loot > 0 ? `aguantáis un ${Math.round(e.loot * 100)} % más` : `cedéis un ${Math.round(-e.loot * 100)} %`) : `${sign(Math.round(op.pay * e.loot))} % de control${op.cash ? ` y ${IC.State.dots(sign(Math.round(op.cash * e.loot)))} €` : ''}`, e.loot > 0 ? 'good' : 'bad');
       else if (op.kind === 'errand') add(`${sign(Math.round(e.loot * 100))}% del botín`, e.loot > 0 ? 'good' : 'bad');
       else add(`${IC.State.dots(sign(Math.round(op.pay * e.loot)))} €`, e.loot > 0 ? 'good' : 'bad');
@@ -345,7 +345,7 @@
     const extra = ownerOf(op) ? ownerOf(op).opView(state, op) : null;
     if (extra) extra.help = [extra.help, IC.Gun.note(state, op)].filter(Boolean).join(' ');
     const carry = def.zone ? IC.Police.carriedGrams(state) : 0;
-    const boss = op.war && m.who ? IC.War.personOf(op, m.who) : op.own && m.who === IC.Own.YO ? IC.Own.personOf(op) : null;
+    const boss = op.war && m.who ? IC.War.personOf(op, m.who) : op.own && m.who === IC.Own.YO ? IC.Own.personOf(op) : op.foe && m.who === 'foe_topo' ? IC.Foe.personOf(state) : null;
     const tale = (t) => (op.war ? IC.War.fill(t, op.war.f, { d: op.war.d }) : t);
     const opts = m.opts.map((x, i) => {
       if (x.sure) {

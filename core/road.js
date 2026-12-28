@@ -650,7 +650,7 @@
     const c = state.phone.contacts || [];
     // El Barbero desaparece del barrio. Su almacén lo hereda El Tuerto (core/supplier.js)
     if (D.BOSSES[ensure(state).boss.who] === D.BOSSES.barbero && state.street.employers.barbero) state.street.employers.barbero.out = vNow(state);
-    ensure(state).end = { how, v: vNow(state), day: IC.State.getVirtualDay(vNow(state)), deals: state.street.dealsDone || 0, contacts: c.filter((x) => !x.ghosted).length, money: saved(state), rules: 2, seen: false };
+    ensure(state).end = { how, v: vNow(state), day: IC.State.getVirtualDay(vNow(state)), deals: state.street.dealsDone || 0, contacts: c.filter((x) => !x.ghosted).length, money: saved(state), rules: 2, foe: 1, seen: false };
   }
 
   function found(state, name) {
