@@ -275,12 +275,15 @@
     const jugAt = (x, drip) => put(x, 209, 1.1, shade(0, -2, 26, 6) + paintedJug(c, drip));
     let mid = '';
     if (!o.item || o.phase === 0) mid = jugAt(300, false);
-    else if (o.phase === 1) mid = put(302, 211, 1, shade(0, -2, 54, 8) + cloth) + put(250, 215, 1, shade(0, -1, 19, 4) + timer);
+    else if (o.phase === 1) mid = P.has('pano', 'reloj')
+      ? put(296, 212, 1, shade(0, -2, 45, 6) + P.fit('pano', -51, -50, 102, 50)) + put(222, 215, 1, shade(0, -2, 18, 4) + P.fit('reloj', -22, -43, 44, 43))
+      : put(302, 211, 1, shade(0, -2, 54, 8) + cloth) + put(250, 215, 1, shade(0, -1, 19, 4) + timer);
     else if (o.item === 'purple_drank') mid = jugAt(284, on && o.phase === 2);
     else if (o.item === 'extasis' || o.item === 'cocaina') mid = put(280, 212, 1.05, shade(0, -2, 43, 6) + paintedPress(c));
     else mid = put(270, 213, 1.08, shade(0, -2, 52, 6) + paintedTray(SHARD[o.item][0]));
     const done = !o.item || o.phase < 2 ? 0 : o.phase === 2 ? 1 : Math.min(5, 2 + Math.floor((o.p - 0.8) * 20));
-    return `${put(92, 210, 0.98, shade(0, -2, 38, 6) + paintedBurner(c, on && o.phase === 0))}${mid}${done ? put(338, 216, 0.88, lot(o.item, stamp, done)) : ''}`;
+    const tubes = o.gear >= 1 && P.has('tubos') ? put(382, 199, 1, shade(0, -1, 29, 4) + P.fit('tubos', -28, -41, 56, 41)) : '';
+    return `${tubes}${put(92, 210, 0.98, shade(0, -2, 38, 6) + paintedBurner(c, on && o.phase === 0))}${mid}${done ? put(338, 216, 0.88, lot(o.item, stamp, done)) : ''}`;
   }
 
   const svg = (cls, inner, extra) => `<svg class="${cls}" viewBox="0 0 420 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${inner}${extra || ''}</svg>`;
@@ -295,7 +298,7 @@
   }
 
   // o: { i, gear, hood, item, phase, p, on, stamp }
-  const back = (o) => roomOf(o.gear) ? svg('hq-art', `${scene(roomOf(o.gear), o.i)}${roomOf(o.gear) === 'lab_mesa' ? rack(o.gear) + hood(o.hood) : ''}`) : svg('hq-art', `${wall(o.i)}<rect width="420" height="260" fill="#07140f" opacity="0.34"/>${tiles(o.i)}<rect y="120" width="420" height="90" fill="#0a1512" opacity="0.36"/>${rack(o.gear)}${hood(o.hood)}`);
+  const back = (o) => roomOf(o.gear) ? svg('hq-art', `${scene(roomOf(o.gear), o.i)}${roomOf(o.gear) === 'lab_mesa' ? (P.has('tubos') ? '' : rack(o.gear)) + hood(o.hood) : ''}`) : svg('hq-art', `${wall(o.i)}<rect width="420" height="260" fill="#07140f" opacity="0.34"/>${tiles(o.i)}<rect y="120" width="420" height="90" fill="#0a1512" opacity="0.36"/>${rack(o.gear)}${hood(o.hood)}`);
   const front = (o) => roomOf(o.gear)
     ? svg('hq-art lb-front', `<defs><clipPath id="lb-bench-${o.i}"><path d="M0 ${TOP}H420V260H0z"/></clipPath></defs>${scene(roomOf(o.gear), o.i, true)}${PAINTED ? gearPainted(o) : `<g transform="translate(0 9)">${gearOn(o)}</g>`}`)
     : svg('hq-art lb-front', `${table(o.gear)}${gearOn(o)}`);
@@ -313,13 +316,19 @@
   // Las estanterías de los botes con las cajas que queden delante. El gato, si se quedó, duerme encima
   function stuff(base, fine, hasCat) {
     const list = Array(Math.min(fine, 9)).fill(1).concat(Array(Math.min(base, 9)).fill(0)).slice(0, 11);
+    if (P.has('material', 'caja', 'caja_fina', 'gato')) {
+      // El cuarto pintado: seis cajas en la balda de abajo, el resto en la de en medio y el gato arriba, en su cojín
+      const at = (i) => [37 + (i % 6) * 58.5, i < 6 ? 229 : 143];
+      const put6 = list.map((f, i) => `<ellipse cx="${f1(at(i)[0] + 29)}" cy="${at(i)[1] - 1}" rx="30" ry="3.500" fill="#000" opacity="0.5"/>${P.fit(f ? 'caja_fina' : 'caja', f1(at(i)[0]), at(i)[1] - 52, 58, 52)}`).join('');
+      return svg('hq-art', `<image href="${P.src('material')}" x="-267.400" y="-182.600" width="955" height="537.200"/><g style="filter:brightness(0.8) saturate(0.9)">${put6}</g>${hasCat ? P.fit('gato', 171, 2, 80, 54) : ''}`);
+    }
     const cols = 6;
     const boxes = list.map((f, i) => box(28 + (i % cols) * 61 + (i >= cols ? 28 : 0), i < cols ? 236 : 199, f)).join('');
     const top = list.length > cols ? 163 : list.length ? 200 : 236;
     return svg('hq-art', `${wall(0)}<rect width="420" height="260" fill="#0a0806" opacity="0.42"/><path d="M0 232H420V260H0z" fill="#241c16"/><path d="M0 232H420" stroke="${INK}" stroke-width="3"/>${boxes}${hasCat ? `<g transform="translate(${list.length > cols ? 118 : 104} ${top + 1})">${cat}</g>` : ''}`);
   }
-  // La clínica por fuera, como esté en el barrio
-  const street = (lvl) => `<svg class="hq-art" viewBox="0 0 300 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${IC.HoodArt.sceneFor(lvl)}" x="-1230" y="-616" width="1680" height="945"/></svg>`;
+  // La clínica: por dentro si está pintada, y si no, por fuera, como esté en el barrio
+  const street = (lvl) => P.has('clinica') ? `<svg class="hq-art" viewBox="0 0 300 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${P.src('clinica')}" x="-62" y="0" width="462.200" height="260"/></svg>` : `<svg class="hq-art" viewBox="0 0 300 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${IC.HoodArt.sceneFor(lvl)}" x="-1230" y="-616" width="1680" height="945"/></svg>`;
   // El sello, en grande, sobre un paño
   const stampRoom = (s) => `<svg class="hq-art" viewBox="0 0 300 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${FLAT}" x="-470" y="-440" width="1344" height="756"/><rect width="300" height="260" fill="#000" opacity="0.3"/><g transform="translate(112 88) rotate(-10)">${pill(s.shape, s.color, 26)}</g><g transform="translate(160 126)">${pill(s.shape, s.color, 50)}</g></svg>`;
   const pillIcon = (shape, color, size) => `<svg class="lb-ico" viewBox="-20 -20 40 40" width="${size}" height="${size}" aria-hidden="true">${pill(shape, color, 16)}</svg>`;

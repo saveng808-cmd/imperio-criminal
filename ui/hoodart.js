@@ -65,6 +65,8 @@
   }
 
   // Cómo está un edificio y cómo quedará al mejorarlo, para su ficha. Nada si por fuera no va a cambiar
+  // Cómo es un local por dentro, en su ficha
+  const inside = (name) => (IC.Painted.has(name) ? `<img class="hood-in" src="${IC.Painted.src(name)}" alt="">` : '');
   const FRAMES = { garito: '30 0 600 375', garaje: '744 10 600 375', tapadera: '0 340 600 375', enfermeria: '744 356 600 375' };
   const peek = (id, n) => `<svg viewBox="${FRAMES[id]}" aria-hidden="true">${blur}${image(src(n))}</svg>`;
   function change(state, id) {
@@ -78,5 +80,5 @@
   // El cuadro entero en el que un edificio de ese nivel se ve como toca
   const sceneFor = (level) => src(lookOf(level));
 
-  IC.HoodArt = { render, change, warm, sceneFor, lookOf, BLOCKS, READY };
+  IC.HoodArt = { render, change, inside, warm, sceneFor, lookOf, BLOCKS, READY };
 })(window);

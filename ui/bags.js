@@ -43,6 +43,11 @@
     const shadow = '<ellipse cx="0" cy="0" rx="27" ry="4" fill="#000" opacity="0.45"/>';
     if (lot.pack >= 1000) {
       // Un kilo: un fardo de cogollos prensados, envuelto en plástico y atado con dos cintas
+      if (IC.Painted.has('fardo')) {
+        // Las cintas llevan el color de la calidad, y por delante asoma un cogollo de los suyos
+        return `${shadow}${IC.Painted.fit('fardo', -31, -46, 62, 46)}
+          <path d="M-16.900 -1.200V-32.400L-15.300 -44.700H-8.800L-12.200 -32.400V-1.200Z M12.900 -1.200V-32.400L9.300 -44.700H13.900L17.100 -32.400V-1.200Z" fill="${color}" fill-opacity="0.72" stroke="${INK}" stroke-width="0.800" stroke-linejoin="round"/>${bud(0, -4, 25)}`;
+      }
       const row = (y, s, xs) => xs.map((x) => bud(x, y, s)).join('');
       const box = 'M-31 -2C-33 -12 -32 -24 -30 -32L-21 -43C-6 -46 16 -46 30 -43C32 -32 32 -20 31 -11L22 -1C6 2 -16 2 -31 -2Z';
       const strap = (x) => `<path d="M${x} 0V-32L${x + 9} -44H${x + 16}L${x + 7} -32V0Z" fill="${color}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`;
@@ -57,6 +62,11 @@
     if (!lot.pack) {
       // Suelta, en una bandeja
       const much = (lot.grams || 1) >= 60;
+      if (IC.Painted.has('bandeja_vacia')) {
+        const tray = IC.Painted.fit('bandeja_vacia', -31, -23, 62, 25);
+        return `${shadow}${tray}${bud(-13, -5, 23)}${bud(13, -5, 23)}${bud(0, -4, 25)}${much ? bud(-7, -18, 23) + bud(8, -19, 22) + bud(0, -31, 21) : ''}
+          <svg x="-33" y="-7" width="66" height="10" viewBox="-33 -7 66 10">${tray}</svg><path d="M-29 -7H29" stroke="${color}" stroke-width="2.200" stroke-linecap="round"/>`;
+      }
       return `${shadow}
         <path d="M-28 -9H28L23 1H-23Z" fill="#6b655c" ${line}/><path d="M-23 -5H20" stroke="#fff" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round"/>
         ${bud(-13, -7, 23)}${bud(13, -7, 23)}${bud(0, -7, 25)}${much ? bud(-7, -20, 23) + bud(8, -21, 22) + bud(0, -33, 21) : ''}

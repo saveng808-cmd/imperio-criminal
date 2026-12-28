@@ -620,6 +620,7 @@
     let selExtraHtml = '';
     if (selB.id === 'tapadera' && selLvl > 0) {
       selExtraHtml = `
+        ${IC.HoodArt.inside('tapadera')}
         <div class="progress-wrap">
           <div class="progress-labels">
             <span>Caja Fuerte (${tapaderaRate.toLocaleString('es-ES', { useGrouping: 'always' })}€/h)</span>
@@ -633,7 +634,7 @@
       `;
     }
 
-    if (selB.id === 'enfermeria' && selLvl > 0) selExtraHtml = '<button class="btn btn-green btn-sm" data-action="enter-lab">Entrar</button>';
+    if (selB.id === 'enfermeria' && selLvl > 0) selExtraHtml = `${IC.HoodArt.inside('clinica')}<button class="btn btn-green btn-sm" data-action="enter-lab">Entrar</button>`;
 
     if (isUpgThis) {
       const total = Math.max(1, upg.endsAt - upg.startedAt);

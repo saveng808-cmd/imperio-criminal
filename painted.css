@@ -15,6 +15,15 @@
 .art-desguace .op-art[data-art='desguace'] { background: #14110f url('assets/era2/desguace.jpg') 50% 55% / cover; }
 .art-nave .op-art[data-art='muelles'] { background: #14110f url('assets/era2/nave.jpg') 50% 55% / cover; }
 
+/* --- LA CARRETERA --- el coche que va de viaje, entre los dos guardarraíles (ui/deals.js) */
+.art-carretera .ng-road:not(.fly) i { height: auto; max-width: 560px; aspect-ratio: 4.06; border: 2px solid #000; border-radius: 8px; background: #14110f url('assets/era2/carretera.jpg') 0 65.8% / 100% auto no-repeat; overflow: hidden; }
+.art-carretera .ng-road:not(.fly) i::after { content: none; }
+.art-carretera .ng-road:not(.fly) .ng-car { bottom: 3.5%; left: calc(72% * var(--p)); width: 28%; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.7)); }
+.art-carretera .ng-road:not(.fly) p { max-width: 560px; }
+
+/* --- POR DENTRO --- la tapadera y la clínica, en su ficha del barrio (ui/hoodart.js) */
+.hood-in { display: block; width: 100%; max-width: 560px; aspect-ratio: 16 / 7; margin: 4px 0 10px; object-fit: cover; object-position: 50% 55%; border: 2px solid #000; border-radius: 9px; }
+
 /* --- LA PLAZA DEL GARAJE --- el coche, sobre el suelo pintado (ui/carart.js) */
 .ng-bay { display: flex; align-items: flex-end; justify-content: center; height: 148px; margin: -11px -12px 8px; padding-bottom: 8px; border-bottom: 2px solid #000; border-radius: 10px 10px 0 0; background: #14110f 50% 70% / cover; }
 .ng-garage .ng-bay .ng-car { width: min(88%, 230px); margin: 0; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.6)); }

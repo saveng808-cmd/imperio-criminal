@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'pintados2', day: '2026-12-28', era: 1, title: 'La clínica, el bar y la carretera',
+      lines: [
+        'La clínica y el bar tapadera se ven por dentro, y tus coches viajan de noche por una carretera de verdad.',
+        'En el laboratorio, el reloj, el paño y los tubos son nuevos. Las cajas de material están en su estantería y Gramo duerme en su cojín.',
+        'Los fardos de un kilo y la hierba suelta en bandeja también están pintados.',
+      ],
+    },
+    {
       id: 'vuela', day: '2026-12-28', era: 1, title: 'El avión, por el aire',
       lines: ['Cuando mandas algo en avión, ya no va rodando por la carretera: lo ves volar de noche, entre nubes. Y en el laboratorio, los cacharros se apoyan de verdad en la mesa y las bolsas están tumbadas.'],
     },
