@@ -13,6 +13,8 @@
       lines: [
         'La capucha recoge toda la melena, y con sombrero, gorra o gorro el pelo sale por debajo.',
         'La coleta, el moño y las rastas ya no dejan ver el cráneo por los lados.',
+        'El pelo, los gorros, la barba y la ropa se ajustan a la cabeza que elijas, y la ropa ya no tapa la mandíbula.',
+        'La barba de tres días ahora está en Barbas.',
         'Vale para tu cara y para la de todo el barrio. No hace falta que cambies nada.',
       ],
     },

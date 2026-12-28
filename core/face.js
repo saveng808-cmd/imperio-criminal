@@ -19,6 +19,10 @@
   const names = (part) => (COLORS[part] ? Object.keys(IC.Faces[COLORS[part]]) : IC.Faces.PIECES[part].map((p) => p.name));
   const options = (part) => (MAYBE[part] ? [NONE] : []).concat(names(part));
 
+  // Lo que se ofrece al elegir. La sombra de barba estaba en las marcas y ahora es una barba: quien la llevaba así la conserva
+  const MOVED = ['demacrado'];
+  const offer = (part, now) => options(part).filter((n) => !MOVED.includes(n) || n === now);
+
   // La línea, por partes: { cabeza: 'huesuda', ojos: 'afilados'... }. null si alguna pieza no existe
   function parse(raw) {
     const words = typeof raw === 'string' ? raw.split(' ') : [];
@@ -39,7 +43,7 @@
       if (part === 'tono') face[part] = pick(names(part).filter((n) => !RARE.includes(n) || Math.random() < 0.3));
       else if (COLORS[part]) face[part] = pick(names(part));
       else if ((MAYBE[part] && Math.random() > MAYBE[part]) || (part === 'barba' && sex === 'f')) face[part] = NONE;
-      else face[part] = pick(IC.Faces.PIECES[part].filter((p) => !p.sex || p.sex === sex)).name;
+      else face[part] = pick(IC.Faces.PIECES[part].filter((p) => (!p.sex || p.sex === sex) && !MOVED.includes(p.name))).name;
     });
     return write(face);
   }
@@ -52,6 +56,6 @@
     return { ok: true, message: '' };
   }
 
-  IC.Face = { PARTS, NONE, options, parse, write, clean, random };
+  IC.Face = { PARTS, NONE, options, offer, parse, write, clean, random };
   Object.assign(IC.Actions, { setFace: set });
 })(window);

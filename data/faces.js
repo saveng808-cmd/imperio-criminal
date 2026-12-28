@@ -10,7 +10,7 @@
 
   // [lámina, columnas, filas, nombres]. Los nombres con guion bajo final son de mujer; con guion bajo
   // inicial, de hombre; sin guion, valen para cualquiera. El punto (.), siempre el primero, marca los que solo salen por receta:
-  // las piezas nuevas lo llevan para que quien ya tenía una cara al azar no la cambie.
+  // las piezas nuevas lo llevan para que quien ya tenía una cara al azar no la cambie. Un guion suelto se salta ese dibujo.
   const SHEETS = {
     cabeza: [
       ['cabezas', 2, 2, '_ovalada _cuadrada fina_ _huesuda'],
@@ -39,6 +39,9 @@
     barba: [
       ['barbas', 2, 2, '_barbudo _perilla _bigote _barbita'],
       ['barbas_2', 2, 2, '._profeta ._mostacho ._patillas ._perfilada'],
+      ['marcas', 2, 2, '- - - ._tresdias'],
+      ['marcas_barba', 2, 2, '._sombra ._sombrita ._rala ._cerrada'],
+      ['barbas_3', 2, 2, '._bigotito ._mosca ._recortada ._candado'],
     ],
     gorro: [['gorros', 2, 2, 'gorro gorra .fedora .capucha']],
     gafas: [['gafas', 2, 2, 'redondas .aviador pasta .parche']],
@@ -58,6 +61,7 @@
     PIECES[slot] = [];
     SHEETS[slot].filter((s) => READY.includes(s[0])).forEach(([sheet, cols, rows, names]) =>
       names.split(' ').forEach((raw, index) => {
+        if (raw === '-') return;
         PIECES[slot].push({
           name: raw.replace(/^[._]+|_+$/g, ''),
           sheet,
@@ -76,6 +80,7 @@
     gorra: 'transform:translateY(-6.5%) scaleY(0.94);transform-origin:50% 40%;',
     bigote: 'transform:scale(0.7);transform-origin:50% 59%;',
     mostacho: 'transform:scale(0.8);transform-origin:50% 59%;',
+    rala: 'clip-path:ellipse(17.5% 25.5% at 50% 49%);',
     arrugas: 'opacity:0.42;',
     cicatriz: 'opacity:0.8;transform:scale(0.8);transform-origin:62% 50%;',
   };
@@ -88,6 +93,31 @@
     rastas: [[14, 38, 62], [17, 30, 68], [22, 25, 74]],
     samurai: [[13, 43, 60.5], [16, 38, 62.5], [18.8, 35, 65.3], [22.5, 32, 68], [28, 30.6, 69], [37, 29.6, 70.2]],
     tupe: [[10, 37, 60], [15, 31, 66], [20, 29.3, 70], [30, 29.4, 70.4], [37, 29.9, 69.6]],
+  };
+
+  // La mandíbula de cada cabeza, de la mejilla a la barbilla (la otra mitad es igual): la cara va por delante de la ropa hasta aquí
+  const JAWS = {
+    ovalada: [[31, 50], [32.3, 57], [33.5, 63], [35.5, 67], [39, 72], [43, 76], [50, 76.7]],
+    cuadrada: [[30, 50], [30.5, 60], [31.5, 66], [35, 70], [40, 75], [44, 76.3], [50, 76.5]],
+    fina: [[31, 50], [32.5, 57], [35, 63], [39, 69], [44, 73], [50, 74]],
+    huesuda: [[31, 52], [32.8, 60], [34.5, 65.5], [37, 69], [41, 75], [44, 76.7], [50, 76.7]],
+    gordo: [[27.5, 50], [28.2, 60], [30, 68], [32, 73], [35, 77], [40, 80.5], [50, 82.5]],
+    viejo: [[30, 50], [30.7, 60], [31.5, 67], [35, 72], [39, 75], [43, 76.8], [50, 77]],
+    fuerte: [[31, 50], [33, 60], [36, 66], [40, 71], [45, 73.5], [50, 74]],
+    rellena: [[30.5, 52], [32.5, 60], [36, 66], [40, 71], [45, 74], [50, 74.5]],
+  };
+
+  // La talla de cada cabeza: cuánto se ensancha lo que lleva puesto. craneo: pelo, gorros y gafas; cara: barba y ropa.
+  // Medido sobre las láminas, con la ovalada como 1. Una cabeza nueva necesita su mandíbula en JAWS y su talla aquí
+  const SIZES = {
+    ovalada: { craneo: 1, cara: 1 },
+    cuadrada: { craneo: 1.03, cara: 1.05 },
+    fina: { craneo: 1.015, cara: 1 },
+    huesuda: { craneo: 1.015, cara: 1 },
+    gordo: { craneo: 1.1, cara: 1.13 },
+    viejo: { craneo: 1.06, cara: 1.06 },
+    fuerte: { craneo: 1.015, cara: 1 },
+    rellena: { craneo: 1.06, cara: 1.02 },
   };
 
   // Colores: filtros sobre la pintura
@@ -410,5 +440,5 @@
     los_mellizos: 'cuadrada rapado oscuro chandal desconfiados claro',
   };
 
-  IC.Faces = { PIECES, TWEAKS, SKULLS, SKINS, HAIRS, RECIPES: FACE_RECIPES };
+  IC.Faces = { PIECES, TWEAKS, SKULLS, JAWS, SIZES, SKINS, HAIRS, RECIPES: FACE_RECIPES };
 })(window);

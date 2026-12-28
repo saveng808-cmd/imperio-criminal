@@ -52,7 +52,7 @@
         <div class="fc-tabs" role="group" aria-label="Qué quieres cambiar">${Object.keys(TABS)
           .map((id) => `<button type="button" data-face="tab" data-id="${id}" aria-pressed="${id === tab}">${TABS[id]}</button>`)
           .join('')}</div>
-        <div class="fc-grid z-${tab}" data-key="${tab}">${IC.Face.options(tab).map(option).join('')}</div>
+        <div class="fc-grid z-${tab}" data-key="${tab}">${IC.Face.offer(tab, face[tab]).map(option).join('')}</div>
       </div>`;
   }
   const host = () => `<div class="fc fc-host">${editor()}</div>`;

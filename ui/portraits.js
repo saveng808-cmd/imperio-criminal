@@ -212,7 +212,9 @@
 
   // Por dónde asoma el pelo con algo en la cabeza, en tanto por ciento del cuadro. Con gorro, gorra o sombrero nace debajo y se
   // redondea a los lados. La capucha lo recoge todo dentro, y también la ropa: por fuera solo se ve ella
-  const HOOD = 'clip-path:polygon(50% 9%,60% 13%,68% 21%,75% 36%,78% 52%,77% 66%,73% 78%,68% 83%,50% 98%,32% 83%,27% 78%,23% 66%,22% 52%,25% 36%,32% 21%,40% 13%);';
+  const HOOD = [[50, 9], [60, 13], [68, 21], [75, 36], [78, 52], [77, 66], [73, 78], [68, 83], [50, 98], [32, 83], [27, 78], [23, 66], [22, 52], [25, 36], [32, 21], [40, 13]];
+  // El recorte, ensanchado desde el centro si hace falta
+  const clip = (points, wide) => `clip-path:polygon(${points.map(([x, y]) => `${(50 + (x - 50) * (wide || 1)).toFixed(1)}% ${y}%`).join(',')});`;
   // Con gorro y gorra sale en mechones: nace bajo el borde y se va abriendo. up: cuánto más arriba acaba ese borde
   const LOCKS = [[30, 30], [27, 47], [24.5, 49.5], [23.5, 53], [20.5, 54.5], [18.8, 58], [18.6, 61], [15.5, 63], [14, 67], [14, 70], [10.8, 72.5], [9, 77], [9, 80], [5, 84], [0, 90], [0, 100]];
   const locks = (up) => {
@@ -223,41 +225,51 @@
     gorro: locks(0),
     gorra: locks(10),
     fedora: 'clip-path:ellipse(45% 44% at 50% 78%);',
-    capucha: HOOD,
+    capucha: clip(HOOD),
   };
 
-  // El gorro de lana tapa las orejas: sin esto asoma un filo a cada lado
-  // cut: por dónde pasa el corte bajo el gorro; to: hasta qué altura, que cada cabeza tiene la oreja y la mandíbula en su sitio
-  const earsIn = (head) => {
-    const [cut, to] = { gordo: [27.4, 70], viejo: [30.4, 70] }[head] || [30, 59];
-    return `clip-path:polygon(26.8% 0,73.2% 0,73.2% 52%,${100 - cut}% 57%,${100 - cut}% ${to}%,100% ${to + 3}%,100% 100%,0 100%,0 ${to + 3}%,${cut}% ${to}%,${cut}% 57%,26.8% 52%);`;
+  // El gorro de lana tapa las orejas. La mandíbula no hay que mirarla: va aparte, por delante
+  const EARS_IN = [[27, 0], [73, 0], [73, 50], [66, 56], [66, 67], [100, 70], [100, 100], [0, 100], [0, 70], [34, 67], [34, 56], [27, 50]];
+
+  // La cara otra vez, sin el cuello, para que ninguna prenda le tape la mandíbula
+  const jawOf = (head) => {
+    const half = head && IC.Faces.JAWS[head.name];
+    if (!half) return '';
+    return clip(half.concat(half.slice(0, -1).reverse().map(([x, y]) => [100 - x, y])));
   };
 
   // El cráneo, solo hasta donde lo tapa el pelo. Con algo en la cabeza no hace falta: ya lo cubre
-  const skullIn = (hair) => {
+  const skullIn = (hair, wide) => {
     const rows = !hair ? null : IC.Faces.SKULLS[hair.name];
     if (!rows) return '';
     const low = rows[rows.length - 1][0];
-    const points = rows.map(([y, l]) => [l, y]).reverse().concat(rows.map(([y, , r]) => [r, y]), [[100, low], [100, 100], [0, 100], [0, low]]);
-    return `clip-path:polygon(${points.map(([x, y]) => `${x}% ${y}%`).join(',')});`;
+    const wider = (x) => 50 + (x - 50) * wide;
+    return clip(rows.map(([y, l]) => [wider(l), y]).reverse().concat(rows.map(([y, , r]) => [wider(r), y]), [[100, low], [100, 100], [0, 100], [0, low]]));
   };
 
   function paint(f, mood, attrs) {
     const move = (y, w) => `transform:translateY(${y.toFixed(2)}%) scaleX(${w.toFixed(3)});`;
     const hairColor = `filter:${f.hair};`;
     const underHat = f.gorro ? UNDER[f.gorro.name] || '' : '';
-    const hooded = f.gorro && f.gorro.name === 'capucha' ? HOOD : '';
+    const jaw = jawOf(f.cabeza);
+    // Todo lo que lleva puesto se ensancha a la medida de su cabeza
+    const { craneo, cara } = (f.cabeza && IC.Faces.SIZES[f.cabeza.name]) || { craneo: 1, cara: 1 };
+    const wide = (k) => (k === 1 ? '' : `scale:${k} 1;`);
+    const hat = f.gorro && f.gorro.name;
+    const hooded = hat === 'capucha' ? clip(HOOD, craneo / cara) : '';
+    const under = hat === 'gorro' ? clip(EARS_IN, craneo) : hat ? '' : skullIn(f.pelo, craneo);
     return `<div class="npc-sprite-frame mood-${mood}" ${attrs}><div class="face">${[
-      layer(f.cabeza, 'cabeza', `filter:${f.skin};${!f.gorro ? skullIn(f.pelo) : f.gorro.name === 'gorro' ? earsIn(f.cabeza && f.cabeza.name) : ''}`),
+      layer(f.cabeza, 'cabeza', `filter:${f.skin};${under}`),
+      layer(f.ropa, 'ropa', hooded + wide(cara)),
+      jaw && layer(f.cabeza, 'cabeza', `filter:${f.skin};${jaw}`),
       layer(f.marca, 'marca'),
       layer(f.ojos, 'ojos', move(f.eyeY, f.eyeW)),
       layer(f.nariz, 'nariz', move(f.noseY, f.noseW)),
       layer(f.boca, 'boca', move(f.mouthY, f.mouthW)),
-      layer(f.barba, 'barba', hairColor),
-      layer(f.ropa, 'ropa', hooded),
-      layer(f.gafas, 'gafas', `transform:translateY(${f.eyeY.toFixed(2)}%);`),
-      layer(f.pelo, 'pelo', hairColor + underHat),
-      layer(f.gorro, 'gorro'),
+      layer(f.barba, 'barba', hairColor + wide(cara)),
+      layer(f.gafas, 'gafas', `transform:translateY(${f.eyeY.toFixed(2)}%);${wide(craneo)}`),
+      layer(f.pelo, 'pelo', hairColor + underHat + wide(craneo)),
+      layer(f.gorro, 'gorro', wide(craneo)),
     ].join('')}</div></div>`;
   }
 
