@@ -209,6 +209,16 @@
   const LIQUID = { purple_drank: '#8d4bd0', extasis: '', mdma: '#d59a52', cristal: '#8fd3ea', cocaina: '#e9e3d5', sinteticos: '#3cc9dd' };
   const SHARD = { mdma: ['#dca45e', '#8a5a26'], cristal: ['#b9e6f4', '#5aa0bd'], cocaina: ['#f3efe6', '#b3a98f'], sinteticos: ['#8fe9f2', '#2a8a99'] };
 
+  // Los mismos cacharros, pintados (assets/era2). Lo blanco se tiñe del color de lo que se hace; las medidas salen de cada pieza
+  const PAINTED = P.has('matraz', 'garrafa', 'prensa', 'bandeja');
+  const dye = (d, c) => `<path d="${d}" fill="${c}" style="mix-blend-mode: multiply"/>`;
+  const prop = (inner) => `<g style="isolation: isolate">${inner}</g>`;
+  const paintedBurner = (c, on) => `${prop(`${P.fit('matraz', -33, -116.3, 64.3, 116.3)}${dye('M-11.700-63Q7-58.500 25.700-63A19 19 0 0 1 -11.700-63z', c)}`)}
+      ${on ? `<g transform="translate(7 -36) scale(0.5) translate(-7 13)"><path class="lb-flame" d="M7-13C-3-20 4-26 6-34c4 6 12 11 1 21z" fill="#ff9d2e" stroke="${INK}" stroke-width="2.600"/><path class="lb-flame" d="M7-14c-4-4-1-7 0-11 2 4 5 6 0 11z" fill="#ffe28a"/></g>` : ''}${bubbles(7, -50, 22, on)}`;
+  const paintedJug = (c, on) => `${prop(`${P.fit('garrafa', -28, -100, 46, 100)}${dye('M-26-32.500Q-5-27 16-32.500V-9Q15-3-5-2.500-25-3-26-9z', c)}`)}${on ? `<circle class="lb-drip" cx="-5" cy="-60" r="2.600" fill="${c}"/>` : ''}`;
+  const paintedPress = (c, on) => `${P.fit('prensa', -42, -116, 88.7, 116)}<path class="${on ? 'lb-press' : ''}" d="M-2-28.500v-3h15v3q-7 3-15 0z" fill="${c}" stroke="${INK}" stroke-width="1.500"/>`;
+  const paintedTray = (c) => prop(`${P.fit('bandeja', -52, -62.4, 104, 62.4)}${dye('M-32-24Q-22-38-8-46 2-54 12-46 24-39 34-34 32-28 16-24 6-17-6-17-24-19-32-24z', c)}`);
+
   // Lo que ya está hecho, amontonado a la derecha
   function pile(itemId, stamp, n) {
     if (!n) return '';
@@ -223,17 +233,18 @@
   // Lo que hay encima de la mesa. phase: 0 mezcla, 1 reposo, 2 lo suyo, 3 empaquetado; p: 0 a 1; on: hay alguien trabajando
   function gearOn(o) {
     if (!o.item) {
-      return `<g transform="translate(92 ${TOP})">${burner('#7e9aa0', false, false)}</g><g transform="translate(306 ${TOP})"><path d="M-40 0v-24h34V0zM0 0v-32h38V0z" fill="#a57b48" ${line(3)}/><path d="M-40-24l17-5 17 5M0-32l19-6 19 6" fill="none" ${line(2.4)}/><path d="M-27-24v10h8v-10M15-32v11h9v-11" fill="#d9bb84" stroke="${INK}" stroke-width="1.500"/></g>`;
+      return `<g transform="translate(92 ${TOP})">${PAINTED ? paintedBurner('#a9bcc0', false) : burner('#7e9aa0', false, false)}</g><g transform="translate(306 ${TOP})"><path d="M-40 0v-24h34V0zM0 0v-32h38V0z" fill="#a57b48" ${line(3)}/><path d="M-40-24l17-5 17 5M0-32l19-6 19 6" fill="none" ${line(2.4)}/><path d="M-27-24v10h8v-10M15-32v11h9v-11" fill="#d9bb84" stroke="${INK}" stroke-width="1.500"/></g>`;
     }
     const stamp = o.stamp || { shape: 'corona', color: 'rosa' };
     const c = LIQUID[o.item] || colorOf(stamp.color);
     const on = o.on;
-    const left = `<g transform="translate(92 ${TOP})">${o.phase === 0 ? tube(c) : ''}${burner(c, on && o.phase === 0, o.phase === 0)}</g>`;
+    const left = `<g transform="translate(92 ${TOP})">${o.phase === 0 && !PAINTED ? tube(c) : ''}${PAINTED ? paintedBurner(c, on && o.phase === 0) : burner(c, on && o.phase === 0, o.phase === 0)}</g>`;
+    const [jugOf, pressOf] = PAINTED ? [paintedJug, paintedPress] : [jug, press];
     let mid = '';
     if (o.phase === 1) mid = `<g transform="translate(300 ${TOP})">${cloth}</g><g transform="translate(250 ${TOP})">${timer}</g>`;
-    else if (o.item === 'purple_drank') mid = `<g transform="translate(${o.phase === 0 ? 300 : 282} ${TOP})">${jug(c, on && o.phase === 2)}</g>`;
-    else if (o.item === 'extasis' || o.item === 'cocaina') mid = `<g transform="translate(282 ${TOP})">${press(c, on && o.phase >= 2)}</g>`;
-    else mid = `<g transform="translate(294 ${TOP})">${o.phase === 0 ? jug(c, false) : tray(SHARD[o.item][0], SHARD[o.item][1], o.phase === 2 ? 7 : 4)}</g>`;
+    else if (o.item === 'purple_drank') mid = `<g transform="translate(${o.phase === 0 ? 300 : 282} ${TOP})">${jugOf(c, on && o.phase === 2)}</g>`;
+    else if (o.item === 'extasis' || o.item === 'cocaina') mid = `<g transform="translate(282 ${TOP})">${pressOf(c, on && o.phase >= 2)}</g>`;
+    else mid = `<g transform="translate(294 ${TOP})">${o.phase === 0 ? jugOf(c, false) : PAINTED ? paintedTray(SHARD[o.item][0]) : tray(SHARD[o.item][0], SHARD[o.item][1], o.phase === 2 ? 7 : 4)}</g>`;
     const done = o.phase < 2 ? 0 : o.phase === 2 ? 1 : Math.min(5, 2 + Math.floor((o.p - 0.8) * 20));
     return `${left}${mid}<g transform="translate(362 ${TOP})">${pile(o.item, stamp, done)}</g>`;
   }

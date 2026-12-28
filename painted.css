@@ -3,9 +3,9 @@
    Mientras no exista, manda el fondo prestado de dealer.css, haggle.css, jobs.css o lab.css. */
 
 /* --- LOS PROVEEDORES --- lo que se ve detrás de cada uno (el resto del fondo, en dealer.css) */
-.art-barberia .dl-scene[data-who='barbero'] { --scene: url('assets/era2/barberia.jpg'); --at: 60% 45%; }
+.art-barberia .dl-scene[data-who='barbero'] { --scene: url('assets/era2/barberia.jpg'); --at: 75% 45%; }
 .art-naviera .dl-scene[data-who='practico'] { --scene: url('assets/era2/naviera.jpg'); --at: 60% 45%; }
-.art-perrera .dl-scene[data-who='loba'], .art-perrera .dl-scene[data-who='perros'] { --scene: url('assets/era2/perrera.jpg'); --at: 60% 45%; }
+.art-perrera .dl-scene[data-who='loba'], .art-perrera .dl-scene[data-who='perros'] { --scene: url('assets/era2/perrera.jpg'); --at: 80% 45%; }
 
 /* --- LOS ENCARGOS, LA GUERRA, LAS CÁMARAS Y LA FICHA DE CADA UNO --- */
 .art-material .op-art[data-art='trastero'] { background: #14110f url('assets/era2/material.jpg') 50% 45% / cover; }

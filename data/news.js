@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'pintados', day: '2026-12-28', era: 1, title: 'Coches, garaje y locales pintados',
+      lines: [
+        'Los coches de la empresa, la avioneta y tu garaje están pintados a mano, cada uno con sus golpes y su óxido.',
+        'La barbería, la caseta del puerto y el local de los Perros ya tienen su propio sitio cuando vas a tratar.',
+        'En el laboratorio, el matraz, la garrafa, la prensa y la bandeja también son nuevos, y cogen el color de lo que prepares.',
+      ],
+    },
+    {
       id: 'gestoslado', day: '2026-12-28', title: 'El móvil, con un dedo',
       lines: [
         'Para guardar el móvil, deslízalo a un lado desde cualquier parte de la pantalla. En la pantalla de inicio también vale hacia arriba o hacia abajo. La X sigue donde estaba.',
