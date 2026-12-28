@@ -2,12 +2,5 @@
 
 /* --- TU NIVEL --- */
 .gd-leaf { flex: none; width: 40px; height: 40px; padding: 7px; border-radius: 10px; background: #24301f; fill: none; stroke: #9bd68a; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.gd-item .sk-bar i { background: linear-gradient(90deg, #3f7d3a, #8fd07c); }
-
-/* En la ficha ocupa la fila entera: no tiene racha ni sitio donde entrenarla */
-.sk-item.gd-item { display: flex; flex-direction: column; grid-column: 1 / -1; grid-row: auto; }
-.gd-how { max-width: 72ch; margin: 0; color: var(--text-muted); font-size: 0.86rem; line-height: 1.45; }
-@container (min-width: 720px) {
-  .gd-item dl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
-}
+.gd-how { max-width: 72ch; margin: 0; font-size: 1rem; line-height: 1.4; }
 

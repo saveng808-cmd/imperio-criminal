@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'habilidades', day: '2026-12-28', era: 0, title: 'Tus habilidades, en papel',
+      lines: [
+        'La ficha de habilidades es ahora una hoja dibujada: toca una y verás cómo mejorarla y lo que te da.',
+        'Una marca verde dice que hoy ya has cumplido, y una roja, que hoy toca o pierdes la racha.',
+        'Se acabaron las barras blancas a un lado de las ventanas.',
+      ],
+    },
+    {
       id: 'armario', day: '2026-12-28', era: 0, title: 'El armario, lleno',
       lines: [
         'Hay 57 piezas nuevas para hacer tu cara: cabezas, ojos, narices, bocas, peinados, ropa y gafas.',

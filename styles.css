@@ -40,6 +40,9 @@ html, body {
 body { overflow-x: clip; }
 /* Con una ventana abierta, lo de detrás no se mueve */
 html { scrollbar-gutter: stable; }
+/* Las barras de desplazamiento, finas y de madera: sin decirlo, algunos navegadores las pintan blancas */
+html { scrollbar-color: #7a5c38 transparent; }
+:where(body *) { scrollbar-width: thin; }
 html:has([role='dialog']:not(.hidden)), html:has([role='alertdialog']:not(.hidden)) { overflow: hidden; }
 @media (max-width: 700px) { html:has(#burner-phone:not(.hidden)) { overflow: hidden; } }
 

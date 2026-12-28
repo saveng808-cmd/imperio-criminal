@@ -101,8 +101,6 @@
     return `${crops} para el nivel ${goal}.${gift}`;
   }
 
-  const bar = (d) => `<div class="sk-bar" role="progressbar" aria-label="Jardinería" aria-valuenow="${d.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${d.pct}%"></i></div>`;
-
   // Tu nivel, en una medalla. Lo que falta para el siguiente está en la ficha de habilidades
   function panel(state) {
     const d = IC.Garden.view(state);
@@ -116,15 +114,9 @@
   // En la ficha de habilidades
   function card(state) {
     const d = IC.Garden.view(state);
-    const done = d.crops ? `Llevas ${d.crops === 1 ? '1 cosecha' : `${d.crops} cosechas`} de ${d.strains === 1 ? '1 variedad' : `${d.strains} variedades`}.` : '';
-    return `
-      <article class="sk-item gd-item">
-        <header>${LEAF}<div><h5>Jardinería</h5><span>${esc(d.title)}</span></div><strong class="sk-lvl" aria-label="Nivel ${d.lvl}">${d.lvl}</strong></header>
-        ${bar(d)}
-        <p class="sk-next">${nextText(d)}</p>
-        <p class="gd-how">Esta no se entrena: se aprende cultivando. Cuenta cada cosecha, y más si la has cuidado o si es una variedad nueva. También curar plagas y el consejo diario de Nico, el del Grow Shop. ${done}</p>
-        <dl>${d.perks.map((p) => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.now)}${p.next && p.next !== p.now ? `<em>${esc(p.next)}</em>` : ''}</dd></div>`).join('')}</dl>
-      </article>`;
+    const done = d.crops ? ` Llevas ${d.crops === 1 ? '1 cosecha' : `${d.crops} cosechas`} de ${d.strains === 1 ? '1 variedad' : `${d.strains} variedades`}.` : '';
+    const how = `<p class="gd-how">Se aprende cultivando: cada cosecha, cada plaga curada y el consejo diario de Nico, el del Grow Shop.${done}</p>`;
+    return IC.SkillsUI.sheet('jardineria', 'Jardinería', d, 0, nextText(d), how);
   }
 
   IC.GardenUI = { LEAF, status, urgent, odds, jar, brakes, brakeTip, vigourText: (v) => VIGOUR[v] || '', boost, panel, card, nameOf };

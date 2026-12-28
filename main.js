@@ -1428,6 +1428,10 @@
           if (IC.FX) IC.FX.playSfx('click');
           IC.SkillsUI.open(state);
           break;
+        case 'skill-pick':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.SkillsUI.pick(state, id);
+          break;
         case 'hide-bag':
           handleActionResult(IC.Actions.hideBag(state), 'stamp', btn);
           break;
