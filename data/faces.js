@@ -9,7 +9,8 @@
   const IC = (global.ImperioCriminal = global.ImperioCriminal || {});
 
   // [lámina, columnas, filas, nombres]. Los nombres con guion bajo final son de mujer; con guion bajo
-  // inicial, de hombre; sin guion, valen para cualquiera. El punto (.) marca los que solo salen por receta.
+  // inicial, de hombre; sin guion, valen para cualquiera. El punto (.), siempre el primero, marca los que solo salen por receta:
+  // las piezas nuevas lo llevan para que quien ya tenía una cara al azar no la cambie.
   const SHEETS = {
     cabeza: [
       ['cabezas', 2, 2, '_ovalada _cuadrada fina_ _huesuda'],
@@ -32,13 +33,19 @@
       ['pelos_2', 2, 2, '_rapado _rizado .entradas _undercut'],
       ['pelos_3', 2, 2, 'coleta_ pixie_ flequillo_ moño_'],
       ['pelos_4', 2, 2, '.afro .rastas .melena rizos_'],
+      ['pelos_5', 2, 2, '._tupe ._samurai ._tazon ._mullet'],
+      ['pelos_6', 2, 2, '.trenzas_ .ricitos .ladeado_ .recto_'],
     ],
-    barba: [['barbas', 2, 2, '_barbudo _perilla _bigote _barbita']],
+    barba: [
+      ['barbas', 2, 2, '_barbudo _perilla _bigote _barbita'],
+      ['barbas_2', 2, 2, '._profeta ._mostacho ._patillas ._perfilada'],
+    ],
     gorro: [['gorros', 2, 2, 'gorro gorra .fedora .capucha']],
     gafas: [['gafas', 2, 2, 'redondas .aviador pasta .parche']],
     ropa: [
       ['ropa', 2, 2, 'cuero sudadera .traje chandal'],
       ['ropa_2', 2, 2, 'vaquera .gabardina plumas cuello'],
+      ['ropa_3', 2, 2, '.cuadros .tropical .bomber .tirantes'],
     ],
     marca: [['marcas', 2, 2, '.cicatriz pecas .arrugas _demacrado']],
   };
@@ -58,7 +65,7 @@
           rows,
           index,
           rare: raw.startsWith('.'),
-          sex: raw.startsWith('_') ? 'm' : raw.endsWith('_') ? 'f' : '',
+          sex: /^\.?_/.test(raw) ? 'm' : raw.endsWith('_') ? 'f' : '',
         });
       })
     );
@@ -68,8 +75,19 @@
   const TWEAKS = {
     gorra: 'transform:translateY(-6.5%) scaleY(0.94);transform-origin:50% 40%;',
     bigote: 'transform:scale(0.7);transform-origin:50% 59%;',
+    mostacho: 'transform:scale(0.8);transform-origin:50% 59%;',
     arrugas: 'opacity:0.42;',
     cicatriz: 'opacity:0.8;transform:scale(0.8);transform-origin:62% 50%;',
+  };
+
+  // Peinados más estrechos que algunas cabezas: hasta dónde llega el pelo por encima de las orejas, para esconder el cráneo que
+  // sobresale. Por alturas, de arriba abajo: [alto, izquierda, derecha], en tanto por ciento del cuadro
+  const SKULLS = {
+    coleta: [[9, 41, 59.5], [13, 37.5, 63.5], [18, 36, 65], [22.5, 33.5, 66.2], [26.3, 31.3, 68.3], [30, 29.7, 69.7], [37, 28.8, 70.9]],
+    moño: [[9, 41, 60], [15, 37, 63], [20, 35.5, 64.5], [23, 32.5, 65.3], [26.3, 31.5, 67.2], [30, 30.2, 70], [37, 27.8, 72]],
+    rastas: [[14, 38, 62], [17, 30, 68], [22, 25, 74]],
+    samurai: [[13, 43, 60.5], [16, 38, 62.5], [18.8, 35, 65.3], [22.5, 32, 68], [28, 30.6, 69], [37, 29.6, 70.2]],
+    tupe: [[10, 37, 60], [15, 31, 66], [20, 29.3, 70], [30, 29.4, 70.4], [37, 29.9, 69.6]],
   };
 
   // Colores: filtros sobre la pintura
@@ -392,5 +410,5 @@
     los_mellizos: 'cuadrada rapado oscuro chandal desconfiados claro',
   };
 
-  IC.Faces = { PIECES, TWEAKS, SKINS, HAIRS, RECIPES: FACE_RECIPES };
+  IC.Faces = { PIECES, TWEAKS, SKULLS, SKINS, HAIRS, RECIPES: FACE_RECIPES };
 })(window);

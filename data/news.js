@@ -12,6 +12,7 @@
       id: 'gorros', day: '2026-12-28', era: 0, title: 'Los gorros, en su sitio',
       lines: [
         'La capucha recoge toda la melena, y con sombrero, gorra o gorro el pelo sale por debajo.',
+        'La coleta, el moño y las rastas ya no dejan ver el cráneo por los lados.',
         'Vale para tu cara y para la de todo el barrio. No hace falta que cambies nada.',
       ],
     },

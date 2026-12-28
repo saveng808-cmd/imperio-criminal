@@ -233,13 +233,22 @@
     return `clip-path:polygon(26.8% 0,73.2% 0,73.2% 52%,${100 - cut}% 57%,${100 - cut}% ${to}%,100% ${to + 3}%,100% 100%,0 100%,0 ${to + 3}%,${cut}% ${to}%,${cut}% 57%,26.8% 52%);`;
   };
 
+  // El cráneo, solo hasta donde lo tapa el pelo. Con algo en la cabeza no hace falta: ya lo cubre
+  const skullIn = (hair) => {
+    const rows = !hair ? null : IC.Faces.SKULLS[hair.name];
+    if (!rows) return '';
+    const low = rows[rows.length - 1][0];
+    const points = rows.map(([y, l]) => [l, y]).reverse().concat(rows.map(([y, , r]) => [r, y]), [[100, low], [100, 100], [0, 100], [0, low]]);
+    return `clip-path:polygon(${points.map(([x, y]) => `${x}% ${y}%`).join(',')});`;
+  };
+
   function paint(f, mood, attrs) {
     const move = (y, w) => `transform:translateY(${y.toFixed(2)}%) scaleX(${w.toFixed(3)});`;
     const hairColor = `filter:${f.hair};`;
     const underHat = f.gorro ? UNDER[f.gorro.name] || '' : '';
     const hooded = f.gorro && f.gorro.name === 'capucha' ? HOOD : '';
     return `<div class="npc-sprite-frame mood-${mood}" ${attrs}><div class="face">${[
-      layer(f.cabeza, 'cabeza', `filter:${f.skin};${f.gorro && f.gorro.name === 'gorro' ? earsIn(f.cabeza && f.cabeza.name) : ''}`),
+      layer(f.cabeza, 'cabeza', `filter:${f.skin};${!f.gorro ? skullIn(f.pelo) : f.gorro.name === 'gorro' ? earsIn(f.cabeza && f.cabeza.name) : ''}`),
       layer(f.marca, 'marca'),
       layer(f.ojos, 'ojos', move(f.eyeY, f.eyeW)),
       layer(f.nariz, 'nariz', move(f.noseY, f.noseW)),
