@@ -32,15 +32,16 @@
     'P0-P1 P1-P2 P2-P3 P3-P5 P0-E1 E1-E2 E2-E3 E3-E4 E4-D1 E2-C C-S1 P0-K1 K1-K2 K2-S1 K2-S3 S3-S4 S4-Q3 S1-T1 T1-S2 S2-D2 T1-T2 T2-T3 Q1-T3 T3-Q2 Q2-Q3 D1-D2 D1-N1 N1-N2 N2-D6 D6-D7 D7-D5 D5-D8 D8-D9 D9-D4 D2-R1 R1-R2 R2-D3 D3-R3 R3-D4 D2-G1 G1-G2 G2-G3 G3-D7 D4-PU D3-B2 B2-I3 Q1-I1 Q3-L1 L1-I7 I1-I2 I2-I3 I2-I7 I2-I5 I3-I4 I3-IA I4-I9 I4-I5 I4-IB I5-I6 I5-I8 I6-I7 I6-J1 I6-A2 A2-A1 I8-J2 J1-J2 J1-J3 J3-A5 A0-A1 A1-A3 A3-A4 A4-A5'
       .split(' ')
       .map((s) => s.split('-'));
-  // Dónde está cada sitio, qué dibujo de lugares.webp le toca y qué parte de él sale en la chincheta (en %)
+  // Dónde está cada sitio, qué dibujo de lugares.webp le toca qué parte de él sale en la chincheta (eye) y
+  // a qué altura se encuadra la foto de la ficha (high), las dos en %
   const SPOTS = {
-    growshop: { at: 'P3', pic: 2, eye: 51 },
-    callejon: { at: 'C', pic: 3, eye: 51 },
-    gimnasio: { at: 'G2', pic: 7, eye: 75 },
-    parque: { at: 'PU', pic: 5, eye: 63 },
-    piso: { at: 'I6', pic: 0, eye: 47 },
-    esquina: { at: 'J2', pic: 4, eye: 50 },
-    trastero: { at: 'A3', pic: 6, eye: 72 },
+    growshop: { at: 'P3', pic: 2, eye: 51, high: 45 },
+    callejon: { at: 'K2', pic: 3, eye: 51, high: 20 },
+    gimnasio: { at: 'G2', pic: 7, eye: 75, high: 35 },
+    parque: { at: 'PU', pic: 5, eye: 63, high: 90 },
+    piso: { at: 'I6', pic: 0, eye: 47, high: 85 },
+    esquina: { at: 'J2', pic: 4, eye: 50, high: 70 },
+    trastero: { at: 'A0', pic: 6, eye: 72, high: 22 },
   };
   // Los coches que se ven pasar: por dónde van y cuánto tardan
   const CARS = [
@@ -89,7 +90,7 @@
   // =========================================================================
   const nameOf = (state, id) => (state.era > 0 && id === 'piso' ? IC.Rooms.hqName(state) : IC.Barrio.placeName(id));
   const picOf = (state, id) => (state.era > 0 && id === 'piso' ? 1 : SPOTS[id].pic);
-  const art = (state, id) => `--c:${picOf(state, id) % 2};--r:${Math.floor(picOf(state, id) / 2)};--e:${state.era > 0 && id === 'piso' ? 52 : SPOTS[id].eye}`;
+  const art = (state, id) => `--c:${picOf(state, id) % 2};--r:${Math.floor(picOf(state, id) / 2)};--e:${state.era > 0 && id === 'piso' ? 52 : SPOTS[id].eye};--y:${state.era > 0 && id === 'piso' ? 45 : SPOTS[id].high}%`;
   const hereId = (state) => (state.street && state.street.location) || 'piso';
   const meets = (state, id) =>
     state.phone.messages

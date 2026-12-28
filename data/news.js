@@ -17,6 +17,10 @@
       ],
     },
     {
+      id: 'mapaentero', day: '2026-12-28', title: 'El mapa, bien encuadrado',
+      lines: ['Ya no asoma la pantalla de detrás al abrirlo, los nombres no se pisan y las fotos de cada sitio salen enteras. Los proveedores están ahora junto a los muelles.'],
+    },
+    {
       id: 'dineronuevo', day: '2026-12-28', title: 'Dinero que parece dinero',
       lines: ['Cuando un cliente te paga en mano, saca billetes arrugados y monedas de metal, cada uno con su color y su tamaño.'],
     },
