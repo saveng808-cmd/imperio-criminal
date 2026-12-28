@@ -187,6 +187,7 @@
       IC.View.renderDealerModal(state, IC.View.getActiveDealerId(), true);
     }
     IC.GrowShop.refresh(state);
+    IC.StreetUI.refresh();
     IC.BreedUI.refresh(state);
     IC.SkillsUI.refresh(state);
     lastStructuralRenderSig = computeStructuralSignature(state);
@@ -469,6 +470,7 @@
         IC.HqUI.closeBed();
         IC.BoardUI.close();
         IC.Fresh.close();
+        IC.StreetUI.close();
         IC.View.hideWeedTooltip();
       }
     });
@@ -1928,6 +1930,7 @@
     IC.View.renderActiveTab(state, tickNow, true);
     IC.SkillsUI.refresh(state);
     IC.GrowShop.refresh(state);
+    IC.StreetUI.refresh();
     IC.BreedUI.refresh(state);
     const card = document.getElementById('weed-hover-card');
     if (!card || card.classList.contains('hidden')) IC.Phone.render(state, tickNow, true);
@@ -2041,6 +2044,7 @@
     IC.State.migrateSingleSave();
     bindEvents();
     IC.Coop.setRemoteSender(IC.Net.sendAction);
+    IC.StreetUI.init({ state: () => state });
     IC.Fresh.init({
       toast: IC.View.showToast,
       inGame: () => playing || IC.Coop.isGuest(),

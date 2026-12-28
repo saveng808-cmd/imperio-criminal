@@ -651,7 +651,7 @@
 
       return `
       <div class="stage-wrap">
-      <div class="scene-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
+      <div class="scene-stage sr-stage phase-${IC.State.getDayPhase(state.worldMinutes || 570).id}">
         ${IC.HoodArt.render(state)}
         <div class="scene-vignette"></div>
         ${IC.PatioUI.weather(state, 'barrio')}
@@ -665,7 +665,7 @@
           </div>
         </div>
       </div>
-      <div class="scene-pins">${IC.BarrioUI.panel(state) || IC.MatesUI.panel(state) || lootBubbleHtml + hotspotsHtml + IC.MatesUI.pins(state) + IC.BarrioUI.spots(state, 'piso')}</div>
+      <div class="scene-pins">${IC.BarrioUI.panel(state) || IC.MatesUI.panel(state) || lootBubbleHtml + hotspotsHtml + IC.MatesUI.pins(state) + IC.BarrioUI.spots(state, 'piso') + IC.StreetUI.pin(state)}</div>
       <p class="stage-note">Entra en tu local para plantar y guardar${IC.Lab.isOpen(state) ? ', y en el laboratorio para hacer lo demás' : ''}. Toca los demás edificios para comprarlos o mejorarlos.</p>
       ${IC.SkillsUI.panel(state)}
       </div>

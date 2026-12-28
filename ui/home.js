@@ -136,7 +136,7 @@
     if (kept) return go(kept.id, LACKS[kept.lack.kind], 'Ver');
     const cash = state.henchmen.reduce((n, h) => n + (h.life && h.life.off && h.life.off.why === 'jail' ? 0 : Math.floor(h.pendingCash || 0)), 0);
     if (state.staff && state.staff.dryV && state.cash >= 100 && S.count(state, 'chaval')) return { text: 'Tu gente no tiene nada que vender', label: 'Comprar', action: 'crew-view', id: 'comprar' };
-    const desk = IC.Lab.isOpen(state) ? state.lab.desks.slice(0, IC.Lab.deskCount(state)).findIndex((d) => !d.batch && IC.Lab.chemistOf(state, d) && !IC.Lab.chemistOf(state, d).life.off) : -1;
+    const desk = IC.Lab.isOpen(state) ? (state.lab.desks || []).slice(0, IC.Lab.deskCount(state)).findIndex((d) => !d.batch && IC.Lab.chemistOf(state, d) && !IC.Lab.chemistOf(state, d).life.off) : -1;
     if (desk >= 0) return { text: `${first(IC.Lab.chemistOf(state, state.lab.desks[desk]).name)} no tiene nada que hacer en el laboratorio`, label: 'Ir', action: 'goto-lab', id: String(desk) };
     // Con un contable, el dinero llega solo
     if (cash >= 200 && !S.count(state, 'contable')) return { text: `Tu gente te guarda ${money(cash)}`, label: 'Cobrar', action: 'collect-all-worker-cash' };

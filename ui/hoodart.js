@@ -60,7 +60,7 @@
     return `
       <svg class="scene-stage-img" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Tu barrio visto desde arriba">
         <defs><filter id="hood-soft" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="${H + 80}"><feGaussianBlur stdDeviation="7"/></filter></defs>
-        ${blur}${image(src(BASE))}${layers.join('')}
+        ${blur}${image(src(BASE))}${layers.join('')}${IC.StreetUI.layer(state)}
       </svg>`;
   }
 

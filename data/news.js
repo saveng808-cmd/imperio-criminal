@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'calleviva', day: '2026-12-28', era: 1, title: 'La calle cambia contigo',
+      lines: [
+        'El barrio ya no son solo tus edificios. Con tu respeto se encienden ventanas, abren tiendas y tu nombre sube a una azotea.',
+        'También verás aparcados los coches de la empresa, a tu gente en las esquinas y a las patrullas cuando llevas mucho calor.',
+        'El Franquicias alquila la tienda de enfrente, y algunas historias dejan algo en la calle para siempre. Toca «La calle» para saber qué es cada cosa y qué viene después.',
+      ],
+    },
+    {
       id: 'rival', day: '2026-12-28', era: 1, title: 'El Franquicias',
       lines: [
         'Hay alguien nuevo en tu barrio: Germán, «El Franquicias». Vende lo mismo que tú, pero con toldo y tarjeta de cliente.',

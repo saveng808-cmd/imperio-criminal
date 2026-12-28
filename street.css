@@ -1,0 +1,70 @@
+/* Imperio Criminal — street.css
+   La calle del barrio (ui/street.js): lo que se enciende, se mueve y aparca, y la hoja que lo cuenta. */
+
+.sr-street { pointer-events: none; }
+.sr-pane { fill: #f5b04a; opacity: 0.82; }
+.sr-glass { fill: #eda544; }
+.sr-glass.foe { fill: #f3cb5e; }
+.sr-floor { fill: #ffbb55; opacity: 0.26; }
+
+.sr-sign text { font-family: var(--font-serif); font-weight: 900; text-anchor: middle; letter-spacing: 0.5px; }
+.sr-board { fill: #6b5138; }
+.sr-sign text { fill: #f1dfb4; }
+.sr-glow { fill: none; }
+.sr-sign.bulbs .sr-board { fill: #7c2117; }
+.sr-sign.bulbs text { fill: #ffe7a6; }
+.sr-sign.bulbs circle { fill: #fff0b0; stroke: #ff9d2e; stroke-width: 1; animation: sr-blink 2.4s steps(1) infinite; }
+.sr-sign.bulbs circle:nth-of-type(odd) { animation-delay: -1.2s; }
+.sr-sign.bulbs .sr-glow { fill: url(#sr-gold); }
+.sr-sign.neon .sr-board { fill: #1a1020; }
+.sr-sign.neon text { fill: #ffd9f0; stroke: #ff4fa8; stroke-width: 1.4; paint-order: stroke; }
+.sr-sign.neon .sr-glow { fill: url(#sr-pink); }
+.sr-sign.off .sr-glow { fill: none; }
+.sr-sign.off text { fill: #8a7a62; stroke: none; }
+.sr-sign.off circle { fill: #6b5a44; stroke: none; animation: none; }
+
+.sr-siren circle { animation: sr-siren 1.2s steps(1) infinite; }
+.sr-siren .blue { animation-delay: -0.6s; }
+.sr-bulb { fill: var(--c); stroke: #120d0a; stroke-width: 1.2; animation: sr-dim 2s ease-in-out var(--d) infinite; }
+.sr-walk { animation: sr-walk 9s ease-in-out var(--d) infinite; }
+.sr-idle { animation: sr-idle 3.4s ease-in-out var(--d) infinite; }
+.sr-sway { animation: sr-sway 3s ease-in-out var(--d) infinite; }
+.sr-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: sr-tail 0.7s ease-in-out infinite alternate; }
+@keyframes sr-blink { 50% { fill: #a4632a; } }
+@keyframes sr-siren { 0% { opacity: 0.85; } 50% { opacity: 0.08; } }
+@keyframes sr-dim { 50% { opacity: 0.55; } }
+@keyframes sr-walk { 50% { transform: translate(13px, 5px); } }
+@keyframes sr-idle { 50% { transform: translateY(-1px); } }
+@keyframes sr-sway { 50% { transform: translate(2px, -2px); } }
+@keyframes sr-tail { to { transform: rotate(24deg); } }
+
+.sr-lamp { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.sr-lamp .halo { fill: none; stroke: none; }
+.sr-pin .sr-lamp { display: block; width: 15px; height: 24px; }
+.sr-pin.fresh .bldg-pin-card { --ring: #ffc23d; }
+.sr-pin.fresh small { color: #ffd77a; }
+
+.sr-win { width: min(480px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 16px 20px 20px; border: 3px solid var(--tinta); border-radius: 17px 12px 18px 13px / 13px 18px 12px 17px; background: linear-gradient(#f9ecce, #e7d2a4); color: #2a1a0e; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.7); }
+.sr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sr-head h2 { margin: 0; color: #2a1a0e; font-family: var(--font-serif); font-size: 1.65rem; line-height: 1.15; text-wrap: balance; }
+.sr-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; padding: 0; border: 0; border-radius: 9px; background: none; color: #4a3420; font-size: 1.15rem; cursor: pointer; }
+.sr-x:hover { background: rgba(60, 40, 12, 0.14); }
+.sr-win button:focus-visible { outline: 3px solid #1c6130; outline-offset: 2px; }
+.sr-lamps { display: flex; justify-content: space-around; margin: 10px 0 12px; padding: 12px 8px 8px; border: 3px solid var(--tinta); border-radius: 12px 15px 11px 14px / 14px 11px 15px 12px; background: linear-gradient(#262129, #3a3230); color: #75695c; }
+.sr-lamps .sr-lamp { width: 42px; height: 70px; overflow: visible; }
+.sr-lamps .sr-lamp.on { color: #f4d9a0; }
+.sr-lamps .sr-lamp.on .halo { fill: #ffb43d; opacity: 0.4; }
+.sr-next { margin: 0; font-size: 1.04rem; line-height: 1.45; }
+.sr-next b { color: #1c6130; white-space: nowrap; }
+.sr-list { display: grid; gap: 9px; margin: 14px 0 0; padding: 14px 0 0; border-top: 2px dashed #a98754; list-style: none; }
+.sr-list li { display: flex; align-items: center; gap: 11px; font-size: 1rem; line-height: 1.35; }
+.sr-list svg { flex: none; width: 27px; height: 27px; fill: none; stroke: #8a4a12; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
+@media (max-width: 700px) {
+  .scene-pins .sr-pin { grid-column: 1 / -1; }
+  /* Taparía la esquina de las tiendas, y el nombre ya está en el botón de tu local */
+  .sr-stage .stage-title-pill { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-street * { animation: none !important; }
+}
