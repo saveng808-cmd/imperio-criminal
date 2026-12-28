@@ -10,10 +10,13 @@
 /* --- LOS ENCARGOS, LA GUERRA, LAS CÁMARAS Y LA FICHA DE CADA UNO --- */
 .art-material .op-art[data-art='trastero'] { background: #14110f url('assets/era2/material.jpg') 50% 45% / cover; }
 .art-lab_mesa .op-art[data-art='lab'] { background: #14110f url('assets/era2/lab_mesa.jpg') 50% 40% / cover; }
-.art-after .op-art[data-art='puerta'] { background: #14110f url('assets/era2/after.jpg') 50% 45% / cover; }
-.art-reservado .op-art[data-art='mesa'] { background: #14110f url('assets/era2/reservado.jpg') 50% 55% / cover; }
-.art-desguace .op-art[data-art='desguace'] { background: #14110f url('assets/era2/desguace.jpg') 50% 55% / cover; }
-.art-nave .op-art[data-art='muelles'] { background: #14110f url('assets/era2/nave.jpg') 50% 55% / cover; }
+.op-art[data-art='after'] { background: #14110f url('assets/era2/after.jpg') 50% 50% / cover; }
+.op-art[data-art='reservado'] { background: #14110f url('assets/era2/reservado.jpg') 50% 50% / cover; }
+.op-art[data-art='desguace'] { background: #14110f url('assets/era2/desguace.jpg') 50% 60% / cover; }
+.op-art[data-art='nave'] { background: #14110f url('assets/era2/nave.jpg') 50% 55% / cover; }
+.op-art[data-art='carretera'] { background: #14110f url('assets/era2/carretera.jpg') 50% 60% / cover; }
+.op-art[data-art='garaje'] { background: #14110f url('assets/era2/garaje.jpg') 50% 55% / cover; }
+.op-art[data-art='despacho'] { background: #14110f url('assets/era2/despacho.jpg') 50% 50% / cover; }
 
 /* --- LA CARRETERA --- el coche que va de viaje, entre los dos guardarraíles (ui/deals.js) */
 .art-carretera .ng-road:not(.fly) i { height: auto; max-width: 560px; aspect-ratio: 4.06; border: 2px solid #000; border-radius: 8px; background: #14110f url('assets/era2/carretera.jpg') 0 65.8% / 100% auto no-repeat; overflow: hidden; }

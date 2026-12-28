@@ -15,11 +15,11 @@
   // =========================================================================
   const JOBS = {
     helados: {
-      who: 'ms_renata', name: 'Renata', tag: 'Heladera', title: 'La furgoneta de los helados', art: 'desguace', pay: 460,
+      who: 'ms_renata', name: 'Renata', tag: 'Heladera', title: 'La furgoneta de los helados', art: 'carretera', pay: 460,
       hola: ['Soy Renata, la de los helados. Este año el verano no llega y las facturas sí.', 'Unas cajas de tabaco sin sello tienen que cruzar la ciudad debajo de la vainilla. Son tres trabajos distintos y yo solo sé hacer helados.'],
       posts: [
         { kind: 'prepara', name: 'Cargar', que: 'cargar la furgoneta', icon: 'maletin', roles: ['jardinero', 'quimico'], place: 'El almacén de Renata', art: 'trastero', moment: 'eq_vainilla' },
-        { kind: 'conduce', name: 'Conducir', que: 'llevar la furgoneta', icon: 'volante', roles: ['conductor'], place: 'De camino a la playa', art: 'desguace', moment: 'eq_musiquilla' },
+        { kind: 'conduce', name: 'Conducir', que: 'llevar la furgoneta', icon: 'volante', roles: ['conductor'], place: 'De camino a la playa', art: 'carretera', moment: 'eq_musiquilla' },
         { kind: 'cara', name: 'Dar la cara', que: 'hablar con el del chiringuito', icon: 'charla', roles: ['chaval', 'jefe'], place: 'El chiringuito', art: 'muelles', moment: 'eq_chiringuito' },
       ],
     },
@@ -37,7 +37,7 @@
       hola: ['Soy Nieves, la de la copistería. He copiado muchas cosas, pero nunca un cuadro.', 'Un hotel ha pagado por un original y lo que tiene es un póster. Quieren cambiarlo antes de que venga la prensa. Que nadie note nada, claro.'],
       posts: [
         { kind: 'prepara', name: 'La copia', que: 'envejecer la copia', icon: 'matraz', roles: ['quimico', 'contable'], place: 'La trastienda de Nieves', art: 'trastero', moment: 'eq_copia' },
-        { kind: 'conduce', name: 'El traslado', que: 'llevar el cuadro sin una arruga', icon: 'volante', roles: ['conductor'], place: 'De camino al hotel', art: 'desguace', moment: 'eq_marco' },
+        { kind: 'conduce', name: 'El traslado', que: 'llevar el cuadro sin una arruga', icon: 'volante', roles: ['conductor'], place: 'De camino al hotel', art: 'carretera', moment: 'eq_marco' },
         { kind: 'cara', name: 'El experto', que: 'hacer de experto en arte', icon: 'charla', roles: ['jefe', 'contable'], place: 'El salón del hotel', art: 'mesa', moment: 'eq_experto' },
       ],
     },
@@ -46,7 +46,7 @@
       hola: ['Lola, del gimnasio. En el almacén de las colchonetas hay una timba. Había, si te das prisa.', 'A las doce viene una inspección. Hay que sacar tres mesas, la ruleta y a un señor que se niega a irse.'],
       posts: [
         { kind: 'prepara', name: 'Desmontar', que: 'desmontar las mesas', icon: 'puno', roles: ['maton', 'jardinero'], place: 'El almacén del gimnasio', art: 'callejon', moment: 'eq_ruleta' },
-        { kind: 'conduce', name: 'La mudanza', que: 'llevar las mesas a otro sitio', icon: 'volante', roles: ['conductor'], place: 'La furgoneta de Lola', art: 'desguace', moment: 'eq_mudanza' },
+        { kind: 'conduce', name: 'La mudanza', que: 'llevar las mesas a otro sitio', icon: 'volante', roles: ['conductor'], place: 'La furgoneta de Lola', art: 'carretera', moment: 'eq_mudanza' },
         { kind: 'cara', name: 'La inspección', que: 'recibir a la inspección', icon: 'charla', roles: ['jefe', 'chaval'], place: 'La puerta del gimnasio', art: 'puerta', moment: 'eq_inspeccion' },
       ],
     },
@@ -54,9 +54,9 @@
       who: 'ms_baltasar', name: 'Baltasar', tag: 'Capitán sin barco', title: 'El contenedor 1147', art: 'muelles', pay: 540,
       hola: ['Aquí Baltasar. Capitán. El barco se lo quedó el banco, el título no.', 'Hay un contenedor de colonia de imitación que nadie reclama. Yo sé cuál es. Me faltan papeles, ruedas y alguien que sepa cobrar.'],
       posts: [
-        { kind: 'prepara', name: 'Los papeles', que: 'arreglar los papeles del muelle', icon: 'libro', roles: ['contable', 'quimico'], place: 'La oficina del muelle', art: 'mesa', moment: 'eq_albaran' },
+        { kind: 'prepara', name: 'Los papeles', que: 'arreglar los papeles del muelle', icon: 'libro', roles: ['contable', 'quimico'], place: 'La oficina del muelle', art: 'despacho', moment: 'eq_albaran' },
         { kind: 'conduce', name: 'El camión', que: 'sacar el contenedor del puerto', icon: 'volante', roles: ['conductor'], place: 'La salida del puerto', art: 'muelles', moment: 'eq_barrera' },
-        { kind: 'cara', name: 'El cobro', que: 'cobrar al mayorista', icon: 'puno', roles: ['maton', 'chaval'], place: 'La nave del mayorista', art: 'desguace', moment: 'eq_mayorista' },
+        { kind: 'cara', name: 'El cobro', que: 'cobrar al mayorista', icon: 'puno', roles: ['maton', 'chaval'], place: 'La nave del mayorista', art: 'nave', moment: 'eq_mayorista' },
       ],
     },
   };

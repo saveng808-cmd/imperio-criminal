@@ -244,7 +244,7 @@
           say: ['Me han dicho en el ayuntamiento que con firmas se lo piensan. Pensar no los he visto nunca, pero las firmas las quiero.', 'Tú ves a mucha gente. Pásales la hoja. Quien no sepa firmar, que dibuje un banco.'],
         },
         almacen: {
-          do: 'scene', path: ['banco_1', 'banco_2', 'banco_3'], art: 'trastero', place: 'El almacén municipal', zone: 'callejon', hours: [21, 29], energy: 18, label: 'Ir a por el banco', next: 'sitio',
+          do: 'scene', path: ['banco_1', 'banco_2', 'banco_3'], art: 'nave', place: 'El almacén municipal', zone: 'callejon', hours: [21, 29], energy: 18, label: 'Ir a por el banco', next: 'sitio',
           say: ['¡Cuarenta y dos firmas y seis bancos dibujados! Las he llevado yo. Me han dado el número 4.318. Van por el doce.', 'Así que plan B. Los bancos viejos los guardan en el almacén municipal, detrás de El Callejón. De noche solo hay un vigilante, y duerme sentado.'],
           task: 'De noche, saca el banco del Pipas del almacén municipal. Está en El Callejón.',
           lose: ['Cuarenta bancos iguales y el vigilante con insomnio. Mañana libra, que me lo ha dicho él.'],
@@ -704,7 +704,7 @@
           task: 'Averigua dónde guarda la libreta: cena en El Callejón.',
         },
         libreta: {
-          do: 'scene', path: ['libreta_1', 'dentro', 'libreta_2'], art: 'puerta', place: 'La trastienda del bar', zone: 'callejon', hours: [23, 30], energy: 15, next: 'decidir',
+          do: 'scene', path: ['libreta_1', 'dentro', 'libreta_2'], art: 'after', place: 'La trastienda del bar', zone: 'callejon', hours: [23, 30], energy: 15, next: 'decidir',
           say: ['¿En una caja de puros, en la trastienda? Veinte años prestando dinero y la guarda como mi abuela.', 'Cierran a las once.'],
           task: 'Coge la libreta de Don Ginés cuando cierre el bar.', label: 'Entrar en la trastienda',
           lose: ['Me han dicho que hubo jaleo. ¿La tienes? ¿No? Pues a respirar, y otro día.'],
@@ -804,13 +804,13 @@
           say: ['¿Lleno? No está lleno desde el Mundial.', 'Tú díselo a los tuyos. Yo pongo cacahuetes.'],
         },
         lleno: {
-          do: 'scene', path: ['billar_1', 'cobro', 'billar_2'], help: 0.12, helpText: 'El billar está lleno y todos miran', art: 'mesa', place: 'El billar de Tomás', zone: 'callejon', hours: [20, 28], energy: 14, next: 'despues',
+          do: 'scene', path: ['billar_1', 'cobro', 'billar_2'], help: 0.12, helpText: 'El billar está lleno y todos miran', art: 'after', place: 'El billar de Tomás', zone: 'callejon', hours: [20, 28], energy: 14, next: 'despues',
           say: ['¡Hay cola! ¡En mi billar! He tenido que sacar las sillas de la terraza, y no tengo terraza.', 'Vienen a partir de las ocho.'],
           task: 'Planta cara a los sobrinos de Don Ginés en el billar, en El Callejón.', label: 'Entrar en el billar',
           lose: ['Se han llevado dos tacos y la bola ocho. Han dicho que mañana vuelven. ¿Tú vuelves?'],
         },
         viernes: {
-          do: 'scene', path: ['billar_1', 'cobro', 'billar_2'], art: 'mesa', place: 'El billar de Tomás', zone: 'callejon', hours: [20, 28], energy: 14, next: 'despues',
+          do: 'scene', path: ['billar_1', 'cobro', 'billar_2'], art: 'after', place: 'El billar de Tomás', zone: 'callejon', hours: [20, 28], energy: 14, next: 'despues',
           say: ['Vale. Tú y yo. Dos contra dos.', 'Bueno, uno y medio contra dos. Vienen a partir de las ocho.'],
           task: 'Planta cara a los sobrinos de Don Ginés en el billar, en El Callejón.', label: 'Entrar en el billar',
           lose: ['Se han llevado dos tacos y la bola ocho. Han dicho que mañana vuelven. ¿Tú vuelves?'],
@@ -1069,7 +1069,7 @@
           say: ['Bonito nombre. He visto cosas peores ganar.', 'Ahora necesito diez gramos de los buenos. El jurado son tres y catan como seis.'],
         },
         jurado: {
-          do: 'scene', path: ['copa_1', 'copa_2'], art: 'mesa', place: 'Un sótano con alfombras', hours: [17, 28], energy: 12, label: 'Presentarte ante el jurado', task: 'Preséntate ante el jurado de la Copa.',
+          do: 'scene', path: ['copa_1', 'copa_2'], art: 'reservado', place: 'Un sótano con alfombras', hours: [17, 28], energy: 12, label: 'Presentarte ante el jurado', task: 'Preséntate ante el jurado de la Copa.',
           say: ['Ya la han olido. Uno ha pedido un vaso de agua, y eso es buenísimo.', 'La final es esta noche, a partir de las cinco. Ven con ropa sin agujeros.'],
           grades: [[0.95, 'fin:oro'], [0.5, 'fin:plata'], [0, 'fin:madera']],
         },
@@ -1101,7 +1101,7 @@
           ],
         },
         nave: {
-          do: 'scene', path: ['robo_1', 'robo_2', 'robo_3'], art: 'desguace', place: 'La nave vieja del polígono', hours: [20, 29], energy: 10, label: 'Ir a la nave', task: 'Lleva la bolsa a la nave del polígono.',
+          do: 'scene', path: ['robo_1', 'robo_2', 'robo_3'], art: 'nave', place: 'La nave vieja del polígono', hours: [20, 29], energy: 10, label: 'Ir a la nave', task: 'Lleva la bolsa a la nave del polígono.',
           say: ['Perfecto. A partir de las ocho, y ven sin compañía.', 'Me ha dicho que aparques dentro. Qué detalle, ¿no?'],
           grades: [[0.5, 'casa'], [0, 'casa']], saves: true, after: 'casa', heading: 'Era una trampa', mood: 'worried',
         },
@@ -1268,7 +1268,7 @@
           say: ['Un viaje de prueba. Cien gramos, al pueblo de al lado. Van debajo de las coronas.', 'Quien los espera paga por adelantado y por encima de lo normal, por la presentación.'],
         },
         viaje: {
-          do: 'scene', path: ['coche_1', 'coche_2'], art: 'parque', place: 'La carretera del cementerio', hours: [8, 20], energy: 12, label: 'Subir al coche', next: 'socias',
+          do: 'scene', path: ['coche_1', 'coche_2'], art: 'carretera', place: 'La carretera del cementerio', hours: [8, 20], energy: 12, label: 'Subir al coche', next: 'socias',
           task: 'Acompaña a Amparo en el viaje. Sale de día, entre las 8:00 y las 20:00.',
           say: ['Todo cargado. Huele a crisantemos y a otra cosa.', 'Yo conduzco despacio y usted pone cara de pena. Salimos de día, que de noche un coche así da miedo.'],
           lose: ['Hemos dado la vuelta a tiempo. La mercancía está bien y yo he envejecido.', 'Mañana lo intentamos por otro camino.'],
@@ -1307,7 +1307,7 @@
           ],
         },
         cena: {
-          do: 'scene', path: ['banda_1', 'banda_2'], art: 'mesa', place: 'La cena de tu gente', hours: [20, 27], energy: 12, label: 'Sentarte a la mesa', next: 'fin:banda',
+          do: 'scene', path: ['banda_1', 'banda_2'], art: 'reservado', place: 'La cena de tu gente', hours: [20, 27], energy: 12, label: 'Sentarte a la mesa', next: 'fin:banda',
           task: 'Ve a la cena de tu gente, a partir de las 20:00.',
           say: ['Han llorado con el microondas. Lo han puesto donde estaba el santo.', 'Esta noche hay cena, a partir de las ocho. Y hay baile. Punto cuatro.'],
           lose: ['La cena se ha acabado antes del postre. Mañana repetimos, que ha sobrado de todo.'],
@@ -1345,7 +1345,7 @@
           say: ['Lo primero: que esa noche no haya un coche patrulla en la puerta. Da mala imagen y aparcan fatal.', 'Lo segundo ya te lo diré, que me estoy poniendo nervioso.'],
         },
         cena: {
-          do: 'scene', path: ['cena_1', 'cena_2', 'cena_3'], art: 'mesa', place: 'El restaurante de Bruno', hours: [19, 25], energy: 12, label: 'Ponerte el delantal', next: 'nota',
+          do: 'scene', path: ['cena_1', 'cena_2', 'cena_3'], art: 'reservado', place: 'El restaurante de Bruno', hours: [19, 25], energy: 12, label: 'Ponerte el delantal', next: 'nota',
           task: 'Echa una mano a Bruno la noche de la crítica, a partir de las 19:00.',
           say: ['Calle tranquila. Hasta se ha parado alguien a oler una maceta.', 'Es hoy. Se me ha ido el camarero y te he planchado un delantal. No me digas que no.'],
           lose: ['No era ella. Era su hermana, que tenía hambre. La de verdad viene mañana.', 'He vuelto a planchar el delantal.'],
@@ -1682,7 +1682,7 @@
           say: ['Primero, que se relajen antes del aperitivo. Todos. Los trescientos.', 'Doscientos cincuenta gramos de la buena. Paga mi madre, así que no regatees a la baja.'],
         },
         fiesta: {
-          do: 'scene', path: ['boda_1', 'boda_2', 'boda_3'], art: 'mesa', place: 'Una finca con vistas a dos bandas', hours: [18, 30], energy: 20, pass: 0.95, label: 'Entrar en la boda', next: 'tarta',
+          do: 'scene', path: ['boda_1', 'boda_2', 'boda_3'], art: 'reservado', place: 'Una finca con vistas a dos bandas', hours: [18, 30], energy: 20, pass: 0.95, label: 'Entrar en la boda', next: 'tarta',
           task: 'Que la boda de Estrella no acabe en guerra. Empieza a las 18:00.',
           say: ['Mi tío lleva una hora riéndose con un salero. Funciona.', 'Empieza a las seis. Ponte algo bonito y lleva zapatos con los que se pueda correr.'],
           lose: ['Hemos parado la boda en el segundo plato. El tercero volaba.', 'Repetimos mañana. El cura dice que es la primera vez que hace dos partes.'],

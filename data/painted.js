@@ -1,7 +1,9 @@
 // Imperio Criminal — data/painted.js
 // Lo escribe tools/hornear-era2.ps1: lo que ya está pintado en assets/era2 y su medida. No se toca a mano.
 (window.ImperioCriminal = window.ImperioCriminal || {}).PaintedList = {
+  after: [1280, 720, 'jpg'],
   almacen: [1280, 720, 'jpg'],
+  armario_2: [1280, 1024, 'jpg'],
   avion: [460, 202, 'png'],
   bandeja: [340, 116, 'png'],
   bandeja_vacia: [300, 124, 'png'],
@@ -23,6 +25,7 @@
   cristal: [200, 240, 'png'],
   cristal_color: [200, 240, 'png'],
   cuarto: [1280, 720, 'jpg'],
+  desguace: [1280, 720, 'jpg'],
   despacho: [1280, 720, 'jpg'],
   extasis_bolsa: [201, 240, 'png'],
   extasis_bolsa_amarillo: [201, 240, 'png'],
@@ -45,6 +48,7 @@
   garaje: [1280, 720, 'jpg'],
   garrafa: [152, 340, 'png'],
   gato: [240, 151, 'png'],
+  invernadero: [1280, 1024, 'jpg'],
   joyas: [240, 220, 'png'],
   lab_mesa: [1280, 720, 'jpg'],
   lab_mesa_2: [1280, 720, 'jpg'],
@@ -53,6 +57,7 @@
   mdma: [201, 240, 'png'],
   mdma_color: [201, 240, 'png'],
   mudanzas: [460, 340, 'png'],
+  nave: [1280, 720, 'jpg'],
   naviera: [1280, 720, 'jpg'],
   pano: [240, 118, 'png'],
   perrera: [1280, 720, 'jpg'],
@@ -61,6 +66,7 @@
   purple_drank: [110, 240, 'png'],
   purple_drank_color: [110, 240, 'png'],
   reloj: [207, 240, 'png'],
+  reservado: [1280, 720, 'jpg'],
   sinteticos: [110, 240, 'png'],
   sinteticos_color: [110, 240, 'png'],
   tapadera: [1280, 720, 'jpg'],

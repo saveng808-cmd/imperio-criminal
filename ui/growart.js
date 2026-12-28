@@ -46,8 +46,8 @@
   }
 
   // Ventilador sujeto al poste de la izquierda. Con el clima controlado, además una pantalla con los grados
-  function fan(lvl) {
-    if (lvl < 1) return '';
+  function fan(lvl, panel) {
+    if (lvl < 1) return ''; // panel: el armario pintado ya trae su termómetro
     const r = lvl >= 2 ? 20 : 16;
     const rim = lvl >= 2 ? '#d9dee2' : '#aeb6bc';
     return `
@@ -62,27 +62,28 @@
         <path d="M${-r} 0H${r}M0 ${-r}V${r}" stroke="${rim}" stroke-width="0.8" opacity="0.8"/><circle r="3.6" fill="${rim}" stroke="${INK}" stroke-width="1.6"/>
         ${lvl >= 2 ? `<circle cx="${r - 2}" cy="${r - 2}" r="2.2" fill="#6ee7a0"/>` : ''}
       </g>
-      ${lvl >= 3 ? `<g transform="translate(296 150)"><rect width="46" height="30" rx="4" fill="#1d2226" stroke="${INK}" stroke-width="3.4"/><rect x="5" y="5" width="36" height="14" rx="2" fill="#0d2a1b"/><text x="23" y="16" text-anchor="middle" font-family="Consolas,monospace" font-size="11" font-weight="700" fill="#7ff0a8">24°C</text><circle cx="12" cy="24.500" r="1.900" fill="#6ee7a0"/><circle cx="19" cy="24.500" r="1.900" fill="#facc15"/></g>` : ''}`;
+      ${lvl >= 3 && !panel ? `<g transform="translate(296 150)"><rect width="46" height="30" rx="4" fill="#1d2226" stroke="${INK}" stroke-width="3.4"/><rect x="5" y="5" width="36" height="14" rx="2" fill="#0d2a1b"/><text x="23" y="16" text-anchor="middle" font-family="Consolas,monospace" font-size="11" font-weight="700" fill="#7ff0a8">24°C</text><circle cx="12" cy="24.500" r="1.900" fill="#6ee7a0"/><circle cx="19" cy="24.500" r="1.900" fill="#facc15"/></g>` : ''}`;
   }
 
   // El armario por dentro: pintura entera, con el foco del color de tus lámparas
   function indoorBack(o) {
+    const fine = o.lampsLvl >= 3 && IC.Painted.has('armario_2');
     return `
-      <image href="${o.lampsLvl >= 3 && IC.Painted.has('armario_2') ? IC.Painted.src('armario_2') : 'assets/cultivo/armario.jpg'}" x="-4" y="0" width="388" height="310" preserveAspectRatio="none"/>
+      <image href="${fine ? IC.Painted.src('armario_2') : 'assets/cultivo/armario.jpg'}" x="-4" y="0" width="388" height="310" preserveAspectRatio="none"/>
       ${o.lampsLvl >= 2 ? `<rect width="380" height="310" fill="${LAMPS[Math.min(3, o.lampsLvl)]}" style="mix-blend-mode:color" opacity="0.32"/>` : ''}
-      ${fan(o.fanLvl || 0)}
+      ${fan(o.fanLvl || 0, fine)}
       ${o.dryLvl >= 1 ? `<g transform="translate(-40 -6)">${dehumidifier(o.dryLvl)}</g>` : ''}`;
   }
 
   // La parcela: pintura entera con el montículo en el centro. La luz cambia con la hora; de noche manda la farola
   function outdoorBack(o) {
     const DAY = { manana: 'brightness(1.5) saturate(0.85) hue-rotate(-6deg)', tarde: 'brightness(1.3) saturate(1.05) sepia(0.18)', noche: 'brightness(0.92)', madrugada: 'brightness(0.74) saturate(0.85) hue-rotate(8deg)' };
+    const glass = o.coverLvl >= 2 && IC.Painted.has('invernadero'); // Con el invernadero pintado, el dibujado y los postes sobran
     const posts =
       o.dryLvl >= 1
-        ? `<g filter="url(#ga-ink)" stroke="${INK}" stroke-width="2"><path d="M 36 84 h 8 v 168 h -8 z M 336 84 h 8 v 168 h -8 z" fill="#5c4028"/></g>
+        ? `${glass ? '' : `<g filter="url(#ga-ink)" stroke="${INK}" stroke-width="2"><path d="M 36 84 h 8 v 168 h -8 z M 336 84 h 8 v 168 h -8 z" fill="#5c4028"/></g>`}
            <path d="M 40 96 Q 190 118 340 96" fill="none" stroke="${INK}" stroke-width="4"/><path d="M 40 96 Q 190 118 340 96" fill="none" stroke="#c39a66" stroke-width="2.2"/>`
         : '';
-    const glass = o.coverLvl >= 2 && IC.Painted.has('invernadero'); // Con el invernadero pintado, el dibujado sobra
     const cover = glass
       ? ''
       : o.coverLvl >= 2
@@ -198,7 +199,7 @@
   }
 
   function preload() {
-    IC.Plants.keep(['assets/cultivo/armario.jpg', 'assets/cultivo/parcela.jpg', POTS[1].src, POTS[2].src, POTS[3].src, CANS[1], CANS[2], CANS[3]]);
+    IC.Plants.keep(['assets/cultivo/armario.jpg', 'assets/cultivo/parcela.jpg', POTS[1].src, POTS[2].src, POTS[3].src, CANS[1], CANS[2], CANS[3]].concat(['armario_2', 'invernadero'].filter((n) => IC.Painted.has(n)).map(IC.Painted.src)));
     IC.Plants.preload();
   }
 

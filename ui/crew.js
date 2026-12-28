@@ -40,8 +40,8 @@
     const off = h.life.off;
     if (off) return off.why === 'viaje' ? 'muelles' : off.why === 'jail' ? 'puerta' : 'fachada';
     if (h.guard) return IC.WarData.PLACES[h.guard].art;
-    if (h.work.trip) return 'desguace';
-    return { jardinero: 'trastero', chaval: ['esquina', 'callejon', 'parque'][IC.State.hashString(h.id) % 3], conductor: 'desguace', maton: 'puerta', quimico: 'lab' }[h.role] || 'mesa';
+    if (h.work.trip) return 'carretera';
+    return { jardinero: 'trastero', chaval: ['esquina', 'callejon', 'parque'][IC.State.hashString(h.id) % 3], conductor: 'garaje', maton: 'puerta', quimico: 'lab' }[h.role] || 'mesa';
   };
 
   function whenSaid(state, v) {

@@ -15,11 +15,11 @@
   // Cómo es cada barrio cuando vas a por él
   const PLACES = {
     muelles_sur: { art: 'muelles', local: 'La caseta del muelle nueve' },
-    distrito_financiero: { art: 'mesa', local: 'La oficina de la planta doce' },
+    distrito_financiero: { art: 'despacho', local: 'La oficina de la planta doce' },
     barrio_asfalto: { art: 'callejon', local: 'El taller de la persiana roja' },
     suburbio_digital: { art: 'puerta', local: 'El sótano de los servidores' },
     mercado_viejo: { art: 'trastero', local: 'El almacén de las subastas' },
-    zona_industrial: { art: 'desguace', local: 'La nave de empaquetado' },
+    zona_industrial: { art: 'nave', local: 'La nave de empaquetado' },
   };
 
   // =========================================================================

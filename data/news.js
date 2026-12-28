@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'pintados3', day: '2026-12-28', era: 0, title: 'Sitios nuevos para los encargos',
+      lines: [
+        'El desguace, la nave del polígono, el reservado, la trastienda del garito y la carretera tienen su propio dibujo en encargos y misiones.',
+        'Con las mejores lámparas, tu armario se ve reformado por dentro.',
+        'Y si le compras el invernadero a Nico, la parcela se cubre de verdad.',
+      ],
+    },
+    {
       id: 'pintados2', day: '2026-12-28', era: 1, title: 'La clínica, el bar y la carretera',
       lines: [
         'La clínica y el bar tapadera se ven por dentro, y tus coches viajan de noche por una carretera de verdad.',
