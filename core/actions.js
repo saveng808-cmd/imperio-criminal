@@ -2100,6 +2100,16 @@
 
     const refName = msg.referredByName || 'tu contacto';
     const friend = (state.phone.contacts || []).find((c) => c.id === msg.referredById) || null;
+    const nameless = /^(Desconocido|Número|Primo de)/.test(msg.sender);
+    const vMin = Math.floor(state.worldMinutes);
+    // En su chat se ve lo que le preguntas y lo que contesta
+    const talk = (answer) => ({
+      text: answer,
+      chatLog: [
+        { from: 'me', text: IC.Voice.say(friend, nameless ? 'aval_yo_nadie' : 'aval_yo', { quien: IC.State.firstName(msg.sender) }), vMin },
+        { from: 'client', text: answer, vMin },
+      ],
+    });
 
     if (msg.isTrap) {
       msg.vetResult = 'trap';
@@ -2110,7 +2120,7 @@
         sender: refName,
         roleTag: 'Confirmación',
         kind: 'boss_note',
-        text: IC.Voice.say(friend, 'aval_no', { quien: `«${msg.sender.replace(/"/g, '')}»` }),
+        ...talk(IC.Voice.say(friend, nameless ? 'aval_no_nadie' : 'aval_no', { quien: IC.State.firstName(msg.sender) })),
         status: 'read',
         ts,
         expiresAt: 0,
@@ -2128,7 +2138,7 @@
         sender: refName,
         roleTag: 'Confirmación',
         kind: 'boss_note',
-        text: IC.Voice.say(friend, 'aval_si', { quien: IC.State.firstName(msg.sender) }),
+        ...talk(IC.Voice.say(friend, 'aval_si', { quien: IC.State.firstName(msg.sender) })),
         status: 'read',
         ts,
         expiresAt: 0,

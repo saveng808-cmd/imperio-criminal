@@ -157,16 +157,23 @@ body:has(#modal-deal:not(.hidden)) #phone-banner-host { display: none; }
 /* El dinero */
 .deal-money { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; text-align: center; }
 .deal-cash { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 12px 6px 8px; border: 0; border-radius: 12px; background: none; touch-action: none !important; }
-.deal-cash:disabled { filter: saturate(0.5) brightness(0.62); }
+.deal-cash:disabled { filter: saturate(0.8) brightness(0.78); }
 .deal-cash:not(:disabled) { cursor: grab !important; }
 .deal-cash:not(:disabled) .deal-bills { animation: dealOffer 1.1s ease-in-out infinite; }
 @keyframes dealOffer { 50% { transform: translateY(-7px); } }
 .deal-cash > strong { font-size: 27px; line-height: 1; text-shadow: 0 2px 6px #000; }
-.deal-bills { position: relative; display: block; width: 130px; height: 78px; }
-.deal-bill { position: absolute; left: 14px; top: 12px; width: 104px; height: 56px; border: 2.5px solid #000; border-radius: 4px; background: radial-gradient(circle at 70% 50%, rgba(255, 255, 255, 0.32) 0 12px, transparent 13px), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.09) 0 2px, transparent 2px 6px), linear-gradient(120deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c)); transform: translateX(var(--x)) rotate(var(--r)); transform-origin: 50% 160%; }
-.deal-bill b { position: absolute; left: 7px; top: 3px; font: 900 17px/1 var(--font-serif); color: rgba(0, 0, 0, 0.72); }
-.deal-coins { display: flex; margin-top: -10px; }
-.deal-coin { display: grid; place-items: center; width: 27px; height: 27px; margin: 0 -2px; border: 2.5px solid #000; border-radius: 50%; background: radial-gradient(circle, #d8c58a 52%, #b9b9b4 56%); color: #2a2110; font: 900 13px/1 var(--font-serif); }
+.deal-bills { position: relative; display: grid; justify-items: center; align-content: end; width: 100%; height: 118px; pointer-events: none; }
+.deal-fan { position: absolute; left: 50%; bottom: 16px; width: 0; height: 74px; }
+.deal-fan img { position: absolute; left: -61px; bottom: 0; width: calc(122px * var(--w)); height: auto; transform: rotate(var(--r)); transform-origin: 50% 190%; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55)); }
+.deal-coins { position: relative; display: flex; }
+.deal-coins img { width: 45px; height: auto; margin: 0 -3px; transform: translateY(var(--y)) rotate(var(--r)); filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.6)); }
+.deal-coins.only { align-self: center; }
+.deal-coins.only img { width: 62px; }
+@media (min-width: 1000px) {
+  .deal-bills { height: 142px; }
+  .deal-fan img { left: -78px; width: calc(156px * var(--w)); }
+  .deal-coins img { width: 52px; }
+}
 .deal-owe { margin-top: 8px; font-size: 13.5px; text-shadow: 0 1px 3px #000; }
 .deal-owe span { display: block; }
 .deal-owe button { margin-top: 8px; padding: 8px 13px; border: 2px solid #000; border-radius: 7px; background: #7e2f24; font-weight: 600; }

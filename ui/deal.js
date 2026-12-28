@@ -41,33 +41,6 @@
   }
 
   // --- DIBUJOS ---
-  const BILLS = [
-    [100, '#5f8f63'],
-    [50, '#c2803f'],
-    [20, '#44749f'],
-    [10, '#b4544c'],
-    [5, '#84918c'],
-  ];
-  function cashHtml(amount) {
-    const out = [];
-    let rest = Math.max(0, Math.round(amount));
-    BILLS.forEach(([value, color]) => {
-      while (rest >= value && out.length < 7) {
-        out.push(`<i class="deal-bill" style="--c:${color}"><b>${value}</b></i>`);
-        rest -= value;
-      }
-    });
-    const mid = (out.length - 1) / 2;
-    const bills = out.map((b, i) => b.replace('style="', `style="--r:${((i - mid) * 7).toFixed(1)}deg;--x:${((i - mid) * 9).toFixed(1)}px;`)).join('');
-    let coins = '';
-    for (let i = 0; i < 4 && rest > 0; i++) {
-      const v = rest >= 2 ? 2 : 1;
-      coins += `<i class="deal-coin">${v}</i>`;
-      rest -= v;
-    }
-    return `<span class="deal-bills">${bills}</span>${coins ? `<span class="deal-coins">${coins}</span>` : ''}`;
-  }
-
   function bagHtml(l) {
     const q = quality(l.qualityId);
     const right = l.strainId === d.agreed.strainId;
@@ -112,7 +85,7 @@
     const pays = d.short ? d.msgShort : d.agreed.price;
     el.classList.toggle('ready', ready);
     $('.deal-cash').disabled = !ready;
-    $('.deal-cash').innerHTML = `${cashHtml(pays)}<strong>${IC.State.dots(pays)} €</strong>`;
+    $('.deal-cash').innerHTML = `${IC.Cash.html(pays)}<strong>${IC.State.dots(pays)} €</strong>`;
     $('.deal-owe').innerHTML = d.short
       ? `<span>Y te deja a deber ${IC.State.dots(d.agreed.price - pays)} €</span><button data-deal="demand" ${ready ? '' : 'disabled'}>O los ${IC.State.dots(d.agreed.price)} € o nada</button>`
       : `<span>${ready ? 'Coge el dinero para cerrar el pase' : 'Primero, la bolsa'}</span>`;

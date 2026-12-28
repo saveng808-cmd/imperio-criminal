@@ -1,6 +1,8 @@
 // Imperio Criminal — ui/swipe.js
-// Gestos con el dedo (o con el ratón): el móvil se guarda empujándolo hacia arriba desde la barra de abajo o tirando de su
-// cabecera hacia abajo, y los avisos se quitan arrastrándolos a un lado o hacia arriba. Estilos en phone.css.
+// Gestos con el dedo (o con el ratón): el móvil se guarda deslizándolo a un lado desde cualquier parte. En la pantalla de
+// inicio vale también hacia arriba o hacia abajo, y con la cabecera y la fila de botones de abajo. El borde de abajo del
+// todo es del teléfono de verdad: ahí manda su propio gesto, así que nada puede depender de esa franja. Los avisos se quitan
+// arrastrándolos a un lado o hacia arriba. Estilos en phone.css.
 
 (function (global) {
   'use strict';
@@ -19,15 +21,27 @@
     if (note) return { el: note, kind: 'note' };
     const phone = document.getElementById('burner-phone');
     if (!phone || !phone.contains(t) || t.closest('input, textarea, select')) return null;
-    if (t.closest('.ph-homebar')) return { el: phone, kind: 'up' };
-    if (t.closest('.ph-status, .ph-head')) return { el: phone, kind: 'down' };
-    return null;
+    const free = !!t.closest('.ph-app.still');
+    return { el: phone, kind: 'phone', side: !slides(t, phone), up: free || !!t.closest('.ph-homebar, .ph-dock'), down: free || !!t.closest('.ph-status, .ph-head') };
+  }
+
+  // Si lo que tocas se desliza de lado por su cuenta, se le deja
+  function slides(t, top) {
+    for (let e = t; e && e !== top; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
+    return false;
+  }
+
+  // En el inicio, si cabe todo sin bajar, el dedo es entero para guardar el móvil (phone.css)
+  function fit() {
+    const app = document.getElementById('phone-screen-body');
+    const box = app && app.querySelector('.ph-scroll');
+    if (app) app.classList.toggle('still', !!box && box.clientHeight > 0 && app.classList.contains('is-home') && box.scrollHeight <= box.clientHeight + 1);
   }
 
   function down(e) {
     if (d || e.button > 0 || !e.isPrimary) return;
     const w = what(e.target);
-    if (w) d = Object.assign(w, { x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: '', id: e.pointerId, trail: [[e.timeStamp, e.clientX, e.clientY]] });
+    if (w) d = Object.assign(w, { x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: '', t: e.timeStamp, id: e.pointerId, trail: [[e.timeStamp, e.clientX, e.clientY]] });
   }
 
   // Hacia donde no toca, apenas cede
@@ -40,7 +54,7 @@
     if (!d.axis) {
       if (Math.hypot(d.dx, d.dy) < START) return;
       d.axis = Math.abs(d.dx) > Math.abs(d.dy) ? 'x' : 'y';
-      if (d.kind !== 'note' && d.axis === 'x') {
+      if (d.kind === 'phone' && !(d.axis === 'x' ? d.side && Math.abs(d.dx) > Math.abs(d.dy) * 1.3 : d.dy < 0 ? d.up : d.down)) {
         d = null;
         return;
       }
@@ -57,9 +71,10 @@
       d.el.style.translate = d.axis === 'x' ? `${d.dx}px 0` : `0 ${only(d.dy, -1)}px`;
       d.el.style.opacity = String(Math.max(0.25, 1 - Math.abs(d.axis === 'x' ? d.dx : Math.min(0, d.dy)) / 260));
     } else {
-      const y = only(d.dy, d.kind === 'up' ? -1 : 1);
-      d.el.style.translate = `0 ${y}px`;
-      d.el.style.scale = String(1 - Math.min(0.12, Math.abs(y) / 2600));
+      if (!d.sign) d.sign = Math.sign(d.axis === 'x' ? d.dx : d.dy);
+      const n = only(d.axis === 'x' ? d.dx : d.dy, d.sign);
+      d.el.style.translate = d.axis === 'x' ? `${n}px 0` : `0 ${n}px`;
+      d.el.style.scale = String(1 - Math.min(0.12, Math.abs(n) / 2600));
     }
   }
 
@@ -101,19 +116,23 @@
     const rest = e.timeStamp - last[0] > 90; // Lo ha dejado quieto antes de soltar
     const speed = rest ? 0 : (last[i] - first[i]) / Math.max(16, last[0] - first[0]);
     const n = g.axis === 'x' ? g.dx : g.dy;
+    const quick = Math.abs(n) / Math.max(16, e.timeStamp - g.t) > FAST / 2; // El tirón cuenta si todo el gesto ha sido rápido
     const cancelled = e.type === 'pointercancel';
     if (g.kind === 'note') {
       const good = g.axis === 'x' || n < 0;
-      const far = Math.abs(n) > BANNER[g.axis] || (Math.abs(speed) > FAST && speed * n > 0);
+      const far = Math.abs(n) > BANNER[g.axis] || (quick && Math.abs(speed) > FAST && speed * n > 0);
       if (cancelled || !good || !far) return leave(g.el);
       return leave(g.el, { translate: g.axis === 'x' ? `${Math.sign(n) * 420}px 0` : '0 -120px', opacity: '0' }, () => g.el.remove());
     }
-    const sign = g.kind === 'up' ? -1 : 1;
-    const far = n * sign > 110 || (n * sign > 24 && speed * sign > FAST);
+    const { sign } = g;
+    const far = n * sign > (g.axis === 'x' ? 90 : 110) || (quick && n * sign > 24 && speed * sign > FAST);
     if (cancelled || !far) return leave(g.el);
     if (IC.FX) IC.FX.playSfx('click');
-    leave(g.el, { translate: `0 ${sign * window.innerHeight}px`, scale: '0.88', opacity: '0.4' }, () => IC.Phone.toggle(false));
+    leave(g.el, { translate: g.axis === 'x' ? `${sign * 460}px 0` : `0 ${sign * window.innerHeight}px`, scale: '0.88', opacity: '0.4' }, () => IC.Phone.toggle(false));
   }
+
+  window.addEventListener('resize', fit);
+  IC.Swipe = { fit };
 
   document.addEventListener('pointerdown', down, true);
   document.addEventListener('pointermove', move, true);

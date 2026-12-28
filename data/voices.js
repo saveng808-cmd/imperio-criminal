@@ -925,6 +925,11 @@
     // =======================================================================
     // PREGUNTAS POR ALGUIEN QUE DICE VENIR DE SU PARTE
     // =======================================================================
+    // Lo que le escribes tú. {n}: a quién se lo preguntas
+    aval_yo: ['Ey, {n}. Me ha escrito {quien} y dice que va de tu parte. ¿Le has pasado tú mi número?', '{n}, una cosa: ¿conoces a {quien}? Me ha escrito y dice que te conoce.', 'Oye, ¿tú le has dado mi número a {quien}? Me acaba de escribir.', '{n}, me ha hablado {quien} diciendo que viene por ti. ¿Es de fiar?', 'Buenas, {n}. ¿Te suena {quien}? Quiere quedar y dice que os conocéis.', '¿Quién es {quien}? Me escribe de tu parte y prefiero preguntarte antes.'],
+    // Cuando no se sabe ni cómo se llama
+    aval_yo_nadie: ['Ey, {n}. Me ha escrito alguien sin nombre y dice que va de tu parte. ¿Le has pasado tú mi número?', '{n}, ¿le has dado mi número a alguien? Me escriben de tu parte y no dicen ni quién son.', 'Oye, me ha escrito un número que no conozco y te nombra a ti. ¿Sabes quién es?'],
+    aval_no_nadie: ['¿Sin nombre? Mala señal. Yo no le he dado tu número a nadie. No vayas.', 'Ni idea de quién es. Alguien está usando mi nombre. Ten cuidado.', '¡Ni de broma! Si fuera cosa mía, te habría avisado. Bloquea ese número.'],
     aval_no: {
       all: ['¡Ni de broma! Yo no le he dado tu número a {quien}. Huele a poli o a palo. Bloquea ese número.', '¿{quien}? No sé quién es. Y si no lo sé yo, mala señal. No vayas.', 'Yo a {quien} no le conozco de nada. Alguien está usando mi nombre. Ten cuidado.'],
       mayor: ['A {quien} no le conozco, y mira que conozco gente. No vayas.'],

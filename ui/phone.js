@@ -1103,6 +1103,7 @@
     if (talk && !sameView) IC.TalkUI.settle();
     if (app === 'jobs') IC.View.updateCountdownsInPlace(now, state); // Las entregas en camino se rellenan sin repintar
     IC.ChatFx.after(root, was, sameView);
+    IC.Swipe.fit();
   }
 
   // --- NAVEGAR ---
@@ -1178,6 +1179,7 @@
       // Lo que se pintó con el móvil guardado no pudo bajar hasta el último mensaje
       const chat = el.querySelector('.is-thread .ph-scroll');
       if (chat) chat.scrollTop = chat.scrollHeight;
+      IC.Swipe.fit();
     }
     IC.LiveUI.again();
   }

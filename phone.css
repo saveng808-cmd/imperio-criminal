@@ -76,7 +76,8 @@
 .ph-homebar::after { content: ''; position: absolute; left: 50%; top: 8px; width: 116px; height: 4px; margin-left: -58px; border-radius: 4px; background: rgba(242, 235, 224, 0.4); }
 .ph-homebar:hover::after { background: var(--ink); }
 /* Lo que se arrastra con el dedo (ui/swipe.js) */
-.ph-homebar, .ph-status, .ph-head, .ph-banner { touch-action: none; -webkit-user-select: none; user-select: none; }
+.ph-homebar, .ph-dock, .ph-status, .ph-head, .ph-banner, .ph-app.still .ph-scroll { touch-action: none; -webkit-user-select: none; user-select: none; }
+.ph-scroll { touch-action: pan-y; }
 .ph.dragging { will-change: translate, scale; animation: none; }
 .ph.dragging .ph-homebar::after { background: var(--ink); }
 .ph-banner.dragging { transition: none; }

@@ -9,12 +9,20 @@
 
   IC.News = [
     {
-      id: 'gestos', day: '2026-12-28', title: 'El móvil, con un dedo',
+      id: 'gestoslado', day: '2026-12-28', title: 'El móvil, con un dedo',
       lines: [
-        'Para guardar el móvil, desliza hacia arriba desde la barra de abajo o tira de la parte de arriba hacia abajo. La X sigue donde estaba.',
+        'Para guardar el móvil, deslízalo a un lado desde cualquier parte de la pantalla. En la pantalla de inicio también vale hacia arriba o hacia abajo. La X sigue donde estaba.',
         'Si ya estás en la pantalla de inicio, también se guarda tocando la barra de abajo.',
         'Los avisos se quitan deslizándolos a un lado o hacia arriba.',
       ],
+    },
+    {
+      id: 'dineronuevo', day: '2026-12-28', title: 'Dinero que parece dinero',
+      lines: ['Cuando un cliente te paga en mano, saca billetes arrugados y monedas de metal, cada uno con su color y su tamaño.'],
+    },
+    {
+      id: 'quienes', day: '2026-12-28', title: '¿Le has pasado tú mi número?',
+      lines: ['Cuando preguntas por alguien que no conoces, en el chat se ve también lo que has escrito tú, no solo la respuesta.'],
     },
     {
       id: 'calidadclara', day: '2026-12-28', title: 'Qué calidad saldrá, sin líos',
