@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'reformas', day: '2026-12-28', era: 1, title: 'Tu local se reforma de verdad',
+      lines: [
+        'Desde el nivel 4, el almacén, tu cuarto y el despacho de tu local se ven reformados. El garaje, también desde el nivel 4.',
+        'La mesa del laboratorio con el mejor equipo estrena sala.',
+        'Al repasar una tanda, lo que ha salido mal se ve pintado: bolsas rotas, botes sin tapón y pastillas partidas.',
+      ],
+    },
+    {
       id: 'pintados3', day: '2026-12-28', era: 0, title: 'Sitios nuevos para los encargos',
       lines: [
         'El desguace, la nave del polígono, el reservado, la trastienda del garito y la carretera tienen su propio dibujo en encargos y misiones.',
