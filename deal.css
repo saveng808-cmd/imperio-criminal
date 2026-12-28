@@ -103,6 +103,7 @@
 .deal-bag { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 7px 4px 5px; border: 0; border-radius: 9px; background: rgba(12, 13, 9, 0.5); touch-action: none !important; }
 .deal-bag[data-lot] { cursor: grab !important; }
 .deal-bag.other { opacity: 0.62; }
+.deal-slots:not(:has(.deal-bag[data-lot]:not(.other))) .deal-bag.other { opacity: 1; }
 .deal-bag.dead { opacity: 0.4; font-size: 28px; }
 .deal-bag[data-empty] { opacity: 0.4; }
 .deal-bag.exact { box-shadow: inset 0 0 0 2px var(--gold); }
@@ -247,6 +248,7 @@ body:has(#modal-deal:not(.hidden)) #phone-banner-host { display: none; }
 .scene-client-card.early .scene-client-info { border-top-color: #6b6055; }
 .scene-client-info strong { display: block; font-family: var(--font-serif); font-size: 1.15rem; }
 .scene-client-info p { margin: 2px 0 9px; font-size: 0.86rem; color: #d3c8b8; }
+.scene-client-info .btn + .btn { margin-top: 7px; }
 .scene-client-info .btn { width: 100%; min-height: 40px; justify-content: center; font-size: 0.92rem; }
 @media (max-width: 700px) {
   .scene-client-card { width: 172px; }

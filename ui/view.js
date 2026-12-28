@@ -477,15 +477,18 @@
           const early = Math.max(0, (m.meetAtV || 0) - vCurr);
           // Vale con llevar algo de esa variedad en bolsas: darle de menos o de otra calidad es cosa tuya
           const hasAny = !!m.bag || IC.Stash.list(state, 'out').some((l) => l.strainId === ag.strainId && l.pack && l.pack <= IC.Stash.POCKET);
+          const pass = !hasAny && IC.Stash.canPass(state, m); // Llevas otra: puedes intentar colársela
           const how = hasAny ? '' : (IC.Stash.statusOf(state, m) || {}).how;
           const body =
             early > 0
               ? `<strong>${esc(m.sender)}</strong><p>Llega a las ${IC.State.formatVirtualHM(m.meetAtV)}, faltan ${early} min</p>${
                   IC.Coop.getPresence(state) ? '' : `<button class="btn btn-amber" data-action="wait-meetup" data-id="${m.id}">Esperar aquí</button>`
                 }`
-              : `<strong>${esc(m.sender)}</strong><p>${ag.grams}g de ${stName} por ${IC.State.dots(ag.price)}€. Se va a las ${IC.State.formatVirtualHM(m.expiresAtV || vCurr + 60)}</p>${
+              : `<strong>${esc(m.sender)}</strong><p>${ag.grams}g de ${stName} por ${IC.State.dots(ag.price)}€. ${pass ? `${how === 'casa' || how === 'espera' ? 'No la llevas encima' : 'No te queda'}. ` : ''}Se va a las ${IC.State.formatVirtualHM(m.expiresAtV || vCurr + 60)}</p>${
                   hasAny
                     ? `<button class="btn btn-amber" data-action="open-deal" data-id="${m.id}">Hacer el pase</button>`
+                    : pass
+                    ? `<button class="btn btn-amber" data-action="open-deal" data-id="${m.id}">Colarle otra</button><button class="btn btn-secondary" ${how === 'casa' ? `data-action="go-bag" data-id="${m.id}">Embolsarla en casa` : how === 'espera' ? 'data-action="travel-loc" data-id="piso">Ir a por su bolsa' : 'data-action="travel-loc" data-id="trastero">Ir a Proveedores'}</button>`
                     : how === 'casa'
                     ? `<button class="btn btn-secondary" data-action="go-bag" data-id="${m.id}">Ir al piso a embolsarla</button>`
                     : how === 'espera'

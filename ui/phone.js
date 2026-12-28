@@ -383,7 +383,7 @@
   }
 
   // Mensajes que se contestan con botones en vez de con una oferta
-  const WHY_UPSET = { before: 'la que probó la otra vez era mejor', photo: 'no era la de la foto', promise: 'le dijiste que era de la buena', price: 'para lo que pagó, era floja' };
+  const WHY_UPSET = { strain: 'no le diste la variedad que pidió', before: 'la que probó la otra vez era mejor', photo: 'no era la de la foto', promise: 'le dijiste que era de la buena', price: 'para lo que pagó, era floja' };
   const EXTRA = {
     client_dispute(state, m) {
       const refund = m.refundAmt || 3;
@@ -671,8 +671,12 @@
     const bag = IC.Stash.statusOf(state, m);
     const trip = `+${IC.Actions.getTravelCostMins(state)} min`;
     const main = (action, target, text, small) => `<button class="ph-main" data-action="${action}" data-id="${target}">${text}<small>${small}</small></button>`;
+    // Sin lo que pidió, pero con otra encima: se le puede intentar colar
+    const pass = !!bag && !IC.Stash.isReady(bag) && !(m.bag || IC.Stash.list(state, 'out').some((l) => l.strainId === a.strainId && l.pack && l.pack <= IC.Stash.POCKET)) && IC.Stash.canPass(state, m);
     const go =
-      bag && bag.how === 'casa'
+      pass && here
+        ? main('travel-loc', m.locationId, 'Ya estás aquí', `Sin ${esc(strainName(a.strainId))}. Puedes colarle otra`)
+        : bag && bag.how === 'casa'
         ? IC.Stash.atHome(state)
           ? main('open-bags', m.id, 'Preparar la bolsa', bag.short ? `Te faltan ${bag.short} g` : `Estás en ${state.era > 0 ? 'el local' : 'el piso'}`)
           : main('go-bag', m.id, `Ir ${state.era > 0 ? 'al local' : 'al piso'} a prepararla`, bag.short ? `${trip}. Te faltan ${bag.short} g` : trip)
@@ -692,7 +696,7 @@
           <span>${a.grams}g de ${esc(strainName(a.strainId))} por ${IC.State.dots(a.price)}€</span>
           <small>${mins > 0 ? `Faltan ${mins} min` : 'Te está esperando'}${ready ? `, <b>${bag.how === 'bolsa' ? 'bolsa lista' : 'lo llevas en chivatos'}</b>` : ''}</small>
         </div>
-        ${go}
+        ${pass && !here ? `<div class="ph-meet-go">${go}${main('travel-loc', m.locationId, 'Ir igualmente', 'Y colarle otra').replace('ph-main', 'ph-main alt')}</div>` : go}
       </div>`;
   }
 

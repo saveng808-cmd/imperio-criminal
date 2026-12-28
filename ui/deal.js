@@ -1,6 +1,6 @@
 // Imperio Criminal — ui/deal.js
 // El pase en la calle: das las bolsas que traes de casa (la del encargo o chivatos sueltos) y coges el dinero. Puedes darle
-// justo, de más, de menos u otra calidad: lo que pase lo decide IC.Actions.completePhoneMeetup. Embolsar es cosa de ui/bags.js.
+// justo, de más, de menos, de otra calidad o de otra variedad: lo que pase lo decide IC.Actions.completePhoneMeetup. Embolsar es cosa de ui/bags.js.
 // La ventana vive fuera de lo que se repinta con el reloj, así que un arrastre nunca se corta.
 
 (function (global) {
@@ -67,7 +67,7 @@
     const want = d.agreed.grams;
     const grams = handGrams();
     const held = inHand();
-    const v = held.length ? IC.Bags.verdict(d.state, findMsg() || {}, d.agreed, grams, held[0].qualityId) : null;
+    const v = held.length ? IC.Bags.verdict(d.state, findMsg() || {}, d.agreed, grams, held[0].qualityId, held[0].strainId) : null;
     const el = $('.deal-hand');
     el.classList.toggle('ok', !!v && v.ok);
     IC.Paint.into(el, `
@@ -76,7 +76,7 @@
         .join('')}</div>
       <p class="deal-sum"><strong>${nice(grams)} g</strong> de ${want} g</p>`);
     const some = items().some((l) => !l.off && l.strainId === d.agreed.strainId);
-    $('.deal-note').textContent = v ? v.text : some ? 'Toca la bolsa que le vas a dar, o arrástrala hasta aquí.' : `No llevas ${strain(d.agreed.strainId).name} en bolsas. Se embolsa en casa.`;
+    $('.deal-note').textContent = v ? v.text : some ? 'Toca la bolsa que le vas a dar, o arrástrala hasta aquí.' : IC.Stash.canPass(d.state, findMsg() || {}) ? `No llevas ${strain(d.agreed.strainId).name}. Dale otra sin decirle nada, a ver si cuela.` : `No llevas ${strain(d.agreed.strainId).name} en bolsas. Se embolsa en casa.`;
   }
 
   function paintCash() {
@@ -158,6 +158,8 @@
     return true;
   }
 
+  // Aprendiendo a vender solo vale la que habéis hablado. Después puedes intentar colarle otra
+  const wrong = (l) => l.strainId !== d.agreed.strainId && !IC.Stash.canPass(d.state, findMsg() || {});
   function wrongStrain(key) {
     const name = strain(key.split('|')[0]).name;
     if (d.lastWrong === key) return;
@@ -169,7 +171,7 @@
   function tapBag(key) {
     const l = items().find((x) => x.key === key);
     if (!l || l.off) return;
-    if (l.strainId !== d.agreed.strainId) {
+    if (wrong(l)) {
       wrongStrain(key);
       return;
     }
@@ -208,7 +210,7 @@
       } else if (!g.ghost) tapBag(g.key);
       else if (g.over) {
         const l = items().find((x) => x.key === g.key);
-        if (l && l.strainId !== d.agreed.strainId) wrongStrain(g.key);
+        if (l && wrong(l)) wrongStrain(g.key);
         else put(g.key);
       }
     },
@@ -244,7 +246,7 @@
     clearTimeout(d.filling);
     const deal = d;
     const packs = held.map((l) => `${l.key === 'bag' ? 'bag' : l.pack}:${d.hand[l.key]}`).join(';');
-    const res = IC.Actions.completePhoneMeetup(d.state, d.id, credit, IC.State.nowSec(), held[0].qualityId, handGrams(), Math.round(secsSoFar()), packs);
+    const res = IC.Actions.completePhoneMeetup(d.state, d.id, credit, IC.State.nowSec(), held[0].qualityId, handGrams(), Math.round(secsSoFar()), packs, held[0].strainId);
     const done = (real) => {
       if (d !== deal) return deal.onDone(real); // Cerró la ventana mientras contestaba el anfitrión
       if (!real.ok) {
@@ -272,7 +274,7 @@
     const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
     $('.deal-box').classList.add('over');
     $('.deal-result').innerHTML = o.left
-      ? `<strong class="bad">Se va sin comprar</strong><button data-deal="close">Seguir</button>`
+      ? `<strong class="bad">${o.caught ? 'Te ha pillado y se va' : 'Se va sin comprar'}</strong>${o.trust ? `<ul>${chip(`${sign(o.trust)} de confianza`, 'bad')}</ul>` : ''}<button data-deal="close">Seguir</button>`
       : `
         <strong>+${IC.State.dots(o.paid)} €</strong>
         <ul>

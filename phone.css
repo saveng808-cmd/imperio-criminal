@@ -385,6 +385,9 @@
 .ph-meet-info span { font-size: 13px; color: #ddd3c4; }
 .ph-meet-info small { color: var(--gold); font-size: 13px; }
 .ph-meet .ph-main { flex: none; }
+.ph-meet-go { display: grid; gap: 7px; flex: none; }
+.ph-meet .ph-main.alt { background: rgba(20, 16, 13, 0.82); color: #f3d9a4 !important; box-shadow: inset 0 0 0 2px var(--gold); }
+.ph-meet .ph-main.alt:hover { background: #2c231b; }
 
 /* --- FICHA DE UNA PERSONA --- */
 .ph-person { text-align: center; margin-top: -20px; }

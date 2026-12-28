@@ -890,6 +890,7 @@
     mano_olvido: ['¿No me ibas a echar de más esta vez?', 'Pues lo de compensarme se te ha olvidado, ¿eh?', 'Yo contaba con el detallito que me prometiste.'],
     mano_cumple: ['Ahora sí. De más, como dijiste. Así da gusto.', 'Mira, tienes palabra. Lo de la otra vez, olvidado.', 'Te has acordado. Eso vale más que el gramo.'],
     mano_cambiada: ['Esto no es lo que me vendiste por el móvil. Te doy lo que vale y punto.', '¿Crema? Esto lo dejo yo secando en el balcón. Toma lo que vale.', 'Ni el color, ni el olor. Te pago por lo que es.'],
+    mano_colada: ['Esto no es {st}. ¿Me ves cara de tonto? Quédatela.', '¿{st}, esto? Llevo años en esto. Venga, hasta luego.', 'La {st} ni huele así ni tiene ese color. Me voy, y me lo apunto.'],
     mano_otra: ['Esta no es la de la otra vez, ¿eh? Te doy lo que vale y punto.', 'Por ese dinero la última era mucho mejor. Toma lo que vale esta.', 'Se llama igual, pero hasta ahí. Te pago esta, no la otra.'],
     mano_extra: ['¡Pero si aquí hay de más! Qué detalle.', '¿Me has echado un poco de propina? Contigo da gusto.', 'Esto pesa de más y no pienso decir nada. Bueno, ya lo he dicho. Gracias.'],
     mano_0: ['Buf... ¿seguro que esto es lo bueno?', 'Huele a orégano. En fin...', 'He visto céspedes con mejor pinta.'],

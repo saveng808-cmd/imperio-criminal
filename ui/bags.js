@@ -97,17 +97,17 @@
   }
 
   // Qué pasará si le das esa bolsa: cómo va de peso y si la hierba es la que él espera
-  const EXPECTS = { before: 'La última era mejor.', photo: 'No es la de la foto.', promise: 'No es lo que prometiste.', price: 'Por ese dinero espera algo mejor.' };
+  const EXPECTS = { strain: 'Se la cuelas como si fuera la que pidió.', before: 'La última era mejor.', photo: 'No es la de la foto.', promise: 'No es lo que prometiste.', price: 'Por ese dinero espera algo mejor.' };
   const times = (p) => `${Math.round(p * 100)} de cada 100 veces`;
-  function verdict(state, msg, a, grams, qualityId) {
+  function verdict(state, msg, a, grams, qualityId, strainId) {
     const w = IC.People.weighing(state, msg, a, grams);
-    const risk = IC.People.risk(state, msg, a, qualityId);
+    const risk = IC.People.risk(state, msg, a, qualityId, strainId);
     const who = (state.phone.contacts || []).find((c) => c.id === msg.contactId) || {};
     const out = [];
     if (w.diff < 0) out.push(`${lacks(-w.diff)}. Lo nota ${times(w.p)}.`);
     else if (w.diff > 0) out.push(who.owesMore ? `Lleva ${nice(w.diff)} g de más, como le dijiste.` : `Lleva ${nice(w.diff)} g de más. Lo nota ${times(w.p)}, y lo agradece.`);
     else if (who.owesMore) out.push('Le dijiste que esta vez le echarías de más.');
-    if (risk.gap > 0) out.push(`${EXPECTS[risk.why]} ${risk.spot ? 'Entiende mucho: te pilla' : 'No lo ve; al probarla lo nota'} ${times(risk.p)}.`);
+    if (risk.gap > 0) out.push(`${EXPECTS[risk.why]} ${risk.spot ? 'Entiende mucho: te pilla' : 'No lo ve; al probarla lo nota'} ${times(risk.p)}.${risk.why === 'strain' && risk.spot ? ' Si lo ve aquí, se va.' : ''}`);
     return { ok: !w.diff, diff: w.diff, text: out.join(' ') || (w.real ? 'Casi clavado. Nadie lo nota.' : 'Clavado.') };
   }
   // Con el cliente de otro jugador no sabes en qué se fija: solo ves lo que marca la báscula

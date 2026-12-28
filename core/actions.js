@@ -1213,6 +1213,7 @@
     if (choice === 'calm') {
       const excuse = {
         missing: 'Se me iría la mano con la báscula, perdona. En la próxima te lo echo de más.',
+        strain: 'Se me cruzaron las bolsas, perdona. La próxima te llevas la que pediste.',
         before: 'Es la misma variedad, pero me vino de otra tanda. La próxima te la busco como la de siempre.',
         photo: 'Perdona, metí la mano en la bolsa que no era. La próxima te llevas la de la foto.',
         promise: 'A mí también me la vendieron como buena. En la próxima te lo compenso.',
@@ -2151,8 +2152,8 @@
   }
 
   // give*: lo que le das de verdad (otra calidad, de menos o de más). secs: lo que has tardado en dárselo
-  // packs: con qué bolsas, 'bag:1;5:2' (core/stash.js)
-  function completePhoneMeetup(state, msgId, allowCredit, now, giveQualityId, giveGrams, secs, packs) {
+  // packs: con qué bolsas, 'bag:1;5:2' (core/stash.js). giveStrainId: otra variedad, si le estás dando el cambiazo
+  function completePhoneMeetup(state, msgId, allowCredit, now, giveQualityId, giveGrams, secs, packs, giveStrainId) {
     const ts = now || IC.State.nowSec();
     if (state.injuredUntil > ts) return fail('Tienes una herida. Espera a recuperarte.');
     const stuck = IC.Police.blocked(state);
@@ -2189,7 +2190,10 @@
       price: msg.payout || (msg.grams || 2) * 3,
     };
     const qualityId = IC.Catalog.WEED_QUALITIES[giveQualityId] ? giveQualityId : msg.bag && !packs ? msg.bag.qualityId : agreed.qualityId;
-    const give = IC.Stash.hand(state, msg, qualityId, giveGrams, packs);
+    const strainId = Object.keys(IC.Catalog.WEED_STRAINS).includes(giveStrainId) ? giveStrainId : agreed.strainId;
+    const passed = strainId !== agreed.strainId;
+    if (passed && (state.tutorialStep || 0) < 3) return fail(`${msg.sender} quiere lo que habéis hablado.`);
+    const give = IC.Stash.hand(state, msg, qualityId, giveGrams, packs, strainId);
     const { grams } = give;
     if (grams > agreed.grams * 2 + 5) return fail('Eso es demasiado para lo que habéis hablado.');
     let fullPrice = agreed.price;
@@ -2233,9 +2237,28 @@
     const missing = Math.max(0, -weight.diff);
     const extra = Math.max(0, weight.diff);
     const say = IC.Stash.nice;
-    const risk = IC.People.risk(state, msg, agreed, qualityId);
+    const risk = IC.People.risk(state, msg, agreed, qualityId, strainId);
     const sawMissing = missing > 0 && Math.random() < weight.spot;
     const sawSwap = !sawMissing && Math.random() < risk.spot;
+    // Ve que es otra variedad: ni la prueba. Se va, y tú te quedas con las bolsas
+    if (passed && sawSwap) {
+      msg.status = 'declined';
+      const c = (state.phone.contacts || []).find((x) => x.id === msg.contactId);
+      if (c) {
+        c.trust = IC.State.clamp((c.trust || 40) - 14, 0, 100);
+        c.burnt = (c.burnt || 0) + 1;
+        IC.People.onMissed(c, state.worldMinutes);
+      }
+      state.street.handoff = null;
+      IC.State.spend(state, 5);
+      IC.State.addLog(state, `${msg.sender} ve que no es ${IC.Catalog.WEED_STRAINS[agreed.strainId].name} y se va sin comprar (-14 Confianza).`, 'warning', ts);
+      IC.Tell.say(state, 'pillado', { who: msg.sender, strain: agreed.strainId }, msg.id);
+      IC.State.saveState(state);
+      return ok(`${msg.sender} se ha dado cuenta y se va.`, {
+        netCash: 0,
+        outcome: { left: true, bad: true, caught: true, trust: c ? -14 : 0, line: IC.Voice.say(c || IC.People.personOf(state, msg), 'mano_colada', { st: IC.Catalog.WEED_STRAINS[agreed.strainId].name }) },
+      });
+    }
     // Le dijiste que esta vez le echarías de más: lo mira seguro
     const client = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
     const owedMore = !!(client && client.owesMore);
@@ -2264,7 +2287,7 @@
     let satisfactionNote = `${qualDef.stars} conforme`;
     let respectExtra = 0;
     let later = null; // Lo que cambiará su confianza cuando la pruebe
-    const fairDelivered = IC.Catalog.getStreetPricePerGram(agreed.strainId, qualityId) * grams;
+    const fairDelivered = IC.Catalog.getStreetPricePerGram(strainId, qualityId) * grams;
     // Buena, sí, pero a precio de oro: le gusta, y menos de lo que podría
     const dear = qualDef.tier >= 2 && fullPrice > fairDelivered * (qualDef.tier >= 3 ? 1.22 : 1.35);
     // Se va contento sin saber que se la has colado. Puede que lo note al probarla, o al pesarla en casa
@@ -2371,7 +2394,8 @@
       if (sawMissing || sawExtra) IC.People.weighed(contact, sawMissing ? -1 : 1);
       else if (!missing && contact.weight < 0) IC.People.weighed(contact, 1);
       delete contact.owesMore;
-      IC.Breed.onSale(state, agreed.strainId, { grams, tier: qualDef.tier, happy: satisfactionTrust > 0, fresh: !IC.People.paidFor(contact, agreed.strainId) });
+      if (passed) contact.passed = (contact.passed || 0) + 1;
+      else IC.Breed.onSale(state, agreed.strainId, { grams, tier: qualDef.tier, happy: satisfactionTrust > 0, fresh: !IC.People.paidFor(contact, agreed.strainId) });
       // Y lo que pagó a gusto: la próxima vez ese precio no le sorprenderá
       if (satisfactionTrust > 0) IC.People.remember(contact, agreed.strainId, qualityId, agreed.price / Math.max(1, agreed.grams));
       else IC.People.forget(contact, agreed.strainId);
@@ -2407,6 +2431,7 @@
             type: fbType,
             dueAtV: state.worldMinutes + 20 + Math.floor(Math.random() * 25),
             strainId: agreed.strainId,
+            given: strainId,
             qualityId,
             grams,
             paidNow: fullPrice,
@@ -2428,14 +2453,15 @@
     IC.Climb.count(state, 'sold', grams);
     IC.Trade.did(state, 'chaval', 3);
     if (contact) contact.trust = IC.State.clamp((contact.trust || 40) + IC.Trade.trust(state), 0, 100);
-    IC.Market.sold(state, agreed.strainId, grams);
+    IC.Market.sold(state, strainId, grams);
 
     if (state.tutorialStep === 1) {
       state.tutorialStep = 2;
       state.phone.nextMsgAtV = state.worldMinutes + 5;
     }
 
-    const stName = IC.Catalog.WEED_STRAINS[agreed.strainId]?.name || 'hierba';
+    const nameOf = (id) => IC.Catalog.WEED_STRAINS[id]?.name || 'hierba';
+    const stName = passed ? `${nameOf(strainId)} como si fuera ${nameOf(agreed.strainId)}` : nameOf(agreed.strainId);
     // Lo que dice al abrir la bolsa
     const mood = sawMissing
       ? missing / agreed.grams < 0.2 ? 'pizca' : 'falta'
@@ -2473,7 +2499,7 @@
       qualDef.tier === 0 ? 'warning' : 'success',
       ts
     );
-    IC.Tell.say(state, owedNow > 0 ? 'debe' : 'venta', { who: msg.sender, strain: agreed.strainId, grams, cash: paidNow, owe: owedNow }, msg.id);
+    IC.Tell.say(state, owedNow > 0 ? 'debe' : passed ? 'cambiazo' : 'venta', { who: msg.sender, strain: strainId, other: agreed.strainId, grams, cash: paidNow, owe: owedNow }, msg.id);
 
     const raid = checkAndTriggerRaid(state, ts);
     IC.State.saveState(state);

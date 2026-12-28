@@ -172,6 +172,11 @@
         `Oye, que tengo báscula. Pagué por ${IC.Stash.nice(fb.grams + fb.missing)}g y aquí hay ${IC.Stash.nice(fb.grams)}. ¿Dónde está el resto?`,
       ];
     }
+    if (fb.why === 'strain') {
+      return knows === 'novato'
+        ? [`Le he dado a probar la ${name} a un amigo y dice que eso no es ${name} ni de lejos.`, `He buscado fotos de la ${name} y lo mío no se parece en nada. ¿Qué me has dado?`]
+        : [`Esto no es ${name}. No sé lo que es, pero ${name} no. ¿Me ves cara de tonto?`, `Te pedí ${name} y me has dado otra cosa. ${p} por el cambiazo, muy bonito.`];
+    }
     if (fb.why === 'photo') return [`Esta ${name} no es la de la foto que me mandaste. ¿Te crees que no miro?`, 'Me enseñas una cosa y me das otra. Muy bonito.'];
     if (fb.why === 'before') {
       return knows === 'novato'
@@ -560,7 +565,7 @@
               missing: fb.missing || 0,
               text: dispText,
               // Te manda la prueba
-              chatLog: [{ from: 'client', text: dispText, vMin: vCurr, pic: { k: fb.missing ? 'scale' : 'bud', s: fb.strainId, q: fb.qualityId, g: fb.grams || 1 } }],
+              chatLog: [{ from: 'client', text: dispText, vMin: vCurr, pic: { k: fb.missing ? 'scale' : 'bud', s: fb.given || fb.strainId, q: fb.qualityId, g: fb.grams || 1 } }],
               status: 'unread',
               ts: now,
               vMin: vCurr,

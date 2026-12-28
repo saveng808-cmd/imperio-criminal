@@ -697,11 +697,12 @@
   }
 
   // Lo que le das a alguien. packs: 'bag:1;5:2' (la bolsa preparada y dos de 5 g). Sin decirlo, lo que cuadre con los gramos
-  function hand(state, msg, qualityId, grams, packs) {
+  // strainId: si no es la que habéis hablado, se la estás colando
+  function hand(state, msg, qualityId, grams, packs, strainId) {
     const a = agreedOf(msg);
-    const lot = { strainId: a.strainId, qualityId };
+    const lot = { strainId: strainId || a.strainId, qualityId };
     const have = ofLot(state, 'out', lot).filter((l) => l.pack && l.pack <= POCKET);
-    const bag = msg.bag && msg.bag.qualityId === qualityId ? msg.bag : null;
+    const bag = msg.bag && msg.bag.strainId === lot.strainId && msg.bag.qualityId === qualityId ? msg.bag : null;
     let use = null;
     let withBag = false;
     if (packs) {
@@ -731,6 +732,9 @@
       },
     };
   }
+
+  // ¿Llevas en bolsas otra variedad que se le pueda colar? Mientras aprendes a vender, no
+  const canPass = (state, msg) => (state.tutorialStep || 0) >= 3 && list(state, 'out').some((l) => l.pack && l.pack <= POCKET && l.strainId !== agreedOf(msg).strainId);
 
   // Vender en la calle a quien pasa: los gramos que salen justos con las bolsas que llevas
   const canHand = (state, strainId, qualityId, g) => !!combo(ofLot(state, 'out', { strainId, qualityId }).filter((l) => l.pack && l.pack <= POCKET), g);
@@ -867,6 +871,6 @@
   IC.Stash = {
     PACKS, POCKET, LOOSE, PER_SLOT, KILO, LEAST, tenth, nice, dustOf, capOf, packName, keyOf, pour, fits, free, used, over, room, settle, big, small, canAdd, add, take, list, lots, combo,
     orders, agreedOf, board, statusOf, isReady, atHome, homeName, prepare, prepareFor, undo, sweep, release, bagGrams, promise, preview, make, open, packUp,
-    leave, hand, canHand, amounts, lose, passBag, passFor, readyAll, migrate, signature,
+    leave, hand, canPass, canHand, amounts, lose, passBag, passFor, readyAll, migrate, signature,
   };
 })(window);

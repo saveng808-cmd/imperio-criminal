@@ -23,6 +23,7 @@
   const bag = () => ({ bags: 1 });
   const ADDS = {
     venta: sale,
+    cambiazo: sale,
     debe: sale,
     calle: sale,
     ayudo: sale,

@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'cambiazo', day: '2026-12-28', era: 0, title: 'El cambiazo',
+      lines: [
+        '¿Llegas a la cita y ya no te queda lo que pidió? Si llevas otra variedad, puedes intentar colársela.',
+        'Quien entiende mucho puede verlo ahí mismo e irse sin comprar. Los demás, si acaso, lo notan al probarla.',
+        'Si abusas de la misma persona, cada vez es más fácil que lo note. Y si te pilla, se fía menos de ti.',
+      ],
+    },
+    {
       id: 'habilidades', day: '2026-12-28', era: 0, title: 'Tus habilidades, en papel',
       lines: [
         'La ficha de habilidades es ahora una hoja dibujada: toca una y verás cómo mejorarla y lo que te da.',

@@ -35,6 +35,11 @@
       'Hecho: {who} se lleva {g} de {strain} por {money}.[ {rest}]',
       'Ya está lo de {who}: {g} de {strain}, {money}.[ {rest}]',
     ],
+    cambiazo: [
+      'A {who} le he colado {g} de {strain} como si fuera {other}. {money}.[ {rest}]',
+      '{who} quería {other} y se ha llevado {g} de {strain} sin enterarse. {money}.[ {rest}]',
+    ],
+    pillado: ['He querido colarle otra a {who} en vez de {strain} y me ha pillado. Se ha ido sin comprar.', '{who} ha visto que no era {strain}. Me quedo con las bolsas y con la bronca.'],
     debe: [
       'He vendido {g} de {strain} a {who}. Me ha dado {money} y nos debe {owe}.[ {rest}]',
       '{who} se lleva {g} de {strain}. Paga {money} ahora y {owe} más adelante.[ {rest}]',

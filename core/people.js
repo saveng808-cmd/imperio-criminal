@@ -405,20 +405,26 @@
 
   // Lo que te juegas si en la bolsa va qualityId. gap: cuánto peor es de lo que espera; spot y home: probabilidad de que
   // lo vea al dársela o de que lo note al probarla; p: la de que te pille, de una forma o de otra
-  function risk(state, msg, a, qualityId) {
+  // strainId: la variedad que le das, si no es la que habéis hablado
+  function risk(state, msg, a, qualityId, strainId) {
     const contact = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
     const want = expects(contact, msg, a);
-    const gap = want.tier - tierOf(qualityId);
+    const other = !!strainId && strainId !== a.strainId;
+    const gap = Math.max(other ? 1 : 0, want.tier - tierOf(qualityId));
     if (gap <= 0) return { gap: 0, why: '', spot: 0, home: 0, p: 0 };
     const trust = contact ? contact.trust || 0 : 25;
     const knows = IC.Actions.getContactKnowledge(state, msg.contactId, msg).id;
     const eye = (EYE[knows] || EYE.habitual) + Math.min(0.3, ((contact && contact.burnt) || 0) * 0.15) - (trust - 50) * 0.002;
     const rough = tierOf(qualityId) === 0 ? 0.25 : 0; // La mala sabe a rayos
-    const notes = IC.State.clamp(eye * [0.85, 1.1, 1.3][Math.min(3, gap) - 1] + rough, 0.08, 0.97);
+    // Con otra variedad: quien ya ha probado la que pidió la distingue antes, y si le das una que vale más, se fija menos
+    // contact.passed: las veces que ya se la has colado. De tanto probar, acaba comparando
+    const tried = other ? (paidFor(contact, a.strainId) ? 0.15 : 0) + Math.min(0.5, ((contact && contact.passed) || 0) * 0.12) : 0;
+    const finer = other && IC.Catalog.getStreetPricePerGram(strainId, qualityId) >= IC.Catalog.getStreetPricePerGram(a.strainId, a.qualityId) ? 0.5 : 1;
+    const notes = IC.State.clamp(finer * (tried + eye * [0.85, 1.1, 1.3][Math.min(3, gap) - 1] + rough), 0.08, 0.97);
     const sees = knows === 'entendido';
     const spot = sees ? notes * 0.8 : 0;
     const home = notes * (sees ? 0.5 : 0.75);
-    return { gap, why: want.why, spot, home, p: 1 - (1 - spot) * (1 - home) };
+    return { gap, why: other ? 'strain' : want.why, spot, home, p: 1 - (1 - spot) * (1 - home) };
   }
 
   // --- EL PESO DE LA BOLSA ---
