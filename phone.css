@@ -192,8 +192,6 @@
 .ph-msg.tail { margin-bottom: 7px; }
 .ph-msg.them.tail { border-bottom-left-radius: 4px; }
 .ph-msg.me.tail { border-bottom-right-radius: 4px; }
-.ph-msg.fresh, .ph-card.fresh { animation: phMsg 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes phMsg { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
 .ph .weed-inline-tag { display: inline; padding: 0; background: none; border-bottom-width: 1px; font-weight: 700; }
 .ph-typing { display: flex; gap: 5px; padding: 13px 14px; }
 .ph-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--soft); animation: phDot 1s ease-in-out infinite; }
@@ -444,7 +442,9 @@
 .ph-banner > span > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; color: #cfc5b6; }
 .ph-banner time { align-self: flex-start; font-size: 12px; color: #aba194; }
 .ph-banner-ico { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #2b6b4f; }
-@keyframes phDrop { from { opacity: 0; transform: translateY(-22px); } }
+@keyframes phDrop { from { opacity: 0; transform: translateY(-20px) scale(0.96); } 65% { opacity: 1; transform: translateY(3px); } }
+.ph-banner > :first-child { animation: phFace 0.5s 0.14s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+@keyframes phFace { from { transform: scale(0.7); } }
 
 /* En pantallas pequeñas el móvil ocupa toda la pantalla: ya tienes uno en la mano */
 @media (max-width: 700px) {
@@ -459,7 +459,7 @@
   .ph-clock { padding: 4px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ph, .ph.buzzing, .ph-msg.fresh, .ph-banner { animation: none; }
+  .ph, .ph.buzzing, .ph-banner, .ph-banner > :first-child { animation: none; }
   .ph-typing i { animation-duration: 2.4s; }
   .ph-smoke { animation: none; }
 }

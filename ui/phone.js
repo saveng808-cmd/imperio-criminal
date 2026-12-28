@@ -1088,6 +1088,7 @@
     render.count = s.count;
     lastHtml = html;
     lastView = view;
+    const was = IC.ChatFx.before(root);
     root.className = `ph-app ${s.cls || ''}`;
     if (sameView) IC.Paint.into(root, html, quiet);
     else root.innerHTML = html;
@@ -1101,7 +1102,7 @@
     });
     if (talk && !sameView) IC.TalkUI.settle();
     if (app === 'jobs') IC.View.updateCountdownsInPlace(now, state); // Las entregas en camino se rellenan sin repintar
-    if (sameView && grew) root.querySelectorAll('.ph-thread > :last-child').forEach((el) => el.classList.add('fresh'));
+    IC.ChatFx.after(root, was, sameView);
   }
 
   // --- NAVEGAR ---

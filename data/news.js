@@ -9,6 +9,15 @@
 
   IC.News = [
     {
+      id: 'preciosrectos', day: '2026-12-28', title: 'Pedir más ya no gusta más',
+      lines: [
+        'A veces un cliente aceptaba mejor un precio más alto que uno más bajo. Ahora, cuanto menos pides, más fácil lo tienes. Siempre.',
+        'La barra de arriba se queda fija al bajar, y con una ventana abierta lo de detrás ya no se mueve.',
+        'Quien te rechaza una variedad se acuerda: si le escribes al rato con la misma, tendrás que mejorársela.',
+        'Lo que te dicen cara a cara se va escribiendo: clientes, tiendas, proveedores, policía y encargos. Si tienes prisa, toca y sale entero.',
+      ],
+    },
+    {
       id: 'calleviva', day: '2026-12-28', era: 1, title: 'La calle cambia contigo',
       lines: [
         'El barrio ya no son solo tus edificios. Con tu respeto se encienden ventanas, abren tiendas y tu nombre sube a una azotea.',

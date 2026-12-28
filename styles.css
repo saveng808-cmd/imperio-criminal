@@ -36,6 +36,12 @@ html, body {
   min-height: 100vh;
   overflow-x: hidden;
 }
+/* Con «hidden» también en el cuerpo, la barra de arriba no se queda fija al bajar */
+body { overflow-x: clip; }
+/* Con una ventana abierta, lo de detrás no se mueve */
+html { scrollbar-gutter: stable; }
+html:has([role='dialog']:not(.hidden)), html:has([role='alertdialog']:not(.hidden)) { overflow: hidden; }
+@media (max-width: 700px) { html:has(#burner-phone:not(.hidden)) { overflow: hidden; } }
 
 .hidden { display: none !important; }
 
@@ -1312,3 +1318,6 @@ select.select-dark {
 .dealer-pin-note.good { color: #9be0b2; }
 .dealer-pin-note.bad, .dealer-pin-note .bad { color: #f3a58f; }
 
+
+/* Lo que falta por decir (ui/typer.js) */
+::highlight(ic-hide) { color: transparent; -webkit-text-fill-color: transparent; text-shadow: none; background-color: transparent; }

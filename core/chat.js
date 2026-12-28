@@ -65,10 +65,11 @@
   }
 
   function drop(state, msg, v, coolMins) {
+    const c = contactOf(state, msg);
+    if (c) keepNo(c, msg, v);
     msg.status = 'declined';
     msg.counterOffer = null;
     msg.ask = null;
-    const c = contactOf(state, msg);
     if (!c) return;
     if (msg.isOutgoing) c.cooldownUntilV = Math.max(c.cooldownUntilV || 0, v + (coolMins || 120));
     else IC.People.onMissed(c, v);
@@ -250,6 +251,29 @@
     const was = saidNo(Object.assign({}, msg, { lastOffer: null }), o.strainId);
     msg.no = Object.assign({}, msg.no, { [o.strainId]: Math.min(was ? was.unit : Infinity, o.price / o.grams) });
   }
+
+  // Lo que te rechaza no se le olvida al acabar la charla: contact.no[variedad] = { u: €/g, v: cuándo }
+  const NO_LASTS = 1440;
+  function keepNo(c, msg, v) {
+    Object.keys(msg.no || {}).forEach((id) => {
+      if (msg.counterOffer && msg.counterOffer.strainId === id) return; // A otro precio sí la quería
+      (c.no = c.no || {})[id] = { u: msg.no[id], v: (msg.noOld || {})[id] || v };
+    });
+  }
+  // Al abrir otra charla con él (core/actions.js, pushPhoneMessage). Si es él quien te pide esa, ha cambiado de idea
+  function recallNo(state, msg) {
+    const c = msg.kind === 'client_order' && contactOf(state, msg);
+    if (!c || !c.no) return;
+    const v = vNow(state);
+    Object.keys(c.no).forEach((id) => {
+      const since = state.phone.messages.some((m) => m.contactId === c.id && m.agreed && m.agreed.strainId === id && (m.vMin || 0) >= c.no[id].v); // Luego la quiso
+      if (since || v - c.no[id].v >= NO_LASTS || !strain(id)) return void delete c.no[id];
+      if (id === msg.requestedStrainId) return;
+      (msg.no = msg.no || {})[id] = c.no[id].u;
+      (msg.noOld = msg.noOld || {})[id] = c.no[id].v;
+    });
+  }
+  const isOldNo = (msg, id) => !!msg.noOld && msg.noOld[id] !== undefined;
 
   // Para él es la misma si se llama igual, a no ser que entienda y le enseñes en foto que es otra
   const sameDeal = (msg, was, o) => !!was && !!o && was.strainId === o.strainId && (was.qualityId === o.qualityId || !(o.photo || knowsLot(msg, o)));
@@ -742,7 +766,9 @@
 
   // La que más te compensa ofrecer: ni regalar la barata ni soñar con la cara
   function bestLot(state, msg, lots) {
-    const ranked = rankLots(state, msg, lots);
+    const all = lots || state.street.inventory || [];
+    const open = all.filter((l) => l.grams > 0 && !saidNo(msg, l.strainId)); // Lo que ya te ha rechazado, lo último
+    const ranked = rankLots(state, msg, open.length ? open : all);
     return ranked.length ? ranked.reduce((a, b) => (b.chance * b.price > a.chance * a.price ? b : a)).lot : null;
   }
 
@@ -880,5 +906,5 @@
     return '';
   }
 
-  IC.Chat = { seal, drop, decline, saidNo, noteNo, afterNo, stillNo, sameDeal, isFirm, taste, byStrain, afterReject, askCredit, planFollowUp, followUp, options, answer, moveTo, moveMeet, offerLine, meetAt, setMeet, sulk, lastOffer, haggle, haggleOdds, holdFirm, dealLine, budPic, sharp, hasSeen, knowsLot, markSeen, photoOdds, rankLots, bestLot, canShowMenu, showMenu };
+  IC.Chat = { seal, drop, decline, recallNo, isOldNo, saidNo, noteNo, afterNo, stillNo, sameDeal, isFirm, taste, byStrain, afterReject, askCredit, planFollowUp, followUp, options, answer, moveTo, moveMeet, offerLine, meetAt, setMeet, sulk, lastOffer, haggle, haggleOdds, holdFirm, dealLine, budPic, sharp, hasSeen, knowsLot, markSeen, photoOdds, rankLots, bestLot, canShowMenu, showMenu };
 })(window);

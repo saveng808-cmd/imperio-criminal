@@ -493,12 +493,13 @@
     const wallet = euros(n.wallet);
     const trust = who.trust || 25;
     const unit = price / Math.max(1, grams);
+    const OWES = 18;
     let pays = 'ok';
     if (price > wallet) {
       const canOwe = trust >= 50 && (who.deals || 0) >= 1 && !(who.owedToYou > 0) && wallet >= price * 0.5 && price - wallet <= n.p.pay * 0.7;
       pays = canOwe ? 'owe' : 'no';
       if (canOwe) {
-        score -= 18;
+        score -= OWES;
         reasons.push(`No le llega: te debería ${IC.State.dots(price - wallet)}€`);
       } else {
         block = block || 'dinero';
@@ -506,7 +507,7 @@
         reasons.push('No tiene tanto dinero');
       }
     } else if (price > wallet * 0.7 && price > (msg.clientBudget || 0) * 1.1) {
-      score -= Math.round((price / Math.max(1, wallet) - 0.7) * 110);
+      score -= Math.min(OWES, Math.round((price / Math.max(1, wallet) - 0.7) * 110)); // Quedarse a cero no frena más que deber
       reasons.push(n.next.days <= 1 ? 'Se queda pelado hasta que cobre' : 'Se dejaría casi todo el dinero');
     }
 

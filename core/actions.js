@@ -73,6 +73,7 @@
   function pushPhoneMessage(state, msg) {
     if (typeof msg.vMin !== 'number') msg.vMin = Math.floor(state.worldMinutes || 570);
     IC.State.matchRequest(msg);
+    IC.Chat.recallNo(state, msg);
     state.phone.messages.unshift(msg);
     // Se olvidan las conversaciones cerradas más viejas, nunca una abierta
     for (let i = state.phone.messages.length - 1; i > 0 && state.phone.messages.length > 46; i--) {
@@ -404,14 +405,23 @@
   // Lo que ya te ha pagado por esa misma hierba manda: a ese precio no hay nada que discutir,
   // y si se lo subes un poco se acuerda, pero no lo juzga como si fuera la primera vez
   function computeNegotiationDetails(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo) {
-    const weigh = (mem) => weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem);
+    const weigh = (mem) => {
+      const how = (asTop) => weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem, asTop);
+      const plain = how();
+      // Pagaría más si se cree que es buena: por menos dinero no puede querer menos
+      const top = plain.isPremiumAsk || (mem && mem.ok) ? plain : how(true);
+      return top.chance > plain.chance ? Object.assign({}, plain, { chance: top.chance, reasons: top.reasons }) : plain;
+    };
     const who = (state.phone.contacts || []).find((c) => c.id === msg.contactId);
     // Por foto solo sabe la calidad quien entiende mucho
     const seen = IC.Chat.sharp(state, msg) && (photo || IC.Chat.hasSeen(msg, { strainId, qualityId }));
     const paid = IC.People.paidFor(who, strainId, seen ? qualityId : null);
     if (!paid) return weigh(null);
-    if (price <= Math.ceil(paid.unit * grams - 0.01)) return weigh(Object.assign({}, paid, { ok: true, same: true }));
     const raised = weigh(Object.assign({}, paid, { ok: false }));
+    if (price <= Math.ceil(paid.unit * grams - 0.01)) {
+      const same = weigh(Object.assign({}, paid, { ok: true, same: true }));
+      return raised.chance > same.chance ? Object.assign(same, { chance: raised.chance, reasons: raised.reasons }) : same;
+    }
     if (price / Math.max(1, grams) > Math.min(paid.unit * 1.15, IC.Catalog.getStreetPricePerGram(strainId, 'excelente') * 1.1)) return raised;
     const near = weigh(Object.assign({}, paid, { ok: true }));
     return near.chance > raised.chance ? near : raised;
@@ -426,7 +436,7 @@
     return from + (details.ceiling * 0.97 - from) * give;
   }
 
-  function weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem) {
+  function weighOffer(state, msg, strainId, qualityId, grams, price, pitchTone, shortMode, photo, mem, asTop) {
     const eff = IC.State.getEffectiveStats(state);
     const reqStrainId = msg.requestedStrainId || 'og_kush';
     const wantsAny = !msg.picked && (reqStrainId === 'any' || !!msg.isOutgoing);
@@ -463,7 +473,7 @@
     const worse = sees && IC.Catalog.WEED_QUALITIES[qualityId].tier < 2;
     const buyer = contact || IC.People.personOf(state, msg);
     const how = { q: qualityId, seen: sees, pitch: pitchTone === 'premium', grams, trust: clientTrust };
-    const ceiling = !buyer || (state.tutorialStep || 0) < 3
+    const ceiling = !buyer
       ? Infinity
       : Math.max(IC.People.topUnit(buyer, strainId, how), mem ? mem.unit * 1.005 : 0, sameStrain && !worse ? saidUnit : 0);
 
@@ -472,7 +482,7 @@
       (pitchTone === 'premium' && askedUnit > baselineExpectedUnit * 1.12) ||
       askedUnit >= Math.max(baseNeutraUnit * 1.45, statedUnitBudget * 1.25);
     // A lo que ya ha pagado no hay que convencerle de que lo vale
-    const isPremiumAsk = premiumPitch && !trusted;
+    const isPremiumAsk = (premiumPitch || !!asTop) && !trusted;
 
     // Cantidad parcial: el cliente pidió más gramos de los que le ofreces
     const isPartialGrams = (!msg.isOutgoing || !!msg.picked) && grams < reqGramsSafe;
@@ -815,7 +825,7 @@
     });
     const few = details.isPartialGrams ? (reserved ? '_reserva' : '_poco') : '';
     const key = msg.isOutgoing
-      ? `of_hola${again ? '_igual' : top ? '_top' : ''}`
+      ? `of_hola${IC.Chat.isOldNo(msg, strainId) ? '_insiste' : again ? '_igual' : top ? '_top' : ''}`
       : details.sameStrain
       ? `of${few || '_tengo'}${top ? '_top' : ''}`
       : `of_otra${top && few ? '_poco' : few}${top ? '_top' : ''}`;
@@ -902,7 +912,9 @@
     if (msg.isTrap || (chance > 0 && Math.random() * 100 <= chance)) {
       const owes = IC.Chat.seal(msg, offer, details.life);
       const trusts = details.clientTrust >= 60;
-      const key = msg.isTrap && details.over
+      const key = !msg.isTrap && IC.Chat.isOldNo(msg, strainId)
+        ? 'si_insiste'
+        : msg.isTrap && details.over
         ? 'trampa_cara' // Quien dice que sí a cualquier precio no está mirando el precio
         : isPremium && isNovato
         ? trusts ? 'top_novato_fia' : 'top_novato'

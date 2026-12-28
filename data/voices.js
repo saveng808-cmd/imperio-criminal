@@ -625,6 +625,8 @@
     no_otra_calma: ['Sin prisa, prefiero esperar a que tengas {req}. Ya me avisas otro día.', 'Me espero a la {req}, que no hay fuego en ningún sitio.'],
     no_otra: ['Ya sé que lo tuyo suele estar bien, pero hoy me apetece justo {req}. Para la próxima.', 'Hoy me había hecho a la idea de {req}. Otro día.', 'Es que era {req} o nada. Pues nada.'],
     no_regateo: ['Por {p} no, lo siento. Otro día hablamos.', 'Nada, pues lo dejamos. Otro día será.', 'Pues miro por ahí, a ver. Ya te digo algo otro día.', 'Ni tú ni yo. Otro día.'],
+    // Le escribes otra vez con lo que te rechazó hace un rato, pero se lo pones mejor
+    si_insiste: ['La {st} no me decía mucho, pero a ese precio sí. {p}, a las {h}.', 'Bueno, si me la dejas así, vale. {p} en {w} a las {h}.', 'Al final me convences. {p}, a las {h}, y me cuentas qué tiene la {st}.'],
     otravez_caro: ['¿Y ahora más caro? Así no hay manera. Otro día.', '¿{p}? Si me parecía caro antes... Lo dejamos.', '¿Va subiendo mientras hablo? Pues me callo. Otro día.'],
     otravez_otra: ['Que la {st} no, de verdad. ¿No llevas otra cosa?', 'Ya te he dicho que esa no. ¿Qué más tienes?'],
     otravez_no: ['Que no, que la {st} no la quiero. Lo dejamos para otro día.', 'No insistas, que me estás ofreciendo lo mismo. Otro día hablamos.'],
@@ -954,6 +956,7 @@
     of_otra_reserva: ['No tengo {req} y de {st} solo puedo soltarte {ug} ahora por {p}. ¿Te vale?', '{req} no. De {st} tengo, pero apalabrada: te saco {ug} por {p}.'],
     of_otra_poco_top: ['No tengo {req}, y de una {st} top solo llevo {ug} ({p}). Merece mucho la pena, ¿te animas?', '{req} no me queda. Pero hay {ug} de una {st} de las que se recuerdan: {p}.'],
     of_hola: ['Ey {a}, tengo {ug}{de} por {p} por si te interesa pillar hoy a las {h}.', '{a}, ¿cómo vas? Me ha entrado {st}. {g} por {p}, a las {h} si quieres.', 'Buenas, {a}. Llevo {st} y me he acordado de ti. {g}, {p}. ¿A las {h}?', '{a}, paso por ahí a las {h}. ¿Te guardo {ug}{de}? Son {p}.', 'Hola {a}. Hoy hay {st}: {g} por {p}. Si te apetece, a las {h}.', '¿Qué tal, {a}? Tengo {ug}{de} con tu nombre. {p}, a las {h}.'],
+    of_hola_insiste: ['{a}, sé que la {st} no te convencía. ¿Y {g} por {p}? A las {h}.', 'Le he dado una vuelta, {a}. La {st} te la dejo así: {g}, {p}. ¿A las {h}?', '¿Seguro que la {st} no, {a}? {g} por {p}, a las {h}.'],
     of_hola_top: ['Ey {a}, me ha llegado una {st} de locos ({g} por {p}). Confía en mí, esto es calidad top. ¿Quedamos a las {h}?', '{a}, te escribo a ti antes que a nadie: {st} de la buena. {g} por {p}. ¿A las {h}?', 'Oye, {a}, lo de hoy es serio. {ug}{de}, {p}. A las {h} te lo enseño.'],
     of_hola_igual: ['Ey {a}, me queda {st} como la de la otra vez. {g} por {p}, ¿quedamos a las {h}?', '{a}, vuelve a haber de la {st} que te llevaste. {g}, {p}, ¿a las {h}?', '¿Repetimos, {a}? {ug}{de} por {p}, a las {h}.'],
     yo_hecho: ['Venga va, hecho en {p}.', 'Va, {p} y no se hable más.', 'Por ser tú, {p}.', 'Trato. {p}.', 'Me has convencido: {p}.', 'Vale, {p}. Que no se entere nadie.', 'Hecho, {p}.', 'Venga, {p}. Me caes bien.', '{p}. Y luego dicen que soy de piedra.', 'Me sirve. {p}.', 'Va, {p}, pero invitas tú a la próxima.', 'Quedamos en {p}, entonces.', '{p} y ya está.', 'Sea. {p}.'],
