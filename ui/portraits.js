@@ -213,11 +213,24 @@
   // Por dónde asoma el pelo con algo en la cabeza, en tanto por ciento del cuadro. Con gorro, gorra o sombrero nace debajo y se
   // redondea a los lados. La capucha lo recoge todo dentro, y también la ropa: por fuera solo se ve ella
   const HOOD = 'clip-path:polygon(50% 9%,60% 13%,68% 21%,75% 36%,78% 52%,77% 66%,73% 78%,68% 83%,50% 98%,32% 83%,27% 78%,23% 66%,22% 52%,25% 36%,32% 21%,40% 13%);';
+  // Con gorro y gorra sale en mechones: nace bajo el borde y se va abriendo. up: cuánto más arriba acaba ese borde
+  const LOCKS = [[30, 30], [27, 47], [24.5, 49.5], [23.5, 53], [20.5, 54.5], [18.8, 58], [18.6, 61], [15.5, 63], [14, 67], [14, 70], [10.8, 72.5], [9, 77], [9, 80], [5, 84], [0, 90], [0, 100]];
+  const locks = (up) => {
+    const side = (right) => LOCKS.map(([x, y]) => [right ? 100 - x : x, y > 86 ? y : y - up + (right && y > 48 ? 1.6 : 0)]);
+    return `clip-path:polygon(${side(false).reverse().concat(side(true)).map(([x, y]) => `${x}% ${y.toFixed(1)}%`).join(',')});`;
+  };
   const UNDER = {
-    gorro: 'clip-path:ellipse(43% 48% at 50% 78%);',
-    gorra: 'clip-path:ellipse(44% 54% at 50% 78%);',
+    gorro: locks(0),
+    gorra: locks(10),
     fedora: 'clip-path:ellipse(45% 44% at 50% 78%);',
     capucha: HOOD,
+  };
+
+  // El gorro de lana tapa las orejas: sin esto asoma un filo a cada lado
+  // cut: por dónde pasa el corte bajo el gorro; to: hasta qué altura, que cada cabeza tiene la oreja y la mandíbula en su sitio
+  const earsIn = (head) => {
+    const [cut, to] = { gordo: [27.4, 70], viejo: [30.4, 70] }[head] || [30, 59];
+    return `clip-path:polygon(26.8% 0,73.2% 0,73.2% 52%,${100 - cut}% 57%,${100 - cut}% ${to}%,100% ${to + 3}%,100% 100%,0 100%,0 ${to + 3}%,${cut}% ${to}%,${cut}% 57%,26.8% 52%);`;
   };
 
   function paint(f, mood, attrs) {
@@ -226,7 +239,7 @@
     const underHat = f.gorro ? UNDER[f.gorro.name] || '' : '';
     const hooded = f.gorro && f.gorro.name === 'capucha' ? HOOD : '';
     return `<div class="npc-sprite-frame mood-${mood}" ${attrs}><div class="face">${[
-      layer(f.cabeza, 'cabeza', `filter:${f.skin};`),
+      layer(f.cabeza, 'cabeza', `filter:${f.skin};${f.gorro && f.gorro.name === 'gorro' ? earsIn(f.cabeza && f.cabeza.name) : ''}`),
       layer(f.marca, 'marca'),
       layer(f.ojos, 'ojos', move(f.eyeY, f.eyeW)),
       layer(f.nariz, 'nariz', move(f.noseY, f.noseW)),
