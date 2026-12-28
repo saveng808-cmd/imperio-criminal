@@ -4,7 +4,7 @@
 // Se guarda en una línea, con el nombre de cada pieza en el orden de PARTS y un guion donde no lleva nada:
 //   «huesuda afilados larga tensa engominado barbita - redondas cuero - claro oscuro»
 // state.face es la de quien está jugando: en cooperativo cada uno tiene la suya (core/coop.js). Puede venir de otro
-// navegador, así que solo vale si existen todas sus piezas.
+// navegador, así que solo vale si tiene la forma de una cara.
 
 (function (global) {
   'use strict';
@@ -35,12 +35,18 @@
   // Lo que ya lleva puesto se sigue viendo aunque no pegue, para no quitárselo a nadie
   const offer = (part, now, sex) => options(part).filter((n) => n === now || (!MOVED.includes(n) && (!sex || suits(part, n, sex))));
 
-  // La línea, por partes: { cabeza: 'huesuda', ojos: 'afilados'... }. null si alguna pieza no existe
+  // En cooperativo puede llegar una cara con piezas de una versión más nueva: la línea se guarda tal cual, para no quitárselas,
+  // y mientras se pinta con otra en su lugar
+  const WORD = /^[a-zñáéíóú]{2,14}$/;
+  const SPARE = { pelo: 'rapado' };
+  const spare = (part) => SPARE[part] || (MAYBE[part] ? NONE : names(part)[0]);
+
+  // La línea, por partes: { cabeza: 'huesuda', ojos: 'afilados'... }. null si no es una cara
   function parse(raw) {
     const words = typeof raw === 'string' ? raw.split(' ') : [];
-    if (words.length !== PARTS.length || !PARTS.every((part, i) => options(part).includes(words[i]))) return null;
+    if (words.length !== PARTS.length || !words.every((word, i) => WORD.test(word) || (word === NONE && MAYBE[PARTS[i]]))) return null;
     const face = {};
-    PARTS.forEach((part, i) => (face[part] = words[i]));
+    PARTS.forEach((part, i) => (face[part] = options(part).includes(words[i]) ? words[i] : spare(part)));
     return face;
   }
   const write = (face) => PARTS.map((part) => face[part]).join(' ');

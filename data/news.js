@@ -14,6 +14,7 @@
         'Hay 57 piezas nuevas para hacer tu cara: cabezas, ojos, narices, bocas, peinados, ropa y gafas.',
         'Y ocho cosas para la cabeza: boina, gorro de pescador, pañuelo, sombrero de paja, gorra del revés, cascos, casco de moto y cinta.',
         'Con sombrero, la melena sale por debajo del ala y se ven las orejas.',
+        'En cooperativo, la cara de los demás se ve aunque alguien no haya actualizado el juego.',
       ],
     },
     {
