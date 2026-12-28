@@ -9,6 +9,10 @@
 
   IC.News = [
     {
+      id: 'entendidos', day: '2026-12-29', era: 0, title: 'Quien sabe, sabe',
+      lines: ['Cuando un cliente habla de una variedad ya no se equivoca: dice bien si es de interior o de exterior, a qué huele y qué efecto tiene.'],
+    },
+    {
       id: 'cambiazo', day: '2026-12-28', era: 0, title: 'El cambiazo',
       lines: [
         '¿Llegas a la cita y ya no te queda lo que pidió? Si llevas otra variedad, puedes intentar colársela.',

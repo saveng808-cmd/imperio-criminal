@@ -42,6 +42,21 @@
     );
   }
 
+  // Lo que se puede decir de una variedad sin equivocarse. Una frase con un hueco que no le toca no sale nunca:
+  // {cultivo} interior o exterior (las híbridas valen para las dos cosas)   {rasgo} a qué huele o a qué sabe
+  // {calma} y {viva} no escriben nada: marcan las frases de sofá y siesta (nunca de una sativa) y las de no parar (nunca de una índica)
+  function truths(st) {
+    const id = st && Object.keys(IC.Catalog.WEED_STRAINS).find((k) => IC.Catalog.WEED_STRAINS[k].name === st);
+    if (!id) return {};
+    const lineage = IC.Catalog.WEED_STRAINS[id].lineage || 'hibrida';
+    return {
+      cultivo: { indica: 'interior', sativa: 'exterior' }[lineage],
+      rasgo: D.TRAITS[id],
+      calma: lineage === 'sativa' ? undefined : '',
+      viva: lineage === 'indica' ? undefined : '',
+    };
+  }
+
   const TOKEN = /\{(\w+)\}/g;
   const fits = (line, vars) => (line.match(TOKEN) || []).every((t) => t === '{o}' || (vars[t.slice(1, -1)] !== undefined && vars[t.slice(1, -1)] !== null));
   function fill(line, who, vars) {
@@ -71,7 +86,7 @@
 
   // who: el contacto que habla (o { id, name }). vars: los huecos
   function say(who, key, vars) {
-    const v = Object.assign({ n: who && who.name ? IC.State.firstName(who.name) : null }, vars);
+    const v = Object.assign({ n: who && who.name ? IC.State.firstName(who.name) : null }, truths(vars && vars.st), vars);
     const { own, any } = lines(key, voiceOf(who), v);
     const past = heard[key] || [];
     const mine = own.length && (!any.length || (Math.random() < HIS_WAY && own.some((l) => !past.includes(l))));
@@ -81,7 +96,7 @@
 
   // Lo mismo, pero siempre la misma para la misma semilla: para lo que se enseña antes de enviarse
   function fixed(seed, who, key, vars) {
-    const v = Object.assign({}, vars);
+    const v = Object.assign(truths(vars && vars.st), vars);
     const { own, any } = lines(key, voiceOf(who), v);
     const pool = own.concat(any);
     return pool.length ? fill(pool[IC.State.hashString(`${seed}:${key}`) % pool.length], who, v) : '';

@@ -6,6 +6,8 @@
 // Huecos:  {g} 3g  {ug} un gramo / 3g  {lg} el gramo / los 3g  {eg} ese gramo / esos 3g  {p} precio  {c} lo que ofrece
 //          {st} variedad  {de} « de Blueberry» o nada  {deq} « de Blueberry» o « de lo que tengas»  {h} hora  {w} sitio
 //          {d} días  {cobro} cuándo cobra  {n} su nombre  {f} quien os presentó  {o} o/a según quien habla
+//          {cultivo} interior o exterior  {rasgo} a qué huele o sabe  {calma} {viva} no se escriben: ver core/voice.js
+// Si alguien habla de cómo es una variedad, tiene que ser verdad: con esos cuatro huecos no se equivoca
 // Una frase con un hueco que no toca (por ejemplo {st} cuando le da igual cuál) no sale.
 // A quien juega nunca se le supone si es hombre o mujer.
 
@@ -206,7 +208,7 @@
       ],
       joven: ['¿Llevas {st}? Todo el mundo habla de ella y yo sin probarla. {g}, a las {h}, tengo {p}.', 'Eyy, ¿hay {st}? {g} para las {h}. {p}.', '¿{st}? ¿Sí? ¿{g}? ¿A las {h}? Tengo {p} 🙏'],
       barrio: ['Salgo en un rato. ¿Me traes {ug} de {st} a las {h}? Llevo {p}.', 'Hoy me apetece {st}. {g}, a las {h}. {p}, ni más ni menos.', '¿Te queda {st}? {g} a las {h} y me arreglas el día. {p}.'],
-      mayor: ['Buenas. Me han hablado bien de la {st}. ¿Podrías traerme {ug} a las {h}? Llevo {p}.', 'Hola, soy {n}. Quisiera {ug} de {st}, si tienes. A las {h}, con {p}.', 'Buenas. La {st}, ¿es la que huele a pino? Pues {ug}, a las {h}. Llevo {p}.'],
+      mayor: ['Buenas. Me han hablado bien de la {st}. ¿Podrías traerme {ug} a las {h}? Llevo {p}.', 'Hola, soy {n}. Quisiera {ug} de {st}, si tienes. A las {h}, con {p}.', 'Buenas. La {st}, ¿es la que {rasgo}? Pues {ug}, a las {h}. Llevo {p}.'],
       fino: ['Hola. ¿Tienes {st}? Necesitaría {ug} a las {h}. Presupuesto, {p}.', 'Buenas. Busco {st}, {ug}. ¿Te encaja a las {h}? {p}, y con discreción.'],
       majo: ['¡Hola! ¿Tienes {st}, por casualidad? Quería {ug} para las {h}. Llevo {p} 😊', 'Hola, ¿qué tal? Me apetece {st}, {ug}. ¿A las {h} te va bien? Tengo {p}.'],
       seco: ['¿{st}? {g}. A las {h}. {p}.', '{g} de {st}. A las {h}. Llevo {p}.', '¿Hay {st}? {g}, {p}, a las {h}.'],
@@ -351,7 +353,7 @@
       'He dicho {p} en voz alta y me ha dolido. Vale. A las {h} en {w}.',
     ],
     top_entiende_fia: [
-      'Si de verdad es {st} de interior, vale esos {p} de sobra. Me fío de tu ojo. A las {h} en {w}.',
+      'Si de verdad es {st} de {cultivo}, vale esos {p} de sobra. Me fío de tu ojo. A las {h} en {w}.',
       'Lo bueno se paga, y contigo no he fallado nunca. {g} de {st} por {p}, a las {h} en {w}.',
       'Tienes buen gusto, eso no te lo discuto. {p}, a las {h} en {w}.',
     ],
@@ -607,7 +609,7 @@
       'Por {p} espero que me la traigas en limusina. Paso.',
     ],
     no_top_entiende: [
-      'Sé lo que vale una buena {st} de interior, pero soltar {p} sin conocernos apenas... Otro día.',
+      'Sé lo que vale una buena {st} de {cultivo}, pero soltar {p} sin conocernos apenas... Otro día.',
       'Por {p} tiene que ser cultivo de los mejores, y aún no hemos hecho tantos tratos como para jugármela.',
       'Primero gánate la fama y luego me cobras {p}. Hoy no.',
     ],
@@ -796,7 +798,7 @@
       dos: ['Tus {p}. La mitad es suya, pero la idea de pagarte ha sido mía.'],
     },
     gusta_novato_top: [
-      'Ostras, yo no entiendo de porros, pero esa {st} me dejó sin moverme del sofá toda la tarde. Al final tenías razón con los {p}.',
+      '{calma}Ostras, yo no entiendo de porros, pero esa {st} me dejó sin moverme del sofá toda la tarde. Al final tenías razón con los {p}.',
       'Madre mía, no sé qué lleva esa {st}, pero nunca había sentido algo así. Ya me fío de ti para todo.',
       'Empecé a ver una película con la {st} y no sé de qué iba. Ni cuál era. Un diez.',
       '¿Eso es lo que fuma la gente que sabe? Ahora lo entiendo todo. Vale los {p}.',
@@ -806,7 +808,8 @@
       'Ey, muy suave esa {st}, me sentó genial. Gracias por no timarme, que yo de esto no entiendo.',
       'Oye, me gustó muchísimo lo que me pasaste. Para la próxima te escribo seguro.',
       'Pues la {st}, muy rica. No tosí ni nada. Bueno, un poco.',
-      'La {st}, perfecta para dormir. He dormido nueve horas. Nueve.',
+      '{calma}La {st}, perfecta para dormir. He dormido nueve horas. Nueve.',
+      '{viva}Me fumé la {st} y he limpiado hasta detrás de la nevera. ¿Esto es normal?',
       'Me comí una lasaña entera después de la {st}. Era para cuatro. Volveré.',
       'No sé si la {st} es buena o mala, pero me he reído con el parte del tiempo. Para mí, buena.',
       'Mi gato y yo hemos estado media hora mirándonos. La {st} bien, gracias.',
@@ -824,7 +827,10 @@
       'Muy decente esa {st}, nada de cosa prensada. Seguimos haciendo tratos.',
       'La {st}, honesta. No es para enmarcarla, pero cumple y no engaña.',
       'Le he dado un repaso a la {st}: bien seca, sin semillas. Correcto.',
-      'La {st}, bien de olor y un pelín rápida de secado. Aun así, me la fumo encantad{o}.',
+      'La {st}, bien de olor y bien de sabor. Me la fumo encantad{o}.',
+      'Se nota que es {st}: {rasgo}, como tiene que ser. Buen género.',
+      '{viva}Limpia la {st}, de las que te dejan la cabeza despejada. Me gusta.',
+      '{calma}La {st}, de sofá y manta. Correcta.',
       'Desmenuza bien, quema parejo. La {st} la ha tratado alguien con paciencia.',
       'He tenido {st} mejores y muchas peores. Por {p}, trato justo.',
     ],
@@ -845,11 +851,11 @@
     },
     gusta: {
       all: ['Muy buena esa {st}, pega bien. Merecieron la pena los {p}, seguimos en contacto.', 'Buen género esa {st}. Se nota que no vendes cualquier cosa, cuenta conmigo para la próxima.', 'La {st}, bien. Sin queja ninguna.', 'Me quedaba poca {st} esta mañana y ahora ya no queda. Tú dirás si gustó.', 'He quedado content{o} con la {st}. No lo digo siempre.'],
-      joven: ['La {st}, aprobada. Notable. Notable alto.', 'Me fumé la {st} y limpié mi habitación. Entera. Mi madre está preocupada.', 'La {st} entra sola. Le doy un me gusta y me suscribo.', 'Me ha durado la {st} lo que dura un suspiro, y eso es buena señal.'],
+      joven: ['La {st}, aprobada. Notable. Notable alto.', '{viva}Me fumé la {st} y limpié mi habitación. Entera. Mi madre está preocupada.', 'La {st} entra sola. Le doy un me gusta y me suscribo.', 'Me ha durado la {st} lo que dura un suspiro, y eso es buena señal.'],
       barrio: ['La {st} cumple. Es lo que pido, que las cosas cumplan.', 'Después del turno, esa {st} me ha sentado de lujo.', 'Con la {st} se me ha pasado hasta el cabreo del alquiler. Un rato.', 'La {st}, como los bocadillos del bar: sin lujos y bien llena.', 'Otra como la {st} y te invito a un café. Solo uno.'],
-      mayor: ['Muy agradable la {st}. El paseo de hoy ha durado el doble.', 'Me ha sentado bien la {st}. La rodilla casi ni la noto.', 'He dormido la siesta más larga desde que me jubilé, y todavía no me he jubilado. Buena la {st}.', 'La {st}, muy formal. Como las de antes.', 'Me puse un disco, me fumé la {st} y escuché las dos caras. No te digo más.'],
-      fino: ['Todo correcto con la {st}. Gracias.', 'Buena elección la {st}. Volveré a escribirte.', 'La {st} acompañó muy bien la sobremesa. Bien elegida.', 'Sin sorpresas con la {st}, que es justo lo que busco.', 'He tachado «relajarme» de la agenda gracias a la {st}. Gracias.'],
-      majo: ['¡Qué rica la {st}! He dormido de maravilla 😊', 'Me ha gustado mucho. Te dejaría cinco estrellas, si se pudiera.', 'Con la {st} me puse a regar las plantas y les conté mi semana. Todo muy bien 🌿', 'Gracias por la {st}, de verdad. Hacía falta una tarde así 💛', 'Qué risa anoche con la {st}. Me duelen hasta los mofletes 😂'],
+      mayor: ['Muy agradable la {st}. El paseo de hoy ha durado el doble.', 'Me ha sentado bien la {st}. La rodilla casi ni la noto.', '{calma}He dormido la siesta más larga desde que me jubilé, y todavía no me he jubilado. Buena la {st}.', 'La {st}, muy formal. Como las de antes.', 'Me puse un disco, me fumé la {st} y escuché las dos caras. No te digo más.'],
+      fino: ['Todo correcto con la {st}. Gracias.', 'Buena elección la {st}. Volveré a escribirte.', 'La {st} acompañó muy bien la sobremesa. Bien elegida.', 'Sin sorpresas con la {st}, que es justo lo que busco.', '{calma}He tachado «relajarme» de la agenda gracias a la {st}. Gracias.'],
+      majo: ['{calma}¡Qué rica la {st}! He dormido de maravilla 😊', 'Me ha gustado mucho. Te dejaría cinco estrellas, si se pudiera.', 'Con la {st} me puse a regar las plantas y les conté mi semana. Todo muy bien 🌿', 'Gracias por la {st}, de verdad. Hacía falta una tarde así 💛', 'Qué risa anoche con la {st}. Me duelen hasta los mofletes 😂'],
       seco: ['Bien la {st}.', 'Correcta.', 'La {st}, sí.', 'Vale lo que cuesta.', 'Fumada. Bien.'],
       noche: ['La {st} aguantó hasta el final, que no es poco.', 'Nos dieron las seis con la {st}. Las seis de la tarde, ojo.', 'La {st} hizo más por la fiesta que el que ponía la música.', 'No me acuerdo de mucho, pero de la {st} sí. Buena señal.', 'La {st} gustó a todo el mundo, y eso que aquí nadie se pone de acuerdo.'],
       dos: ['A mí me ha gustado. A él también, pero le da rabia admitirlo.', 'La {st} nos la hemos repartido bien. Casi bien. Me debe uno.', 'Aprobada la {st}: dos votos a favor y ninguno en contra. Raro en esta casa.'],
@@ -860,7 +866,7 @@
       'Me ha gustado la {st}. Lo que no me ha gustado es hacer la cuenta después.',
       'Muy rica la {st}. Por {p} esperaba que además cantara.',
       'Buena, la {st}. Y cara, también. Las dos cosas te las digo con cariño.',
-      'La {st} me ha relajado mucho. Luego he mirado la cartera y se me ha pasado.',
+      '{calma}La {st} me ha relajado mucho. Luego he mirado la cartera y se me ha pasado.',
     ],
     gusta_cara_entiende: [
       'He pagado la {st} por encima de lo que cuesta y lo sabemos los dos. Buena es. La próxima, a su precio.',
@@ -979,5 +985,19 @@
     yo_no_nada: ['Ahora mismo no tengo nada encima. Otro día hablamos.', 'Hoy no puede ser, lo siento. Otro día.', 'Me pillas sin nada. Ya te aviso.', 'Hoy descanso yo y descansa la báscula. Otro día.', 'No me queda ni para mí. Te escribo.'],
   };
 
-  IC.VoiceData = { VOICES, OWN, LINES };
+  // Lo que se nota de cada variedad (lo mismo que cuentan data/catalog.js y Nico)
+  const TRAITS = {
+    hindu_kush: 'huele a tierra',
+    bubba_kush: 'huele a café',
+    granddaddy_purple: 'huele a uva',
+    blueberry: 'sabe a arándanos',
+    shiskaberry: 'sabe dulce',
+    durban_poison: 'sabe dulce',
+    swazi_gold: 'sabe a limón',
+    jamaican_pearl: 'sabe a fruta',
+    jack_herer: 'huele a especias',
+    girl_scout_cookies: 'sabe dulce',
+  };
+
+  IC.VoiceData = { VOICES, OWN, LINES, TRAITS };
 })(window);
