@@ -527,6 +527,8 @@
   }
 
   IC.Coop = {
+    STREET_KEYS,
+    ROOT_KEYS,
     ensureCoop,
     cleanName,
     connect,

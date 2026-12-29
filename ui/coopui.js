@@ -81,8 +81,16 @@
         <button class="btn btn-green" data-action="coop-host">👥 Abrir mi partida</button>
         <p class="muted-sm coop-gap">Para unirte a la partida de otro, sal al menú principal desde ⚙.</p>
       </div>
+      ${passHtml()}
       ${profilesHtml(state)}`;
   }
+
+  const passHtml = () => `
+      <div class="tools-section">
+        <h4>Seguir en otro aparato</h4>
+        <p class="muted-sm">Pásala a tu móvil o a otro ordenador y sigue donde estás.</p>
+        <button class="btn btn-secondary" data-action="coop-pass">Pasar esta partida</button>
+      </div>`;
 
   // Código, enlace y estado: se usa aquí y en la sala del menú
   function inviteHtml() {
@@ -113,6 +121,14 @@
       ${faceRow(state)}
       ${inviteHtml()}
       ${profilesHtml(state)}
+      <div class="tools-section">
+        <h4>Si tú no estás</h4>
+        <label class="coop-check">
+          <input type="checkbox" id="coop-share" ${state.coop.share === false ? '' : 'checked'} />
+          Tus invitados guardan una copia y pueden seguir la partida sin ti
+        </label>
+      </div>
+      ${passHtml()}
       <div class="tools-section">
         ${
           state.meta.mode === 'coop'
@@ -169,6 +185,7 @@
       ${chatHtml(state)}
       ${faceRow(state)}
       <p class="modal-desc">Juegas en la partida de <strong>${esc(view ? view.hostName : '')}</strong>. Los contactos nuevos que consigas quedan guardados en tu perfil de esta partida.</p>
+      ${view && IC.Relay.copies().some((c) => c.id === (state.meta || {}).id) ? `<p class="muted-sm">En este aparato se va guardando una copia. Si ${esc(view.hostName)} no está, puedes seguirla con tu personaje desde «Mis partidas».</p>` : ''}
       ${view ? view.players.map((p) => `<div class="coop-player">${IC.MatesUI.portrait(p.face, 40)}<strong>${esc(p.name)}${p.you ? ' (tú)' : ''}</strong><span class="muted-sm">${esc(p.place)}</span></div>`).join('') : ''}
       ${view && !state.talk ? `<p class="muted-sm">Para que podáis escribiros, ${esc(view.hostName)} tiene que recargar el juego: su versión todavía no tiene chat.</p>` : ''}
       ${view && state.talk && IC.Net.getGuest() && IC.Net.getGuest().behind === 'them' ? `<p class="muted-sm">${esc(view.hostName)} tiene el juego sin actualizar. Lo nuevo no os funcionará hasta que lo cierre y lo vuelva a abrir.</p>` : ''}
@@ -181,6 +198,7 @@
     const coop = IC.Coop.ensureCoop(state);
     const name = readName() || coop.hostName || 'Anfitrión';
     coop.hostName = name;
+    coop.hostPid = IC.Net.playerId();
     if (!coop.roomCode) coop.roomCode = IC.Net.newCode();
     IC.State.writeSave(state);
     sessionStorage.setItem(HOSTING_KEY, state.meta.id);
@@ -305,6 +323,10 @@
         } else confirmDelete = id;
         render();
         break;
+      case 'coop-pass':
+        sessionStorage.setItem('ic_pasar', state.meta.id);
+        app.leave();
+        break;
       case 'coop-exit':
         app.leave();
         break;
@@ -318,8 +340,13 @@
     el('btn-open-coop').addEventListener('click', open);
     el('btn-close-coop').addEventListener('click', close);
     el('modal-coop').addEventListener('change', (e) => {
-      if (e.target.id !== 'coop-auto') return;
       const state = app.getState();
+      if (e.target.id === 'coop-share') {
+        state.coop.share = e.target.checked;
+        IC.State.saveState(state);
+        return;
+      }
+      if (e.target.id !== 'coop-auto') return;
       state.coop.autoTransfer = e.target.checked;
       IC.State.saveState(state);
     });

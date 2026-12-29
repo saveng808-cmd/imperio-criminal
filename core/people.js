@@ -432,8 +432,15 @@
   // tiene báscula, en casa. contact.weight (-3 a 3) es lo que recuerda: si te ha pillado bolsas cortas, la próxima mira
   // más; si sabe que le echas de más, mira menos y regatea menos. contact.owesMore: le prometiste echarle de más
   const slack = (grams) => Math.max(0.1, Math.round(grams * 0.4) / 10); // Por tan poco nadie dice nada
-  const IN_HAND = { novato: 1, habitual: 1.8, entendido: 3 };
-  const AT_HOME = { novato: 0.2, habitual: 0.5, entendido: 0.85 };
+  // A partir de qué parte de la bolsa salta a la vista (dos gramos en veinte es 0,1): cuanto más entiende, menos hace falta
+  const IN_HAND = { novato: 0.36, habitual: 0.25, entendido: 0.14 };
+  const AT_HOME = { novato: 0.28, habitual: 0.17, entendido: 0.08 };
+  const OWN_SCALE = { novato: 0.8, habitual: 0.92, entendido: 0.98 }; // Los que llegan a mirarlo con calma en casa
+  // Y cada uno es como es: hay quien ni mira la bolsa y quien la pesa siempre
+  function habit(contact) {
+    const n = contact ? hash01(`${contact.id}:bolsa`) : 0.5;
+    return n < 0.14 ? { k: 'despiste', x: 0.35 } : n > 0.86 ? { k: 'bascula', x: 1.8 } : { k: '', x: 1 };
+  }
 
   // diff: gramos de más, o de menos en negativo. spot y home: probabilidad de que lo note al dársela o en casa; p: de una
   // forma o de otra. trust: lo que cambia su confianza si lo nota
@@ -445,10 +452,14 @@
     const knows = IC.Actions.getContactKnowledge(state, msg.contactId, msg).id;
     const mem = (contact && contact.weight) || 0;
     const rel = Math.min(1, Math.abs(diff) / a.grams);
-    const wary = diff > 0 ? 1.4 : mem < 0 ? 1 - mem * 0.35 : 1 - mem * 0.15; // Lo que va de más se ve con mejores ojos
-    const spot = IC.State.clamp(rel * (IN_HAND[knows] || IN_HAND.habitual) * wary, 0.02, 0.97);
-    const home = IC.State.clamp((AT_HOME[knows] || AT_HOME.habitual) * Math.min(1, 0.3 + rel * 4) * wary, 0.03, 0.95);
-    return { real, diff, spot, home, p: 1 - (1 - spot) * (1 - home), trust: diff > 0 ? Math.min(8, Math.round(2 + rel * 18)) : -Math.round(3 + rel * 22) };
+    const own = habit(contact);
+    const wary = own.x * (diff > 0 ? 1 : mem < 0 ? 1 - mem * 0.35 : 1 - mem * 0.15);
+    const k = IN_HAND[knows] ? knows : 'habitual';
+    // Un poco casi nadie lo ve; la mitad de más o de menos, casi todos
+    const sees = (from) => 1 - Math.exp(-wary * Math.pow(rel / from, 1.6));
+    const spot = IC.State.clamp(sees(IN_HAND[k]), 0.02, 0.97);
+    const home = IC.State.clamp(sees(AT_HOME[k]) * OWN_SCALE[k], 0.03, 0.97);
+    return { real, diff, spot, home, habit: own.k, knows: k, p: 1 - (1 - spot) * (1 - home), trust: diff > 0 ? Math.min(8, Math.round(2 + rel * 18)) : -Math.round(3 + rel * 22) };
   }
   function weighed(contact, by) {
     const n = IC.State.clamp((contact.weight || 0) + by, -3, 3);

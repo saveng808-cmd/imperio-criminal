@@ -18,6 +18,7 @@
   const MAX_GUESTS = 4;
   const CHUNK = 14000;
   const SILENCE_MS = 20000;
+  const COPY_MS = 90000; // Cada cuánto le llega a un invitado la copia de la partida (core/relay.js). Por el camino de reserva, menos
 
   function randomToken(len) {
     const bytes = crypto.getRandomValues(new Uint8Array(len));
@@ -71,7 +72,7 @@
     let nextId = 1;
     const chunk = dc.chunk || CHUNK;
     const partial = new Map();
-    const link = { lastSeen: Date.now(), send, close };
+    const link = { lastSeen: Date.now(), slow: !!dc.chunk, send, close };
 
     function end() {
       if (ended) return;
@@ -192,7 +193,7 @@
       onMessage: (msg) => {
         if (host !== h) return;
         if (msg.type === 'OPEN') setStatus('open');
-        else if (msg.type === 'ID-TAKEN') setStatus('connecting', 'El código sigue ocupado de la última vez. Reintentando...');
+        else if (msg.type === 'ID-TAKEN') setStatus('connecting', 'El código está ocupado. Si otra persona tiene abierta esta partida, entra tú en la suya. Reintentando...');
         else if (msg.type === 'ERROR' || msg.type === 'INVALID-KEY') setStatus('error', 'El servidor de encuentro rechazó la conexión.');
         else if (msg.type === 'OFFER' && msg.payload && msg.payload.sdp) acceptOffer(h, msg);
         else if (msg.type === 'CANDIDATE' && msg.payload) {
@@ -254,6 +255,21 @@
 
   function onGuestMessage(h, link, msg) {
     if (host !== h) return;
+    // Pasar una partida a otro aparato (ui/menu.js): se manda entera y ya está
+    if (h.cb.give) {
+      if (msg.t === 'hello' && msg.take && !link.pid) {
+        link.pid = 'otro aparato';
+        link.send({ t: 'save', d: h.cb.give() });
+      } else if (msg.t === 'hello') {
+        link.send({ t: 'bye', reason: 'Ese código es para pasar una partida de un aparato a otro. Usa «Traer una partida de otro aparato».' });
+        link.close();
+      } else if (msg.t === 'got') h.cb.onGiven();
+      return;
+    }
+    if (msg.t === 'hello' && msg.take) {
+      link.send({ t: 'bye', reason: 'Ese código es para jugar juntos. Usa «Unirme a la partida de otro».' });
+      return link.close();
+    }
     const state = h.cb.getState();
     if (msg.t === 'hello' && !link.pid) {
       if (typeof msg.pid !== 'string' || !/^[A-Z0-9]{16}$/.test(msg.pid)) return link.close();
@@ -286,6 +302,13 @@
     if (!link.pid || h.guests.get(link.pid) !== link) return;
     if (msg.t === 'ready' && !link.inGame) {
       link.ready = !!msg.v;
+      updateRoom(h);
+    } else if (msg.t === 'iam' && !link.inGame) {
+      // Ya jugaba en esta partida desde otro aparato y elige a su personaje
+      if (Array.from(h.guests.values()).some((l) => l !== link && IC.Talk.idOf(l.pid) === msg.id)) return;
+      if (!IC.Relay.claim(state, link.pid, msg.id)) return;
+      IC.State.saveState(state);
+      h.cb.onNotice(`👥 ${link.name} sigue con ${state.coop.profiles[link.pid].name}.`, 'info');
       updateRoom(h);
     } else if (msg.t === 'act' && link.inGame) {
       link.budget -= 1;
@@ -320,6 +343,7 @@
         IC.Coop.connect(state, link.pid, link.name, link.face);
         link.inGame = true;
         sendSnapshot(link, state);
+        link.copyAt = Date.now() + 5000;
         h.cb.onNotice(`👥 ${link.name} ha entrado en la partida.`, 'success');
       });
       // Una partida solo cooperativa no avanza si te quedas sin compañía
@@ -335,8 +359,12 @@
   function buildRoom(h, forLink) {
     const state = h.cb.getState();
     const players = [{ name: state.coop.hostName || 'Anfitrión', face: state.face || '', ready: h.ready, inGame: h.cb.isPlaying(), you: !forLink }];
+    // Los personajes que ahora no lleva nadie, por si quien entra es uno de ellos con otro aparato
+    const taken = new Set(Array.from(h.guests.keys()));
+    const chars = forLink ? IC.Relay.people(state).filter((p) => p.id !== 'host' && !taken.has(p.pid)).map((p) => ({ id: p.id, name: p.name, face: p.face })) : [];
+    const own = forLink && state.coop.profiles[forLink.pid];
     h.guests.forEach((l) => players.push({ name: l.name, face: l.face || '', ready: l.ready, inGame: l.inGame, you: l === forLink }));
-    return { gameName: state.meta.name, players };
+    return { gameName: state.meta.name, players, chars, as: own ? own.name : '' };
   }
 
   function setHostReady(v) {
@@ -362,6 +390,14 @@
   }
 
   const sendSnapshot = (link, state) => sendParts(link, IC.Coop.snapshotFor(state, link.pid));
+
+  // La partida entera, para que un invitado pueda seguirla aunque quien la abre no esté. Se puede quitar en la ventana de cooperativo
+  function sendCopy(link, state) {
+    link.copyAt = Date.now() + (link.slow ? COPY_MS * 3 : COPY_MS);
+    if (state.coop.share === false || link.copied === state.meta.savedAt) return;
+    const text = IC.State.saveText(state.meta.id);
+    if (text && link.send({ t: 'copy', d: text })) link.copied = state.meta.savedAt;
+  }
 
   // Lo que se ha escrito en el chat, sin esperar al siguiente segundo. Y si estáis en un encargo entre dos, todo
   function pushTalk() {
@@ -400,6 +436,7 @@
       // Lo que escribe El Pirri os llega a todos: que os suene a todos
       if (worldSummary && !summary.newPhoneMsg && worldSummary.forGuests) summary.newPhoneMsg = worldSummary.forGuests;
       sendSnapshot(link, state);
+      if (Date.now() >= link.copyAt) sendCopy(link, state);
       const s = {
         arrivedLocation: summary.arrivedLocation,
         newPhoneMsg: summary.newPhoneMsg,
@@ -443,6 +480,7 @@
   // =========================================================================
   let guest = null;
 
+  const newPlayerId = () => randomToken(16);
   function playerId() {
     let id = localStorage.getItem('ic_player_id');
     if (!id || !/^[A-Z0-9]{16}$/.test(id)) {
@@ -487,7 +525,7 @@
         onMessage: (_, m) => onHostMessage(g, m),
         onClose: () => onLinkLost(g),
       });
-      g.link.send({ t: 'hello', pid: playerId(), name: g.name, face: g.cb.getFace(), ready: g.ready, chat: true, ver: IC.Fresh.version });
+      g.link.send({ t: 'hello', pid: playerId(), name: g.name, face: g.cb.getFace(), ready: g.ready, take: !!g.cb.onSave, chat: true, ver: IC.Fresh.version });
       g.ping = setInterval(() => g.link && g.link.send({ t: 'ping' }), 5000);
     };
 
@@ -561,6 +599,13 @@
       g.tries = 0;
       g.behind = IC.Fresh.compare(msg.ver);
       IC.Fresh.met('host', g.behind, '');
+    } else if (msg.t === 'save' && g.cb.onSave) {
+      const link = g.link;
+      if (g.cb.onSave(msg.d)) link.send({ t: 'got' });
+      endGuest(g);
+      link.close();
+    } else if (msg.t === 'copy') {
+      IC.Relay.keep(msg.d);
     } else if (msg.t === 'room') {
       g.cb.onRoom(msg.room);
     } else if (msg.t === 'snap') {
@@ -589,6 +634,10 @@
     if (!guest) return;
     guest.ready = !!v;
     if (guest.link) guest.link.send({ t: 'ready', v: guest.ready });
+  }
+
+  function claim(id) {
+    if (guest && guest.link) guest.link.send({ t: 'iam', id });
   }
 
   function endGuest(g) {
@@ -641,7 +690,11 @@
   IC.Net = {
     MAX_GUESTS,
     newCode,
+    newLongCode: () => randomToken(8),
     cleanCode,
+    playerId,
+    newPlayerId,
+    claim,
     startHost,
     stopHost,
     hostTick,

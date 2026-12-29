@@ -9,6 +9,14 @@
 
   IC.News = [
     {
+      id: 'relevo', day: '2026-12-29', era: 0, title: 'Tu partida, en cualquier aparato',
+      lines: ['En «Mis partidas» puedes pasar una partida a tu móvil o a otro ordenador con un código, y seguir donde estabas.', 'Si juegas en la partida de otro, se te guarda una copia: puedes seguirla con tu personaje aunque esa persona no esté.', 'Al entrar desde otro aparato puedes elegir al personaje que ya tenías.'],
+    },
+    {
+      id: 'ojobolsa', day: '2026-12-29', era: 0, title: 'Lo de más y lo de menos se nota',
+      lines: ['Que un cliente note el peso depende de cuánto te pases y de cómo es. Un pellizco se le escapa a casi todos; un tercio de más, a casi nadie.', 'Los hay que ni miran la bolsa y los hay que lo pesan todo. En la mesa de embolsar te dice cuál es cada uno.'],
+    },
+    {
       id: 'opinan', day: '2026-12-29', era: 0, title: 'Cada cliente opina a su tiempo',
       lines: ['Unos te escriben nada más probarla, otros esa noche, otros al día siguiente y otros a los días.', 'Y lo que te dicen cuadra: con el rato que ha pasado, con cuánta se llevó, con si es su primera vez y hasta con el tiempo que hace.'],
     },

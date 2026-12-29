@@ -811,6 +811,29 @@
     } catch (_) {}
   }
 
+  // Lo que se enseña de una partida sin abrirla. away: la has pasado a otro aparato
+  const summary = (s, id) => ({
+    id,
+    name: s.meta.name,
+    mode: s.meta.mode,
+    savedAt: Number(s.meta.savedAt) || 0,
+    era: Number(s.era) || 0,
+    day: getVirtualDay(s.worldMinutes),
+    v: s.worldMinutes,
+    away: !!s.meta.away,
+    cash: Math.floor(s.cash),
+    respect: Math.floor(s.respect),
+    guests: Object.values((s.coop && s.coop.profiles) || {}).map((p) => String(p.name)),
+  });
+  // El texto tal como está guardado, para mandarlo a otro aparato
+  const saveText = (id) => localStorage.getItem(SAVE_PREFIX + id);
+  function setAway(id, on) {
+    const s = JSON.parse(saveText(id));
+    if (on) s.meta.away = 1;
+    else delete s.meta.away;
+    localStorage.setItem(SAVE_PREFIX + id, JSON.stringify(s));
+  }
+
   function listSaves() {
     const list = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -819,17 +842,7 @@
       try {
         const s = JSON.parse(localStorage.getItem(key));
         if (!isValidSave(s) || !s.meta) continue;
-        list.push({
-          id: key.slice(SAVE_PREFIX.length),
-          name: s.meta.name,
-          mode: s.meta.mode,
-          savedAt: Number(s.meta.savedAt) || 0,
-          era: Number(s.era) || 0,
-          day: getVirtualDay(s.worldMinutes),
-          cash: Math.floor(s.cash),
-          respect: Math.floor(s.respect),
-          guests: Object.values((s.coop && s.coop.profiles) || {}).map((p) => String(p.name)),
-        });
+        list.push(summary(s, key.slice(SAVE_PREFIX.length)));
       } catch (_) {}
     }
     return list.sort((a, b) => b.savedAt - a.savedAt);
@@ -1128,6 +1141,9 @@
   }
 
   IC.State = {
+    summary,
+    saveText,
+    setAway,
     emptyMattress,
     slotCount,
     storeName,
