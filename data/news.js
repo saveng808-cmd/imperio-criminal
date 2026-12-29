@@ -9,6 +9,10 @@
 
   IC.News = [
     {
+      id: 'encargaventa', day: '2026-12-29', era: 1, title: 'Tú decides qué vende cada uno',
+      lines: ['Puedes encargar a cada chaval qué hierba vende y cuántos gramos, desde su ficha o desde el almacén. Lo encargado no lo toca nadie más.', 'Cuando termina te escribe con lo que ha sacado. También puedes darle una para siempre.', 'En el almacén eliges si lo que no encargues se vende o se guarda. Lo que tenías reservado sigue reservado.'],
+    },
+    {
       id: 'relevo', day: '2026-12-29', era: 0, title: 'Tu partida, en cualquier aparato',
       lines: ['En «Mis partidas» puedes pasar una partida a tu móvil o a otro ordenador con un código, y seguir donde estabas.', 'Si juegas en la partida de otro, se te guarda una copia: puedes seguirla con tu personaje aunque esa persona no esté.', 'Al entrar desde otro aparato puedes elegir al personaje que ya tenías.'],
     },

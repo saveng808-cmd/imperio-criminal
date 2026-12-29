@@ -100,11 +100,12 @@
       const why = first ? M.whyOf(state, l.strainId) : '';
       // Con almacén, lo que está barato se puede guardar para otro día sin que lo venda tu gente
       const key = store ? IC.Staff.lotKey(l) : '';
-      const held = !!(store && state.staff.hold[key]);
+      const by = store ? state.henchmen.filter((h) => IC.Staff.jobsOf(h).some((j) => j.key === key)) : [];
+      const kids = store && IC.Staff.crewOf(state, 'chaval').length;
       return `
         <li style="--q:${q.color}" data-key="${l.strainId}:${l.qualityId}">
           ${IC.Plants.renderBudIcon(l.strainId, l.qualityId, 34)}
-          <span class="mk-name"><strong>${esc(M.nameOf(l.strainId))}</strong>${first ? tag(l.strainId) : ''}<small><i>${esc(q.name)}</i>, ${IC.State.formatWeight(l.grams)}</small>${why ? `<small>${why}</small>` : ''}${store ? `<button class="mk-hold ${held ? 'on' : ''}" data-action="store-hold" data-id="${esc(key)}" aria-pressed="${held}">${held ? 'En reserva' : 'Reservar'}</button>` : ''}</span>
+          <span class="mk-name"><strong>${esc(M.nameOf(l.strainId))}</strong>${first ? tag(l.strainId) : ''}<small><i>${esc(q.name)}</i>, ${IC.State.formatWeight(l.grams)}</small>${why ? `<small>${why}</small>` : ''}${kids ? `<button class="mk-hold ${by.length ? 'on' : ''}" data-action="job-open" data-id="${by.length === 1 ? by[0].id : ''}" data-lot="${esc(key)}">${by.length ? `Lo vende ${esc(by.map((h) => IC.State.firstName(h.name)).join(' y '))}` : 'Encargar'}</button>` : ''}</span>
           ${first ? spark(state, l.strainId) : '<span class="mk-line"></span>'}
           <span class="mk-cost"><b>${IC.State.dots(priceOf(l.strainId, l.qualityId))}&nbsp;€/g</b><small>${money(l.grams * priceOf(l.strainId, l.qualityId))}</small></span>
         </li>`;
@@ -112,7 +113,7 @@
     return `
       <h3 class="ph-group">${state.era > 0 ? 'Lo del almacén vale' : 'Llevas encima'} <b>${money(total)}</b></h3>
       ${lots.length ? `<ul class="mk-mine">${lots.map(row).join('')}</ul>` : '<p class="ph-empty small">Ahora mismo, nada.</p>'}
-      ${store && lots.length ? '<p class="mk-how">Lo que reserves no lo vende tu gente. Sirve para guardar lo que está barato y sacarlo cuando suba.</p>' : ''}`;
+      ${store && lots.length ? '<p class="mk-how">Encarga a tu gente lo que quieras vender ya. Lo que esté barato puedes guardarlo desde el almacén.</p>' : ''}`;
   }
 
   // =========================================================================

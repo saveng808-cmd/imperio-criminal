@@ -4,8 +4,8 @@
 // sueldos, los fichajes y los tonos con los que puedes hablarles. Su vida fuera del trabajo está en core/crew.js y los textos en data/staff.js.
 //
 // h.work = lo que se guarda de cada uno (ver settle). El trato es h.loyalty, el mismo número de siempre.
-// state.staff = lo de todos: { keeper: quién lleva cada sitio, plan: qué se planta en él, hold: lo reservado del
-//   almacén, sat: barrios ya servidos, bribe: policías que se pagan solos, now: lo que ha pasado hoy }
+// state.staff = lo de todos: { keeper: quién lleva cada sitio, plan: qué se planta en él, hold: lo que se reservó en su día,
+//   spare: true si lo que no se encarga a nadie se guarda en el almacén, sat: barrios ya servidos, bribe: policías que se pagan solos, now: lo que ha pasado hoy }
 //
 // Aquí nadie toca los números a escondidas: el jardinero riega y corta con las mismas acciones que tú.
 
@@ -97,6 +97,7 @@
       today: 0, // Gramos que lleva hoy
       trip: null,
       again: null,
+      jobs: [], // Lo que le has encargado vender: ver giveJob
       shops: false, // Los jardineros con oficio pueden ir ellos a por semillas
     };
     delete h.temper;
@@ -562,15 +563,38 @@
   // =========================================================================
   // CHAVALES DEL BARRIO
   // =========================================================================
-  // Lo que se puede vender del almacén, junto por variedad y calidad. Lo reservado no se toca
+  // Los encargos: h.work.jobs = [{ key, left: lo que le queda, sold, cash: lo que ha sacado, always: siempre que haya, dry }].
+  // Quien tiene encargos vende solo eso, y lo encargado no lo toca nadie más
+  const MAX_JOBS = 4;
+  const jobsOf = (h) => (h && h.work && h.work.jobs) || [];
+  // De un lote, lo que puede coger quien pregunta. who: nadie en concreto (lo que está libre), un chaval, 'crew' (lo que mueve
+  // tu gente entre todos) o 'trip' (un viaje que se repite)
+  function share(state, key, total, who) {
+    const st = state.staff || {};
+    const free = () => {
+      if ((st.hold && st.hold[key]) || (st.spare && who !== 'trip')) return 0;
+      const taken = state.henchmen.flatMap(jobsOf).filter((j) => j.key === key);
+      return taken.some((j) => j.always) ? 0 : Math.max(0, total - taken.reduce((n, j) => n + j.left, 0));
+    };
+    if (who === 'crew') {
+      const taken = state.henchmen.flatMap(jobsOf).filter((j) => j.key === key);
+      const given = taken.some((j) => j.always) ? total : Math.min(total, taken.reduce((n, j) => n + j.left, 0));
+      return given + Math.min(total - given, free());
+    }
+    if (!who || who === 'trip' || !jobsOf(who).length) return free();
+    const j = jobsOf(who).find((x) => x.key === key);
+    return !j ? 0 : j.always ? total : Math.min(total, j.left);
+  }
+  const jobAt = (h, l) => jobsOf(h).findIndex((j) => j.key === l.key);
+
+  // Lo que se puede vender del almacén, junto por variedad y calidad
   const lotKey = (l) => (l.itemId ? `x|${l.itemId}|${IC.State.gradeOf(l)}` : `${l.strainId}|${l.qualityId}`);
-  function lots(state, all) {
+  function lots(state, all, who) {
     const hold = (state.staff && state.staff.hold) || {};
     const by = {};
     IC.State.getSlots(state).forEach((l) => {
       if (!l || !(l.grams > 0) || IC.State.isContrabandSlot(l)) return;
       const key = lotKey(l);
-      if (!all && hold[key]) return;
       if (!by[key]) by[key] = { key, strainId: l.strainId, qualityId: l.qualityId, grams: 0, held: !!hold[key] };
       by[key].grams += l.grams;
     });
@@ -579,7 +603,11 @@
       const l = by[`${a.strainId}|${a.qualityId}`];
       if (l) l.grams = Math.max(0, l.grams - Math.ceil(a.grams));
     });
-    return Object.values(by).filter((l) => l.grams > 0).sort((a, b) => b.grams - a.grams);
+    const list = Object.values(by);
+    if (!all) list.forEach((l) => (l.grams = share(state, l.key, l.grams, who)));
+    // Quien tiene encargos va por orden
+    const mine = who && who.work && jobsOf(who).length;
+    return list.filter((l) => l.grams > 0).sort((a, b) => (mine ? jobAt(who, a) - jobAt(who, b) : b.grams - a.grams));
   }
   // Las citas cerradas de todos los jugadores que aún no tienen la bolsa hecha
   function promised(state) {
@@ -593,18 +621,22 @@
   const street = (l) => IC.Catalog.getStreetPricePerGram(l.strainId, l.qualityId);
 
   // Lo que ha salido del laboratorio (o te trajeron de un encargo), junto por producto y calidad
-  function labLots(state, all) {
+  function labLots(state, all, who) {
     const hold = (state.staff && state.staff.hold) || {};
     const by = {};
     IC.State.getContrabandSlots(state).forEach(({ sl }) => {
       const key = lotKey(sl);
-      if (!IC.LabData.GOODS[sl.itemId] || (!all && hold[key])) return;
+      if (!IC.LabData.GOODS[sl.itemId]) return;
       if (!by[key]) by[key] = { key, itemId: sl.itemId, qualityId: IC.State.gradeOf(sl), grams: 0, held: !!hold[key] };
       by[key].grams += sl.grams;
     });
-    return Object.values(by).sort((a, b) => b.grams * IC.Lab.priceOf(state, b) - a.grams * IC.Lab.priceOf(state, a));
+    const list = Object.values(by);
+    if (!all) list.forEach((l) => (l.grams = share(state, l.key, l.grams, who)));
+    return list.filter((l) => l.grams > 0).sort((a, b) => b.grams * IC.Lab.priceOf(state, b) - a.grams * IC.Lab.priceOf(state, a));
   }
-  const goods = (state, all) => lots(state, all).concat(labLots(state, all));
+  const goods = (state, all, who) => lots(state, all, who).concat(labLots(state, all, who));
+  // Lo que un chaval puede vender en la calle
+  const streetable = (l) => !l.itemId || !!(IC.LabData.GOODS[l.itemId] || {}).night;
   const worth = (state, l) => (l.itemId ? IC.Lab.priceOf(state, l) : street(l));
   const lotName = (l) => (l.itemId ? IC.Lab.inText(l.itemId) : strainName(l.strainId));
   const lotAmount = (l, n) => (l.itemId ? IC.Lab.amount(l.itemId, n) : weight(n));
@@ -667,12 +699,86 @@
   function toggleHold(state, key) {
     const st = ensure(state);
     if (!st) return fail('Aún no tienes banda.');
-    const lot = goods(state, true).find((l) => l.key === key);
+    const lot = rawLot(state, key);
     if (!lot && !st.hold[key]) return fail('Eso ya no está en el almacén.');
     if (st.hold[key]) delete st.hold[key];
     else st.hold[key] = true;
     const name = lot ? (lot.itemId ? IC.Lab.nameOf(lot.itemId) : strainName(lot.strainId)) : 'Eso';
     return ok(st.hold[key] ? `${name}: en reserva. No lo toca nadie.` : `${name}: se puede vender.`);
+  }
+
+  // =========================================================================
+  // LO QUE LE ENCARGAS VENDER A CADA UNO
+  // =========================================================================
+  const rawLot = (state, key) => goods(state, true).find((l) => l.key === key);
+  // Lo más que le puedes dar de algo: lo que hay menos lo que ya llevan otros
+  function jobMax(state, h, key) {
+    const lot = rawLot(state, key);
+    const others = state.henchmen.filter((x) => x !== h).flatMap(jobsOf).filter((j) => j.key === key && !j.always);
+    return lot ? Math.max(0, Math.floor(lot.grams - others.reduce((n, j) => n + j.left, 0))) : 0;
+  }
+  const jobText = (l, n) => (n ? `${lotAmount(l, n)} de ${lotName(l)}` : lotName(l));
+
+  function giveJob(state, id, key, grams, always) {
+    if (!ensure(state)) return fail('Aún no tienes banda.');
+    const h = byId(state, id);
+    if (!h || h.role !== 'chaval' || !h.work) return fail('En la calle venden los chavales del barrio.');
+    const lot = rawLot(state, key);
+    if (!lot) return fail('Eso ya no está en el almacén.');
+    if (!streetable(lot)) return fail('Eso no se vende en la calle.');
+    const jobs = h.work.jobs || (h.work.jobs = []);
+    const was = jobs.find((j) => j.key === key);
+    if (!was && jobs.length >= MAX_JOBS) return fail(`${first(h)} ya tiene ${MAX_JOBS} encargos. Que acabe alguno antes.`);
+    const max = jobMax(state, h, key);
+    const n = always ? 0 : Math.min(max, Math.floor(Number(grams) || 0));
+    if (!always && n < 1) return fail(max < 1 ? 'Ya está todo encargado a otra gente.' : 'Dile cuánto.');
+    const job = Object.assign(was || { key, sold: 0, cash: 0 }, { left: n, always: !!always, dry: false });
+    if (!was) jobs.push(job);
+    if (state.staff.hold[key]) delete state.staff.hold[key];
+    const what = jobText(lot, n);
+    IC.Tell.say(state, always ? 'encargo-fijo' : 'encargo', { who: h.name, item: what });
+    return ok(always ? `${first(h)} se encarga siempre de ${what}.` : `${first(h)} se encarga de ${what}. Te avisará al acabar.`);
+  }
+
+  function dropJob(state, id, key) {
+    if (!ensure(state)) return fail('Aún no tienes banda.');
+    const h = byId(state, id);
+    const j = jobsOf(h).find((x) => x.key === key);
+    if (!j) return fail('Ese encargo ya no lo tiene.');
+    h.work.jobs = h.work.jobs.filter((x) => x !== j);
+    return ok(`${first(h)} deja ese encargo.${h.work.jobs.length ? '' : state.staff.spare ? ' Espera a que le digas qué vender.' : ' Vende lo que haya.'}`);
+  }
+
+  // Lo que no has encargado a nadie: se guarda o lo vende quien no tenga encargos
+  function setSpare(state, on) {
+    const st = ensure(state);
+    if (!st) return fail('Aún no tienes banda.');
+    st.spare = !!on;
+    return ok(on ? 'Solo se vende lo que encargues.' : 'Quien no tenga encargos vende lo que haya.');
+  }
+
+  // Cuando acaba algo te escribe
+  function closeJobs(state, h, ctx) {
+    jobsOf(h).slice().forEach((j) => {
+      const lot = rawLot(state, j.key);
+      const none = !lot || lot.grams < 1;
+      if (j.always && !none) j.dry = false;
+      if (j.always ? !none || j.dry : !none && j.left >= 1) return;
+      const [a, b, c] = j.key.split('|');
+      const l = a === 'x' ? { itemId: b, qualityId: c } : { strainId: a, qualityId: b };
+      if (j.always) j.dry = true;
+      else h.work.jobs = h.work.jobs.filter((x) => x !== j);
+      const sold = Math.round(j.sold);
+      const cash = Math.round(j.cash);
+      const next = jobsOf(h).map((x) => rawLot(state, x.key)).find((x) => x && x.grams >= 1);
+      const more = next ? 'sigue' : !jobsOf(h).length && goods(state, false, h).length ? 'libre' : 'espera';
+      const kind = j.always ? 'seco' : j.left < 1 ? 'hecho' : 'corto';
+      const w = { que: jobText(l, 0), g: jobText(l, sold), n: money(cash), otra: next ? lotName(next) : '' };
+      const say = (list) => pick(list).replace(/\{(\w+)\}/g, (_, k) => w[k]);
+      IC.Crew.tell(state, h, contract(`${say(!sold && kind !== 'seco' ? D.JOB.nada : D.JOB[kind])} ${say(D.JOB[kind === 'seco' && more === 'espera' ? 'parado' : more])}`), ctx.summary);
+      IC.State.addLog(state, contract(kind === 'seco' ? `${first(h)} se ha quedado sin ${w.que}.` : `${first(h)} termina el encargo: ${w.g}, ${w.n} €.`), kind === 'hecho' ? 'success' : 'info');
+      IC.Tell.say(state, kind === 'seco' ? 'encargo-seco' : 'encargo-fin', { who: h.name, item: kind === 'seco' ? w.que : w.g, cash: kind === 'seco' ? 0 : cash });
+    });
   }
 
   // Lo que saca de un pase: su parte se la queda y el resto te lo guarda
@@ -684,6 +790,12 @@
       lot.grams -= grams;
     }
     const net = paid * (1 - cutOf(h) / 100);
+    const job = lot && jobsOf(h).find((j) => j.key === lotKey(lot));
+    if (job) {
+      if (!job.always) job.left -= grams;
+      job.sold += grams;
+      job.cash += net;
+    }
     const now = state.staff.now;
     h.pendingCash = (h.pendingCash || 0) + net;
     h.work.split[where] = (h.work.split[where] || 0) + net;
@@ -736,6 +848,10 @@
   function sell(state, h, v, ctx) {
     const hour = hourOf(v);
     if (hour >= 4 && hour < 10) return;
+    shift(state, h, v, ctx);
+    closeJobs(state, h, ctx);
+  }
+  function shift(state, h, v, ctx) {
     const w = h.work;
     // Según dónde se ponga vende más o menos. Con una patrulla delante o en mitad de otra cosa, nada (core/live.js)
     const k = IC.Live.pace(state, h, v);
@@ -749,10 +865,10 @@
       IC.Crew.onSales(state, h, hours, ctx.summary);
       return;
     }
-    const stock = lots(state);
+    const stock = lots(state, false, h);
     if (!stock.length) {
-      // Con algo del laboratorio para esta noche no se ha quedado sin nada
-      if (labLots(state).length) state.staff.dryV = 0;
+      // Si hay algo para esta noche, para otro o guardado a propósito, el almacén no está vacío
+      if (goods(state, false, 'crew').length || (state.staff.spare && goods(state, true).length)) state.staff.dryV = 0;
       else if (!state.staff.dryV) state.staff.dryV = v;
       return;
     }
@@ -769,6 +885,8 @@
       if (Math.random() < slipChance(h, 0.09)) {
         // Se le cae, lo fía sin permiso o da mal el cambio
         IC.State.removeInventoryLot(state, lot.strainId, lot.qualityId, grams);
+        const job = jobsOf(h).find((j) => j.key === lot.key);
+        if (job && !job.always) job.left -= grams;
         const paid = pick([0, 0, 0.5]) * grams * street(lot);
         if (paid) take(state, h, null, 0, paid, 'barrio', v);
         bad(state, h, v, paid ? 'lo de dar mal el cambio' : pick([`lo de los ${grams} g perdidos por la calle`, `lo de los ${grams} g fiados sin permiso`]));
@@ -891,7 +1009,7 @@
       // Quien ya sabe repite viaje mientras haya carga. De noche descansa
       const a = w.again;
       if (!a || hourOf(v) < 9 || hourOf(v) > 21 || v < w.busyV) return;
-      const lot = goods(state).find((l) => l.key === a.key);
+      const lot = goods(state, false, 'trip').find((l) => l.key === a.key);
       if (!lot || lot.grams < a.grams * 0.5) return;
       as(state, null, () => sendTrip(state, h.id, a.key, a.grams, a.dest, a.method, true));
       return;
@@ -1299,7 +1417,7 @@
       return { text: d ? `${IC.Deals.progress(state, d).text}. Vuelve ${IC.Deals.when(state, d.trip.backV)}` : 'En la carretera', tone: 'ok' };
     }
     if (w.trip) return { text: `En ${IC.Crew.ZONES[w.trip.dest]}. Vuelve a las ${IC.State.formatVirtualHM(w.trip.endV)}`, tone: 'ok' };
-    if (h.role === 'chaval' && !(hour >= 4 && hour < 10) && !goods(state).length) return { text: 'No tiene nada que vender', tone: 'bad' };
+    if (h.role === 'chaval' && !(hour >= 4 && hour < 10) && !goods(state, false, h).length) return { text: jobsOf(h).length ? 'No queda nada de lo suyo' : state.staff.spare && goods(state, true).length ? 'Espera un encargo' : 'No tiene nada que vender', tone: 'bad' };
     const live = IC.Live.doing(state, h, v); // En qué sitio está o si te espera
     if (live) return live;
     if (h.role === 'chaval') return null;
@@ -1370,6 +1488,8 @@
       state.henchmen.map((h) => (h.work ? [h.work.lvl, h.work.press, h.work.firm, h.work.known ? 1 : 0, h.work.trip ? h.work.trip.endV : 0, h.work.toneV, h.work.owed].join('.') : '')).join(),
       Object.values(st.keeper).join(),
       Object.keys(st.hold).join(),
+      st.spare ? 1 : 0,
+      state.henchmen.map((h) => jobsOf(h).map((j) => `${j.key}${j.always ? '*' : ''}`).join('+')).join(),
       (state.recruitPool || []).map((c) => c.id).join(),
       st.inspectV,
     ].join('|');
@@ -1393,6 +1513,9 @@
     setKeeperShops: action(setShops),
     setContactSeller: action(setSeller),
     toggleStoreHold: action(toggleHold),
+    giveSellJob: action(giveJob),
+    dropSellJob: action(dropJob),
+    setStoreSpare: action(setSpare),
     sendStaffTrip: action(sendTrip),
     stopStaffTrips: action(stopAgain),
     setAutoBribe: action(setBribe),
@@ -1406,6 +1529,7 @@
     guess, effect, whyNoTone, lastOf,
     inspectLeft, watchable,
     maxRooms, roomsOf, keeperOf, isKept, planOf, seedFor, lackIn, setKeeper,
+    MAX_JOBS, jobsOf, jobMax, jobText, rawLot, streetable,
     lots, labLots, goods, worth, lotKey, lotName, lotAmount, contacts, clientsOf, sellerOf, maxContacts, shareContacts,
     previewTrip, takeLoad, gather, lotName, satOf, roomOf, methodOf, methodLock, maxLoad,
     canBribe, onDuty, crewOf,

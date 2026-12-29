@@ -1273,6 +1273,8 @@
     // Lo reservado no lo toca tu gente. Unas joyas no las vende nadie de la banda
     const keyOf = (sl) => (store && (!IC.State.isContrabandSlot(sl) || IC.LabData.GOODS[sl.itemId]) ? IC.Staff.lotKey(sl) : '');
     const isHeld = (sl) => !!(state.staff && state.staff.hold[keyOf(sl)]);
+    // Quién tiene encargado vender esto
+    const sellers = (sl) => (store && keyOf(sl) ? state.henchmen.filter((h) => IC.Staff.jobsOf(h).some((j) => j.key === keyOf(sl))) : []);
 
     const countEl = document.getElementById('bp-slot-count');
     const weightEl = document.getElementById('bp-total-weight');
@@ -1309,7 +1311,8 @@
         const weed = !IC.State.isContrabandSlot(sl);
         const x = look(state, sl, 40);
         const floor = idx >= total; // No cabe en ningún hueco
-        const tag = floor ? (out ? 'Sin sitio' : 'Por el suelo') : tagOf(sl);
+        const by = sellers(sl);
+        const tag = floor ? (out ? 'Sin sitio' : 'Por el suelo') : by.length ? `${esc(IC.State.firstName(by[0].name))}${by.length > 1 ? ` +${by.length - 1}` : ''}` : tagOf(sl);
         return `
           <button
             class="bp-slot occupied ${selectedBackpackSlot === idx ? 'selected' : ''} ${isHeld(sl) ? 'held' : ''}"
@@ -1380,6 +1383,9 @@
             (lot && (lot.loose >= 100 || lot.loose + (lot.packs[100] || 0) * 100 >= 1000) ? act('bag-pack', `data-id="${lotKey}"`, 'Juntar en bolsas grandes') : '');
       const holdKey = keyOf(sel);
       const held = isHeld(sel);
+      const by = holdKey ? sellers(sel) : [];
+      const canJob = holdKey && IC.Staff.streetable(sel) && IC.Staff.crewOf(state, 'chaval').length;
+      const jobs = by.map((h) => { const j = IC.Staff.jobsOf(h).find((x) => x.key === holdKey); return `${esc(IC.State.firstName(h.name))}${j.always ? ' (siempre)' : ` (${IC.Staff.lotAmount(IC.Staff.rawLot(state, holdKey) || sel, Math.round(j.left))})`}`; });
 
       inspectorHtml = `
         <div class="bp-inspector" style="--q-color:${x.color};--q-bg:${x.bg}">
@@ -1409,11 +1415,9 @@
           ${how ? `<p class="bp-how">${how}</p>` : ''}
           <p class="bp-where">${[fits, stays, room].filter(Boolean).join(' ')}</p>
           ${acts ? `<div class="bp-acts">${acts}</div>` : ''}
-          ${
-            holdKey
-              ? `<button class="btn btn-sm bp-hold ${held ? 'btn-amber' : 'btn-secondary'}" data-action="store-hold" data-id="${esc(holdKey)}" aria-pressed="${held}">${held ? 'En reserva: que se pueda vender' : 'Reservar: que no se venda'}</button>`
-              : ''
-          }
+          ${jobs.length ? `<p class="bp-how">Lo vende ${jobs.join(' y ')}.</p>` : ''}
+          ${canJob ? `<button class="btn btn-amber bp-give" data-action="job-open" data-id="${by.length === 1 ? by[0].id : ''}" data-lot="${esc(holdKey)}">${by.length ? 'Cambiar el encargo' : 'Encargar a alguien que lo venda'}</button>` : ''}
+          ${held ? `<button class="btn btn-secondary bp-hold" data-action="store-hold" data-id="${esc(holdKey)}">Está en reserva: quitarla</button>` : ''}
 
         </div>
       `;
@@ -1431,6 +1435,7 @@
           <div class="backpack-grid">${gridHtml}${show < total ? `<p class="bp-more">Y ${total - show} huecos libres más</p>` : ''}</div>
           ${bags.length ? `<p class="bp-ready">Aparte, ${bags.length === 1 ? 'la bolsa' : 'las bolsas'} de ${bags.map((m) => `${esc(IC.State.firstName(m.sender))} (${IC.Stash.nice(m.bag.grams)} g)`).join(', ')}.</p>` : ''}
           ${space.over ? `<p class="bp-over">No cabe todo. Hasta que vendas ${store ? 'algo o amplíes el local' : 'o juntes algo'}, no puedes guardar nada más.</p>` : ''}
+          ${store && IC.Staff.crewOf(state, 'chaval').length ? `<div class="bp-spare"><span>Lo que no encargues a nadie</span><div class="enc-mode"><button type="button" data-action="store-spare" data-id="" class="${state.staff.spare ? '' : 'on'}" aria-pressed="${!state.staff.spare}">Se vende</button><button type="button" data-action="store-spare" data-id="1" class="${state.staff.spare ? 'on' : ''}" aria-pressed="${!!state.staff.spare}">Se guarda</button></div></div>` : ''}
           <div class="bp-tray-footer">${IC.BinUI.button(sel && sel.grams > 0)}${IC.HudUI.icon('fajo')}<span>En la calle vale</span><strong>${IC.State.dots(totalValue)} €</strong></div>
         </div>
         ${inspectorHtml}

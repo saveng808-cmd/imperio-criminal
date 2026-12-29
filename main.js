@@ -214,6 +214,7 @@
     IC.TrainUI.refresh(state);
     IC.HomeUI.refresh(state);
     IC.Bags.refresh(state);
+    IC.ConsignUI.refresh();
     IC.HqUI.refresh(state);
     IC.MapUI.refresh(state);
     IC.HaggleUI.refresh(state);
@@ -455,6 +456,10 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (IC.PoliceUI.stay(state)) return; // Primero, el aviso de la patrulla
+        if (IC.ConsignUI.isOpen()) {
+          IC.ConsignUI.close();
+          return;
+        }
         if (IC.HudUI.closeTip() || IC.PlantUI.closeTip() || IC.MapUI.close()) return;
         if (!overCrew) IC.CrewUI.close();
         IC.Phone.toggle(false);
@@ -801,6 +806,25 @@
         }
         case 'trip-stop':
           handleActionResult(IC.Actions.stopStaffTrips(state, id), 'click');
+          break;
+        case 'job-open':
+          if (IC.FX) IC.FX.playSfx('click');
+          IC.Phone.toggle(false);
+          IC.ConsignUI.show(() => state, id, btn.dataset.lot);
+          break;
+        case 'job-do': {
+          const c = IC.ConsignUI.chosen();
+          if (c) whenDone(IC.Actions.giveSellJob(state, c.who, c.key, c.n, c.always), (res) => {
+            handleActionResult(res, 'stamp');
+            if (res.ok) IC.ConsignUI.close();
+          });
+          break;
+        }
+        case 'job-drop':
+          handleActionResult(IC.Actions.dropSellJob(state, id, btn.dataset.lot), 'click');
+          break;
+        case 'store-spare':
+          handleActionResult(IC.Actions.setStoreSpare(state, !!id), 'click');
           break;
         case 'store-hold':
           handleActionResult(IC.Actions.toggleStoreHold(state, id), 'click');

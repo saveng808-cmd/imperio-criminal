@@ -316,5 +316,17 @@
     miedo: 'Te tiene miedo',
   };
 
-  IC.StaffData = { BONDS, TEMPERS, TONES, YOU, BACK, BURNT, UNFAIR, HOLA, DOING, SLACK, CAUGHT, INNOCENT, LEVELS, LEVELS_F };
+  // Cuando acaba lo que le encargaste vender (core/staff.js, closeJobs). Primero lo que ha pasado y luego qué hace ahora
+  const JOB = {
+    hecho: ['Ya está todo lo que me diste: {g}. Han salido {n} €.', 'Listo. {g}, vendido hasta el último gramo. Te guardo {n} €.', 'Terminado lo que me encargaste. {g} y {n} € para ti.'],
+    corto: ['Ya no queda más de {que} en el almacén. He vendido {g} y te guardo {n} €.', 'Se ha acabado antes de tiempo: no hay más {que}. Han sido {g}, {n} €.'],
+    nada: ['Iba a por lo que me encargaste y ya no queda nada de {que}.', 'Lo que me encargaste ya no está. No he vendido nada de {que}.'],
+    seco: ['Me he quedado sin {que}. En cuanto entre más, sigo.', 'No queda {que}. Cuando haya más, sigo con lo mío.'],
+    parado: ['Mientras tanto no vendo nada.', 'Hasta entonces, si quieres, dame otra cosa.'],
+    sigue: ['Sigo con {otra}.', 'Ahora voy con {otra}.'],
+    libre: ['Mientras, vendo lo que haya.', 'Si no me dices otra cosa, sigo con lo que haya en el almacén.'],
+    espera: ['¿Qué vendo ahora?', 'Dime qué más hay que mover.', 'Espero a que me digas.'],
+  };
+
+  IC.StaffData = { JOB, BONDS, TEMPERS, TONES, YOU, BACK, BURNT, UNFAIR, HOLA, DOING, SLACK, CAUGHT, INNOCENT, LEVELS, LEVELS_F };
 })(window);

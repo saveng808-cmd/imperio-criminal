@@ -583,7 +583,7 @@
   function nightSale(state, h, v, summary) {
     const L = state.lab;
     if (!L || !L.desks || !isNight(v)) return 0;
-    const list = S.labLots(state).filter((l) => D.GOODS[l.itemId] && appetite(state, l.itemId, v) > priceOf(state, l) * 0.5);
+    const list = S.labLots(state, false, h).filter((l) => D.GOODS[l.itemId] && appetite(state, l.itemId, v) > priceOf(state, l) * 0.5);
     if (!list.length) return 0;
     // Primero lo que más piden
     const lot = list.sort((a, b) => appetite(state, b.itemId, v) * LIKE[b.qualityId] - appetite(state, a.itemId, v) * LIKE[a.qualityId])[0];

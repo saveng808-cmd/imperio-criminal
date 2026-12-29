@@ -195,7 +195,7 @@
   // =========================================================================
   // LO QUE HACE FALTA PARA CADA CONSULTA
   // =========================================================================
-  const stock = (state) => IC.Staff.lots(state);
+  const stock = (state, h) => IC.Staff.lots(state, false, h || 'crew');
   const lotOf = (state, d) => stock(state).find((l) => l.strainId === d.strain && l.qualityId === d.q) || null;
   const bestLot = (state, g, ok) => stock(state).find((l) => l.grams >= g && (!ok || ok(l))) || null;
 
@@ -2431,7 +2431,7 @@
     if (!s || !here(state, { place: s.id })) return `${first(h)} no está aquí`;
     if (s.off) return `${first(h)} no está vendiendo ahora`;
     if (s.patrol) return 'Hay una patrulla cerca';
-    if (!stock(state).length) return 'No queda hierba en el almacén';
+    if (!stock(state, h).length) return IC.Staff.jobsOf(h).length ? 'No queda hierba de la que le has encargado' : 'No queda hierba en el almacén';
     if (v - (h.work.helpV || LONG_AGO) < HELP.every) return `Ya le has echado una mano. A partir de las ${IC.State.formatVirtualHM(h.work.helpV + HELP.every)}`;
     if (state.energy < HELP.energy) return `Necesitas ${HELP.energy} de energía`;
     return '';
@@ -2447,7 +2447,7 @@
     if (why) return fail(`${why}.`);
     const v = vNow(state);
     const place = state.street.location;
-    const lot = stock(state)[0];
+    const lot = stock(state, h)[0];
     const labia = IC.State.getEffectiveStats(state).labia || 0;
     const g = Math.min(Math.floor(lot.grams), clamp(Math.round((IC.Staff.perDay(h) / 18) * 1.3 + labia * 0.5 + rnd(0, 2)), 4, 18));
     const x = kit(state, h, { strain: lot.strainId, q: lot.qualityId });
@@ -2495,7 +2495,7 @@
     const mate = s && !s.off && IC.State.hashString(`con|${seed}`) % 5 < 3 ? IC.Ties.nearby(state, h, s.id)[0] : null;
     const w = { ambiente: s && s.crowd ? s.crowd.text : '', hoy: weight(today), hora: next ? IC.State.formatVirtualHM(next.startV) : '', otro: mate ? first(mate.h) : '' };
     if (h.role === 'maton') key = 'maton';
-    else if (!stock(state).length) key = 'seco';
+    else if (!stock(state, h).length) key = 'seco';
     else if (!s || s.off) key = 'parado';
     else if (next && next.startV - v < 90) key = 'patrulla';
     else if (mate) key = mate.level === 'pareja' ? 'pareja' : IC.Ties.RANK[mate.level] > 0 ? 'amigo' : 'pique';

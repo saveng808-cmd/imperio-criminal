@@ -245,3 +245,35 @@
 @media (prefers-reduced-motion: reduce) {
   .deal-held button, .zb-done > .zb-art { animation: none; }
 }
+
+/* Encargar una venta (ui/consign.js) */
+#modal-consign { z-index: 122; }
+.modal-card.enc-card { display: flex; flex-direction: column; width: min(560px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; border: 4px solid var(--tinta); border-radius: 17px 13px 18px 12px / 13px 18px 12px 17px; background: linear-gradient(#f9ecce, #e4cd9c); box-shadow: 0 0 0 2px rgba(255, 210, 120, 0.55), 0 18px 40px rgba(0, 0, 0, 0.7); color: #2a1a0e; }
+.enc-card header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px 11px 18px; border-bottom: 3px solid var(--tinta); background: linear-gradient(#4a3324, #2c1e15); color: #ffe6b8; }
+.enc-card header h2 { margin: 0; font: 700 1.4rem/1.15 var(--font-serif); }
+.enc-card header .btn { min-width: 42px; min-height: 42px; justify-content: center; }
+.enc-body { flex: 1; min-height: 0; padding: 12px 18px 14px; overflow-y: auto; }
+.enc-body h3 { margin: 14px 0 7px; font: 700 1.08rem/1.2 var(--font-serif); }
+.enc-body h3:first-child { margin-top: 0; }
+.enc-body p { margin: 9px 0 0; font-size: 1rem; line-height: 1.4; }
+.enc-body p b { color: #17603a; }
+.enc-who, .enc-what { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 8px; }
+.enc-who button, .enc-what button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 58px; padding: 5px 9px 5px 6px; border: 2.5px solid var(--tinta); border-radius: 11px 9px 12px 8px; background: rgba(255, 250, 235, 0.7); color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.enc-what button { box-shadow: inset 5px 0 0 var(--q); padding-left: 12px; }
+.enc-who button.on, .enc-what button.on { background: linear-gradient(#ffd97f, #f3b340); outline: 3px solid var(--tinta); outline-offset: -1px; }
+.enc-who .npc-sprite-frame { flex: none; border-radius: 9px; }
+.enc-what svg, .enc-what img { flex: none; }
+.enc-who span, .enc-what span { min-width: 0; }
+.enc-card button > span > strong { display: block; overflow: hidden; font-size: 0.98rem; line-height: 1.2; text-overflow: ellipsis; }
+.enc-card button > span > small { display: block; color: #4e361c; font-size: 0.88rem; line-height: 1.25; }
+.enc-who div span, .enc-who .npc-sprite-frame span { min-width: 0; }
+.enc-mode { display: flex; gap: 7px; }
+.enc-mode button { flex: 1; min-height: 42px; padding: 4px 11px; border: 2.5px solid var(--tinta); border-radius: 10px 8px 11px 7px; background: linear-gradient(#ead7ab, #d3b983); color: #2a1a0e; font: 700 0.96rem/1.2 var(--font-sans); cursor: pointer; touch-action: manipulation; }
+.enc-mode button.on { background: linear-gradient(#ffd36e, #f0a92e); box-shadow: inset 0 0 0 2px #fff0c8; }
+.enc-card button:focus-visible, .enc-mode button:focus-visible { outline: 3px solid #b5452c; outline-offset: 2px; }
+.enc-card .tb-n { display: block; margin: 11px 0 5px; }
+.enc-card footer { flex: none; padding: 11px 18px 14px; border-top: 2px dotted rgba(84, 54, 22, 0.5); }
+.enc-card footer .btn { width: 100%; min-height: 50px; justify-content: center; font-size: 1.05rem; }
+.bp-give { justify-content: center; min-height: 46px; font-size: 1rem; }
+.bp-spare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; color: #ecdcc0; font-size: 0.98rem; }
+.bp-spare .enc-mode button { min-width: 104px; white-space: nowrap; }

@@ -110,14 +110,30 @@
   // CHAVAL DEL BARRIO: lo que vende y a quién
   // =========================================================================
   function chaval(state, h) {
-    const stock = S.lots(state);
+    const stock = S.goods(state, false, h);
+    const jobs = S.jobsOf(h);
     const list = S.clientsOf(state, h);
     const max = S.maxContacts(h);
-    const grams = stock.reduce((n, l) => n + l.grams, 0);
+    const grams = stock.reduce((n, l) => n + (l.itemId ? 0 : l.grams), 0);
+    const rows = jobs.map((j) => {
+      const l = S.rawLot(state, j.key);
+      const [a, b, c] = j.key.split('|');
+      const x = l || (a === 'x' ? { itemId: b, qualityId: c } : { strainId: a, qualityId: b });
+      const all = j.sold + j.left;
+      return `
+        <li data-key="${esc(j.key)}">
+          <button class="cw-sale" data-action="job-open" data-id="${h.id}" data-lot="${esc(j.key)}">${IC.ConsignUI.icon(x, 40)}<span><strong>${esc(IC.ConsignUI.nameOf(x))}</strong><small>${j.always ? (l ? 'Siempre que haya' : 'Se ha acabado. Espera a que entre más') : `Le quedan ${S.lotAmount(x, Math.max(0, Math.round(j.left)))} de ${S.lotAmount(x, Math.round(all))}`}</small>${j.always ? '' : `<i style="--p:${Math.round((j.sold / Math.max(1, all)) * 100)}%"></i>`}</span></button>
+          <button class="cw-x" data-action="job-drop" data-id="${h.id}" data-lot="${esc(j.key)}" aria-label="Quitarle el encargo de ${esc(IC.ConsignUI.nameOf(x))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </li>`;
+    });
+    const spare = state.staff && state.staff.spare;
+    const free = grams ? `Sin encargos vende lo que haya: quedan ${weight(grams)}` : stock.length ? 'Sin encargos vende lo que haya. De noche, lo del laboratorio' : spare && S.goods(state, true).length ? 'Espera a que le digas qué vender' : 'No queda nada libre que vender en el almacén';
     return `
       ${tiles([['Vende al día', `${Math.round(S.perDay(h))} g`], ['Hoy lleva', `${Math.round(h.work.today)} g`], ['Se queda', `${S.cutOf(h)} %`]])}
       ${cash(h)}
-      <div class="cw-foot"><span>${grams ? `Vende de tu almacén: quedan ${weight(grams)}` : 'No queda nada que vender en el almacén'}</span><button class="btn btn-secondary" data-action="open-backpack">Almacén</button></div>
+      <h5>Tus encargos <span>${jobs.length ? 'Solo vende esto' : ''}</span></h5>
+      ${rows.length ? `<ul class="cw-sales">${rows.join('')}</ul>` : `<p class="cw-none">${free}</p>`}
+      <div class="cw-foot cw-give"><button class="btn btn-amber" data-action="job-open" data-id="${h.id}" ${jobs.length >= S.MAX_JOBS ? 'disabled' : ''}>${jobs.length ? 'Encargarle algo más' : 'Encargarle algo'}</button><button class="btn btn-secondary" data-action="open-backpack">Almacén</button></div>
       ${IC.LiveUI.fileHtml(state, h)}
       <h5>Sus clientes <span>${list.length} de ${max}</span></h5>
       ${

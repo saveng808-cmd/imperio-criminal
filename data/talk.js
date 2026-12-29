@@ -164,6 +164,10 @@
     'consulta-voy': ['He ido a {place} a echarle una mano a {who}. Arreglado.', 'Lo de {who} en {place} está arreglado. He ido yo.'],
     'consulta-mal': ['He ido a {place} a ayudar a {who} y no ha salido muy bien.'],
     ayudo: ['He estado vendiendo con {who} en {place}: {g} de {strain}, {money}.', '{who} y yo hemos vendido {g} de {strain} en {place}. Son {money}.'],
+    encargo: ['Le he encargado a {who} que venda {item}.', '{who} se encarga de vender {item}.'],
+    'encargo-fijo': ['A partir de ahora {who} vende {item} siempre que haya.'],
+    'encargo-fin': ['{who} ha terminado lo que tenía que vender: {item}.[ Son {money}.]'],
+    'encargo-seco': ['{who} se ha quedado sin {item}.'],
     mando: ['He mandado a {who} a {place}.', '{who} se va a vender a {place}.'],
     patio: ['He subido una cosa a El Patio. Pasaos a darle, que no quede triste.', 'Mirad El Patio, que he puesto algo.', 'Publicado en El Patio. Quien no le dé a me gusta, friega.'],
     norma: ['Norma nueva en el corcho: {item}.', 'He clavado una norma: {item}.'],
@@ -230,7 +234,7 @@
   };
   // Cómo sienta cada cosa que se cuenta sola
   const MOOD = {
-    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'lote', 'clase', 'equipo-hecho', 'golpe-fin', 'rival-puesto', 'rival-gana', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
+    good: ['trato', 'venta', 'debe', 'calle', 'cobro', 'llevo', 'coloco', 'apano', 'viaje', 'deuda', 'ronda', 'cuadro', 'lote', 'clase', 'equipo-hecho', 'golpe-fin', 'rival-puesto', 'rival-gana', 'cosecha', 'nueva', 'hecho', 'juntos', 'libre', 'cartel', 'caja', 'cobros', 'recojo', 'barrios', 'vendo', 'terreno', 'ayudo', 'encargo-fin', 'consulta-voy', 'sienta', 'mision', 'pista', 'quienfue', 'sube', 'voz'],
     buy: ['compra', 'medias', 'fiado', 'semillas', 'grow', 'equipo', 'sala', 'compro', 'obra', 'coche', 'ficho', 'toneladas'],
     bad: ['trampa', 'pillan', 'pillan-dos', 'equipo-mal', 'lio', 'roto', 'sinfiar', 'nada', 'noera', 'sinsaber', 'consulta-mal', 'sientamal', 'baja', 'rival-mal'],
     sleep: ['duermo'],

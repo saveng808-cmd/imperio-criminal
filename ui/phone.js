@@ -519,7 +519,7 @@
   function crewBar(state, h) {
     const can = IC.Crew.canTalk(state, h);
     const rule = ruleRow(state);
-    return `${rule}<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button><button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
+    return `${rule}<div class="ph-replies"><button data-action="crew-talk" data-id="${h.id}" ${can ? '' : 'disabled'}>${can ? '¿Qué tal vas?' : h.life.off && h.life.off.why === 'jail' ? 'No tiene el móvil' : 'Ya habéis hablado'}</button>${h.role === 'chaval' ? `<button data-action="job-open" data-id="${h.id}">Encargarle algo</button>` : ''}<button data-action="crew-file" data-id="${h.id}">Ver su ficha</button></div>`;
   }
 
   // Un jefe rival: lo que puedes contestarle, y lo que puedes proponerle tú
