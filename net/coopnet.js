@@ -12,6 +12,7 @@
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
   ];
   const DIRECT_MS = 4000; // Lo que se espera a la conexión directa antes de probar el camino de reserva
+  const DOOR_MS = 9000; // Lo que se espera en la puerta de reserva si el servidor de encuentro falla
   const JOIN_MS = 32000;
   const ID_PREFIX = 'imperio-criminal-';
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -189,9 +190,12 @@
       cb.onStatus(status, text || '');
     };
 
+    h.doors = new Map();
+    h.shutDoor = IC.Bridge.listen(code, (card) => answerDoor(h, card));
     h.signal = openSignal(ID_PREFIX + code, hostToken(), {
       onMessage: (msg) => {
         if (host !== h) return;
+        if (msg.type === 'OPEN' || msg.type === 'ID-TAKEN') h.taken = msg.type === 'ID-TAKEN';
         if (msg.type === 'OPEN') setStatus('open');
         else if (msg.type === 'ID-TAKEN') setStatus('connecting', 'El código está ocupado. Si otra persona tiene abierta esta partida, entra tú en la suya. Reintentando...');
         else if (msg.type === 'ERROR' || msg.type === 'INVALID-KEY') setStatus('error', 'El servidor de encuentro rechazó la conexión.');
@@ -211,6 +215,36 @@
     });
   }
 
+  // Lo que pasa cuando ya se oyen: tiene 10 s para presentarse
+  function attachGuest(h, pc, dc, onGone) {
+    const link = wrapChannel(pc, dc, {
+      onMessage: (l, m) => onGuestMessage(h, l, m),
+      onClose: (l) => {
+        onGone();
+        dropGuest(h, l);
+      },
+    });
+    setTimeout(() => !link.pid && link.close(), 10000);
+  }
+
+  // Alguien llama por el camino de reserva. Insiste hasta que se le contesta: siempre la misma respuesta
+  function answerDoor(h, card) {
+    if (host !== h || h.taken) return null;
+    const known = h.doors.get(card.t);
+    if (known) return known;
+    if (h.doors.size >= MAX_GUESTS * 3) return null;
+    const answer = (async () => {
+      const keys = await IC.Bridge.newKeys(card.t);
+      const secret = await IC.Bridge.agree(keys, card);
+      if (host !== h) return null;
+      IC.Bridge.open('h', card.t, secret, !!card.z && IC.Bridge.canZip(), { onOpen: (dc) => (host === h ? attachGuest(h, NO_PC, dc, () => {}) : dc.close()) });
+      return keys.card;
+    })().catch(() => null);
+    h.doors.set(card.t, answer);
+    setTimeout(() => h.doors.delete(card.t), 40000);
+    return answer;
+  }
+
   async function acceptOffer(h, msg) {
     if (h.peers.size >= MAX_GUESTS * 3) return;
     const key = `${msg.src}|${msg.payload.connectionId}`;
@@ -219,33 +253,12 @@
     peer.pc.addEventListener('connectionstatechange', () => {
       if (['failed', 'closed'].includes(peer.pc.connectionState)) h.peers.delete(key);
     });
-    let met = false;
-    const attach = (pc, dc) => {
-      met = true;
-      const link = wrapChannel(pc, dc, {
-        onMessage: (l, m) => onGuestMessage(h, l, m),
-        onClose: (l) => {
-          h.peers.delete(key);
-          dropGuest(h, l);
-        },
-      });
-      // Si no se presenta en 10 s, fuera
-      setTimeout(() => !link.pid && link.close(), 10000);
-    };
-    peer.pc.ondatachannel = (e) => attach(peer.pc, e.channel);
+    peer.pc.ondatachannel = (e) => attachGuest(h, peer.pc, e.channel, () => h.peers.delete(key));
     try {
-      const card = msg.payload.bridge;
-      const keys = IC.Bridge.supported() && IC.Bridge.validCard(card) ? await IC.Bridge.newKeys(card.t) : null;
       await peer.setRemote(msg.payload.sdp);
       await peer.pc.setLocalDescription(await peer.pc.createAnswer());
-      const reply = { sdp: peer.pc.localDescription, type: 'data', connectionId: msg.payload.connectionId };
-      if (keys) reply.bridge = keys.card;
-      h.signal.send('ANSWER', msg.src, reply);
-      if (!keys) return;
-      const secret = await IC.Bridge.agree(keys, card);
-      setTimeout(() => {
-        if (host === h && !met) IC.Bridge.open('h', card.t, secret, !!card.z && IC.Bridge.canZip(), { onOpen: (dc) => (host === h ? attach(NO_PC, dc) : dc.close()) });
-      }, card.now ? 0 : DIRECT_MS);
+      // Ni un campo de más: el servidor corta la conexión a quien manda algo que no es del protocolo PeerJS
+      h.signal.send('ANSWER', msg.src, { sdp: peer.pc.localDescription, type: 'data', connectionId: msg.payload.connectionId });
     } catch (err) {
       console.warn('No se pudo aceptar a un invitado', err);
       h.peers.delete(key);
@@ -471,6 +484,7 @@
       dropGuest(h, link);
       link.close();
     });
+    h.shutDoor();
     h.signal.close();
     h.cb.onStatus('off', '');
   }
@@ -501,12 +515,14 @@
 
   function connectGuest(g) {
     const hostId = ID_PREFIX + g.code;
-    const connId = 'dc_' + randomToken(10).toLowerCase();
+    let connId = '';
     let peer = null;
     let settled = false;
-    let keys = null;
     let bridge = null;
     let answered = false;
+    let drops = 0;
+    let hangUp = () => {};
+    let why = ''; // Lo último que dijo el servidor de encuentro, por si tampoco se entra por el otro camino
     g.tries += 1;
 
     // La primera de las dos vías que se abra es la que vale
@@ -514,9 +530,12 @@
       if (settled || guest !== g) return dc.close();
       settled = true;
       clearTimeout(timer);
+      clearTimeout(byDoor);
+      hangUp();
       signal.close();
-      if (viaBridge) peer.pc.close();
-      else if (bridge) bridge.close();
+      if (viaBridge) {
+        if (peer) peer.pc.close();
+      } else if (bridge) bridge.close();
       g.viaBridge = !!viaBridge;
       if (g.sleep) g.sleep();
       g.sleep = viaBridge ? IC.Bridge.stayAwake() : null;
@@ -529,16 +548,39 @@
       g.ping = setInterval(() => g.link && g.link.send({ t: 'ping' }), 5000);
     };
 
-    const tryBridge = (secret, zip) => {
-      if (settled || guest !== g || bridge) return;
-      if (!g.joined) g.cb.onStatus('Vuestras redes no se ven directamente. Probando por otro camino...');
-      bridge = IC.Bridge.open('g', keys.card.t, secret, zip, { onOpen: (dc) => enter(NO_PC, dc, true) });
+    // El camino de reserva: se llama a la puerta de la sala sin pasar por el servidor de encuentro
+    const tryBridge = async () => {
+      clearTimeout(byDoor);
+      if (settled || guest !== g || knocking || !IC.Bridge.supported()) return;
+      knocking = true;
+      if (!g.joined && answered) g.cb.onStatus('Vuestras redes no se ven directamente. Probando por otro camino...');
+      const keys = await IC.Bridge.newKeys();
+      if (settled || guest !== g) return;
+      hangUp = IC.Bridge.call(g.code, keys.card, async (card) => {
+        const secret = await IC.Bridge.agree(keys, card);
+        if (settled || guest !== g) return;
+        bridge = IC.Bridge.open('g', keys.card.t, secret, !!card.z && IC.Bridge.canZip(), { onOpen: (dc) => enter(NO_PC, dc, true) });
+      });
+    };
+    let knocking = false;
+    // Si la última vez hizo falta, se va directo a él
+    const byDoor = setTimeout(tryBridge, g.viaBridge ? 0 : DIRECT_MS);
+
+    // Un tropiezo con el servidor de encuentro no es el final: queda el otro camino, y unos segundos para que contesten
+    const stumble = (reason) => {
+      if (settled || guest !== g) return;
+      why = reason;
+      tryBridge();
+      if (IC.Bridge.supported()) setTimeout(() => !bridge && !answered && failTry(why), DOOR_MS);
+      else failTry(why);
     };
 
     const failTry = (reason) => {
       if (settled || guest !== g) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(byDoor);
+      hangUp();
       signal.close();
       if (peer) peer.pc.close();
       if (bridge) bridge.close();
@@ -554,10 +596,10 @@
     const timer = setTimeout(
       () =>
         failTry(
-          !answered
-            ? 'La sala no contesta. Comprueba que tu amigo tiene la partida abierta.'
+          !answered && !bridge
+            ? why || 'La sala no contesta. Comprueba que tu amigo tiene la partida abierta.'
             : !bridge
-            ? 'La sala está abierta, pero tu amigo tiene una versión antigua del juego. Que recargue la página, vuelva a abrir la partida y prueba otra vez.'
+            ? 'La sala está abierta, pero vuestras redes no se ven directamente y por el otro camino no contesta. Puede que tu amigo tenga el juego sin actualizar: que recargue la página, vuelva a abrir la partida y prueba otra vez.'
             : 'La sala está abierta, pero vuestras redes no se dejan conectar. Probad otra vez o cambiad uno de los dos a otra red (por ejemplo, los datos del móvil).'
         ),
       JOIN_MS
@@ -567,27 +609,28 @@
       onMessage: async (msg) => {
         if (guest !== g || settled) return;
         if (msg.type === 'OPEN') {
+          if (answered) return;
+          if (peer) peer.pc.close();
+          connId = 'dc_' + randomToken(10).toLowerCase();
           peer = createPeer(signal, hostId, connId);
           const dc = peer.pc.createDataChannel('game', { ordered: true });
           dc.onopen = () => enter(peer.pc, dc, false);
-          keys = IC.Bridge.supported() ? await IC.Bridge.newKeys() : null;
           await peer.pc.setLocalDescription(await peer.pc.createOffer());
-          // El servidor corta la conexión si falta alguno de estos campos del protocolo PeerJS
-          const offer = { sdp: peer.pc.localDescription, type: 'data', connectionId: connId, label: connId, reliable: true, serialization: 'json' };
-          // Si la última vez hizo falta el camino de reserva, se va directo a él
-          if (keys) offer.bridge = Object.assign({ now: !!g.viaBridge }, keys.card);
-          signal.send('OFFER', hostId, offer);
+          // El servidor corta la conexión si falta alguno de estos campos del protocolo PeerJS, y también si sobra alguno
+          signal.send('OFFER', hostId, { sdp: peer.pc.localDescription, type: 'data', connectionId: connId, label: connId, reliable: true, serialization: 'json' });
         } else if (msg.type === 'ANSWER' && peer && msg.payload) {
           answered = true;
-          peer.setRemote(msg.payload.sdp).catch(() => failTry('No se pudo conectar con el anfitrión.'));
-          const card = msg.payload.bridge;
-          if (!keys || !IC.Bridge.validCard(card)) return;
-          const secret = await IC.Bridge.agree(keys, card);
-          setTimeout(() => tryBridge(secret, !!card.z && IC.Bridge.canZip()), g.viaBridge ? 0 : DIRECT_MS);
+          peer.setRemote(msg.payload.sdp).catch(tryBridge);
         } else if (msg.type === 'CANDIDATE' && peer && msg.payload) peer.addCandidate(msg.payload.candidate);
-        else if (msg.type === 'EXPIRE') failTry('No hay ninguna partida abierta con ese código.');
+        else if (msg.type === 'EXPIRE') stumble('No hay ninguna partida abierta con ese código.');
       },
-      onDrop: () => failTry('No se pudo llegar al servidor de encuentro. Revisa tu conexión.'),
+      onDrop: () => {
+        // Si ya han contestado, ese servidor no hace más falta
+        if (settled || answered || guest !== g) return;
+        drops += 1;
+        if (drops <= 3) setTimeout(() => !settled && guest === g && signal.restart(), 1500 * drops);
+        stumble('No se ha podido entrar en la sala. Comprobad los dos la conexión y probad otra vez en un minuto.');
+      },
     });
   }
 

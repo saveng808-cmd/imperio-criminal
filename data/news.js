@@ -9,6 +9,10 @@
 
   IC.News = [
     {
+      id: 'otrapuerta', day: '2027-01-02', era: 0, coop: true, title: 'Jugar juntos vuelve a funcionar',
+      lines: ['El servidor que os junta cambió sus normas y no dejaba entrar en las salas. Ya está arreglado.', 'Y si vuelve a fallar, el juego entra solo por otro camino. Actualizad todos el juego antes de jugar.'],
+    },
+    {
       id: 'encargaventa', day: '2026-12-29', era: 1, title: 'Tú decides qué vende cada uno',
       lines: ['Puedes encargar a cada chaval qué hierba vende y cuántos gramos, desde su ficha o desde el almacén. Lo encargado no lo toca nadie más.', 'Cuando termina te escribe con lo que ha sacado. También puedes darle una para siempre.', 'En el almacén eliges si lo que no encargues se vende o se guarda. Lo que tenías reservado sigue reservado.'],
     },

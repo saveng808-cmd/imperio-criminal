@@ -252,6 +252,82 @@
     return dc;
   }
 
+  // --- LA PUERTA ---
+  // Con el código de la sala se llega a un buzón común: quien quiere entrar deja su tarjeta y quien ha abierto
+  // la partida le contesta con la suya. Así el camino de reserva no depende del servidor de encuentro.
+  async function doorOf(code) {
+    const h = await crypto.subtle.digest('SHA-256', utf8.encode(`imperio-criminal puerta ${code}`));
+    return `${ROOT}puerta/${Array.from(new Uint8Array(h).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  const cardBytes = (card) => utf8.encode(JSON.stringify(card));
+  function cardOf(bytes) {
+    try {
+      const c = bytes.length < 600 ? JSON.parse(text.decode(bytes)) : null;
+      return validCard(c) ? c : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Quien ha abierto la sala. onCall(card) devuelve la tarjeta con la que se contesta, o nada. Devuelve cómo cerrarla
+  function listen(code, onCall) {
+    if (!supported()) return () => {};
+    const lines = new Map();
+    let shut = false;
+    doorOf(code).then((door) => {
+      const start = (url) => {
+        if (shut) return;
+        lines.set(url, mailbox(url, door, {
+          ready: () => {},
+          frame: async (line, bytes) => {
+            const card = cardOf(bytes);
+            const mine = card && !shut && (await onCall(card));
+            if (mine) line.publish(`${ROOT}${card.t}/p`, cardBytes(mine));
+          },
+          down: () => setTimeout(() => start(url), 8000),
+        }));
+      };
+      SERVERS.forEach(start);
+    }).catch(() => {});
+    return () => {
+      shut = true;
+      lines.forEach((l) => l.close());
+    };
+  }
+
+  // Quien quiere entrar: llama hasta que le contestan una vez. Devuelve cómo dejarlo
+  function call(code, card, onAnswer) {
+    let shut = false;
+    let lines = [];
+    let knock = null;
+    const stop = () => {
+      shut = true;
+      clearInterval(knock);
+      lines.forEach((l) => l.close());
+    };
+    doorOf(code).then((door) => {
+      if (shut) return;
+      const ready = new Set();
+      const ring = (l) => l.publish(door, cardBytes(card));
+      lines = SERVERS.map((url) => mailbox(url, `${ROOT}${card.t}/p`, {
+        ready: (line) => {
+          ready.add(line);
+          ring(line);
+        },
+        frame: (_, bytes) => {
+          const theirs = cardOf(bytes);
+          if (!theirs || shut) return;
+          stop();
+          onAnswer(theirs);
+        },
+        down: (line) => ready.delete(line),
+      }));
+      knock = setInterval(() => ready.forEach(ring), 2000);
+    }).catch(() => {});
+    return stop;
+  }
+
   // Los navegadores casi paran las pestañas que llevan minutos en segundo plano, salvo que tengan una conexión
   // WebRTC abierta. Una consigo mismo basta para que la sala siga viva mientras miras otra ventana.
   function stayAwake() {
@@ -273,5 +349,5 @@
     };
   }
 
-  IC.Bridge = { supported, newKeys, validCard, agree, open, stayAwake, canZip };
+  IC.Bridge = { supported, newKeys, agree, open, listen, call, stayAwake, canZip };
 })(window);
